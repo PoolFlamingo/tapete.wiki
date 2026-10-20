@@ -303,7 +303,7 @@ En macOS la tecla Comando hace de Ctrl (el código comprueba `metaKey`). El text
 
 ## Véase también
 
-- [Inicio](Inicio), [Glosario](Glosario)
+- [Documentación](Documentación), [Glosario](Glosario)
 - [Arquitectura](Arquitectura), [Arquitectura del frontend](Arquitectura-del-frontend)
 - [Panel de la lista del mazo](Panel-de-la-lista-del-mazo), [Exportación](Exportación), [Estadísticas](Estadísticas), [Biblioteca de mazos](Biblioteca-de-mazos)
 - [Visión general del diseñador](Visión-general-del-diseñador), [Packs de marcos](Packs-de-marcos)

@@ -1,6 +1,6 @@
 # Wiki de Proxy Builder
 
-[English](Home) · **Español**
+[English](Documentation) · **Español**
 
 Proxy Builder es una aplicación de escritorio (Tauri 2 + Rust + React/TypeScript) para montar decks proxy de *Magic: The Gathering* y exportarlos a un PDF listo para imprimir. Este wiki es la referencia para entender, ampliar, depurar y rehacer la app. La presentación para usuarios es el `README.md` del repositorio.
 
@@ -78,4 +78,4 @@ El wiki forma parte de lo que significa «terminado»: cualquier cambio que aña
 - Cada página empieza con un resumen de una a tres frases y acaba con una lista «Véase también».
 - Rutas y símbolos entre comillas invertidas, comprobados contra el código; lo dudoso va marcado como **Deducido:** (en inglés, **Inferred:**).
 - Mermaid para los diagramas. Sin secretos, sin rutas absolutas locales, sin fechas ni nombres de persona.
-- Las páginas nuevas se enlazan desde Home, desde Inicio y desde la barra lateral (con el enlace de cada idioma en la misma línea).
+- Las páginas nuevas se enlazan desde Documentation, desde Documentación y desde la barra lateral (con el enlace de cada idioma en la misma línea).

@@ -1,6 +1,6 @@
-**[Home](Home)** · **[Inicio](Inicio)**
+**[Documentation](Documentation)** · **[Documentación](Documentación)**
 
-*Language: [English](Home) · [Español](Inicio)*
+*Language: [English](Documentation) · [Español](Documentación)*
 
 **Use and build** · *Uso y desarrollo*
 - [User-Guide](User-Guide) · [Guía de usuario](Guía-de-usuario)

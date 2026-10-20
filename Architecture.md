@@ -239,7 +239,7 @@ Versions are the declared ranges in the manifests; the resolved versions in `src
 
 ## See also
 
-- [Home](Home)
+- [Documentation](Documentation)
 - [IPC and Error Handling](IPC-and-Error-Handling)
 - [Rust App Layer](Rust-App-Layer)
 - [Frontend Architecture](Frontend-Architecture)

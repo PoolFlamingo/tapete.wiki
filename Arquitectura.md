@@ -239,7 +239,7 @@ Las versiones son los rangos declarados en los manifiestos; donde importa se ind
 
 ## Véase también
 
-- [Inicio](Inicio)
+- [Documentación](Documentación)
 - [IPC y manejo de errores](IPC-y-manejo-de-errores)
 - [Capa de aplicación Rust](Capa-de-aplicación-Rust)
 - [Arquitectura del frontend](Arquitectura-del-frontend)

@@ -79,4 +79,4 @@ Dónde vive cada área del repositorio y qué página de la wiki la documenta. L
 
 - [Arquitectura](Arquitectura)
 - [Glosario](Glosario)
-- [Home](Inicio)
+- [Documentation](Documentación)

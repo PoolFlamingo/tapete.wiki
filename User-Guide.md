@@ -303,7 +303,7 @@ On macOS the Command key acts as Ctrl (the code checks `metaKey`). Interface tex
 
 ## See also
 
-- [Home](Home), [Glossary](Glossary)
+- [Documentation](Documentation), [Glossary](Glossary)
 - [Architecture](Architecture), [Frontend Architecture](Frontend-Architecture)
 - [Decklist Panel](Decklist-Panel), [Export](Export), [Statistics](Statistics), [Deck Library](Deck-Library)
 - [Designer Overview](Designer-Overview), [Frame Packs](Frame-Packs)

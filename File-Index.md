@@ -79,4 +79,4 @@ Where each area of the repository lives and which wiki page documents it. File l
 
 - [Architecture](Architecture)
 - [Glossary](Glossary)
-- [Home](Home)
+- [Documentation](Documentation)

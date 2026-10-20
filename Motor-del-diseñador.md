@@ -21,7 +21,7 @@ Ruta del crate: `src-tauri/crates/proxy-core/src/diseno/`.
 | `render_capa(...) -> Option<CapaVista>` | `componer.rs` | La carta sin su ilustración, sobre transparencia, más el lugar donde va la ilustración. Para arrastrar la ilustración en vivo. |
 | `Salida::{Pantalla, Impresion}` | `render.rs` | Pantalla: esquinas redondeadas y transparentes. Impresión: opaca, esquinas rectas (la guillotina las redondea; el sangrado repite el borde). |
 | `reducida(img, lado)` | `render.rs` | Reduce una ilustración a un máximo de `lado` px en el lado largo (la imagen que mueve la vista previa en vivo). |
-| `Letras::{nuevas, cargar, tiene}` | `letras.rs` | Catálogo de letras. |
+| `Letras::{nuevas, cargar, cargar_emoji, tiene}` | `letras.rs` | Catálogo de letras; `cargar_emoji` registra la letra de emoji en color como la familia genérica de emoji. |
 | `Simbolos`, `SimbolosPropios` | `simbolos.rs` | SVG de símbolos de Scryfall y símbolos propios del pack. |
 
 Dependencias (`src-tauri/crates/proxy-core/Cargo.toml`): `parley` (maquetación/composición), `skrifa` (contornos de glifos), `tiny-skia` (rasterizador), `resvg` (SVG: marcos y símbolos), `fast_image_resize` (Lanczos3 y reescalado de píxeles), `image`, `regex`, `sha2`.
@@ -62,7 +62,8 @@ No confundir con `src-tauri/src/diseno/borrador.rs` (el constructor de la app qu
 
 `Letras` envuelve un `parley::FontContext` construido con `CollectionOptions { shared: false, system_fonts: false }`. Solo existen las letras que se pasan a `cargar(Vec<u8>)` (TTF/OTF, incluidas las variables). Motivo: una carta debe verse igual en todas las máquinas, y una letra del sistema que falte nunca debe cambiar la maquetación en silencio.
 
-- Letras integradas (`LETRAS_DE_FABRICA` en `render.rs`, con `include_bytes!` desde `assets/fuentes/`): Spectral Regular/Italic/SemiBold/Bold y Montserrat (variable). Sus licencias están al lado (`Spectral-LICENSE.txt`, `Montserrat-LICENSE.txt`). Caladea está en `assets/fuentes/` solo como fixture de tests (tests de `letras.rs` y `recursos.rs`).
+- Letras integradas (`LETRAS_DE_FABRICA` en `render.rs`, con `include_bytes!` desde `assets/fuentes/`): Spectral Regular/Italic/SemiBold/Bold y Montserrat (variable). Sus licencias están al lado (`Spectral-LICENSE.txt`, `Montserrat-LICENSE.txt`).
+- Letra de emoji (`LETRA_DE_EMOJI` en `render.rs`): Twemoji Mozilla (COLR, capas de color sólido, unos 1,4 MB; gráficos CC BY 4.0, licencia en `Twemoji-LICENSE.txt`). `Motor::de_fabrica` la carga con `Letras::cargar_emoji`, que la deja como `GenericFamily::Emoji`. `parley` ya pide esa familia cuando un clúster es un emoji (secuencias ZWJ, tonos de piel, banderas, `U+FE0F`), después de la familia del texto, así que ninguna letra del texto tiene que traer emoji y una carta nunca muestra un recuadro vacío en su lugar. Va incluida (no se descarga) porque un emoji puede aparecer en cualquier texto de cualquier carta. Caladea está en `assets/fuentes/` solo como fixture de tests (tests de `letras.rs` y `recursos.rs`).
 - Las letras importadas y descargadas las carga la app en el `Motor` de cada hilo (`Recursos::con_motor` en `src-tauri/src/diseno/recursos.rs`, que se reconstruye cuando cambia el contador de «generación» de letras). Los ids de letra son el SHA-256 del fichero. Véase [Packs de marcos](Packs-de-marcos) para el catálogo OFL descargable.
 - Una colección puede pedir otra familia para el título o las reglas (`font_title`, `font_rules`). Si no está cargada, `Carta::letra_sin_peso` recurre a la letra del pack y registra `Aviso::LetraNoEncontrada`.
 
@@ -90,6 +91,7 @@ No confundir con `src-tauri/src/diseno/borrador.rs` (el constructor de la app qu
 - La cursiva sintética (`synthesis().skew()`) se aplica como una inclinación en el lápiz; la negrita sintética dibuja un trazo extra de `0.035 * size`.
 - Las cajas en línea pintan sus símbolos mediante `Simbolos::pintar`; en modo sombra un símbolo se convierte en un círculo del color de la sombra. Los símbolos que faltan se devuelven como códigos (pintados en gris) y salen como `Aviso::FaltanSimbolos`.
 - `pintar_caja` pinta una caja de reglas y el divisor de la ambientación; `tiene_glifo(datos, c)` comprueba si una letra tiene un carácter.
+- Glifos en color (emoji): antes de tomar un contorno, cada glifo se ofrece a `emoji::pintar_glifo`, que pide a `skrifa` sus capas de color (`color_glyphs`) y las pinta en su sitio con un `ColorPainter` (`emoji.rs`): por capa, un recorte con el glifo de la capa y un relleno con la paleta 0 de CPAL. Usa la misma línea base, tamaño y `escala_x` que el texto. En modo sombra (`Pincel.color`) todas las capas toman el color de la sombra. Límites: los degradados (COLRv1) se pintan con el color de su primera parada y la composición de capas se ignora; Twemoji solo usa colores sólidos. Hay que subir `VERSION_MOTOR` si cambia la letra de emoji.
 
 ## `simbolos.rs`: símbolos de maná
 

@@ -49,7 +49,7 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `src-tauri/crates/proxy-core/src/pdf/` (`compose`, `estimate`, `calibration`) | PDF generation | [Imaging-and-PDF](Imaging-and-PDF), [Export](Export) |
 | `src-tauri/crates/proxy-core/src/decklist/` (`mod`, `exportar`) | List parser and exporter | [Decklist-Parsing](Decklist-Parsing) |
 | `src-tauri/crates/proxy-core/src/stats/` (`mod`, `funciones`, `mana`, `prob`) | Statistics | [Statistics](Statistics) |
-| `src-tauri/crates/proxy-core/src/diseno/` (`modelo`, `efectivo`, `pack`, `texto`, `pintar`, `render`, `componer`, `maquetacion`, `estructura`, `cuerpos`, `simbolos`, `letras`, `borrador`) | Designer engine | [Designer-Engine](Designer-Engine), [Designer-Composition](Designer-Composition), [Frame-Packs](Frame-Packs) |
+| `src-tauri/crates/proxy-core/src/diseno/` (`modelo`, `efectivo`, `pack`, `texto`, `pintar`, `render`, `componer`, `maquetacion`, `estructura`, `cuerpos`, `simbolos`, `letras`, `emoji`, `borrador`) | Designer engine | [Designer-Engine](Designer-Engine), [Designer-Composition](Designer-Composition), [Frame-Packs](Frame-Packs) |
 | `src-tauri/crates/proxy-core/assets/marcos/builtin/`, `src-tauri/crates/proxy-core/assets/marcos/original/imagenes.json`, `src-tauri/crates/proxy-core/assets/fuentes/` | Built-in pack, Original hash manifest, bundled fonts | [Frame-Packs](Frame-Packs), [Designer-Engine](Designer-Engine) |
 | `src-tauri/crates/proxy-core/tests/` (`dorados.rs`, `layouts.rs`, `dorados/`, `comun/`) | Golden and layout tests | [Testing-and-CI](Testing-and-CI), [Designer-Engine](Designer-Engine) |
 

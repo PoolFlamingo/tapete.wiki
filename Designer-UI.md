@@ -163,7 +163,7 @@ Six tabs in a `Tabs` component; `cambiar(d => d')` is the only way to edit the d
 | Tab | Content |
 |---|---|
 | Carta (Card) | Read-only original data (name, cost, type, P/T, rarity, set/number, detected layout via `MAQUETACIONES`), `Partes` (how the text splits), style selector, variant selector (pack styles with `variantes`), collection selector + "Manage collections…", "Ready to print" switch (`status`) |
-| Textos (Texts) | Per language (Spanish, English): themed name, flavour text, rules (official text shown read-only; "Write by hand" sets `rulesOverride`; "Restore the official" clears it); `TraduccionSugerida`; "Show flavour text" switch (`options.showFlavor`) |
+| Textos (Texts) | Per language (Spanish, English): themed name, flavour text, rules (official text shown read-only; "Write by hand" sets `rulesOverride`; "Restore the official" clears it); `TraduccionSugerida`; "Show flavour text" switch (`options.showFlavor`); any text may contain emoji, painted in colour by the engine (see [Designer-Engine](Designer-Engine)) |
 | Arte (Art) | Upload image / Paste / Scryfall art / Crop from a card; source and size; warning under 900 px width; sliders for zoom (1–3), horizontal/vertical offset (-1..1), rotation (-180..180); "Initial framing" |
 | Marco (Frame) | "Own frame for this card" switch (`design.frame`), `EditorMarco`, emblem (collection's / none / own), custom title squeeze |
 | Pie (Footer) | Collection number (typing sets `numberManual`), rarity letter, set code, artist, credit, universe, year, "original name" placement; empty means "from the collection" (placeholder shows the inherited value) |

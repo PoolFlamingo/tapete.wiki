@@ -21,7 +21,7 @@ Crate path: `src-tauri/crates/proxy-core/src/diseno/`.
 | `render_capa(...) -> Option<CapaVista>` | `componer.rs` | The card without its artwork, on transparency, plus where the artwork goes. For live artwork dragging. |
 | `Salida::{Pantalla, Impresion}` | `render.rs` | Screen: rounded transparent corners. Print: opaque, square corners (the cutter rounds them; bleed repeats the edge). |
 | `reducida(img, lado)` | `render.rs` | Downscale an artwork to at most `lado` px on the long side (the image the live preview moves). |
-| `Letras::{nuevas, cargar, tiene}` | `letras.rs` | Font catalogue. |
+| `Letras::{nuevas, cargar, cargar_emoji, tiene}` | `letras.rs` | Font catalogue; `cargar_emoji` registers the colour emoji font as the generic emoji family. |
 | `Simbolos`, `SimbolosPropios` | `simbolos.rs` | Scryfall symbol SVGs and pack-own symbols. |
 
 Dependencies (`src-tauri/crates/proxy-core/Cargo.toml`): `parley` (layout/shaping), `skrifa` (glyph outlines), `tiny-skia` (rasteriser), `resvg` (SVG: frames and symbols), `fast_image_resize` (Lanczos3 and pixel resizing), `image`, `regex`, `sha2`.
@@ -62,7 +62,8 @@ Not to be confused with `src-tauri/src/diseno/borrador.rs` (the app-side Scryfal
 
 `Letras` wraps a `parley::FontContext` built with `CollectionOptions { shared: false, system_fonts: false }`. Only fonts passed to `cargar(Vec<u8>)` (TTF/OTF, variable fonts included) exist. Rationale: a card must look the same on every machine, and a missing system font must never silently change layout.
 
-- Built-in fonts (`LETRAS_DE_FABRICA` in `render.rs`, via `include_bytes!` from `assets/fuentes/`): Spectral Regular/Italic/SemiBold/Bold and Montserrat (variable). Their licences are alongside (`Spectral-LICENSE.txt`, `Montserrat-LICENSE.txt`). Caladea is in `assets/fuentes/` only as a test fixture (`letras.rs` and `recursos.rs` tests).
+- Built-in fonts (`LETRAS_DE_FABRICA` in `render.rs`, via `include_bytes!` from `assets/fuentes/`): Spectral Regular/Italic/SemiBold/Bold and Montserrat (variable). Their licences are alongside (`Spectral-LICENSE.txt`, `Montserrat-LICENSE.txt`).
+- Emoji font (`LETRA_DE_EMOJI` in `render.rs`): Twemoji Mozilla (COLR, solid-colour layers, about 1.4 MB; graphics CC BY 4.0, licence in `Twemoji-LICENSE.txt`). `Motor::de_fabrica` loads it with `Letras::cargar_emoji`, which sets it as `GenericFamily::Emoji`. `parley` already asks for that family whenever a cluster is an emoji (ZWJ sequences, skin tones, flags, `U+FE0F`), after the text family, so no text font needs to carry emoji and a card never shows an empty box for them. It is bundled (not downloaded) because emoji can appear in any text of any card. Caladea is in `assets/fuentes/` only as a test fixture (`letras.rs` and `recursos.rs` tests).
 - Imported and downloaded fonts are loaded by the app into every thread's `Motor` (`Recursos::con_motor` in `src-tauri/src/diseno/recursos.rs`, rebuilt when the font "generation" counter changes). Font ids are the SHA-256 of the file. See [Frame-Packs](Frame-Packs#free-fonts-catalogue) for the downloadable OFL catalogue.
 - A collection can ask for another title/rules family (`font_title`, `font_rules`). If it is not loaded, `Carta::letra_sin_peso` falls back to the pack's font and records `Aviso::LetraNoEncontrada`.
 
@@ -90,6 +91,7 @@ Not to be confused with `src-tauri/src/diseno/borrador.rs` (the app-side Scryfal
 - Synthetic italic (`synthesis().skew()`) is applied as a shear in the pen; synthetic bold draws an extra stroke of `0.035 * size`.
 - Inline boxes paint their symbols through `Simbolos::pintar`; in shadow mode a symbol becomes a circle of the shadow colour. Missing symbols are returned as codes (painted grey) and surface as `Aviso::FaltanSimbolos`.
 - `pintar_caja` paints a rules box and the flavour divider; `tiene_glifo(datos, c)` checks a font for a character.
+- Colour glyphs (emoji): before taking an outline, each glyph is offered to `emoji::pintar_glifo`, which asks `skrifa` for its colour layers (`color_glyphs`) and paints them in place with a `ColorPainter` (`emoji.rs`): per layer, a clip with the layer's glyph and a fill from the CPAL palette 0. It uses the same baseline, size and `escala_x` as the text. In shadow mode (`Pincel.color`) every layer takes the shadow colour. Limits: gradients (COLRv1) are painted with the colour of their first stop and layer compositing is ignored; Twemoji only uses solid colours. Bump `VERSION_MOTOR` if the emoji font changes.
 
 ## `simbolos.rs`: mana symbols
 

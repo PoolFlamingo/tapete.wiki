@@ -1,5 +1,7 @@
 # Conventions
 
+**English** · [Español](ES-Conventions)
+
 The rules the codebase follows, each with its reason, and how a typical change travels from Rust to the screen. Most rules are enforced by a gate (Biome, clippy, `scripts/*.mjs`, tests); the rest are review conventions marked with the hard-rule emoji convention in source comments.
 
 Where a rule is enforced by tooling, the tool is named so you can see exactly what it will reject. See [Testing and CI](Testing-and-CI) for the gates and [Development Setup](Development-Setup) for how to run them.

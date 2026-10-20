@@ -1,5 +1,7 @@
 # User Guide
 
+**English** · [Español](ES-User-Guide)
+
 Proxy Builder turns a pasted Magic: The Gathering deck list into a print-ready PDF of proxy cards. This page walks through every user-facing feature end to end, how to install the app on each OS, and what the Settings dialog controls. Screenshots are taken from the English UI.
 
 Everything heavy (Scryfall lookups, downloads, image processing, PDF, statistics) runs in Rust on your machine; the interface only draws state (see [Architecture](Architecture)). The only network traffic is to Scryfall and a closed list of other sources (see [Scryfall Integration](Scryfall-Integration) and [External Sources](External-Sources)).

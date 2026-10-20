@@ -1,5 +1,7 @@
 # Designer Overview
 
+**English** · [Español](ES-Designer-Overview)
+
 The card designer (the "Diseñar" view, the 2.x card editor) turns the mechanical data of a real Magic card plus a few thematic choices (name, flavour text, artwork, frame, footer) into a freshly painted proxy card. It lives in a pure Rust engine (`proxy-core::diseno`), a thin app layer that feeds it, and a React view that only edits the data and paints previews.
 
 This page defines the concepts and shows how the pieces fit. The details are split across [Designer-Engine](Designer-Engine), [Designer-Composition](Designer-Composition), [Frame-Packs](Frame-Packs), [Designer-App-Layer](Designer-App-Layer) and [Designer-UI](Designer-UI).
@@ -48,7 +50,7 @@ Why: changing a collection (say, its frame colour) must restyle all its cards at
 
 ### The render hash (`huella`)
 
-`huella(e, lang, cara, recursos)` is a SHA-256 over the JSON of the effective design, the language, the face index, a string fingerprint of the resources (fonts, pack, symbols) and `VERSION_MOTOR` (currently 3, `src-tauri/crates/proxy-core/src/diseno/mod.rs`).
+`huella(e, lang, cara, recursos)` is a SHA-256 over the JSON of the effective design, the language, the face index, a string fingerprint of the resources (fonts, pack, symbols) and `VERSION_MOTOR` (an integer in `src-tauri/crates/proxy-core/src/diseno/mod.rs`).
 
 - Because the *effective* design is hashed, editing a collection changes the hash of every card that uses it, and a stale render is never served.
 - `efectivo` clears `thumb_key` and resets `status` to `Draft` in its copy, so bookkeeping that does not change pixels does not change the hash.
@@ -108,7 +110,7 @@ flowchart LR
 | `estructura.rs` | parses rules text into abilities, chapters, levels | [Designer-Composition](Designer-Composition) |
 | `cuerpos.rs` | section bodies with badges, adventure columns, dungeon | [Designer-Composition](Designer-Composition) |
 
-Public error type: `DisenoError` (`LetraNoValida`, `SimboloNoValido`, `Lienzo`). Constants: `VERSION_DISENO` (1, format of `CardDesign`), `VERSION_MOTOR` (3), `MM_POR_PT`.
+Public error type: `DisenoError` (`LetraNoValida`, `SimboloNoValido`, `Lienzo`). Constants: `VERSION_DISENO` (1, format of `CardDesign`), `VERSION_MOTOR` (engine version), `MM_POR_PT`.
 
 `proxy-core` stays pure (no Tauri, no network, no database), which is why the engine receives images through the `Imagenes` trait and symbols/fonts/packs as already-loaded values.
 

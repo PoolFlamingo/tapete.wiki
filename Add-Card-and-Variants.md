@@ -1,5 +1,7 @@
 # Add Card and Variants
 
+**English** · [Español](ES-Add-Card-and-Variants)
+
 The dialogs in `src/features/variants/` that put a single card into the deck from Scryfall ("Add card"), swap the printing of a card already in the deck ("Change variant"), and link an own-image card to its real Scryfall card ("Link with a card", one at a time or in bulk). They all share one results grid and one fetch helper, and talk to Rust through `card_search`, `card_prints`, `card_fetch` and friends.
 
 Screenshots: ![Add card](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/anadir-carta.jpg) ![Variants](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/variantes.jpg)
@@ -68,7 +70,7 @@ Behavior (`add-card-dialog.tsx`):
 
 ## Variant dialog ("Change variant")
 
-Opened from the card context menu (`src/features/preview/slot-menu.tsx`), enabled only for a single selected card whose `source.kind` is `scryfall` or `token`. Own images and designed cards cannot change variant.
+Opened from the card context menu (`src/features/preview/slot-menu.tsx`), enabled only for a single selected card whose `source.kind` is `scryfall` or `token`. Custom images and designed cards cannot change variant.
 
 - On open (and whenever name, language or high-res changes) it calls `card_prints { name: carta.meta.name, lang, highresOnly }`. The language filter starts at the card's own `meta.lang` (or `any`). A `vigente` flag discards stale responses.
 - A large preview of the chosen printing appears on the right (`urlBusqueda(elegida.thumb)`), with set name, collector number and language.

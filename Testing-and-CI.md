@@ -1,5 +1,7 @@
 # Testing and CI
 
+**English** · [Español](ES-Testing-and-CI)
+
 What is tested, how, and which gate catches what: Vitest for the frontend and Node scripts, `cargo test` for Rust (including image-comparison golden tests for the card designer), the custom check scripts, Knip, the git hook, and the GitHub Actions workflows.
 
 The local gates and CI run the same commands, so a green `pnpm check` plus the three Rust commands predicts a green CI. Setup is in [Development Setup](Development-Setup); conventions that the gates enforce are in [Conventions](Conventions).

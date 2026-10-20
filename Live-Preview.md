@@ -1,5 +1,7 @@
 # Live Preview
 
+**English** · [Español](ES-Live-Preview)
+
 The centre panel shows the sheets as they will print: one page per front sheet, every card placed exactly where the `PagePlan` says, with thumbnails that Rust renders on demand through the same image pipeline as the PDF. React only paints boxes and `<img>` tags; it never computes layout or processes pixels.
 
 Source: `src/features/preview/` (`preview-pane.tsx`, `page-view.tsx`, `slot-view.tsx`, `slot-menu.tsx`, `acciones-carta.ts`, `arrastrar-ficheros.ts`, `mover-a-dialog.tsx`, `visibilidad.tsx`), `src/lib/image-url.ts`, `src/stores/plan-store.ts`, `src/stores/ui-store.ts`, `src-tauri/src/protocol.rs`, `src-tauri/src/render.rs`.

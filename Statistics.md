@@ -1,5 +1,7 @@
 # Statistics
 
+**English** · [Español](ES-Statistics)
+
 Deck statistics (mana curve, colours, types, functions, draw probabilities, prices, format legality, construction problems, Commander bracket estimate) are computed entirely in Rust. The dialog only paints a `DeckStats` value. The core is pure counting over a list of `StatInput`; the app layer gathers Scryfall data (cache first, network for what is missing or stale) and feeds it in.
 
 Source: `src-tauri/crates/proxy-core/src/stats/` (`mod.rs`, `funciones.rs`, `mana.rs`, `prob.rs`), `src-tauri/src/commands/stats.rs`, `src/features/stats/`, and the `cuentan` rule in `src-tauri/crates/proxy-core/src/model.rs`.

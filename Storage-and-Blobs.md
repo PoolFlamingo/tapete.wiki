@@ -1,5 +1,7 @@
 # Storage and Blobs
 
+**English** · [Español](ES-Storage-and-Blobs)
+
 Everything the app persists locally is split in two places: `app_data_dir` (the SQLite library `library.db`, the content-addressed image store `blobs/`, downloaded resources) and `app_cache_dir` (derived files that can be deleted at any time). Decks depend on `app_data_dir`; nothing depends on `app_cache_dir`.
 
 Code: `src-tauri/src/store/` (`db.rs`, `decks.rs`, `blobs.rs`, `etiquetas.rs`, `colecciones.rs`, `presets.rs`, `settings.rs`, `migrations/*.sql`), `src-tauri/src/state.rs` (`Paths`, `AppState::open`), `src-tauri/src/render.rs` (render cache) and `src/stores/deck-store.ts` (the screen side).

@@ -1,5 +1,7 @@
 # Development Setup
 
+**English** · [Español](ES-Development-Setup)
+
 How to build, run and check Proxy Builder from source: prerequisites, the pnpm policy, every `package.json` script, the repository layout, the ts-rs bindings flow, WebKitGTK notes, git hooks and formatter/linter rules.
 
 For what the checks do in CI see [Testing and CI](Testing-and-CI); for coding rules see [Conventions](Conventions).

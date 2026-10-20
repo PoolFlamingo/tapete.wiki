@@ -1,5 +1,7 @@
 # Export
 
+**English** · [Español](ES-Export)
+
 Exporting turns the deck on screen into one or more print-ready PDFs, and also exports the deck as a text list (Moxfield, Arena, MTGO, plain) or as a `.pbdeck` package. The PDF export is a long, parallel, cancellable background job with progress events that never leaves a half-written file under the final name.
 
 Source: `src-tauri/src/commands/export.rs` (job), `src-tauri/src/jobs.rs` (ids and cancel flags), `src/features/export/` (right panel, row alignment, presets, "more ways to export" menu), `src/lib/trabajos.ts` and `src/stores/trabajo-store.ts` (job plumbing on the screen), `src-tauri/crates/proxy-core/src/decklist/exportar.rs` (list text). Settings live in `PrintSettings` (`src-tauri/crates/proxy-core/src/model.rs`).

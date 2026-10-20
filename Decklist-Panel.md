@@ -1,5 +1,7 @@
 # Decklist Panel
 
+**English** · [Español](ES-Decklist-Panel)
+
 The left panel of the deck screen (`src/features/decklist/`). It owns the text box where the user pastes a card list, the buttons that turn that list into cards (replace or append), the "Detect tokens" dialog, the Archidekt URL import, own-image uploads, and the resolve options (language, image policy, preview quality). Everything heavy (parsing, Scryfall, downloads) runs in Rust; the panel only drives it and paints state.
 
 For the parser itself see [Decklist Parsing](Decklist-Parsing); for the Scryfall side of resolving see [Scryfall Integration](Scryfall-Integration).
@@ -26,7 +28,7 @@ Decision: the button logic lives in `acciones.ts`, outside the components. Why: 
 `DecklistPanel` is a vertical `ResizablePanelGroup` (`react-resizable-panels`, layout persisted in `localStorage` under `proxybuilder.panel-lista`) with two panels:
 
 1. `lista`: the `EditorLista` text box. Its height is user-adjustable through the handle.
-2. `opciones`: a fixed strip (line count, "Load list", "Add", "Add tokens automatically" checkbox, "Detect tokens") and, below it, a shared `ScrollArea` with three collapsible `Seccion`s: "Import from URL", "Own images", "Options".
+2. `opciones`: a fixed strip (line count, "Load list", "Add", "Add tokens automatically" checkbox, "Detect tokens") and, below it, a shared `ScrollArea` with three collapsible `Seccion`s: "Import from URL", "Custom images", "Options".
 
 Header buttons: "Sets" (opens the [Set Browser](Set-Browser) via `useUi.getState().abrir({ tipo: "sets" })`), "Example" (`setSinHistorial({ decklistText: EJEMPLO })`), "Clear" (empties only the text box; the deck's cards are untouched).
 
@@ -117,7 +119,7 @@ The "Import from URL" section calls `import_archidekt { url, includeSideboard }`
 
 Gotcha: this is the one place where Rust talks to a host directly with `reqwest::Client` instead of going through `fuentes::Externo` (see [External Sources](External-Sources)). The panel text states that Moxfield cannot be imported (copy and paste its list instead).
 
-## Own images
+## Custom images
 
 - "Upload cards": `elegirImagenes` opens the system dialog through `abrirParaImportar` (`src/lib/dialogos.ts`, remembers the last import folder), filters by `EXTENSIONES_IMAGEN` (`png`, `jpg`, `jpeg`, `webp`), copies the files into the blob store with `blob_import_files { paths }` (returns `FaceImage[]`; `commands/library.rs`) and creates one custom card per image with `cartaPropia(img, nombreDeFichero(ruta))`. The card name is derived from the file name by `nombreDeFichero` (strips folder, extension, leading numbering like `0001 - `, `T003 - `, `12. `, and trailing `(1)` / `~2`).
 - `anadirPropias(rutas, t, en?)` is the same for paths that did not come from the dialog (drag and drop), remembering the folder with `recordar("importar", ...)` and inserting at position `en`.

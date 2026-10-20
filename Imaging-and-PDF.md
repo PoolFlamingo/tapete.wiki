@@ -1,5 +1,7 @@
 # Imaging and PDF
 
+**English** · [Español](ES-Imaging-and-PDF)
+
 All image processing and all PDF writing happens in Rust, in `proxy-core`. One pipeline, in a fixed order, serves both the on-screen thumbnails and the printed images, so what you see is what prints. The PDF module draws a `PagePlan` (see [Layout Engine](Layout-Engine)) and never computes positions.
 
 Source: `src-tauri/crates/proxy-core/src/imaging/` and `src-tauri/crates/proxy-core/src/pdf/`; the app-side glue is `src-tauri/src/render.rs` and `src-tauri/src/commands/export.rs` (see [Export](Export)).

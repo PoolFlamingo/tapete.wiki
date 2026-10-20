@@ -1,5 +1,7 @@
 # Frame Packs
 
+**English** · [Español](ES-Frame-Packs)
+
 A frame pack tells the designer how a card looks: where each piece goes, which colours it uses and which layers are drawn over the artwork. The builtin pack ships inside the app; "Original" (image frames) and "Balatro" (pixel art) are downloaded on demand from pinned, hash-checked sources; users can import their own as a folder or `.zip`. This page documents the pack format (version 2) as implemented in `pack.rs`, the shipped packs, the download machinery, the free-font catalogue and the security model.
 
 The user-facing description of the format is `docs/packs-de-marcos.md` (Spanish); this page re-states it against the code. See [Designer-Engine](Designer-Engine) for how packs are consumed by the painter and [Designer-Composition](Designer-Composition) for the pack layouts used by multi-piece cards.

@@ -1,5 +1,7 @@
 # Designer App Layer
 
+**English** · [Español](ES-Designer-App-Layer)
+
 The Tauri-side half of the card designer ("Editor de cartas", the "Diseñar" view): everything that needs the network, the disk or the database around the pure engine in `proxy_core::diseno`. It builds drafts from Scryfall, owns the installed fonts/packs/symbols, registers designs for live preview, paints thumbnails for the deck, exports PNGs, and feeds designed cards into the PDF export.
 
 The pure rendering engine (models, effective design, layout, text, painting) is documented in [Designer Engine](Designer-Engine) and [Designer Composition](Designer-Composition); frame pack format in [Frame Packs](Frame-Packs). The React side is in [Designer UI](Designer-UI). A general tour is in [Designer Overview](Designer-Overview).

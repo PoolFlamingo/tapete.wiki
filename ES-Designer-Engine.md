@@ -1,0 +1,220 @@
+# Motor del diseñador
+
+[English](Designer-Engine) · **Español**
+
+El motor del diseñador es la parte de `proxy-core::diseno` que convierte un diseño efectivo en píxeles: el modelo de datos, el resolvedor del diseño efectivo y la huella de renderizado, la composición del texto con `parley`, el pintado de glifos con `tiny-skia`, los símbolos y el pintor por cara de `render.rs`. Las cartas de varias piezas (partidas, flip, meld…) se montan encima y se tratan en [Composición del diseñador](ES-Designer-Composition).
+
+Para los conceptos (`CardDesign`, `Collection`, carta > colección > fábrica) lee primero [Visión general del diseñador](ES-Designer-Overview).
+
+## Superficie pública
+
+Ruta del crate: `src-tauri/crates/proxy-core/src/diseno/`.
+
+| Elemento | Dónde | Significado |
+|---|---|---|
+| `efectivo(d, coleccion) -> DisenoEfectivo` | `efectivo.rs` | Resuelve carta > colección > fábrica. |
+| `huella(e, lang, cara, recursos) -> String` | `efectivo.rs` | Clave de renderizado: SHA-256 en hexadecimal. |
+| `Motor::de_fabrica()` | `render.rs` | Estado de composición tipográfica por hilo: `Letras` (letras) más un `Maquetador`. Carga las letras integradas. |
+| `Recursos { pack, simbolos, imagenes }` | `render.rs` | Lo que toma prestado un renderizado: el `Pack` de marcos, los `Simbolos` y un proveedor de `Imagenes`. |
+| `trait Imagenes { fn imagen(&self, blob) -> Option<Arc<RgbaImage>> }` | `render.rs` | El core nunca lee del disco; quien llama aporta las imágenes ya decodificadas. `SinImagenes` es la implementación vacía. |
+| `render(motor, e, cara, lang, rec, card, ancho_px, salida) -> Result<Render, DisenoError>` | `componer.rs` (reexportada desde `render.rs`) | Pinta una cara impresa. `Render { imagen: RgbaImage, avisos: Vec<Aviso> }`. |
+| `render_capa(...) -> Option<CapaVista>` | `componer.rs` | La carta sin su ilustración, sobre transparencia, más el lugar donde va la ilustración. Para arrastrar la ilustración en vivo. |
+| `Salida::{Pantalla, Impresion}` | `render.rs` | Pantalla: esquinas redondeadas y transparentes. Impresión: opaca, esquinas rectas (la guillotina las redondea; el sangrado repite el borde). |
+| `reducida(img, lado)` | `render.rs` | Reduce una ilustración a un máximo de `lado` px en el lado largo (la imagen que mueve la vista previa en vivo). |
+| `Letras::{nuevas, cargar, tiene}` | `letras.rs` | Catálogo de letras. |
+| `Simbolos`, `SimbolosPropios` | `simbolos.rs` | SVG de símbolos de Scryfall y símbolos propios del pack. |
+
+Dependencias (`src-tauri/crates/proxy-core/Cargo.toml`): `parley` (maquetación/composición), `skrifa` (contornos de glifos), `tiny-skia` (rasterizador), `resvg` (SVG: marcos y símbolos), `fast_image_resize` (Lanczos3 y reescalado de píxeles), `image`, `regex`, `sha2`.
+
+## La tubería de un vistazo
+
+```mermaid
+flowchart TD
+  A["efectivo(): DisenoEfectivo"] --> B["componer::render: elegir Maquetacion + Cuerpo"]
+  B --> C["pintar_cara (render.rs): una cara en un Lienzo"]
+  C --> C1["elección de color: colores_marco + Tonos + vars"]
+  C1 --> C2["ajuste del texto de reglas: cuerpos::ajustar, caja dinámica"]
+  C2 --> C3["capas fondo, ilustración, ventana_svg"]
+  C3 --> C4["capas del pack: capas con condiciones si"]
+  C4 --> C5["textos: coste, título, tipo, etiqueta, emblema, reglas, F/R, pie"]
+  C5 --> D["máscara de esquinas, de_pixmap: RgbaImage + avisos"]
+```
+
+## `modelo.rs`: el contrato
+
+Véase [Visión general del diseñador](ES-Designer-Overview) para la tabla de tipos. Detalles relevantes para el motor:
+
+- `FineTuning::limitado()` lo limita todo: desplazamientos a +-`AJUSTE_MAX_MM` (3 mm); `rules_box_opacity` a 0..1; `art_radius` a 0..20 mm; `card_radius` a 0..6 mm; tamaños de texto a `TAMANO_TEXTO_MIN..MAX` (0,5..1,6); interlineado a `INTERLINEADO_MIN..MAX` (0,7..1,6). `efectivo` lo aplica siempre.
+- Constantes del estrechado del título: `ESTRECHADO_DEFECTO` 0,65, rango `ESTRECHADO_MIN` 0,55 a `ESTRECHADO_MAX` 0,75, `ESTRECHADO_BASE_DEFECTO` 1,0.
+- Variantes de `Aviso`: `SinTextoOficial`, `TextoNoCabe { hueco, sobra }`, `TituloReducido { hueco }`, `ReglasEditadas`, `FaltaNombre`, `LetraNoEncontrada`, `FaltanSimbolos`, `PackSinLayout`, `EstiloNoEnElPack`, `LayoutDesconocido`, `ColeccionPerdida`, `SinCinta`.
+- Tests: `modelo.rs` hace ida y vuelta de un diseño de dos caras, comprueba que el mazo de 108 cartas se queda por debajo de 2 MB de JSON (`peso_de_un_deck_disenado`) y comprueba que un JSON de `DeckCard` anterior a la 2.0 se sigue leyendo sin la clave `design` (`una_carta_1x_se_lee_igual_y_no_escribe_design`).
+
+## `borrador.rs` (core): el texto antes de pintar
+
+No confundir con `src-tauri/src/diseno/borrador.rs` (el constructor de la app que pasa de Scryfall a `CardData`, véase [Capa de aplicación del diseñador](ES-Designer-App-Layer)). El del core es lógica de texto pura:
+
+- `reglas_efectivas(d, cara, lang)`: el texto de reglas que se pinta. Un `rules_override` escrito a mano manda, pero el nombre original de la carta se sigue sustituyendo por el temático.
+- `sustituir_nombre(texto, originales, propio, espanol)`: sustituye los nombres originales (primero los nombres completos, del más largo al más corto, luego sus formas cortas, como la parte anterior a la coma) por el nombre temático. Solo palabras enteras (`cambiar_palabra`). Usa caracteres marcadores de uso privado para que un nombre ya sustituido nunca se sustituya dos veces. En español, `quitar_articulos` quita el artículo delante del nombre sustituido (`del` pasa a `de`, `al` pasa a `a`, se eliminan `el/la/los/las`) porque el nombre temático suele ser el de un personaje, no el de un objeto.
+- `nombre_efectivo`: el nombre temático; si no, el nombre impreso en español (es) o el nombre en inglés (en). `nombre_original`: todos los nombres de las caras unidos con ` // `.
+- `siguiente_numero` / `numero`: numeración del pie, `0001...` para cartas y `T001...` para fichas, por encima del más alto que ya haya en el mazo.
+
+## `letras.rs`: letras sin el sistema
+
+`Letras` envuelve un `parley::FontContext` construido con `CollectionOptions { shared: false, system_fonts: false }`. Solo existen las letras que se pasan a `cargar(Vec<u8>)` (TTF/OTF, incluidas las variables). Motivo: una carta debe verse igual en todas las máquinas, y una letra del sistema que falte nunca debe cambiar la maquetación en silencio.
+
+- Letras integradas (`LETRAS_DE_FABRICA` en `render.rs`, con `include_bytes!` desde `assets/fuentes/`): Spectral Regular/Italic/SemiBold/Bold y Montserrat (variable). Sus licencias están al lado (`Spectral-LICENSE.txt`, `Montserrat-LICENSE.txt`). Caladea está en `assets/fuentes/` solo como fixture de tests (tests de `letras.rs` y `recursos.rs`).
+- Las letras importadas y descargadas las carga la app en el `Motor` de cada hilo (`Recursos::con_motor` en `src-tauri/src/diseno/recursos.rs`, que se reconstruye cuando cambia el contador de «generación» de letras). Los ids de letra son el SHA-256 del fichero. Véase [Packs de marcos](ES-Frame-Packs) para el catálogo OFL descargable.
+- Una colección puede pedir otra familia para el título o las reglas (`font_title`, `font_rules`). Si no está cargada, `Carta::letra_sin_peso` recurre a la letra del pack y registra `Aviso::LetraNoEncontrada`.
+
+## `texto.rs`: texto enriquecido y maquetación
+
+1. **Análisis a `Parrafo`s** (`Vec<Trozo>`, `Trozo::Texto { texto, cursiva }` o `Trozo::Simbolo`):
+   - `reglas(texto)`: un párrafo por línea. El texto entre paréntesis va en cursiva (texto recordatorio); `{X}` se convierte en símbolo; `[[word]]` marca un tramo resaltado; la «palabra de habilidad» corta antes de ` — ` al principio de una línea (como mucho 4 palabras, sin `{ : ( . , •`) pasa a cursiva y con color (`palabra_de_habilidad`).
+   - `sabor(texto)`: texto de ambientación, todo en cursiva.
+   - `con_simbolos(texto)`: solo símbolos (línea de tipo, pie). `llano(texto)`: texto plano.
+   - Los tramos de resaltado y de palabra de habilidad usan marcadores de uso privado (`RESALTE`, `HABILIDAD`), que se quitan en `maquetar` y se pintan con los colores `coloresTexto` del pack si los tiene; si no, los marcadores desaparecen y el texto sale del color normal.
+2. **`Maquetador::maquetar(letras, parrafo, estilo, ancho)`** maqueta un párrafo con `parley`: familia/tamaño/grosor/altura de línea por defecto, numerales alineados forzados (`"lnum"`, más `"smcp"` para versalitas), cursivas como rangos, tramos de color, luego `break_all_lines(ancho)` y `align`. `ancho = None` significa una sola línea.
+   - Los símbolos son **cajas en línea** de lado `estilo.tam * LADO_SIMBOLO` (0,80), con hueco `HUECO_SIMBOLO` (0,05), bajadas `BAJA_SIMBOLO` (0,09) por debajo de la línea base. Los símbolos consecutivos (`{2}{U}{U}:`) forman **una sola caja** con la puntuación final (`: , . ; )`) unida como un `Bloque` anidado (`Grupo.cola`), de modo que un coste nunca se parte entre líneas.
+   - `Maquetador.sustituir` es una lista de pares (carácter, reemplazo) tomada del mapa `sustituir` del pack (`componer::preparar`), para los caracteres que a la letra de un pack le faltan.
+3. **`Estilo`** (familia, grosor, tamaño en px, `interlinea`, color, `Alinear`, `versalitas`, `resalte`, `habilidad`) es el estilo listo para pintar. `Bloque` es un párrafo ya maquetado (`ancho`, `alto`, `base`, más `ultima_linea_ancho()`).
+4. **Ajuste**:
+   - `linea_ajustada_con_base` (título y línea de tipo): véase [Estrechado del título y de la línea de tipo](#estrechado-del-título-y-de-la-línea-de-tipo) más abajo.
+   - `caja_de_reglas`: apila los párrafos de reglas y el texto de ambientación con `Separaciones { parrafo: 0.32, sabor: 0.75 }` (múltiplos del tamaño de letra) y anota dónde va la línea divisoria entre reglas y ambientación.
+   - `ajustar_reglas`: si la caja es demasiado alta, reduce el tamaño de letra con búsqueda binaria en pasos de 0,1 pt (`paso`) hasta `tam_min`; en el mínimo aprieta la separación (`parrafo 0.12`, `sabor 0.45`) y, si aun así no cabe, devuelve el exceso en `Ajuste.sobra`.
+
+## `pintar.rs`: de glifos a píxeles
+
+`pintar_bloque(lienzo, bloque, x, y, pincel, simbolos)` recorre las líneas de `parley`. Para cada tramo de glifos obtiene el contorno con `skrifa` **sin hinting** (funciona con letras variables mediante coordenadas normalizadas), acumula un camino de `tiny_skia` por tramo con el lápiz de contornos `Lapiz` y lo rellena con antialiasing. Detalles:
+
+- `Pincel { escala_x, color }`: `escala_x` es el factor de estrechado horizontal (el texto se condensa escalando x, no cambiando de letra); `color` sustituye el color del texto (se usa para la sombra).
+- La cursiva sintética (`synthesis().skew()`) se aplica como una inclinación en el lápiz; la negrita sintética dibuja un trazo extra de `0.035 * size`.
+- Las cajas en línea pintan sus símbolos mediante `Simbolos::pintar`; en modo sombra un símbolo se convierte en un círculo del color de la sombra. Los símbolos que faltan se devuelven como códigos (pintados en gris) y salen como `Aviso::FaltanSimbolos`.
+- `pintar_caja` pinta una caja de reglas y el divisor de la ambientación; `tiene_glifo(datos, c)` comprueba si una letra tiene un carácter.
+
+## `simbolos.rs`: símbolos de maná
+
+`Simbolos` guarda `usvg::Tree`s ya analizados por código (`"T"`, `"2/U"`, `"W/P"`), con la clave `codigo()` (sin llaves, en mayúsculas). Los SVG de Scryfall los descarga y los guarda la app (comando `symbols_status`, se refrescan tras 30 días, `CADUCA_SIMBOLOS`); véase [Capa de aplicación del diseñador](ES-Designer-App-Layer). `Simbolos::nuevos()` incluye siempre dos iconos de pie integrados de `assets/iconos/`: `{PINCEL}` (pincel) y `{ESTRELLA}` (estrella). El texto del pie asigna los caracteres `★` y `✎` a ellos.
+
+`SimbolosPropios` es la capa que aporta el pack (SVG o PNG por código, con el indicador `pixel` para escalar por vecino más próximo). `Simbolos::con_propios(Arc<SimbolosPropios>)` devuelve una vista donde los símbolos propios tapan a los de Scryfall; los códigos que el pack no tiene pasan a Scryfall. Los símbolos PNG se ajustan sin deformarse, centrados en el cuadrado.
+
+## `render.rs`: pintar una cara
+
+`pintar_cara(motor, e, lang, rec, estilo, avisos, opciones) -> Pieza` pinta una cara en un `Lienzo` (un `tiny_skia::Pixmap` más los factores mm a px `kx`, `ky` y el tamaño del lienzo en mm). Todo se especifica en milímetros sobre una carta de 63 x 88 (o el `tamano` propio del estilo); el lienzo convierte. La misma función pinta una carta normal, la mitad de una carta partida, la tira de secuela, un plano apaisado… porque lo que dibujar lo dicen `Opciones` (`cara`, `cuerpo`, `transparente`, `ancho_px`, `alto_px`, `indicador`, `otra_cara`, `sin_pie`, `sin_arte`, `aventura`) y el `EstiloDef` que se le pasa.
+
+### Paso a paso
+
+1. **Lienzo.** `Lienzo::nuevo(w_mm, h_mm, ancho_px, alto_px)`. Se rellena de negro opaco salvo que `opciones.transparente`.
+2. **Elección de color.** `colores_marco` → `eleccion_marco`:
+   - `FrameColor::Palette` / `Gradient` / `Custom` se toman tal cual.
+   - `Auto`: un color de carta da su paleta; dos dan un degradado de los dos (en orden); tres o más dan `gold`; ninguno da `artifact` (el tipo contiene Artifact) o `colorless`. Una **tierra** incolora usa su identidad de color si la tiene (así una tierra dual sale coloreada); si no, la paleta `land`. Los colores de la cara mandan sobre los de la carta.
+   - Las paletas (`PaletaDef`) se convierten en `Tonos { claro, medio, oscuro, tinte, caja, tinta }`; un color propio se convierte en tonos aclarándolo/oscureciéndolo; un degradado mezcla los dos (`Tonos::mezcla`). Una paleta que falta en el pack se renderiza gris.
+3. **Modo de la caja de reglas.** Según `FrameOptions.rules_box` (`Auto` usa la `cajaPorDefecto` del estilo: `Tinte` = tinte del color al 0,80 de opacidad, `Clara` = caja clara al 1,0; `Dark` = casi negro 0,85; `Light` = crema 0,92; `Tint{hex}` = 0,80). El ajuste fino `rules_box_opacity` empuja la opacidad hacia 1. La tinta del texto (`tintaCaja`) es blanca o la tinta de la paleta según la luminancia percibida de la caja.
+4. **Variables SVG.** Un `BTreeMap<String,String>` (`vars`) con `defs` (los degradados) y los colores listados en [Packs de marcos](ES-Frame-Packs), ampliado después con la geometría de la caja dinámica.
+5. **Primero el texto de reglas.** El cuerpo se maqueta **antes** de pintar nada porque la caja de reglas, al crecer, mueve la barra del título y el borde de la ilustración:
+   - `contenido_de_la_cara` → un `Contenido` (texto plano, secciones con insignias o columnas de aventura; véase [Composición del diseñador](ES-Designer-Composition)).
+   - **Caja dinámica** (el estilo tiene `caja`): se prueba la altura «cómoda» (`alto_comodo`) dejando que la letra se reduzca hasta el 75 % (`LETRA_COMODA`) salvo que el usuario haya fijado un tamaño de reglas; si no cabe, se usa `alto_max` con la letra completa y se reduce lo necesario hasta un suelo de 6 pt. Si la última línea chocaría con la caja de fuerza/resistencia, se sube el relleno inferior y se rehace el ajuste. La geometría resultante pasa a ser variables numéricas para las expresiones del pack (`yReglas`, `altoReglas`, `yTipo`) y variables SVG (`yReglas`, `altoReglas`, `yTipo`, `yTipo04`). **Trampa conocida:** `yReglas` / `altoReglas` significan el *área de texto* en las expresiones de hueco (`nums`) pero la *caja entera* en las `vars` de SVG.
+   - **Caja fija** (sin `caja`): se ajusta dentro del hueco `reglas` (menos la tira de MDFC); el texto se centra verticalmente (`alinearV` puede cambiarlo).
+   - Un desbordamiento en el suelo lanza `Aviso::TextoNoCabe { hueco: "reglas", sobra }` (mm).
+6. **Capas de fondo** (`EstiloDef.fondo`): se pintan bajo la ilustración. Se omiten con `sin_arte` (capa de arrastre en vivo), porque taparían la ilustración que la interfaz coloca debajo.
+7. **Ilustración.** `pintar_arte(l, img, hueco, framing)`:
+   - Sin rotación: un recorte en un paso más reescalado Lanczos3 (`reescalar` con `ResizeOptions::crop`). Zoom >= 1; los desplazamientos en [-1, 1] mueven dentro del margen sobrante de cada eje.
+   - Con rotación: se escala hasta cubrir el rectángulo rotado y luego se dibuja con una transformación de rotación bicúbica.
+   - Sin imagen: un degradado oscuro neutro (`sin_arte`), salvo que el estilo tenga capas `fondo`. El hueco puede usar variables de la caja para que la ilustración llegue hasta la barra de tipo.
+   - El resultado se devuelve a quien llama como `Pieza.arte` (fracciones del lienzo) para `render_capa`.
+8. **Ventana de la ilustración** (`ventanaArte`): `ventana_svg` pinta de negro fuera de la ventana, con esquinas redondeadas (radio del estilo, o `FineTuning.art_radius`).
+9. **Capas del pack** (`Carta::capas`). Cada `Capa` se omite salvo que su condición `si` se cumpla para los `Hechos` (corona/fr/cinta/emblema se fijan aquí, el resto sale de `hechos_de`). Después:
+   - Las capas `cajaReglas` pintan el tinte de caja pedido en su zona (`tinte_caja`) y nada más;
+   - Las capas PNG (`capa_png`) resuelven `{color}`/`{color1}`/`{color2}` en la ruta (`Capa::png_para`), evalúan las expresiones de zona con las variables de la caja (una zona que referencia una variable que la carta no tiene se omite) y pintan con `png_del_pack` (estirado completo) o `png_en_tramos` (`tramos`: las franjas superior e inferior conservan las proporciones y solo se estira la del medio); la mezcla (`mezcla`) y la opacidad se aplican mediante `pintura_con`;
+   - Las capas SVG se rellenan (`rellenar`) con las variables y se renderizan con `resvg` sobre todo el lienzo (`Lienzo::svg`). Una capa que no se encuentra en el pack recurre a los ficheros del pack integrado.
+   - Si el estilo tiene `ventanaArte.repintar` y el usuario fijó `art_radius`, las capas se dividen en `repintarTras`: tras el primer grupo, `repintar_ventana` vuelve a pintar la ilustración (o negro) sobre las zonas donde la imagen del marco dibujó una curva ya cocida, y luego siguen las demás capas.
+10. **Textos**, en este orden: coste (`coste`: símbolos alineados a la derecha, con un círculo oscuro detrás de cada uno salvo que el pack tenga símbolos propios; el ancho del título se reduce para quedarse a la izquierda del coste cuando ambos están en la misma fila), indicador de cara (sol/luna/triángulos para transformables y MDFC, empuja el título a la derecha), título, cinta con el nombre original (`cinta`), línea de tipo (ancho reducido por la etiqueta), etiqueta (`etiqueta`: rareza/legendaria/tipo de tierra básica), emblema (`imagen`, ajustado sin deformarse), símbolo de color de fullArt, contenido de reglas (`pintar_contenido`) o salas de mazmorra (`pintar_mazmorra`), mano/vida de Vanguard, tira de la otra cara del MDFC (`franja_otra_cara`), fuerza/resistencia (o lealtad, o defensa; `fr_texto`), pie (`pie`).
+11. **Avisos** (falta el nombre, reglas editadas a mano, sin texto en español) se añaden y se devuelve la `Pieza`.
+
+Después, `componer::render` elimina los avisos duplicados, añade `FaltanSimbolos` (excluyendo los iconos integrados) y aplica la máscara de esquinas: `FineTuning.card_radius` cuando está fijado (pantalla e impresión), si no el `radio` del estilo en pantalla y recto en impresión. `de_pixmap` des-premultiplica a `RgbaImage`.
+
+### Estrechado del título y de la línea de tipo
+
+`Carta::linea(nombre, parrafo, ancho_max, squeeze)` → `linea_ajustada_con_base`:
+
+1. Se maqueta el texto en una línea. La línea se estrecha siempre al menos hasta `squeeze_base` (el «estrechado mínimo» de la colección/carta, 1,0 = nada, solo para los huecos `titulo` y `tipo`).
+2. Si aun así no cabe, se estrecha horizontalmente (`Pincel.escala_x`) hasta `squeeze_min` (el límite, 55-75 %).
+3. Si ni así cabe, se reduce el tamaño de letra lo justo y se informa `Aviso::TituloReducido { hueco }`.
+
+Motivo de la decisión: condensar un poco los glifos conserva el tamaño de letra del pack y el aspecto de la carta; reducir es el último recurso. Los textos auxiliares (`texto_centrado`, `texto_izquierda`, usados por las insignias y la tira de MDFC) usan un límite fijo de 0,6.
+
+### Ajustes finos (`FineTuning`)
+
+Se aplican dentro de `Carta::hueco`, `escala_texto`, `estilo_texto`, `pintar_cara` y `pie`:
+
+| Campo | Efecto |
+|---|---|
+| `title`, `cost`, `type_line`, `emblem`, `pt`, `footer` (mm) | Se suman a la `y` del hueco (`Carta::hueco`). |
+| `rules` (mm) | Se suma cuando se pinta el contenido de reglas (el hueco también mide la caja, así que no se mueve en `hueco`). |
+| `title_size`, `type_size`, `rules_size`, `pt_size`, `footer_size` | Multiplican el tamaño de letra de ese rol (`escala_texto`; la cinta sigue a `title_size`). Con `rules_size` fijado se omite la reducción de altura cómoda: la caja crece lo que haga falta y la letra solo baja si ni la caja máxima basta. |
+| `rules_line_spacing`, `footer_line_spacing` | Multiplican la altura de línea / el paso de fila del pie. |
+| `rules_box_opacity` | Véase el paso 3. |
+| `art_radius`, `card_radius` | Radios de esquina (mm), véanse el paso 8 y la máscara de esquinas. |
+
+### Teñido de color para marcos de imagen (`ExtraMarco`)
+
+Los packs basados en imágenes (Original, Balatro) tienen un PNG por color en lugar de un SVG con degradado. Solo para las capas cuya ruta contiene `{color}`:
+
+- `ExtraMarco::Degradado(b)`: se pinta el PNG de la primera paleta y después el de la segunda con `fundir_a_la_derecha` (rampa alfa del 35 % al 65 % del ancho de la carta).
+- `ExtraMarco::Tinte(color)`: se toma el PNG *neutro* (`colorless`) y se le aplica `tenir`, una mezcla tipo overlay guiada por la luminancia que conserva luces y sombras.
+- `ExtraMarco::Nada`: el PNG de la paleta elegida. Las cartas de dos colores en `Auto` se quedan en `gold` (`clave_marco`).
+
+### Cachés de PNG
+
+`render::imagenes_png` mantiene dos listas LRU de todo el proceso (`ORIGINALES`: PNG decodificados; `A_MEDIDA`: reescalados al tamaño exacto en píxeles), cada una con un tope de 160 MiB de RGBA. Las claves incluyen `Pack.huella`, así que un pack modificado nunca reutiliza píxeles viejos. Repintar el mismo marco mientras se arrastra la ilustración cuesta, por tanto, solo la ilustración.
+
+### Caja de reglas y ayudas de texto secundarias
+
+`Carta` expone `texto_centrado`, `texto_izquierda`, `simbolos_en_fila` y `forma` (un fragmento SVG en milímetros que comparte los degradados de la carta). `cuerpos.rs` los usa para dibujar las insignias ([Composición del diseñador](ES-Designer-Composition)).
+
+## Avisos que produce el motor
+
+| `Aviso` | Lo lanza |
+|---|---|
+| `TextoNoCabe` | el texto de reglas desborda en el suelo de 6 pt |
+| `TituloReducido` | el título/tipo tuvo que reducirse tras el estrechado |
+| `FaltaNombre` | no hay nombre temático para la cara y el idioma |
+| `ReglasEditadas` | hay `rules_override` |
+| `SinTextoOficial` | se pidió español y `CardData.sin_texto_es` |
+| `LetraNoEncontrada` | la letra de la colección no está cargada |
+| `FaltanSimbolos` | código de símbolo sin SVG/PNG |
+| `SinCinta` | se pidió el nombre original en la cinta y el estilo no tiene hueco `cinta` |
+| `PackSinLayout`, `EstiloNoEnElPack`, `LayoutDesconocido` | véanse [Composición del diseñador](ES-Designer-Composition) y [Packs de marcos](ES-Frame-Packs) |
+| `ColeccionPerdida` | lo añade la app, no el motor |
+
+## Tests dorados
+
+Directorio: `src-tauri/crates/proxy-core/tests/` (`dorados.rs`, `layouts.rs`, `comun/mod.rs`) e imágenes de referencia en `tests/dorados/`.
+
+- `dorados.rs` → `dorados_de_los_casos_base`: 13 casos base (criatura legendaria, variante con cinta, legendaria extended, muro bicolor, título largo, conjuro, criatura en classic, artefacto en borderless y classic, tierra extended, básica full-art, fichas extended y classic) renderizados a `ANCHO` = 420 px con el **pack integrado**, letras integradas, ilustración sintética y símbolos sintéticos (`comun`: dibujados a mano para no tener problemas de derechos), salida de impresión. Cada imagen se compara con `tests/dorados/<name>.png`; un caso falla cuando el **0,5 %** de los píxeles difiere en más de 8/255 en algún canal (`comun::diferencia`). El test también comprueba que no haya ningún aviso `FaltanSimbolos`.
+- `dos_renders_iguales_dan_los_mismos_bytes`: entradas idénticas dan bytes idénticos; la salida de impresión es opaca; la de pantalla tiene un píxel de esquina transparente; el tamaño póker se renderiza con la proporción correcta.
+- `cambiar_un_color_del_pack_cambia_el_dorado`: editar una paleta cambia `Pack.huella` y la imagen.
+- `tests/layouts.rs` → `dorados_de_los_layouts`, `las_cartas_grandes_salen_a_su_medida` (véase [Composición del diseñador](ES-Designer-Composition)).
+- Ignorados, se ejecutan a demanda con variables de entorno: `tiempos` (tiempos), `original_con_sus_imagenes` (`PB_ORIGINAL`, carpeta de marcos de Card Conjurer), `original_colores`, `balatro_con_sus_imagenes` y `balatro_contra_el_autor` (`PB_BALATRO`, `PB_AUTOR`, `PB_SALIDA`), `letras_libres_a_ojo` (`PB_GF`), `balatro_matriz` en `layouts.rs`. Necesitan recursos externos y son para revisar a ojo, no para el CI.
+- Actualizar los dorados: `PB_ACTUALIZAR_DORADOS=1 cargo test -p proxy-core --test dorados` (y `--test layouts`) reescribe las imágenes. Hazlo solo para cambios visuales intencionados y revisa la diferencia; sube también `VERSION_MOTOR` cuando los píxeles cambian a propósito para que las cachés se refresquen.
+- Los tests unitarios viven junto al código: `render.rs` (41, que cubren paletas, degradados, estilos, layouts, pies, teñido, tamaños), `componer.rs` (22), `cuerpos.rs` (18), `texto.rs`, `pintar.rs`, `pack.rs`, `efectivo.rs`.
+
+También `src-tauri/crates/proxy-core/examples/disenar.rs` renderiza cartas de muestra a disco para revisarlas a ojo, y `examples/prototipo.rs` es el prototipo inicial que se conserva como referencia (no es código de la app).
+
+## Modos de fallo
+
+| Fallo | Comportamiento |
+|---|---|
+| Lienzo de tamaño imposible | `DisenoError::Lienzo` (el ancho en píxeles se limita a un mínimo de 16 en `render`; aun así puede fallar la creación del pixmap de tiny-skia) |
+| Fichero de letra no válido | `DisenoError::LetraNoValida` |
+| Símbolo corrupto | `DisenoError::SimboloNoValido` |
+| Falta el fichero de una capa del pack al pintar | la capa se omite en silencio (los packs se validan al cargar, así que esto significa un caso de caída al pack integrado) |
+| Falta el estilo en el pack | se usa el estilo del pack integrado; luego el `borderless` del pack; por último `DisenoError::Lienzo` |
+
+## Véase también
+
+- [Visión general del diseñador](ES-Designer-Overview)
+- [Composición del diseñador](ES-Designer-Composition)
+- [Packs de marcos](ES-Frame-Packs)
+- [Capa de aplicación del diseñador](ES-Designer-App-Layer)
+- [Imagen y PDF](ES-Imaging-and-PDF)
+- [Tests y CI](ES-Testing-and-CI)

@@ -1,5 +1,7 @@
 # Settings and Shell
 
+**English** · [Español](ES-Settings-and-Shell)
+
 The **shell** is the frame of the app: the top bar (view switcher, deck name, save indicator, update button, Settings button), the three resizable panels of the deck view, and the boot hooks that open the last deck and start autosave. The **Settings dialog** holds interface language, in-app updates, the optional multilingual-names index and the whole appearance system. This page documents both, what each setting does and where it is persisted.
 
 Code: `src/features/shell/` and `src/features/settings/`.
@@ -52,14 +54,14 @@ Body, top to bottom:
 | Section | Component | Effect | Persistence |
 |---|---|---|---|
 | Language | inline `ToggleGroup` ("Español" / "English") | Interface language, immediate, no reload. | `localStorage["proxybuilder.lang"]`; see [Internationalization](Internationalization). |
-| Updates | `Actualizaciones` (`actualizaciones.tsx`) | Search now, download, restart; the auto-update switch. | Switch: `useUi().actualizarSola` in `proxybuilder.preferencias`. State machine in memory. |
+| Updates | `Actualizaciones` (`actualizaciones.tsx`) | Check now, download, restart; the auto-update switch. | Switch: `useUi().actualizarSola` in `proxybuilder.preferencias`. State machine in memory. |
 | Names in other languages | `NombresIdiomas` (`nombres-idiomas.tsx`) | Optional download of the MTGJSON name index. | On disk by Rust (see below). |
 | Appearance | `Appearance` (`appearance.tsx`) | Mode, scale, smooth scroll, skin, filigree, background, material, effects, colour theme, "More themes...". | `localStorage` keys listed in [Themes and Skins](Themes-and-Skins). |
 
 ### Updates section (`Actualizaciones`)
 
 - Calls `useActualizacion.iniciar()` on mount. If `soportada === false` it shows "Only in the installed app: this copy does not come from an installer (for example, in development)." and nothing else.
-- "Search now" (`buscar`) is disabled while busy; if a version is found **and** auto-update is on, it downloads straight away (like at startup).
+- "Check now" (`buscar`) is disabled while busy; if a version is found **and** auto-update is on, it downloads straight away (like at startup).
 - When a version is available and auto is off: a "Download vX" button. When downloaded (`lista`/`instalando`): "Restart and update" button (dismisses the `"actualizacion"` toast, calls `instalar()`, and toasts the error if it fails).
 - A `Progress` bar appears while downloading; the last error is printed with `mensaje(error)`; the release notes (Markdown text, English) appear in a `ScrollArea` when present; "You have the latest version (vX)" when up to date.
 - The status line says that on `.deb`/`.rpm` installs the system will ask for the password on restart (`ActualizacionInfo.pidePermiso`).
@@ -137,7 +139,7 @@ Rationale: deck images live in the blob store (they are data), the cache only ho
 |---|---|
 | `localStorage` blocked or corrupt | Every read/write is in `try/catch`; defaults apply for the session. |
 | `getVersion()` fails | The version chip is simply not shown. |
-| Update check fails (offline, no release, no package for this installer) | Silent in the background; manual "Search now" shows the mapped error (`Network`, `NotFound`...). |
+| Update check fails (offline, no release, no package for this installer) | Silent in the background; manual "Check now" shows the mapped error (`Network`, `NotFound`...). |
 | Install fails (e.g. password prompt cancelled) | State returns to `lista`, error toast; can retry without re-downloading. |
 | Update while a PDF export runs | Rust returns `Busy`. |
 | Selected installed theme no longer exists | `SincronizarTemas` resets to Amber Minimal. |

@@ -1,5 +1,7 @@
 # Internationalization
 
+**English** · [Español](ES-Internationalization)
+
 The interface is bilingual (English and Spanish). The code is written in Spanish: every user-visible string is passed through `t("<Spanish source>")`, and the English translation lives in a dictionary keyed by that same Spanish string. There is no runtime library; the whole mechanism is `src/components/language-provider.tsx`, the dictionaries in `src/i18n/en/`, and the CI-enforced check `scripts/idiomas.mjs`.
 
 ## Three different "languages" (do not confuse them)

@@ -1,5 +1,7 @@
 # Glossary
 
+**English** · [Español](ES-Glossary)
+
 Domain and project terms used across the wiki. Much of the code uses Spanish identifiers (`marca`, `ficha`, `diseno`…); the Spanish name is given next to the English meaning so you can search for it.
 
 ## Magic and printing terms

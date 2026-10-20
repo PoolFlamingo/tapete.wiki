@@ -1,5 +1,7 @@
 # Layout Engine
 
+**English** · [Español](ES-Layout-Engine)
+
 The layout engine decides where every card goes on every side of every sheet, in millimetres. Its output, `PagePlan`, is the only geometry in the product: the live preview paints it and the PDF writer draws it.
 
 Source: `src-tauri/crates/proxy-core/src/layout/` (`grid.rs`, `plan.rs`, `arrange.rs`), `src-tauri/crates/proxy-core/src/paper.rs`, `src-tauri/crates/proxy-core/src/units.rs`, the IPC wrapper `src-tauri/src/commands/layout.rs`, and the screen-side cache `src/stores/plan-store.ts`.

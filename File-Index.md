@@ -1,5 +1,7 @@
 # File Index
 
+**English** · [Español](ES-File-Index)
+
 Where each area of the repository lives and which wiki page documents it. File lists are taken from the source tree; for per-file behaviour follow the page link.
 
 ## Repository root

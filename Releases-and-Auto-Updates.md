@@ -1,5 +1,7 @@
 # Releases and Auto-Updates
 
+**English** · [Español](ES-Releases-and-Auto-Updates)
+
 How a version is cut (`pnpm release`), what the `release` workflow builds, how installers are signed for the in-app updater, and how the installed app finds, downloads and installs a newer version. The updater lives in Rust (`src-tauri/src/actualizar.rs`, `commands/actualizar.rs`); the frontend only drives it and shows progress.
 
 ## Overview

@@ -1,5 +1,7 @@
 # Frontend Architecture
 
+**English** · [Español](ES-Frontend-Architecture)
+
 The frontend is a React 19 + TypeScript single-page UI served inside the Tauri 2 WebView (WebKitGTK on Linux). It only paints and holds screen state: parsing, Scryfall, layout geometry, image processing, PDF and statistics all live in Rust (see [Architecture](Architecture)). This page describes how the UI is assembled, the shared components, the `src/lib` helpers, the tooling configuration and the UI policies (text selection, scrolling, native tooltips, WebKitGTK workarounds).
 
 ## Boundaries and non-negotiable rules

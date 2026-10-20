@@ -1,4 +1,6 @@
-**[Home](Home)**
+**[Home](Home)** · **[Inicio (ES)](ES-Home)**
+
+*Language: English · [Español](ES-Home)*
 
 **Use and build**
 - [User-Guide](User-Guide)

@@ -1,5 +1,7 @@
 # Scryfall Integration
 
+**English** · [Español](ES-Scryfall-Integration)
+
 All contact with Scryfall happens in Rust, in `src-tauri/src/scryfall/`. The module provides one HTTP client with rate limiting and retries, an in-memory search cache, a persistent card cache in SQLite, and the pipeline that turns a parsed decklist into cards with their images stored in the blob store. The web view never talks to the network.
 
 Boundaries: the list syntax is [Decklist-Parsing](Decklist-Parsing); non-Scryfall sources (Cockatrice tokens, other-language names) are [External-Sources](External-Sources); linking a user's own image to a real card is [Card-Identification-and-OCR](Card-Identification-and-OCR).

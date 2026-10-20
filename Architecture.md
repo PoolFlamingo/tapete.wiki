@@ -1,5 +1,7 @@
 # Architecture
 
+**English** · [Español](ES-Architecture)
+
 Proxy Builder is a Tauri 2 desktop app: a React/TypeScript front end that only draws screens and holds screen state, an app crate (`proxy-builder`) that owns I/O (SQLite, disk, network, Tauri), and a pure crate (`proxy-core`) that owns every deterministic computation (parsing, page geometry, image processing, PDF, statistics, card-design engine). This page is the whole-system view; each box links to the page that goes deep.
 
 ## The three layers

@@ -1,5 +1,7 @@
 # Themes and Skins
 
+**English** · [Español](ES-Themes-and-Skins)
+
 The look of the app is a layered system: a **colour theme** (a tweakcn palette, selected by `data-theme` on `<html>`), a **mode** (light/dark class), an optional **skin** (Zeus or Hera, `data-skin`), a card/dialog **material** (solid, glass, matte, `data-material`), a **background** (`data-bg`), plus effect sliders and a UI scale. The system is inherited from a sibling project and kept intact; users can additionally install any theme from tweakcn at runtime. All state is client-side (`localStorage`); nothing about the look is stored in a deck.
 
 ## Layers at a glance

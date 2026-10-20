@@ -94,7 +94,7 @@ Key behaviours (all in `use-borrador.ts`):
 - **Resources signal**: `useBorrador(..., recursos)` takes an opaque `recursos` value (`{ colecciones, packs, simbolos }`); when it changes (collections edited, packs downloaded, symbols fetched) the design is re-registered and warnings recomputed even though the design is identical.
 - **Warnings** (`design_fit_report`) wait 400 ms because Rust renders every face to compute them.
 - **Save** (`guardar(todas, listo?)`): calls `design_save` with the deck's `designLang`, applies the result with one `setCartas(aplicarAlDeck(...))` so undo works, remembers the design's collection for the next drafts, and resets `design`/`original` to the saved design. With `todas = true` the other copies get the same design with their own `before` preserved (`antesDe`).
-- **Remove**: `quitar` uses the local `quitarDiseno(cartas, ids)` (restores `design.before`); the Rust command `design_remove` is registered but not used by the UI.
+- **Remove**: the "Remove design" button (trash icon plus label, in the footer, shown only when the card has a design) calls `quitar`, which uses the local `quitarDiseno(cartas, ids)` (restores `design.before`) and bumps a `recarga` counter (a dependency of the card-change effect) so the editor asks for a fresh draft instead of keeping the removed design on screen; the Rust command `design_remove` is registered but not used by the UI.
 
 `DisenarScreen` extras:
 

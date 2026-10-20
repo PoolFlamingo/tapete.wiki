@@ -95,7 +95,7 @@ Comportamientos clave (todos en `use-borrador.ts`):
 - **Señal de recursos**: `useBorrador(..., recursos)` recibe un valor opaco `recursos` (`{ colecciones, packs, simbolos }`); cuando cambia (colecciones editadas, packs descargados, símbolos obtenidos) el diseño se vuelve a registrar y los avisos se recalculan aunque el diseño sea idéntico.
 - **Avisos** (`design_fit_report`) esperan 400 ms porque Rust renderiza cada cara para calcularlos.
 - **Guardar** (`guardar(todas, listo?)`): llama a `design_save` con el `designLang` del mazo, aplica el resultado con un único `setCartas(aplicarAlDeck(...))` para que el deshacer funcione, recuerda la colección del diseño para los próximos borradores y restablece `design`/`original` al diseño guardado. Con `todas = true`, las demás copias reciben el mismo diseño conservando su propio `before` (`antesDe`).
-- **Quitar**: `quitar` usa el `quitarDiseno(cartas, ids)` local (restaura `design.before`); el comando de Rust `design_remove` está registrado pero la interfaz no lo usa.
+- **Quitar**: el botón «Quitar diseño» (icono de papelera con texto, en el pie, solo si la carta tiene diseño) llama a `quitar`, que usa el `quitarDiseno(cartas, ids)` local (restaura `design.before`) y sube un contador `recarga` (dependencia del efecto de cambio de carta) para que el editor pida un borrador nuevo en vez de seguir enseñando el diseño quitado; el comando de Rust `design_remove` está registrado pero la interfaz no lo usa.
 
 Extras de `DisenarScreen`:
 

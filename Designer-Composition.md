@@ -1,6 +1,6 @@
 # Designer Composition
 
-**English** · [Español](ES-Designer-Composition)
+**English** · [Español](Composición-del-diseñador)
 
 Composition is the layer of `proxy-core::diseno` that decides *what kind of card* a design is and how to build it from the single-face painter: `maquetacion` classifies the card, `componer` assembles multi-piece cards (split, aftermath, flip, battle, meld, big cards), `estructura` parses rules text into abilities/chapters/levels, and `cuerpos` lays out and paints the resulting sections with badges.
 

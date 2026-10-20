@@ -1,6 +1,6 @@
 # Deck Package Format
 
-**English** · [Español](ES-Deck-Package-Format)
+**English** · [Español](Formato-del-paquete-de-mazo)
 
 A `.pbdeck` file is a ZIP that carries one deck together with every image it uses, so it can be moved to another computer (or backed up) without losing anything. Code: `src-tauri/src/package.rs` (`export`, `import`, `blobs_del_deck`), commands `deck_export_package` / `deck_import_package` in `src-tauri/src/commands/library.rs`.
 

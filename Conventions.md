@@ -1,6 +1,6 @@
 # Conventions
 
-**English** · [Español](ES-Conventions)
+**English** · [Español](Convenciones)
 
 The rules the codebase follows, each with its reason, and how a typical change travels from Rust to the screen. Most rules are enforced by a gate (Biome, clippy, `scripts/*.mjs`, tests); the rest are review conventions marked with the hard-rule emoji convention in source comments.
 

@@ -1,6 +1,6 @@
 # User Guide
 
-**English** · [Español](ES-User-Guide)
+**English** · [Español](Guía-de-usuario)
 
 Proxy Builder turns a pasted Magic: The Gathering deck list into a print-ready PDF of proxy cards. This page walks through every user-facing feature end to end, how to install the app on each OS, and what the Settings dialog controls. Screenshots are taken from the English UI.
 

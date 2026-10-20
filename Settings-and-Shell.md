@@ -1,6 +1,6 @@
 # Settings and Shell
 
-**English** · [Español](ES-Settings-and-Shell)
+**English** · [Español](Ajustes-y-shell)
 
 The **shell** is the frame of the app: the top bar (view switcher, deck name, save indicator, update button, Settings button), the three resizable panels of the deck view, and the boot hooks that open the last deck and start autosave. The **Settings dialog** holds interface language, in-app updates, the optional multilingual-names index and the whole appearance system. This page documents both, what each setting does and where it is persisted.
 

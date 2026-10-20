@@ -1,6 +1,6 @@
 # Deck Library
 
-**English** · [Español](ES-Deck-Library)
+**English** · [Español](Biblioteca-de-mazos)
 
 The Library is the screen that lists every deck stored on this machine and lets the user organise them: tags, favourites, notes, a chosen cover card, a manual deck language, search, filters, sorting, grouping, a grid and a list view, and bulk actions. The cheap data (names, counts, tags) is read straight from SQLite; the expensive per-deck "details" (colours, deck class, price, languages, legal formats) are computed offline in Rust from the cached Scryfall data and cached in memory.
 

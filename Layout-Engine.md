@@ -1,6 +1,6 @@
 # Layout Engine
 
-**English** · [Español](ES-Layout-Engine)
+**English** · [Español](Motor-de-maquetación)
 
 The layout engine decides where every card goes on every side of every sheet, in millimetres. Its output, `PagePlan`, is the only geometry in the product: the live preview paints it and the PDF writer draws it.
 

@@ -1,6 +1,6 @@
 # Development Setup
 
-**English** · [Español](ES-Development-Setup)
+**English** · [Español](Preparación-del-entorno-de-desarrollo)
 
 How to build, run and check Proxy Builder from source: prerequisites, the pnpm policy, every `package.json` script, the repository layout, the ts-rs bindings flow, WebKitGTK notes, git hooks and formatter/linter rules.
 

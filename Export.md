@@ -1,6 +1,6 @@
 # Export
 
-**English** · [Español](ES-Export)
+**English** · [Español](Exportación)
 
 Exporting turns the deck on screen into one or more print-ready PDFs, and also exports the deck as a text list (Moxfield, Arena, MTGO, plain) or as a `.pbdeck` package. The PDF export is a long, parallel, cancellable background job with progress events that never leaves a half-written file under the final name.
 

@@ -1,6 +1,6 @@
 # Rust App Layer
 
-**English** · [Español](ES-Rust-App-Layer)
+**English** · [Español](Capa-de-aplicación-Rust)
 
 The app crate (`proxy-builder`, library `proxy_builder_lib`, in `src-tauri/`) wires Tauri to the pure `proxy-core` crate: it builds the window and plugins, owns `AppState` (database, blob store, HTTP clients, jobs), serves the `pbimg://` image protocol, and registers every command. This page covers the boot sequence, shared state, the protocol and render cache, Tauri configuration (window, CSP, capabilities, plugins) and a module map of the crate.
 

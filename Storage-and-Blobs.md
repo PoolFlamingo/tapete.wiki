@@ -1,6 +1,6 @@
 # Storage and Blobs
 
-**English** · [Español](ES-Storage-and-Blobs)
+**English** · [Español](Almacenamiento-y-blobs)
 
 Everything the app persists locally is split in two places: `app_data_dir` (the SQLite library `library.db`, the content-addressed image store `blobs/`, downloaded resources) and `app_cache_dir` (derived files that can be deleted at any time). Decks depend on `app_data_dir`; nothing depends on `app_cache_dir`.
 

@@ -1,6 +1,6 @@
 # Decklist Parsing
 
-**English** · [Español](ES-Decklist-Parsing)
+**English** · [Español](Parseo-de-la-lista-del-mazo)
 
 Proxy Builder turns the text a user pastes (or an Archidekt URL) into a structured list of lines, and later turns the finished deck back into text for Moxfield, Arena, MTGO or plain text. Both directions live in the pure crate `proxy-core` (`src-tauri/crates/proxy-core/src/decklist/`), so they have no network, no Tauri and no database; the Tauri layer only wraps them in commands.
 

@@ -1,6 +1,6 @@
 # Add Card and Variants
 
-**English** · [Español](ES-Add-Card-and-Variants)
+**English** · [Español](Añadir-carta-y-variantes)
 
 The dialogs in `src/features/variants/` that put a single card into the deck from Scryfall ("Add card"), swap the printing of a card already in the deck ("Change variant"), and link an own-image card to its real Scryfall card ("Link with a card", one at a time or in bulk). They all share one results grid and one fetch helper, and talk to Rust through `card_search`, `card_prints`, `card_fetch` and friends.
 

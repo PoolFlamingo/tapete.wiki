@@ -1,6 +1,6 @@
 # Set Browser
 
-**English** · [Español](ES-Set-Browser)
+**English** · [Español](Explorador-de-sets)
 
 "Browse sets" is a modal dialog (`src/features/set-browser/set-browser-dialog.tsx`) to pick a Magic set from Scryfall's list, optionally filter it by card type, select cards in a thumbnail grid and either load them straight into the deck or send them to the text list. Its Rust side is two commands in `src-tauri/src/commands/cards.rs`: `sets_list` and `set_cards`.
 

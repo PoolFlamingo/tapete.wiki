@@ -1,6 +1,6 @@
 # Testing and CI
 
-**English** · [Español](ES-Testing-and-CI)
+**English** · [Español](Tests-y-CI)
 
 What is tested, how, and which gate catches what: Vitest for the frontend and Node scripts, `cargo test` for Rust (including image-comparison golden tests for the card designer), the custom check scripts, Knip, the git hook, and the GitHub Actions workflows.
 

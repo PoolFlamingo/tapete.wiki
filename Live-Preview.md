@@ -1,6 +1,6 @@
 # Live Preview
 
-**English** · [Español](ES-Live-Preview)
+**English** · [Español](Vista-previa-en-vivo)
 
 The centre panel shows the sheets as they will print: one page per front sheet, every card placed exactly where the `PagePlan` says, with thumbnails that Rust renders on demand through the same image pipeline as the PDF. React only paints boxes and `<img>` tags; it never computes layout or processes pixels.
 

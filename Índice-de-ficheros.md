@@ -1,0 +1,82 @@
+# Índice de ficheros
+
+[English](File-Index) · **Español**
+
+Dónde vive cada área del repositorio y qué página de la wiki la documenta. Las listas de ficheros salen del árbol de código fuente; para el comportamiento de cada fichero sigue el enlace de la página.
+
+## Raíz del repositorio
+
+| Ruta | Responsabilidad | Página |
+|---|---|---|
+| `package.json`, `pnpm-workspace.yaml` | Scripts, dependencias, política de pnpm | [Preparación del entorno de desarrollo](Preparación-del-entorno-de-desarrollo) |
+| `biome.json`, `knip.json`, `lint-staged.config.mjs`, `.husky/` | Lint, código muerto y hooks de commit | [Preparación del entorno de desarrollo](Preparación-del-entorno-de-desarrollo), [Tests y CI](Tests-y-CI) |
+| `vite.config.ts`, `vitest.config.ts`, `tsconfig*.json` | Configuración de build y de tests | [Arquitectura del frontend](Arquitectura-del-frontend) |
+| `.github/workflows/ci.yml`, `release.yml` | Puertas del CI y canalización de releases | [Tests y CI](Tests-y-CI), [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas) |
+| `scripts/` | `idiomas.mjs`, `sin-title-nativo.mjs`, `release.mjs`, `release-notas.mjs`, ayudantes de iconos e imágenes de reverso | [Tests y CI](Tests-y-CI), [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas) |
+| `README.md`, `README.es.md`, `docs/presentacion/` | Presentación para el usuario y capturas | [Guía de usuario](Guía-de-usuario) |
+| `docs/packs-de-marcos.md` | Documento original del formato de packs | [Packs de marcos](Packs-de-marcos) |
+| `CLAUDE.md` | Instrucciones del proyecto para el asistente de IA | [Convenciones](Convenciones) |
+
+## Rust: `src-tauri/` (crate de la aplicación)
+
+| Ruta | Responsabilidad | Página |
+|---|---|---|
+| `src-tauri/src/main.rs`, `src-tauri/src/lib.rs`, `src-tauri/src/state.rs` | Arranque, registro de comandos, `AppState` | [Capa de aplicación Rust](Capa-de-aplicación-Rust) |
+| `src-tauri/src/error.rs`, `src-tauri/src/jobs.rs`, `src-tauri/src/registro.rs` | `AppError`, trabajos largos, registro | [IPC y manejo de errores](IPC-y-manejo-de-errores), [Capa de aplicación Rust](Capa-de-aplicación-Rust) |
+| `src-tauri/src/protocol.rs`, `src-tauri/src/render.rs` | Protocolo `pbimg://`, miniaturas y caché de renderizado | [Capa de aplicación Rust](Capa-de-aplicación-Rust), [Vista previa en vivo](Vista-previa-en-vivo) |
+| `src-tauri/src/commands/` (`cards`, `carpetas`, `decklist`, `diseno`, `export`, `fuentes`, `identify`, `layout`, `library`, `sistema`, `stats`, `temas`, `actualizar`) | Comandos de Tauri por área | [IPC y manejo de errores](IPC-y-manejo-de-errores) |
+| `src-tauri/src/store/` (`db`, `decks`, `blobs`, `colecciones`, `etiquetas`, `presets`, `settings`, `migrations/0001…0004`) | Persistencia SQLite y almacén de blobs | [Almacenamiento y blobs](Almacenamiento-y-blobs) |
+| `src-tauri/src/package.rs` | Importación/exportación de `.pbdeck` | [Formato del paquete de mazo](Formato-del-paquete-de-mazo) |
+| `src-tauri/src/biblioteca.rs` | Detalles de los mazos sin conexión para la biblioteca | [Biblioteca de mazos](Biblioteca-de-mazos) |
+| `src-tauri/src/scryfall/` (`client`, `rate`, `cache`, `models`, `resolve`, `busquedas`, `fichas`, `fichas_auto`, `nombres`) | Cliente de Scryfall y resolución | [Integración con Scryfall](Integración-con-Scryfall) |
+| `src-tauri/src/archidekt.rs` | Importación de mazos de Archidekt | [Parseo de la lista del mazo](Parseo-de-la-lista-del-mazo) |
+| `src-tauri/src/fuentes/` (`mod`, `cockatrice`, `mtgio`, `mtgjson`) | Fuentes externas con lista de permitidos | [Fuentes externas](Fuentes-externas) |
+| `src-tauri/src/ocr.rs`, `src-tauri/src/originales.rs`, `src-tauri/src/commands/identify.rs` | OCR e identificación del nombre original | [Identificación de cartas y OCR](Identificación-de-cartas-y-OCR) |
+| `src-tauri/src/diseno/` (`borrador`, `recursos`, `pintar`, `vista`, `arte`, `lote`, `png`, `traduccion`, `portapapeles`, `original`, `descargables`, `letras_libres`) | Lado de aplicación del diseñador | [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador), [Packs de marcos](Packs-de-marcos) |
+| `src-tauri/src/temas.rs` | Instalación de temas de tweakcn | [Temas y skins](Temas-y-skins) |
+| `src-tauri/src/actualizar.rs` | Actualizador dentro de la app | [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas) |
+| `src-tauri/tauri.conf.json`, `src-tauri/capabilities/`, `src-tauri/build.rs` | Configuración de Tauri | [Capa de aplicación Rust](Capa-de-aplicación-Rust) |
+| `src-tauri/assets/` (`letras-libres.json`, `packs-descargables.json`, `reverso-generico.png`) | Catálogos fijados y el reverso genérico de carta | [Packs de marcos](Packs-de-marcos) |
+
+## Rust: `src-tauri/crates/proxy-core/` (motor puro)
+
+| Ruta | Responsabilidad | Página |
+|---|---|---|
+| `src-tauri/crates/proxy-core/src/model.rs` | Modelo del mazo y regla `cuentan` | [Modelo del mazo](Modelo-del-mazo) |
+| `src-tauri/crates/proxy-core/src/paper.rs`, `src-tauri/crates/proxy-core/src/units.rs` | Tamaños de papel y conversiones de unidades | [Motor de maquetación](Motor-de-maquetación) |
+| `src-tauri/crates/proxy-core/src/layout/` (`plan`, `grid`, `arrange`) | `PagePlan` | [Motor de maquetación](Motor-de-maquetación) |
+| `src-tauri/crates/proxy-core/src/imaging/` (`frame`, `bleed`, `corners`, `edges`, `adjust`, `blur`, `decode`, `encode`, `probe`, `pipeline`) | Procesado de imagen | [Imagen y PDF](Imagen-y-PDF) |
+| `src-tauri/crates/proxy-core/src/pdf/` (`compose`, `estimate`, `calibration`) | Generación del PDF | [Imagen y PDF](Imagen-y-PDF), [Exportación](Exportación) |
+| `src-tauri/crates/proxy-core/src/decklist/` (`mod`, `exportar`) | Parser y exportador de listas | [Parseo de la lista del mazo](Parseo-de-la-lista-del-mazo) |
+| `src-tauri/crates/proxy-core/src/stats/` (`mod`, `funciones`, `mana`, `prob`) | Estadísticas | [Estadísticas](Estadísticas) |
+| `src-tauri/crates/proxy-core/src/diseno/` (`modelo`, `efectivo`, `pack`, `texto`, `pintar`, `render`, `componer`, `maquetacion`, `estructura`, `cuerpos`, `simbolos`, `letras`, `borrador`) | Motor del diseñador | [Motor del diseñador](Motor-del-diseñador), [Composición del diseñador](Composición-del-diseñador), [Packs de marcos](Packs-de-marcos) |
+| `src-tauri/crates/proxy-core/assets/marcos/builtin/`, `src-tauri/crates/proxy-core/assets/marcos/original/imagenes.json`, `src-tauri/crates/proxy-core/assets/fuentes/` | Pack incluido, manifiesto de hashes de Original, letras incluidas | [Packs de marcos](Packs-de-marcos), [Motor del diseñador](Motor-del-diseñador) |
+| `src-tauri/crates/proxy-core/tests/` (`dorados.rs`, `layouts.rs`, `dorados/`, `comun/`) | Tests dorados y de layouts | [Tests y CI](Tests-y-CI), [Motor del diseñador](Motor-del-diseñador) |
+
+## Frontend: `src/`
+
+| Ruta | Responsabilidad | Página |
+|---|---|---|
+| `main.tsx`, `App.tsx` | Entrada, proveedores, mostrar la ventana | [Arquitectura del frontend](Arquitectura-del-frontend), [Ajustes y shell](Ajustes-y-shell) |
+| `bindings/` | Tipos de TypeScript generados (no editar) | [IPC y manejo de errores](IPC-y-manejo-de-errores) |
+| `lib/` (`ipc`, `errores`, `trabajos`, `dialogos`, `image-url`, `imagen-viva`, `deck-ops`, `cartas`, `themes`, `tema-inicial`, `temas-instalados`, `SmoothScroll`, `utils`) | Ayudantes compartidos | [Arquitectura del frontend](Arquitectura-del-frontend), [IPC y manejo de errores](IPC-y-manejo-de-errores) |
+| `stores/` (`deck-store`, `plan-store`, `ui-store`, `trabajo-store`, `actualizacion-store`) | Estado de la pantalla | [Stores de estado](Stores-de-estado) |
+| `components/`, `components/ui/` | Componentes compartidos y base | [Arquitectura del frontend](Arquitectura-del-frontend) |
+| `i18n/en/` | Diccionarios en inglés por área | [Internacionalización](Internacionalización) |
+| `themes.css`, `index.css`, `fonts.css` | Tokens de tema, reglas globales, letras | [Temas y skins](Temas-y-skins) |
+| `features/decklist/` | Panel izquierdo | [Panel de la lista del mazo](Panel-de-la-lista-del-mazo) |
+| `features/variants/` | Añadir carta, impresiones, vinculación | [Añadir carta y variantes](Añadir-carta-y-variantes), [Identificación de cartas y OCR](Identificación-de-cartas-y-OCR) |
+| `features/set-browser/` | Explorador de sets | [Explorador de sets](Explorador-de-sets) |
+| `features/preview/` | Hojas, casillas, menú, arrastre | [Vista previa en vivo](Vista-previa-en-vivo) |
+| `features/export/` | Panel derecho, presets, exportación de la lista | [Exportación](Exportación) |
+| `features/stats/` | Diálogo de estadísticas | [Estadísticas](Estadísticas) |
+| `features/library/` | Pantalla de la biblioteca de mazos | [Biblioteca de mazos](Biblioteca-de-mazos) |
+| `features/card-editor/` | «Editar carta» | [Diálogo Editar carta](Diálogo-Editar-carta) |
+| `features/disenar/` | Vista «Diseñar» | [Interfaz del diseñador](Interfaz-del-diseñador) |
+| `features/settings/`, `features/shell/` | Diálogo de Ajustes, shell, interfaz de actualizaciones | [Ajustes y shell](Ajustes-y-shell), [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas) |
+
+## Véase también
+
+- [Arquitectura](Arquitectura)
+- [Glosario](Glosario)
+- [Home](Inicio)

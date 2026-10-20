@@ -1,6 +1,6 @@
 # Card Editor Dialog
 
-**English** · [Español](ES-Card-Editor-Dialog)
+**English** · [Español](Diálogo-Editar-carta)
 
 "Edit card" ("Editar carta") is the modal for touching up one card's existing image: rotation, zoom/pan framing and eleven colour/detail adjustments. It applies the result to that card, to its copies, or to all cards, and shows a live preview rendered by the same Rust code as the PDF. It is not the card *designer*; see [Relation to the designer](#relation-to-the-designer-view) below.
 

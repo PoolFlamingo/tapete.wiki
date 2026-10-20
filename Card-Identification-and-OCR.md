@@ -1,6 +1,6 @@
 # Card Identification and OCR
 
-**English** · [Español](ES-Card-Identification-and-OCR)
+**English** · [Español](Identificación-de-cartas-y-OCR)
 
 A user's own card image (a custom proxy, a scan, a fan-made card) is just a picture: the app does not know which real card it represents. "Link with a card" answers that. Rust proposes candidates from the file name and, optionally, from an OCR reading of the whole card image matched against a local catalogue of Scryfall names; the user reviews and confirms; the card keeps its own image but gains the real card's data, so it counts in statistics, card info and token detection.
 

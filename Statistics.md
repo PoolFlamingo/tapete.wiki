@@ -1,6 +1,6 @@
 # Statistics
 
-**English** · [Español](ES-Statistics)
+**English** · [Español](Estadísticas)
 
 Deck statistics (mana curve, colours, types, functions, draw probabilities, prices, format legality, construction problems, Commander bracket estimate) are computed entirely in Rust. The dialog only paints a `DeckStats` value. The core is pure counting over a list of `StatInput`; the app layer gathers Scryfall data (cache first, network for what is missing or stale) and feeds it in.
 

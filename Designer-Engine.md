@@ -1,6 +1,6 @@
 # Designer Engine
 
-**English** · [Español](ES-Designer-Engine)
+**English** · [Español](Motor-del-diseñador)
 
 The designer engine is the part of `proxy-core::diseno` that turns one effective design into pixels: the data model, the effective-design resolver and render hash, text shaping with `parley`, glyph painting with `tiny-skia`, symbols, and the per-face painter in `render.rs`. Multi-piece cards (split, flip, meld…) are assembled on top of it and covered in [Designer-Composition](Designer-Composition).
 

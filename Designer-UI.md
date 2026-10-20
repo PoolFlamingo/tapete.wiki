@@ -1,6 +1,6 @@
 # Designer UI
 
-**English** · [Español](ES-Designer-UI)
+**English** · [Español](Interfaz-del-diseñador)
 
 The React side of the card designer: the "Diseñar" view (third tab of the app, next to "Deck" and "Library") plus its dialogs (collections, fonts/frames/symbols, "Design the deck", "Export images", crop an artwork). It only paints and keeps screen state; every render, hash and file operation is done by Rust ([Designer App Layer](Designer-App-Layer)) and the pure engine ([Designer Engine](Designer-Engine)).
 

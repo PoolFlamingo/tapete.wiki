@@ -1,6 +1,6 @@
 # IPC and Error Handling
 
-**English** · [Español](ES-IPC-and-Error-Handling)
+**English** · [Español](IPC-y-manejo-de-errores)
 
 Everything the screen asks of Rust goes through one typed function, `call()` in `src/lib/ipc.ts`; everything Rust pushes back goes through typed events listened to with `on()`. Failures always arrive as an `AppError { code, params }` that the screen turns into a sentence in the current language. This page lists all 108 commands, the error model, the generated TypeScript bindings, the long-job protocol, and the file dialogs.
 

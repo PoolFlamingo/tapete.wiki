@@ -1,6 +1,6 @@
 # State Stores
 
-**English** · [Español](ES-State-Stores)
+**English** · [Español](Stores-de-estado)
 
 All frontend state lives in [Zustand](https://github.com/pmndrs/zustand) stores. Five global stores in `src/stores/` cover the open deck, the page plan, screen state and preferences, the running long job and the app-update state machine; a handful of area stores live beside their feature. The stores never compute layout or do heavy work: they hold what Rust returned, call Rust through `call()`, and expose actions to the components.
 

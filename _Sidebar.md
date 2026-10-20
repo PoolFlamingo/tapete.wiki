@@ -1,57 +1,57 @@
-**[Home](Home)** · **[Inicio (ES)](ES-Home)**
+**[Home](Home)** · **[Inicio](Inicio)**
 
-*Language: English · [Español](ES-Home)*
+*Language: [English](Home) · [Español](Inicio)*
 
-**Use and build**
-- [User-Guide](User-Guide)
-- [Development-Setup](Development-Setup)
-- [Testing-and-CI](Testing-and-CI)
-- [Releases-and-Auto-Updates](Releases-and-Auto-Updates)
-- [Conventions](Conventions)
+**Use and build** · *Uso y desarrollo*
+- [User-Guide](User-Guide) · [Guía de usuario](Guía-de-usuario)
+- [Development-Setup](Development-Setup) · [Preparación del entorno de desarrollo](Preparación-del-entorno-de-desarrollo)
+- [Testing-and-CI](Testing-and-CI) · [Tests y CI](Tests-y-CI)
+- [Releases-and-Auto-Updates](Releases-and-Auto-Updates) · [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)
+- [Conventions](Conventions) · [Convenciones](Convenciones)
 
-**Architecture**
-- [Architecture](Architecture)
-- [IPC-and-Error-Handling](IPC-and-Error-Handling)
-- [Rust-App-Layer](Rust-App-Layer)
+**Architecture** · *Arquitectura*
+- [Architecture](Architecture) · [Arquitectura](Arquitectura)
+- [IPC-and-Error-Handling](IPC-and-Error-Handling) · [IPC y manejo de errores](IPC-y-manejo-de-errores)
+- [Rust-App-Layer](Rust-App-Layer) · [Capa de aplicación Rust](Capa-de-aplicación-Rust)
 
-**Data**
-- [Deck-Model](Deck-Model)
-- [Storage-and-Blobs](Storage-and-Blobs)
-- [Deck-Package-Format](Deck-Package-Format)
-- [Deck-Library](Deck-Library)
+**Data** · *Datos*
+- [Deck-Model](Deck-Model) · [Modelo del mazo](Modelo-del-mazo)
+- [Storage-and-Blobs](Storage-and-Blobs) · [Almacenamiento y blobs](Almacenamiento-y-blobs)
+- [Deck-Package-Format](Deck-Package-Format) · [Formato del paquete de mazo](Formato-del-paquete-de-mazo)
+- [Deck-Library](Deck-Library) · [Biblioteca de mazos](Biblioteca-de-mazos)
 
-**Getting cards**
-- [Decklist-Parsing](Decklist-Parsing)
-- [Scryfall-Integration](Scryfall-Integration)
-- [External-Sources](External-Sources)
-- [Card-Identification-and-OCR](Card-Identification-and-OCR)
+**Getting cards** · *Conseguir cartas*
+- [Decklist-Parsing](Decklist-Parsing) · [Parseo de la lista del mazo](Parseo-de-la-lista-del-mazo)
+- [Scryfall-Integration](Scryfall-Integration) · [Integración con Scryfall](Integración-con-Scryfall)
+- [External-Sources](External-Sources) · [Fuentes externas](Fuentes-externas)
+- [Card-Identification-and-OCR](Card-Identification-and-OCR) · [Identificación de cartas y OCR](Identificación-de-cartas-y-OCR)
 
-**Layout, images, PDF**
-- [Layout-Engine](Layout-Engine)
-- [Imaging-and-PDF](Imaging-and-PDF)
-- [Export](Export)
-- [Live-Preview](Live-Preview)
-- [Statistics](Statistics)
+**Layout, images, PDF** · *Maquetación, imagen y PDF*
+- [Layout-Engine](Layout-Engine) · [Motor de maquetación](Motor-de-maquetación)
+- [Imaging-and-PDF](Imaging-and-PDF) · [Imagen y PDF](Imagen-y-PDF)
+- [Export](Export) · [Exportación](Exportación)
+- [Live-Preview](Live-Preview) · [Vista previa en vivo](Vista-previa-en-vivo)
+- [Statistics](Statistics) · [Estadísticas](Estadísticas)
 
-**Card designer**
-- [Designer-Overview](Designer-Overview)
-- [Designer-Engine](Designer-Engine)
-- [Designer-Composition](Designer-Composition)
-- [Frame-Packs](Frame-Packs)
-- [Designer-App-Layer](Designer-App-Layer)
-- [Designer-UI](Designer-UI)
-- [Card-Editor-Dialog](Card-Editor-Dialog)
+**Card designer** · *Diseñador de cartas*
+- [Designer-Overview](Designer-Overview) · [Visión general del diseñador](Visión-general-del-diseñador)
+- [Designer-Engine](Designer-Engine) · [Motor del diseñador](Motor-del-diseñador)
+- [Designer-Composition](Designer-Composition) · [Composición del diseñador](Composición-del-diseñador)
+- [Frame-Packs](Frame-Packs) · [Packs de marcos](Packs-de-marcos)
+- [Designer-App-Layer](Designer-App-Layer) · [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador)
+- [Designer-UI](Designer-UI) · [Interfaz del diseñador](Interfaz-del-diseñador)
+- [Card-Editor-Dialog](Card-Editor-Dialog) · [Diálogo Editar carta](Diálogo-Editar-carta)
 
-**Frontend**
-- [Frontend-Architecture](Frontend-Architecture)
-- [State-Stores](State-Stores)
-- [Internationalization](Internationalization)
-- [Themes-and-Skins](Themes-and-Skins)
-- [Settings-and-Shell](Settings-and-Shell)
-- [Decklist-Panel](Decklist-Panel)
-- [Add-Card-and-Variants](Add-Card-and-Variants)
-- [Set-Browser](Set-Browser)
+**Frontend** · *Frontend*
+- [Frontend-Architecture](Frontend-Architecture) · [Arquitectura del frontend](Arquitectura-del-frontend)
+- [State-Stores](State-Stores) · [Stores de estado](Stores-de-estado)
+- [Internationalization](Internationalization) · [Internacionalización](Internacionalización)
+- [Themes-and-Skins](Themes-and-Skins) · [Temas y skins](Temas-y-skins)
+- [Settings-and-Shell](Settings-and-Shell) · [Ajustes y shell](Ajustes-y-shell)
+- [Decklist-Panel](Decklist-Panel) · [Panel de la lista del mazo](Panel-de-la-lista-del-mazo)
+- [Add-Card-and-Variants](Add-Card-and-Variants) · [Añadir carta y variantes](Añadir-carta-y-variantes)
+- [Set-Browser](Set-Browser) · [Explorador de sets](Explorador-de-sets)
 
-**Reference**
-- [Glossary](Glossary)
-- [File-Index](File-Index)
+**Reference** · *Referencia*
+- [Glossary](Glossary) · [Glosario](Glosario)
+- [File-Index](File-Index) · [Índice de ficheros](Índice-de-ficheros)

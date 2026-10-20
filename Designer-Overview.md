@@ -1,6 +1,6 @@
 # Designer Overview
 
-**English** · [Español](ES-Designer-Overview)
+**English** · [Español](Visión-general-del-diseñador)
 
 The card designer (the "Diseñar" view, the 2.x card editor) turns the mechanical data of a real Magic card plus a few thematic choices (name, flavour text, artwork, frame, footer) into a freshly painted proxy card. It lives in a pure Rust engine (`proxy-core::diseno`), a thin app layer that feeds it, and a React view that only edits the data and paints previews.
 

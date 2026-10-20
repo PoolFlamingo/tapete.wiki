@@ -1,6 +1,6 @@
 # Proxy Builder wiki
 
-**English** · [Español](ES-Home)
+**English** · [Español](Inicio)
 
 Proxy Builder is a desktop app (Tauri 2 + Rust + React/TypeScript) for building *Magic: The Gathering* proxy decks and exporting them to a print-ready PDF. This wiki is the reference for understanding, extending, debugging and rebuilding it. The user-facing presentation is the repository `README.md`.
 
@@ -66,6 +66,10 @@ Every page describes the code as it is now, with real file paths and symbols, an
 - [Settings-and-Shell](Settings-and-Shell): the app shell and the settings dialog.
 - [Decklist-Panel](Decklist-Panel), [Add-Card-and-Variants](Add-Card-and-Variants), [Set-Browser](Set-Browser): the card-getting dialogs and panels.
 
+## Languages
+
+English is the reference language. Every page also exists in Spanish under its translated title (for example [User-Guide](User-Guide) is [Guía de usuario](Guía-de-usuario)); a language bar under each title and the paired links in the sidebar switch between them. Spanish index: [Inicio](Inicio).
+
 ## Keeping the wiki current
 
 The wiki is part of the definition of done: any change that adds, modifies or removes a feature, command, setting, format, migration, architecture rule or release step updates the affected pages in the same piece of work. Page conventions:
@@ -74,4 +78,4 @@ The wiki is part of the definition of done: any change that adds, modifies or re
 - Each page starts with a one-to-three sentence summary and ends with a `## See also` list.
 - Paths and symbols in backticks, checked against the code; uncertain claims marked **Inferred:**.
 - Mermaid for diagrams. No secrets, no local absolute paths, no dates or personal names.
-- New pages are linked from this page and from the sidebar.
+- New pages are linked from this page and from the sidebar, in every language, and every change is applied to all language versions.

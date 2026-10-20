@@ -1,6 +1,6 @@
 # Decklist Panel
 
-**English** · [Español](ES-Decklist-Panel)
+**English** · [Español](Panel-de-la-lista-del-mazo)
 
 The left panel of the deck screen (`src/features/decklist/`). It owns the text box where the user pastes a card list, the buttons that turn that list into cards (replace or append), the "Detect tokens" dialog, the Archidekt URL import, own-image uploads, and the resolve options (language, image policy, preview quality). Everything heavy (parsing, Scryfall, downloads) runs in Rust; the panel only drives it and paints state.
 

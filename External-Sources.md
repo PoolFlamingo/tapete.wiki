@@ -1,6 +1,6 @@
 # External Sources
 
-**English** · [Español](ES-External-Sources)
+**English** · [Español](Fuentes-externas)
 
 Everything the app downloads from outside Scryfall goes through one hardened HTTP client, `fuentes::Externo` (`src-tauri/src/fuentes/mod.rs`): a closed allow-list of sites and path prefixes, a re-check on every redirect, a byte cap enforced while streaming, and images that are always decoded and re-encoded. On top of it sit three data sources: Cockatrice's token database (cards Scryfall does not have), and two name indexes (MTGJSON offline, magicthegathering.io online) used to translate card names from other languages.
 

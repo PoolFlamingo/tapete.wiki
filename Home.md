@@ -1,1 +1,75 @@
-Welcome to the proxy-builder wiki!
+# Proxy Builder wiki
+
+Proxy Builder is a desktop app (Tauri 2 + Rust + React/TypeScript) for building *Magic: The Gathering* proxy decks and exporting them to a print-ready PDF. This wiki is the reference for understanding, extending, debugging and rebuilding it. The user-facing presentation is the repository `README.md`.
+
+Every page describes the code as it is now, with real file paths and symbols, and tries to explain **why** things are built the way they are. Anything not verified in the code is marked **Inferred:**.
+
+## Start here
+
+| If you want to… | Read |
+|---|---|
+| Use the app | [User-Guide](User-Guide) |
+| Build and run it | [Development-Setup](Development-Setup) |
+| Understand the whole system in ten minutes | [Architecture](Architecture) |
+| Know the rules every change must follow | [Conventions](Conventions) |
+| Look up a term | [Glossary](Glossary) |
+| Find which file does what | [File-Index](File-Index) |
+
+## Pages by area
+
+### Project and process
+- [Development-Setup](Development-Setup): prerequisites, pnpm policy, commands, bindings, hooks.
+- [Testing-and-CI](Testing-and-CI): vitest, cargo tests, golden tests, every `pnpm check*` gate, the CI workflows.
+- [Releases-and-Auto-Updates](Releases-and-Auto-Updates): the release script, signing model, in-app updater.
+- [Conventions](Conventions): architecture, design-system, i18n and code rules with their rationale.
+
+### Architecture and Rust application
+- [Architecture](Architecture): layers, process boundaries, data locations, diagrams.
+- [IPC-and-Error-Handling](IPC-and-Error-Handling): every command, `AppError`, bindings, long jobs and events.
+- [Rust-App-Layer](Rust-App-Layer): startup, `AppState`, the `pbimg://` protocol, thumbnails, Tauri configuration.
+
+### Data
+- [Deck-Model](Deck-Model): `Deck`, `DeckCard`, sources, marks, print settings.
+- [Storage-and-Blobs](Storage-and-Blobs): SQLite schema and migrations, blob store, cache, data directories.
+- [Deck-Package-Format](Deck-Package-Format): the `.pbdeck` file.
+- [Deck-Library](Deck-Library): the deck library (tags, favourites, notes, covers, offline details).
+
+### Getting cards
+- [Decklist-Parsing](Decklist-Parsing): accepted list formats, the parser, the list exporter, Archidekt import.
+- [Scryfall-Integration](Scryfall-Integration): client, resolution pipeline, languages, search, token detection.
+- [External-Sources](External-Sources): the allow-listed non-Scryfall sources (Cockatrice, magicthegathering.io, MTGJSON).
+- [Card-Identification-and-OCR](Card-Identification-and-OCR): linking custom images to real cards, OCR, batch linking.
+
+### Layout, images and PDF
+- [Layout-Engine](Layout-Engine): `PagePlan`, the single geometry for screen and paper.
+- [Imaging-and-PDF](Imaging-and-PDF): framing, bleed, corners, the PDF writer.
+- [Export](Export): the export job, presets, list export.
+- [Live-Preview](Live-Preview): the sheet preview, slots, drag and drop, image unmounting.
+- [Statistics](Statistics): deck statistics, prices, probabilities.
+
+### Card designer
+- [Designer-Overview](Designer-Overview): concepts and how the designer fits in.
+- [Designer-Engine](Designer-Engine): the rendering engine (`proxy-core::diseno`).
+- [Designer-Composition](Designer-Composition): multi-face cards, layouts, abilities, bodies.
+- [Frame-Packs](Frame-Packs): the pack format, built-in, Original and downloadable packs, free fonts.
+- [Designer-App-Layer](Designer-App-Layer): the Tauri side of the designer.
+- [Designer-UI](Designer-UI): the «Diseñar» view.
+- [Card-Editor-Dialog](Card-Editor-Dialog): «Editar carta».
+
+### Frontend
+- [Frontend-Architecture](Frontend-Architecture): structure, shared components, build config.
+- [State-Stores](State-Stores): the zustand stores and their data flow.
+- [Internationalization](Internationalization): `t()`, dictionaries, the three kinds of language.
+- [Themes-and-Skins](Themes-and-Skins): themes, skins, materials, tweakcn themes.
+- [Settings-and-Shell](Settings-and-Shell): the app shell and the settings dialog.
+- [Decklist-Panel](Decklist-Panel), [Add-Card-and-Variants](Add-Card-and-Variants), [Set-Browser](Set-Browser): the card-getting dialogs and panels.
+
+## Keeping the wiki current
+
+The wiki is part of the definition of done: any change that adds, modifies or removes a feature, command, setting, format, migration, architecture rule or release step updates the affected pages in the same piece of work. Page conventions:
+
+- Flat files named `Page-Name.md`; links written `[Text](Page-Name)` without `.md`.
+- Each page starts with a one-to-three sentence summary and ends with a `## See also` list.
+- Paths and symbols in backticks, checked against the code; uncertain claims marked **Inferred:**.
+- Mermaid for diagrams. No secrets, no local absolute paths, no dates or personal names.
+- New pages are linked from this page and from the sidebar.

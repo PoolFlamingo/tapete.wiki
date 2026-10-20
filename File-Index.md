@@ -1,0 +1,80 @@
+# File Index
+
+Where each area of the repository lives and which wiki page documents it. File lists are taken from the source tree; for per-file behaviour follow the page link.
+
+## Repository root
+
+| Path | Responsibility | Page |
+|---|---|---|
+| `package.json`, `pnpm-workspace.yaml` | Scripts, dependencies, pnpm policy | [Development-Setup](Development-Setup) |
+| `biome.json`, `knip.json`, `lint-staged.config.mjs`, `.husky/` | Lint, dead-code and commit hooks | [Development-Setup](Development-Setup), [Testing-and-CI](Testing-and-CI) |
+| `vite.config.ts`, `vitest.config.ts`, `tsconfig*.json` | Build and test configuration | [Frontend-Architecture](Frontend-Architecture) |
+| `.github/workflows/ci.yml`, `release.yml` | CI gates and release pipeline | [Testing-and-CI](Testing-and-CI), [Releases-and-Auto-Updates](Releases-and-Auto-Updates) |
+| `scripts/` | `idiomas.mjs`, `sin-title-nativo.mjs`, `release.mjs`, `release-notas.mjs`, icon/back-image helpers | [Testing-and-CI](Testing-and-CI), [Releases-and-Auto-Updates](Releases-and-Auto-Updates) |
+| `README.md`, `README.es.md`, `docs/presentacion/` | User-facing presentation and screenshots | [User-Guide](User-Guide) |
+| `docs/packs-de-marcos.md` | Original pack-format document | [Frame-Packs](Frame-Packs) |
+| `CLAUDE.md` | Project instructions for the AI assistant | [Conventions](Conventions) |
+
+## Rust: `src-tauri/` (application crate)
+
+| Path | Responsibility | Page |
+|---|---|---|
+| `src-tauri/src/main.rs`, `src-tauri/src/lib.rs`, `src-tauri/src/state.rs` | Startup, command registration, `AppState` | [Rust-App-Layer](Rust-App-Layer) |
+| `src-tauri/src/error.rs`, `src-tauri/src/jobs.rs`, `src-tauri/src/registro.rs` | `AppError`, long jobs, logging | [IPC-and-Error-Handling](IPC-and-Error-Handling), [Rust-App-Layer](Rust-App-Layer) |
+| `src-tauri/src/protocol.rs`, `src-tauri/src/render.rs` | `pbimg://` protocol, thumbnails and render cache | [Rust-App-Layer](Rust-App-Layer), [Live-Preview](Live-Preview) |
+| `src-tauri/src/commands/` (`cards`, `carpetas`, `decklist`, `diseno`, `export`, `fuentes`, `identify`, `layout`, `library`, `sistema`, `stats`, `temas`, `actualizar`) | Tauri commands by area | [IPC-and-Error-Handling](IPC-and-Error-Handling) |
+| `src-tauri/src/store/` (`db`, `decks`, `blobs`, `colecciones`, `etiquetas`, `presets`, `settings`, `migrations/0001…0004`) | SQLite persistence and blob store | [Storage-and-Blobs](Storage-and-Blobs) |
+| `src-tauri/src/package.rs` | `.pbdeck` import/export | [Deck-Package-Format](Deck-Package-Format) |
+| `src-tauri/src/biblioteca.rs` | Offline deck details for the library | [Deck-Library](Deck-Library) |
+| `src-tauri/src/scryfall/` (`client`, `rate`, `cache`, `models`, `resolve`, `busquedas`, `fichas`, `fichas_auto`, `nombres`) | Scryfall client and resolution | [Scryfall-Integration](Scryfall-Integration) |
+| `src-tauri/src/archidekt.rs` | Archidekt deck import | [Decklist-Parsing](Decklist-Parsing) |
+| `src-tauri/src/fuentes/` (`mod`, `cockatrice`, `mtgio`, `mtgjson`) | Allow-listed external sources | [External-Sources](External-Sources) |
+| `src-tauri/src/ocr.rs`, `src-tauri/src/originales.rs`, `src-tauri/src/commands/identify.rs` | OCR and original-name identification | [Card-Identification-and-OCR](Card-Identification-and-OCR) |
+| `src-tauri/src/diseno/` (`borrador`, `recursos`, `pintar`, `vista`, `arte`, `lote`, `png`, `traduccion`, `portapapeles`, `original`, `descargables`, `letras_libres`) | Designer application side | [Designer-App-Layer](Designer-App-Layer), [Frame-Packs](Frame-Packs) |
+| `src-tauri/src/temas.rs` | tweakcn theme install | [Themes-and-Skins](Themes-and-Skins) |
+| `src-tauri/src/actualizar.rs` | In-app updater | [Releases-and-Auto-Updates](Releases-and-Auto-Updates) |
+| `src-tauri/tauri.conf.json`, `src-tauri/capabilities/`, `src-tauri/build.rs` | Tauri configuration | [Rust-App-Layer](Rust-App-Layer) |
+| `src-tauri/assets/` (`letras-libres.json`, `packs-descargables.json`, `reverso-generico.png`) | Pinned catalogues and the generic card back | [Frame-Packs](Frame-Packs) |
+
+## Rust: `src-tauri/crates/proxy-core/` (pure engine)
+
+| Path | Responsibility | Page |
+|---|---|---|
+| `src-tauri/crates/proxy-core/src/model.rs` | Deck model and `cuentan` rule | [Deck-Model](Deck-Model) |
+| `src-tauri/crates/proxy-core/src/paper.rs`, `src-tauri/crates/proxy-core/src/units.rs` | Paper sizes and unit conversions | [Layout-Engine](Layout-Engine) |
+| `src-tauri/crates/proxy-core/src/layout/` (`plan`, `grid`, `arrange`) | `PagePlan` | [Layout-Engine](Layout-Engine) |
+| `src-tauri/crates/proxy-core/src/imaging/` (`frame`, `bleed`, `corners`, `edges`, `adjust`, `blur`, `decode`, `encode`, `probe`, `pipeline`) | Image processing | [Imaging-and-PDF](Imaging-and-PDF) |
+| `src-tauri/crates/proxy-core/src/pdf/` (`compose`, `estimate`, `calibration`) | PDF generation | [Imaging-and-PDF](Imaging-and-PDF), [Export](Export) |
+| `src-tauri/crates/proxy-core/src/decklist/` (`mod`, `exportar`) | List parser and exporter | [Decklist-Parsing](Decklist-Parsing) |
+| `src-tauri/crates/proxy-core/src/stats/` (`mod`, `funciones`, `mana`, `prob`) | Statistics | [Statistics](Statistics) |
+| `src-tauri/crates/proxy-core/src/diseno/` (`modelo`, `efectivo`, `pack`, `texto`, `pintar`, `render`, `componer`, `maquetacion`, `estructura`, `cuerpos`, `simbolos`, `letras`, `borrador`) | Designer engine | [Designer-Engine](Designer-Engine), [Designer-Composition](Designer-Composition), [Frame-Packs](Frame-Packs) |
+| `src-tauri/crates/proxy-core/assets/marcos/builtin/`, `src-tauri/crates/proxy-core/assets/marcos/original/imagenes.json`, `src-tauri/crates/proxy-core/assets/fuentes/` | Built-in pack, Original hash manifest, bundled fonts | [Frame-Packs](Frame-Packs), [Designer-Engine](Designer-Engine) |
+| `src-tauri/crates/proxy-core/tests/` (`dorados.rs`, `layouts.rs`, `dorados/`, `comun/`) | Golden and layout tests | [Testing-and-CI](Testing-and-CI), [Designer-Engine](Designer-Engine) |
+
+## Frontend: `src/`
+
+| Path | Responsibility | Page |
+|---|---|---|
+| `main.tsx`, `App.tsx` | Entry, providers, window reveal | [Frontend-Architecture](Frontend-Architecture), [Settings-and-Shell](Settings-and-Shell) |
+| `bindings/` | Generated TypeScript types (do not edit) | [IPC-and-Error-Handling](IPC-and-Error-Handling) |
+| `lib/` (`ipc`, `errores`, `trabajos`, `dialogos`, `image-url`, `imagen-viva`, `deck-ops`, `cartas`, `themes`, `tema-inicial`, `temas-instalados`, `SmoothScroll`, `utils`) | Shared helpers | [Frontend-Architecture](Frontend-Architecture), [IPC-and-Error-Handling](IPC-and-Error-Handling) |
+| `stores/` (`deck-store`, `plan-store`, `ui-store`, `trabajo-store`, `actualizacion-store`) | Screen state | [State-Stores](State-Stores) |
+| `components/`, `components/ui/` | Shared and base components | [Frontend-Architecture](Frontend-Architecture) |
+| `i18n/en/` | English dictionaries by area | [Internationalization](Internationalization) |
+| `themes.css`, `index.css`, `fonts.css` | Theme tokens, global rules, fonts | [Themes-and-Skins](Themes-and-Skins) |
+| `features/decklist/` | Left panel | [Decklist-Panel](Decklist-Panel) |
+| `features/variants/` | Add card, printings, linking | [Add-Card-and-Variants](Add-Card-and-Variants), [Card-Identification-and-OCR](Card-Identification-and-OCR) |
+| `features/set-browser/` | Set browser | [Set-Browser](Set-Browser) |
+| `features/preview/` | Sheets, slots, menu, drag | [Live-Preview](Live-Preview) |
+| `features/export/` | Right panel, presets, list export | [Export](Export) |
+| `features/stats/` | Statistics dialog | [Statistics](Statistics) |
+| `features/library/` | Deck library screen | [Deck-Library](Deck-Library) |
+| `features/card-editor/` | «Editar carta» | [Card-Editor-Dialog](Card-Editor-Dialog) |
+| `features/disenar/` | «Diseñar» view | [Designer-UI](Designer-UI) |
+| `features/settings/`, `features/shell/` | Settings dialog, shell, updates UI | [Settings-and-Shell](Settings-and-Shell), [Releases-and-Auto-Updates](Releases-and-Auto-Updates) |
+
+## See also
+
+- [Architecture](Architecture)
+- [Glossary](Glossary)
+- [Home](Home)

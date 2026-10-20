@@ -1,0 +1,204 @@
+# State Stores
+
+All frontend state lives in [Zustand](https://github.com/pmndrs/zustand) stores. Five global stores in `src/stores/` cover the open deck, the page plan, screen state and preferences, the running long job and the app-update state machine; a handful of area stores live beside their feature. The stores never compute layout or do heavy work: they hold what Rust returned, call Rust through `call()`, and expose actions to the components.
+
+## Overview
+
+| Store (hook) | File | Persistence | One-line role |
+|---|---|---|---|
+| `useDeck` | `src/stores/deck-store.ts` | Rust (SQLite) via `deck_save`, debounced autosave | The open deck, undo/redo history, save state. |
+| `usePlan` | `src/stores/plan-store.ts` | none (derived) | The `PagePlan` computed by Rust for the open deck. |
+| `useUi` | `src/stores/ui-store.ts` | `localStorage` key `proxybuilder.preferencias` (preferences subset only) | View, zoom, selection, open dialog, last action, list preferences. |
+| `useTrabajo` | `src/stores/trabajo-store.ts` | none | The one long job in flight (resolve a list or export a PDF). |
+| `useActualizacion` | `src/stores/actualizacion-store.ts` | none | In-app update state machine. |
+| `useTemasInstalados` | `src/lib/temas-instalados.ts` | `localStorage` key `proxybuilder.temasInstalados` (mirror) | Installed tweakcn themes; see [Themes and Skins](Themes-and-Skins). |
+| `useBiblioteca`, `usePrefsBiblioteca`, `useFiltrosBiblioteca` | `src/features/library/store.ts`, `preferencias.ts` | Rust for data; `proxybuilder.biblioteca` for view prefs; filters not persisted | Library data and view; see [Deck Library](Deck-Library). |
+| `useMarcosOriginales`, `usePacksDescargables` | `src/features/disenar/marcos-originales.ts`, `packs-descargables.ts` | none | Download status/progress of downloadable frame packs; see [Frame Packs](Frame-Packs). |
+
+Theme and language state are **not** Zustand: they are React contexts (`ThemeProvider`, `LanguageProvider`) backed by `localStorage`; see [Themes and Skins](Themes-and-Skins) and [Internationalization](Internationalization).
+
+## Data flow
+
+```mermaid
+flowchart LR
+    UI["Components"] -->|"aplicar / setCartas / setAjustes"| DS["useDeck (deck-store)"]
+    DS -->|"subscribe: version changed"| AG["iniciarAutoguardado (800 ms)"]
+    AG -->|"call deck_save"| R["Rust: SQLite + blobs"]
+    DS -->|"subscribe: cards / settings / defaultBack changed"| PS["iniciarPlan (100 ms)"]
+    PS -->|"call compute_page_plan"| R
+    R -->|"PagePlan"| PL["usePlan"]
+    PL --> PV["PreviewPane / footer"]
+    UI -->|"seleccionar, abrir, setZoom"| UIS["useUi"]
+    UIS -->|"localStorage proxybuilder.preferencias"| LS[("localStorage")]
+    UI -->|"empezar / avanzar / terminar"| TS["useTrabajo"]
+    R -->|"events resolve:// export://"| LT["lanzarTrabajo (lib/trabajos.ts)"]
+    LT --> TS
+    UPD["useActualizacion"] -->|"call update_check / update_download / update_install"| R
+    UPD -->|"guardarAhora before install"| DS
+```
+
+Two derived loops are started once, from `useDeckInicial()` (`src/features/shell/use-deck-inicial.ts`): `iniciarAutoguardado()` and `iniciarPlan()`. Both subscribe to `useDeck` outside React and return a stop function used on unmount.
+
+## `useDeck`: the open deck (`src/stores/deck-store.ts`)
+
+Shape: `{ deck: Deck | null, guardado: EstadoGuardado, errorGuardado, version: number, pasado: Instantanea[], futuro: Instantanea[] }` plus actions.
+
+`Deck` is the generated type (`src/bindings/Deck.ts`): `id`, `name`, `decklistText`, `cards: DeckCard[]`, `settings: PrintSettings`, `defaultBack`, `schemaVersion` (model details in [Deck Model](Deck-Model)).
+
+`EstadoGuardado = "saved" | "saving" | "dirty" | "error"` (rendered by `src/features/shell/save-indicator.tsx`, labels "Saved / Saving… / Unsaved / Couldn't save").
+
+### Actions
+
+| Action | Behaviour |
+|---|---|
+| `cargar(deck)` | Replaces the deck and resets `guardado: "saved"`, `pasado/futuro: []`, `version: 0`. |
+| `aplicar(cambio)` | **The single mutation path with history.** `cambio(deck)` returns a `Partial<Deck>`; the previous `Instantanea` (`cards`, `settings`, `defaultBack`) is pushed to `pasado` (capped at `MAX_HISTORIAL = 100`), `futuro` is cleared, `guardado = "dirty"`, `version++`. |
+| `setCartas(f)`, `setAjustes(f)` | Convenience wrappers over `aplicar` for the card list and `PrintSettings`. |
+| `setSinHistorial({ name?, decklistText? })` | Changes that are saved but not undoable (deck name, the list text). Bumps `version`, marks dirty, no snapshot. |
+| `refrescarCartas(antes, nuevas)` | For system-initiated card updates that are not user edits (re-rendered design thumbnails, `src/features/disenar/renumerar.ts` `rehacerMiniaturas`). Replaces only cards whose current object is still the same reference as in `antes`, so a user edit made meanwhile wins. No history; marks dirty. |
+| `deshacer()` / `rehacer()` | Pop from `pasado` / shift from `futuro`, swapping with the current snapshot; mark dirty. Do not touch `name` or `decklistText`. |
+| `_marcarGuardado(estado, error?)` | Internal: used by the autosave and `guardarAhora`. |
+
+Invariants:
+
+- Never call `deck_save` from a screen. All persistence goes through `iniciarAutoguardado()` (or `guardarAhora()` right before leaving the deck).
+- Any change must go through `aplicar`/`setSinHistorial`/`refrescarCartas` so `version` increments; both derived loops key off it.
+- History holds whole `cards` array references (structural sharing), not deep copies, so 100 entries are cheap. Edits must therefore be immutable (use the pure helpers in `src/lib/deck-ops.ts`: `mover`, `moverGrupo`, `duplicar`, `quitar`, `insertar`, `actualizar`, `huecos`).
+
+### Autosave: `iniciarAutoguardado(retardoMs = 800)`
+
+1. Subscribes to `useDeck`; when `version` changed and `guardado === "dirty"`, (re)starts an 800 ms timer (debounce).
+2. On fire, `guardar()` reads `{ deck, version }`; if a save is already in flight it sets `pendiente = true` and returns (only one `deck_save` in flight).
+3. Sets `"saving"`, `await call("deck_save", { deck })`, then sets `"saved"` only if `useDeck.getState().version === version` (no change arrived during the save), else `"dirty"`.
+4. On failure: `"error"` with the error kept in `errorGuardado` (the indicator's tooltip shows `mensaje(error)`). The retry happens with the **next** change (the subscriber needs `guardado === "dirty"`, which `aplicar` sets); there is no automatic retry loop.
+5. In `finally`: if `pendiente` or the state is `"dirty"`, schedule another round with the newest version.
+
+Related helpers in the same file:
+
+| Function | Use |
+|---|---|
+| `abrirDeckInicial(nombreNuevo)` | Boot: reads app setting `last_deck_id` (`app_setting_get`), tries `deck_open`, falls back to `deck_create`, writes `last_deck_id`, then `cargar`. A stale id (deleted deck) silently falls back to a new deck. |
+| `guardarAhora()` | Flushes pending changes immediately (`deck_save`, then `"saved"` if the version did not move). Used before switching deck (`abrirDeck`), before loading the library (`useBiblioteca.cargar`) and before installing an update. |
+| `abrirDeck(id)` | `guardarAhora()` then `deck_open`, remember `last_deck_id`, `cargar`. |
+
+Undo shortcuts (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`) are registered in `useDeckInicial` and skip focused inputs/textareas/contenteditable so text fields keep their own undo.
+
+Persistence side: `deck_save` is the Rust command in `src-tauri/src/commands/library.rs` returning `SaveResult { updatedAt }`; storage is described in [Storage and Blobs](Storage-and-Blobs).
+
+## `usePlan`: the page plan (`src/stores/plan-store.ts`)
+
+Shape: `{ plan: PagePlan | null, error: unknown, deDeck: Deck | null }`. `deDeck` is the exact deck object the plan was computed from, so consumers can map a cell index to the card that existed when Rust computed it.
+
+`iniciarPlan(retardoMs = 100)`:
+
+- Subscribes to `useDeck`. If the deck object is the same, nothing. If the deck id changed or it became `null`/non-null, request **immediately** (`programar(true)`). Otherwise request after 100 ms only if `cards`, `settings` or `defaultBack` changed by reference (name and list text do not affect layout).
+- A monotonically increasing `peticion` counter implements "last request wins": a late response from an older request is dropped. On error only `error` is set; the previous `plan` stays visible.
+- Rust command: `compute_page_plan({ deck })` (`src-tauri/src/commands/layout.rs`); geometry is in [Layout Engine](Layout-Engine). Nothing on the screen recomputes positions; `PagePlan` is in millimetres and the preview multiplies by zoom (see [Live Preview](Live-Preview)).
+
+## `useUi`: screen state and preferences (`src/stores/ui-store.ts`)
+
+Two groups of fields in one store.
+
+**Session-only (not persisted):**
+
+| Field | Meaning |
+|---|---|
+| `vista: "deck" \| "biblioteca" \| "disenar"` / `setVista` | Which main view `AppShell` shows. |
+| `disenando: string \| null` / `disenar(id)` | Card id being designed; `disenar(id)` also switches `vista` to `"disenar"`. |
+| `verReversos: boolean` / `setVerReversos` | Preview shows card backs. |
+| `seleccion: string[]`, `ancla: string \| null` / `seleccionar(ids, ancla?)` | Selected card ids and the last clicked card (anchor for Shift ranges). |
+| `dialogo: Dialogo \| null` / `abrir(d)` | The open global dialog, a discriminated union on `tipo`: `editar`, `variante`, `vincular` (each with `id`), `vincularLote` (`ids?`, `soloSeleccion?`), `anadir` (`en?` insert position), `moverA` (`ids`), `fichas`, `sets`, `estadisticas`, `colecciones`, `recursosDiseno`, `disenarDeck`, `exportarPng`. |
+| `ultimaAccion: string \| null` / `anunciar(texto)` | Footer message ("PDF saved (6 pages)"). |
+
+**Preferences (`type Preferencias`, persisted):**
+
+| Field | Default | Meaning |
+|---|---|---|
+| `lang` | `"en"` | Language used to fetch **card printings** (Scryfall language code: `en es fr de it pt ja ko ru zhs zht`). This is *not* the interface language (that is `proxybuilder.lang`, see [Internationalization](Internationalization)). Sent as `ResolveOptions.lang` and used by the add-card dialog. |
+| `imagePolicy` | `"withImage"` | `ImagePolicy` = `bestAvailable` / `withImage` / `highresOnly`: which printing is chosen when the list gives no set. |
+| `addTokens` | `false` | Add related tokens when resolving a list. |
+| `calidadVista` | `488` | Preview thumbnail width (`AnchoMiniatura`; the selector offers 244 / 488 / 672 / 745). Screen only; the PDF always uses export resolution. |
+| `pedirConfirmacionAlCargar` | `true` | Ask before replacing existing cards when loading a list. |
+| `zoom` | `0.8` | Preview zoom, clamped to `[ZOOM_MIN 0.4, ZOOM_MAX 2.5]` and rounded to 0.01 in `setZoom`. |
+| `infoCarta` | `false` | Show per-card info badges in the preview. |
+| `actualizarSola` | `true` | Auto-check/download updates (see [Settings and Shell](Settings-and-Shell)). |
+
+Persistence: `leer()` merges the stored JSON over `PREDETERMINADAS`, so adding a new preference never breaks older stored objects; `guardar()` writes only the `Preferencias` keys (never `vista`, selection or dialog) and is called by `setZoom`, `setInfoCarta` and `setPreferencia(k, v)`. Both are wrapped in `try/catch` (private mode, blocked storage): the app then simply runs on defaults for the session. `setVerReversos` is deliberately not persisted.
+
+Guard: `src/stores/__tests__/ui-store.test.ts` (defaults, merge over stored, broken JSON, blocked storage, zoom clamp).
+
+## `useTrabajo`: the running long job (`src/stores/trabajo-store.ts`)
+
+`actual: EstadoTrabajo | null` where `EstadoTrabajo = { tipo: "resolver" | "exportar", jobId: number | null, fase: string, hechas, total }`. Actions: `empezar(tipo, fase)`, `setId(jobId)`, `avanzar(fase, hechas, total)`, `terminar()`. Only one job at a time: `resolver()` in `src/features/decklist/acciones.ts` throws `{ code: "Busy" }` if `actual` is set; `fase` is already translated text. The left panel footer and the export button read it; `cancelarTrabajo()` calls `export_cancel` or `job_cancel` with `jobId`. The `jobId` is `null` until `lanzarTrabajo` returns (see [Frontend Architecture](Frontend-Architecture)). On the Rust side the matching guard is `AppState::ocupado()`, which also makes `update_install` return `Busy` so an update never kills a PDF export.
+
+Other long operations (identify batch, design PNG export, original-frames download) keep their own local progress state instead of `useTrabajo`.
+
+## `useActualizacion`: in-app update machine (`src/stores/actualizacion-store.ts`)
+
+State: `soportada: boolean | null`, `actual` (running version), `paso`, `info: ActualizacionInfo | null`, `progreso: number | null` (0 to 100), `error`.
+
+```mermaid
+stateDiagram-v2
+    [*] --> inactiva
+    inactiva --> buscando: buscar()
+    buscando --> alDia: no newer version
+    buscando --> disponible: update_check found one
+    buscando --> inactiva: error (no info)
+    disponible --> bajando: bajar()
+    bajando --> lista: update_download ok
+    bajando --> disponible: download error
+    lista --> instalando: instalar()
+    instalando --> lista: install error (can retry)
+    instalando --> [*]: app restarts
+```
+
+(`alDia` is the code value `"al-dia"`.)
+
+| Action | Behaviour |
+|---|---|
+| `iniciar()` | Asks Rust once (`update_status`) whether this build can update (`soportada` is `false` in dev or when the binary did not come from an installer); errors mean unsupported. |
+| `buscar()` | Ignored while `buscando/bajando/instalando`. If already `lista` returns the downloaded `info` (no re-download until restart). Calls `update_check`. |
+| `bajar()` | Only from `disponible`. Subscribes to `update://progress` (`{ hecho, total }`, `total` 0 = unknown size) to compute `progreso`, calls `update_download({ version })`, always unsubscribes. |
+| `instalar()` | Only from `lista`. `guardarAhora()` first (flush the deck), then `update_install`; if it succeeds Rust restarts the app and the promise never settles; on error returns to `lista` and rethrows so the caller toasts it. |
+
+The Rust side (`src-tauri/src/actualizar.rs`, `src-tauri/src/commands/actualizar.rs`) and the release pipeline are documented in [Releases and Auto Updates](Releases-and-Auto-Updates); the UI consumers (toasts, bar button, dot, Settings section) are in [Settings and Shell](Settings-and-Shell).
+
+## Area stores worth knowing
+
+- `useBiblioteca` (`src/features/library/store.ts`): `decks`, `detalles` (per-deck computed details), `etiquetas`; every action calls Rust (`deck_tags_set`, `deck_pin`, `deck_lang_set`, `deck_notes_set`, `deck_cover_set`, tag CRUD) and then re-reads (`refrescar`). `cargar()` begins with `guardarAhora()` so the library never shows stale data for the open deck. Details in [Deck Library](Deck-Library).
+- `usePrefsBiblioteca`: view (`cuadricula`/`lista`), sort, direction, grouping, card size, sidebar, favourites-first; persisted under `proxybuilder.biblioteca`. `useFiltrosBiblioteca`: filters, intentionally **not** remembered.
+- `useMarcosOriginales` / `usePacksDescargables`: `info`/`lista`, `progreso`, and a `version` counter that increments after a successful download so lists of packs re-fetch.
+
+## Persistence keys at a glance
+
+| Where | Key | Owner |
+|---|---|---|
+| Rust `app_settings` | `last_deck_id` | `deck-store.ts` (`abrirDeckInicial`, `abrirDeck`) |
+| Rust `app_settings` | `carpeta_importar`, `carpeta_exportar` | `commands/carpetas.rs` via `lib/dialogos.ts` |
+| `localStorage` | `proxybuilder.preferencias` | `useUi` |
+| `localStorage` | `proxybuilder.lang` | `LanguageProvider` |
+| `localStorage` | `proxybuilder.theme`, `.mode`, `.scale`, `.skin`, `.bg`, `.material`, `.blur`, `.noise`, `.shadow`, `.fxSidebar`, `.heraFiligree`, `.smoothScroll` | `ThemeProvider` |
+| `localStorage` | `proxybuilder.temasInstalados` | `lib/temas-instalados.ts` |
+| `localStorage` | `proxybuilder.biblioteca` | `usePrefsBiblioteca` |
+| `localStorage` | `proxybuilder.paneles`, `proxybuilder.panel-lista`, `proxybuilder.paneles.disenar` | `react-resizable-panels` layouts |
+| `localStorage` | `proxybuilder.seccion.<id>` | `Seccion` collapsed state |
+| `localStorage` | `proxybuilder.disenar.coleccion` | last collection used for new design drafts (`features/disenar/use-borrador.ts`) |
+
+Rule of thumb: anything a deck depends on goes in the deck (Rust); anything that is a per-machine convenience goes in `localStorage` wrapped in `try/catch`; anything Rust needs to remember across sessions (last deck, last folders) goes in `app_settings`.
+
+## Tests that guard the stores
+
+`src/stores/__tests__/`: `deck-store.test.ts` (five rapid changes cause one save; undo three times and redo restore exact state; a failed save leaves `error` and retries on the next change; non-history changes are saved but not undoable), `deck-store-abrir.test.ts`, `plan-store.test.ts` (immediate first request, debounce, last-request-wins with mocked `call`), `ui-store.test.ts`, `trabajo-store.test.ts`, `actualizacion-store.test.ts`. They use fake timers and mock `@/lib/ipc`; `localStorage` is stubbed because Vitest runs in the `node` environment.
+
+## Where to start when extending
+
+- New undoable deck change: call `useDeck.getState().setCartas(...)`/`setAjustes(...)` with a pure helper; do not mutate. If it is not a user edit, use `refrescarCartas`.
+- New preference: add the key to `Preferencias` and `PREDETERMINADAS`, and to the object built in `guardar()` of `ui-store.ts`; read with `useUi((s) => s.key)`.
+- New global dialog: add a `Dialogo` variant, mount the component in `src/App.tsx`.
+- New long job: use `lanzarTrabajo` and mirror progress into `useTrabajo` if the footer/export button should show it.
+
+## See also
+
+- [Frontend Architecture](Frontend-Architecture), [Settings and Shell](Settings-and-Shell)
+- [Deck Model](Deck-Model), [Storage and Blobs](Storage-and-Blobs), [Layout Engine](Layout-Engine)
+- [IPC and Error Handling](IPC-and-Error-Handling), [Live Preview](Live-Preview), [Export](Export)

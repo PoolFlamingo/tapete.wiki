@@ -21,7 +21,7 @@ Capturas: ![Añadir carta](https://raw.githubusercontent.com/PoolFlamingo/proxy-
 | `src/features/variants/ampliar-cartas.tsx` | `AmpliarCartas`: comparación lado a lado de la imagen propia y la carta de Scryfall propuesta |
 | `src/features/variants/__tests__/vincular.test.ts` | Vitest de `vincular.ts` |
 
-Todos los diálogos se montan una sola vez en `src/App.tsx` y se abren a través del campo `dialogo` de `useUi` (`src/stores/ui-store.ts`): `{ tipo: "anadir"; en?: number }`, `{ tipo: "variante"; id }`, `{ tipo: "vincular"; id }`, `{ tipo: "vincularLote"; ids?; soloSeleccion? }`. Cada componente de diálogo solo renderiza su contenido mientras está abierto, así que su estado local (consulta, resultados, selección) se reinicia cada vez.
+Todos los diálogos se montan una sola vez en `src/App.tsx` y se abren a través del campo `dialogo` de `useUi` (`src/stores/ui-store.ts`): `{ tipo: "anadir"; en?: number; hueco?: string }`, `{ tipo: "variante"; id }`, `{ tipo: "vincular"; id }`, `{ tipo: "vincularLote"; ids?; soloSeleccion? }`. Cada componente de diálogo solo renderiza su contenido mientras está abierto, así que su estado local (consulta, resultados, selección) se reinicia cada vez.
 
 ## Comandos de Rust usados
 
@@ -58,14 +58,14 @@ El comando mantiene la marca de ocupado (`state.trabajo()`), la misma que consul
 
 ## Diálogo «Añadir carta»
 
-Se abre desde el botón de casilla vacía en la primera celda libre de una hoja (`src/features/preview/page-view.tsx`) y desde los estados vacíos de `preview-pane.tsx`. El campo de posición `en?: number` existe en el tipo del diálogo y se pasa a `insertar(cs, copias, en)`, pero ningún llamador del código actual lo establece, así que las cartas siempre van al final.
+Se abre desde cualquier celda vacía de la última hoja (`CeldaVacia` en `src/features/preview/page-view.tsx`), desde los estados vacíos de `preview-pane.tsx` y desde una casilla en blanco: un clic izquierdo normal o el elemento «Añadir carta de Scryfall…» de su menú contextual (`anadirEnHueco` en `acciones-carta.ts`). Las celdas vacías y la barra añaden al final. Una casilla en blanco fija `en` (su posición) y `hueco` (su id): al añadir se quita el hueco (`quitar`) y las cartas se insertan en su lugar, de modo que la carta nueva ocupa la casilla en vez de empujarla.
 
 Comportamiento (`add-card-dialog.tsx`):
 
 - Cuadro de búsqueda: 200 ms después de teclear (con al menos 2 caracteres) pide `card_autocomplete` y muestra hasta 8 sugerencias. Enter ejecuta `card_search` con la consulta tal cual (así funciona `t:dragon c:r`); al pulsar una sugerencia se ejecuta `card_prints` con el nombre exacto, de modo que la rejilla lista impresiones, no cartas distintas.
 - Filtros (`FiltrosBusqueda`): idioma (por defecto el idioma del mazo `useUi.lang`, pero `any` cuando el idioma del mazo es inglés, para que la primera búsqueda no quede restringida) y «Solo alta resolución». `idiomaParaRust` convierte `"any"` en `null`.
 - Resultados: `RejillaCartas`; un clic selecciona, doble clic selecciona y añade. Si llega exactamente un resultado, se autoselecciona. Un error `NotFound` se muestra como «Sin resultados.», cualquier otro error como toast.
-- Pie: la impresión seleccionada, un número de «Copias» (1-99) y «Añadir». `anadir` llama a `traerCarta(c)` una sola vez; las copias posteriores a la primera son clones con un `nuevoId()` nuevo (mismas imágenes, sin descarga extra). Se insertan con `useDeck.getState().setCartas((cs) => insertar(cs, copias, en))` (un solo paso de deshacer) y anuncian «N × carta añadida».
+- Pie: la impresión seleccionada, un número de «Copias» (1-99) y «Añadir». `anadir` llama a `traerCarta(c)` una sola vez; las copias posteriores a la primera son clones con un `nuevoId()` nuevo (mismas imágenes, sin descarga extra). Se insertan con `useDeck.getState().setCartas((cs) => insertar(hueco ? quitar(cs, [hueco]) : cs, copias, en))` (un solo paso de deshacer) y anuncian «N × carta añadida».
 - El diálogo se niega a cerrarse mientras añade (`ocupado={anadiendo}`).
 
 ## Diálogo de variantes («Variante»)

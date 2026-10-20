@@ -21,7 +21,7 @@ Screenshots: ![Add card](https://raw.githubusercontent.com/PoolFlamingo/proxy-bu
 | `src/features/variants/ampliar-cartas.tsx` | `AmpliarCartas`: side-by-side comparison of the own image and the proposed Scryfall card |
 | `src/features/variants/__tests__/vincular.test.ts` | Vitest for `vincular.ts` |
 
-All dialogs are mounted once in `src/App.tsx` and opened through the `dialogo` field of `useUi` (`src/stores/ui-store.ts`): `{ tipo: "anadir"; en?: number }`, `{ tipo: "variante"; id }`, `{ tipo: "vincular"; id }`, `{ tipo: "vincularLote"; ids?; soloSeleccion? }`. Each dialog component renders its content only while open, so its local state (query, results, selection) resets every time.
+All dialogs are mounted once in `src/App.tsx` and opened through the `dialogo` field of `useUi` (`src/stores/ui-store.ts`): `{ tipo: "anadir"; en?: number; hueco?: string }`, `{ tipo: "variante"; id }`, `{ tipo: "vincular"; id }`, `{ tipo: "vincularLote"; ids?; soloSeleccion? }`. Each dialog component renders its content only while open, so its local state (query, results, selection) resets every time.
 
 ## Rust commands used
 
@@ -58,14 +58,14 @@ The command holds the busy marker (`state.trabajo()`), the same marker that `blo
 
 ## Add card dialog
 
-Opened from the empty-slot button on the first free cell of a sheet (`src/features/preview/page-view.tsx`) and from the empty states in `preview-pane.tsx`. The `en?: number` position field exists in the dialog type and is passed to `insertar(cs, copias, en)`, but no caller in the current code sets it, so cards always go to the end.
+Opened from any empty cell of the last sheet (`CeldaVacia` in `src/features/preview/page-view.tsx`), from the empty states in `preview-pane.tsx`, and from a blank slot: a plain left click or the "Add card from Scryfall…" item of its context menu (`anadirEnHueco` in `acciones-carta.ts`). The empty cells and the toolbar add at the end. A blank slot sets `en` (its position) and `hueco` (its id): on adding, the blank is removed (`quitar`) and the cards are inserted in its place, so the new card takes the slot instead of pushing it along.
 
 Behavior (`add-card-dialog.tsx`):
 
 - Search box: 200 ms after typing (when at least 2 characters) it requests `card_autocomplete` and shows up to 8 suggestions. Enter runs `card_search` with the raw query (so `t:dragon c:r` works); clicking a suggestion runs `card_prints` with the exact name, so the grid lists printings, not different cards.
 - Filters (`FiltrosBusqueda`): language (default: the deck language `useUi.lang`, but `any` when the deck language is English, so the first search is not restricted) and "Only high resolution". `idiomaParaRust` converts `"any"` to `null`.
 - Results: `RejillaCartas`; single click selects, double click selects and adds. If exactly one result comes back it is auto-selected. A `NotFound` error is shown as "No results", every other error as a toast.
-- Footer: the selected printing, a "Copies" number (1-99) and "Add". `anadir` calls `traerCarta(c)` once; copies after the first are clones with a fresh `nuevoId()` (same images, no extra download). They are inserted with `useDeck.getState().setCartas((cs) => insertar(cs, copias, en))` (one undo step) and announce "N x card added".
+- Footer: the selected printing, a "Copies" number (1-99) and "Add". `anadir` calls `traerCarta(c)` once; copies after the first are clones with a fresh `nuevoId()` (same images, no extra download). They are inserted with `useDeck.getState().setCartas((cs) => insertar(hueco ? quitar(cs, [hueco]) : cs, copias, en))` (one undo step) and announce "N x card added".
 - The dialog refuses to close while adding (`ocupado={anadiendo}`).
 
 ## Variant dialog ("Change variant")

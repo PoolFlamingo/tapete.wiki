@@ -99,6 +99,8 @@ For old scans with greyish black borders. `EdgeDarkening { enabled, mode, amount
 
 `jpeg(img, quality)`: RGB (alpha dropped, corners are already filled), quality clamped to 1..=100, 4:2:0 subsampling (what `image` gives). `png(img)`: RGBA, `CompressionType::Fast`, adaptive filter. Both are deterministic (same pixels, same bytes), which the render caches and byte-identical PDFs rely on (tests `el_png_es_determinista_y_sin_perdida`, `el_jpeg_es_determinista_y_pierde_el_alfa`).
 
+`en_formato(img, FormatoImagen, quality)` writes the single-card formats (PNG, JPEG, WebP lossless, TIFF, BMP); formats without alpha (JPEG, BMP) get the card composited on white. `render_rgba` is the pipeline up to pixels (what `render` runs before encoding), used to save a card in any of those formats.
+
 ### Designed cards: `render_desde_imagen`
 
 For a cell whose card has a design, the designer engine paints the card at the exact trim size and dpi (`Salida::Impresion`, see [Designer App Layer](Designer-App-Layer)), and then only the tail of the pipeline runs: `render_desde_imagen` does bleed and encoding, with no corners, framing, retouches or edge darkening.

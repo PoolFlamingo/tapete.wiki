@@ -17,6 +17,7 @@ Comandos de Tauri (registrados en `src-tauri/src/lib.rs`):
 | `export_pdf(deck, path) -> u32` | `commands/export.rs` | Inicia el trabajo en una tarea bloqueante y devuelve el `job_id` de inmediato. Progreso en `export://progress`, resultado en `export://done`. |
 | `export_cancel(job_id) -> bool` | igual | Activa la bandera de cancelación del trabajo (`Jobs::cancelar`); `false` si el trabajo ya no existe. |
 | `export_estimate(deck) -> ExportEstimate { bytes, images, pages }` | igual | Tamaño aproximado del PDF antes de exportar (véase más abajo). |
+| `card_export_image(card, back, settings, deck_back, path) -> String` | `commands/imagen.rs` | Guarda una cara de una carta como imagen (clic derecho → «Exportar imagen»): la misma imagen que llevaría el PDF (retoques, oscurecido, cartas diseñadas pintadas por el motor) a los PPP de la calidad del PDF y sin sangrado. El formato sale de la extensión (`png`, `jpg`, `webp`, `tif`, `bmp`; ninguna → PNG; otra → `InvalidInput`). El reverso es el propio de la carta, la otra cara de una DFC o el del deck. |
 | `export_calibration(settings, path, texts) -> String` | igual | Escribe la hoja de calibración duplex ([Imagen y PDF](Imagen-y-PDF)). |
 | `export_open(path)`, `export_reveal(path)` | igual | Abren un fichero exportado con el visor del sistema / lo muestran en su carpeta. Solo se aceptan ficheros `.pdf` y `.pbdeck` que existan (`exportado()`); si no, `InvalidInput`. |
 | `deck_list_text(deck, format) -> String` | `commands/decklist.rs` | El mazo como texto de lista para copiar. |

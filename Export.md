@@ -17,6 +17,7 @@ Tauri commands (registered in `src-tauri/src/lib.rs`):
 | `export_pdf(deck, path) -> u32` | `commands/export.rs` | Starts the job in a blocking task and returns the `job_id` immediately. Progress on `export://progress`, result on `export://done`. |
 | `export_cancel(job_id) -> bool` | same | Sets the job's cancel flag (`Jobs::cancelar`); `false` if the job no longer exists. |
 | `export_estimate(deck) -> ExportEstimate { bytes, images, pages }` | same | Rough PDF size before exporting (see below). |
+| `card_export_image(card, back, settings, deck_back, path) -> String` | `commands/imagen.rs` | Saves one face of a card as an image (right-click → "Export image"): the same image the PDF would hold (retouches, edge darkening, designed cards painted by the engine) at the PDF quality's DPI and without bleed. The format comes from the extension (`png`, `jpg`, `webp`, `tif`, `bmp`; none → PNG; other → `InvalidInput`). The back is the card's own, the other face of a DFC, or the deck's. |
 | `export_calibration(settings, path, texts) -> String` | same | Writes the duplex calibration sheet ([Imaging and PDF](Imaging-and-PDF)). |
 | `export_open(path)`, `export_reveal(path)` | same | Open an exported file with the system viewer / show it in its folder. Only `.pdf` and `.pbdeck` files that exist are accepted (`exportado()`), otherwise `InvalidInput`. |
 | `deck_list_text(deck, format) -> String` | `commands/decklist.rs` | The deck as list text for copying. |

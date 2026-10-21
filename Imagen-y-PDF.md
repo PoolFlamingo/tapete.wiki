@@ -99,6 +99,8 @@ Para escaneos viejos con bordes negros agrisados. `EdgeDarkening { enabled, mode
 
 `jpeg(img, quality)`: RGB (se descarta el alfa, las esquinas ya están rellenas), calidad limitada a 1..=100, submuestreo 4:2:0 (lo que da `image`). `png(img)`: RGBA, `CompressionType::Fast`, filtro adaptativo. Ambos son deterministas (mismos píxeles, mismos bytes), de lo que dependen las cachés de renderizado y los PDF idénticos byte a byte (tests `el_png_es_determinista_y_sin_perdida`, `el_jpeg_es_determinista_y_pierde_el_alfa`).
 
+`en_formato(img, FormatoImagen, calidad)` escribe los formatos de una carta suelta (PNG, JPEG, WebP sin pérdida, TIFF, BMP); los que no llevan alfa (JPEG, BMP) reciben la carta sobre blanco. `render_rgba` es la tubería hasta los píxeles (lo que `render` ejecuta antes de codificar), y sirve para guardar una carta en cualquiera de esos formatos.
+
 ### Cartas diseñadas: `render_desde_imagen`
 
 Para una celda cuya carta tiene diseño, el motor del diseñador pinta la carta al tamaño de corte y dpi exactos (`Salida::Impresion`, véase [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador)), y entonces solo se ejecuta el final de la tubería: `render_desde_imagen` hace el sangrado y la codificación, sin esquinas, encuadre, retoques ni oscurecido de bordes.

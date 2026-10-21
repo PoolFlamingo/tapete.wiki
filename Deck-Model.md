@@ -192,7 +192,7 @@ Resolving a list line with quantity N creates N `DeckCard`s with fresh uuids (`r
 | `encoding` | JPEG, quality 95 | `ImageFormat::{Jpeg,Png}`, `jpeg_quality` 1..=100 (JPEG only). |
 | `row_offsets` | empty | `RowOffsets { front, back }`, millimetres per row. |
 | `split_every` | `None` | Split the PDF every N sheets. |
-| `design_lang` | `Es` (`#[serde(default)]`) | Language designed cards print in (`DesignLang::{Es,En}`). |
+| `design_lang` | `En` for new decks; `Es` when missing in a stored deck (`#[serde(default)]`) | Language designed cards print in (`DesignLang::{Es,En}`). |
 | `big_cards_back` | `false` (`#[serde(default)]`) | Big cards (planes, Vanguard) print the deck back on duplex; otherwise their back is blank. |
 
 Invariants worth knowing:

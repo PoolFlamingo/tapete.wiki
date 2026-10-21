@@ -192,7 +192,7 @@ Resolver una línea de la lista con cantidad N crea N `DeckCard` con uuids nuevo
 | `encoding` | JPEG, calidad 95 | `ImageFormat::{Jpeg,Png}`, `jpeg_quality` 1..=100 (solo JPEG). |
 | `row_offsets` | vacío | `RowOffsets { front, back }`, milímetros por fila. |
 | `split_every` | `None` | Divide el PDF cada N hojas. |
-| `design_lang` | `Es` (`#[serde(default)]`) | Idioma en que se imprimen las cartas diseñadas (`DesignLang::{Es,En}`). |
+| `design_lang` | `En` en mazos nuevos; `Es` si falta en un mazo guardado (`#[serde(default)]`) | Idioma en que se imprimen las cartas diseñadas (`DesignLang::{Es,En}`). |
 | `big_cards_back` | `false` (`#[serde(default)]`) | Las cartas grandes (planos, Vanguard) imprimen el reverso del mazo en dúplex; si no, su reverso queda en blanco. |
 
 Invariantes que conviene conocer:

@@ -63,7 +63,7 @@ No hay un store dedicado al diseñador. El estado se reparte según su duración
 | Colección recordada para los borradores nuevos | clave de `localStorage` `proxybuilder.disenar.coleccion` (`coleccionRecordada`/`recordarColeccion`) | Por equipo, envuelto en try/catch |
 | Progreso de descarga de los marcos Original / packs descargables | `useMarcosOriginales`, `usePacksDescargables` | Sesión de la app |
 
-`DisenarScreen` inicializa `lang` desde `deck.settings.designLang` pero nunca lo vuelve a escribir, así que el selector ES/EN solo afecta a la vista previa (el PDF usa el `designLang` propio del mazo; véase [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador)).
+`DisenarScreen` lee `lang` directamente de `deck.settings.designLang` y el selector ES/EN lo escribe con `setAjustes`, así que lo que enseña el diseñador es lo que imprime el PDF (véase [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador)).
 
 ### Grupos
 

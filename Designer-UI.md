@@ -62,7 +62,7 @@ There is no dedicated designer store. State is split by lifetime:
 | Remembered collection for new drafts | `localStorage` key `proxybuilder.disenar.coleccion` (`coleccionRecordada`/`recordarColeccion`) | Per machine, wrapped in try/catch |
 | Download progress of Original / downloadable packs | `useMarcosOriginales`, `usePacksDescargables` | App session |
 
-`DisenarScreen` initialises `lang` from `deck.settings.designLang` but never writes it back, so the ES/EN toggle only affects the preview (the PDF uses the deck's own `designLang`, see [Designer App Layer](Designer-App-Layer#how-the-pdf-paints-designed-cards)).
+`DisenarScreen` reads `lang` straight from `deck.settings.designLang` and the ES/EN toggle writes it back with `setAjustes`, so what the designer shows is what the PDF prints (see [Designer App Layer](Designer-App-Layer#how-the-pdf-paints-designed-cards)).
 
 ### Groups
 

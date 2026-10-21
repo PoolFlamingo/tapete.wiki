@@ -68,7 +68,7 @@ No hay un store dedicado al diseñador. El estado se reparte según su duración
 
 ### Grupos
 
-`agrupar(cartas)` (`grupos.ts`) agrupa las cartas del mazo por id de Scryfall (`s:<id>`), incluidas las fichas y las cartas propias vinculadas a Scryfall (`scryfallDe`); las casillas en blanco se saltan; las cartas propias sin vínculo van solas (`c:<cardId>`) y no se pueden diseñar (fila desactivada con un tooltip que apunta a «Vincular con una carta…»). Un diseño se aplica a todas las copias de un grupo salvo que se marque «Solo esta copia (hay N)». El estado de un grupo es el de su primera copia (`estadoDe`): `sinVincular`, `sinDiseno`, `borrador`, `listo` (`design.status`).
+`agrupar(cartas)` (`grupos.ts`) agrupa las cartas del mazo por id de Scryfall (`s:<id>`), incluidas las fichas y las cartas propias vinculadas a Scryfall (`scryfallDe`); las casillas en blanco se saltan; las cartas propias sin vínculo van solas (`c:<cardId>`) y no se pueden diseñar (fila desactivada con un tooltip que apunta a «Vincular con una carta…»). Un diseño se aplica a todas las copias de un grupo salvo que se marque «Solo esta copia (hay N)». La copia que se edita es la carta que dice `ui-store.disenando` (su posición en el grupo es `copia`, que `useBorrador` toma como `grupo.cartas[copia]`), así que un grupo con varias copias enseña en el pie una fila «Copia:» con botones numerados para elegir una; elegirla marca «Solo esta copia» y pregunta antes de descartar cambios sin guardar. «Quitar diseño» sigue la misma casilla (solo esta copia o todo el grupo). El estado de un grupo es el de su primera copia (`estadoDe`): `sinVincular`, `sinDiseno`, `borrador`, `listo` (`design.status`).
 
 ## `useBorrador`: el bucle de edición
 
@@ -101,7 +101,7 @@ Comportamientos clave (todos en `use-borrador.ts`):
 Extras de `DisenarScreen`:
 
 - Selecciona automáticamente la primera carta diseñable al entrar sin ninguna seleccionada.
-- `Alt+←` / `Alt+→` (`keydown` en la ventana) van al grupo diseñable anterior/siguiente (dando la vuelta); también los botones con flecha.
+- `Alt+←` / `Alt+→` (`keydown` en la ventana) van al grupo diseñable anterior/siguiente (dando la vuelta); también los botones con flecha. Con la preferencia `ui-store.disenarCopias` (casilla «Recorrer también las copias con las flechas», apagada de fábrica y recordada), las flechas y «Guardar y siguiente» van copia a copia (`vecina` en `grupos.ts` calcula el destino) y al guardar solo se aplica a la copia de ahora («Solo esta copia» se marca al entrar en cada copia), de modo que cada copia de una carta puede llevar su propio diseño.
 - «Guardar y siguiente» guarda y luego hace `pasar(1)`.
 - Al entrar se llama una vez a `symbols_status({ refresh: false })`: la primera vez descarga los símbolos de maná de Scryfall (necesita conexión) y luego incrementa `simbolos` para que la vista previa se repinte; si hay 0 cargados muestra un aviso de advertencia.
 - Las listas de colecciones y packs se vuelven a leer cuando se abre/cierra un diálogo o cuando termina una descarga (`versionOriginales`, `versionDescargables`).

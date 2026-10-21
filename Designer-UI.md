@@ -67,7 +67,7 @@ There is no dedicated designer store. State is split by lifetime:
 
 ### Groups
 
-`agrupar(cartas)` (`grupos.ts`) groups deck cards by Scryfall id (`s:<id>`), including tokens and custom cards linked to Scryfall (`scryfallDe`); blank slots are skipped; custom cards without a link go alone (`c:<cardId>`) and cannot be designed (disabled row with a tooltip pointing to "Link with a card…"). A design applies to all copies in a group unless "Solo esta copia (hay N)" is ticked. The state of a group is that of its first copy (`estadoDe`): `sinVincular`, `sinDiseno`, `borrador`, `listo` (`design.status`).
+`agrupar(cartas)` (`grupos.ts`) groups deck cards by Scryfall id (`s:<id>`), including tokens and custom cards linked to Scryfall (`scryfallDe`); blank slots are skipped; custom cards without a link go alone (`c:<cardId>`) and cannot be designed (disabled row with a tooltip pointing to "Link with a card…"). A design applies to all copies in a group unless "Solo esta copia (hay N)" is ticked. The copy being edited is the card that `ui-store.disenando` names (its position in the group is `copia`, which `useBorrador` takes as `grupo.cartas[copia]`), so a group with several copies shows a "Copia:" row of numbered buttons in the footer to pick one; picking a copy ticks "Solo esta copia" and asks before discarding unsaved changes. "Remove design" follows the same box (this copy only, or the whole group). The state of a group is that of its first copy (`estadoDe`): `sinVincular`, `sinDiseno`, `borrador`, `listo` (`design.status`).
 
 ## `useBorrador`: the editing loop
 
@@ -100,7 +100,7 @@ Key behaviours (all in `use-borrador.ts`):
 `DisenarScreen` extras:
 
 - Auto-selects the first designable card when entering with none selected.
-- `Alt+←` / `Alt+→` (window `keydown`) move to the previous/next designable group (wrap-around); also the chevron buttons.
+- `Alt+←` / `Alt+→` (window `keydown`) move to the previous/next designable group (wrap-around); also the chevron buttons. With the preference `ui-store.disenarCopias` (box "Recorrer también las copias con las flechas", off by default, remembered), the arrows and "Guardar y siguiente" go copy by copy instead (`vecina` in `grupos.ts` computes the target), and saving applies to the current copy only ("Solo esta copia" is ticked on entering each copy), so every copy of a card can carry its own design.
 - "Save and next" saves then `pasar(1)`.
 - On entering, `symbols_status({ refresh: false })` is called once: the first time it downloads Scryfall mana symbols (needs a connection), then bumps `simbolos` so the preview repaints; with 0 loaded it shows a warning toast.
 - Collections and packs lists are re-read when a dialog opens/closes or when a download finishes (`versionOriginales`, `versionDescargables`).

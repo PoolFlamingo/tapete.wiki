@@ -97,6 +97,11 @@ Toda la geometría está en **milímetros sobre una carta de 63 x 88**; un estil
 | `{{refuerzoCaja}}` | 0..1, cuánto más opaca se pidió la caja (para marcos de imagen con la caja ya cocida: dibujar debajo un rectángulo negro con esa opacidad) |
 | `{{tintaCrema}} {{tintaFr}}` | tinta sobre crema y sobre la caja de F/R |
 | `{{yReglas}} {{altoReglas}} {{yTipo}} {{yTipo04}}` | geometría de la caja dinámica. En los SVG, `yReglas`/`altoReglas` son la caja entera (parte superior y altura total); en las expresiones de hueco son el área de texto. `yTipo04` es `yTipo + 0.4` |
+| `{{extensionArte}}` | Cuántos mm sigue la ilustración por debajo de su ventana (la extensión del difuminado de los ajustes finos, o la `extensionDifuminado` del estilo; 0 de fábrica). El negro de debajo del arte tiene que empezar ese tanto más abajo. |
+| `{{subeCaja}}` | Cuántos mm más alta se ha pedido la caja de reglas en los ajustes finos (negativo, más baja; 0 de fábrica). |
+| `{{= 56.25 - subeCaja}}` | Una cuenta (sumas y restas) con las variables que son números. Así un marco fijo mueve su barra de tipo y el borde de arriba de su caja. |
+
+Los huecos pueden usar `yReglas`, `altoReglas`, `yTipo` y `subeCaja` en sumas y restas: `"y": "yTipo+0.4"`, `"h": "52.5 - subeCaja"`. Un pack que no use `subeCaja` no cambia con ese ajuste; en la caja dinámica, lo pedido simplemente se suma a su altura.
 
 ## Referencia de `pack.json` (versión 3)
 
@@ -143,6 +148,8 @@ Cada una de `W U B R G gold artifact land colorless`: `claro`, `medio`, `oscuro`
 | `radio` | radio de esquina en pantalla en mm (por defecto 3); la impresión es recta salvo que se fije el radio de los ajustes finos |
 | `coronaLegendaria` | las cartas legendarias reciben la corona automáticamente; por defecto solo en `borderless` |
 | `ventanaArte` | máscara de la ventana de la ilustración: `{x, y, w, h, radio, soloAbajo, repintar, repintarTras}` |
+| `difuminadoArte` | mm del borde de abajo de la ilustración que se funden con negro para que no acabe en seco (el extendido de la casa: 12). Los ajustes finos lo pueden cambiar |
+| `extensionDifuminado` | mm que sigue la ilustración por debajo de su ventana, perdiéndose; va con `difuminadoArte` |
 | `nombre` | nombre para mostrar por idioma (estilos propios) |
 | `base` | el estilo integrado del que este estilo propio hereda el comportamiento (y al que recurre si falta el pack); por defecto `classic`; debe ser uno de los cuatro |
 | `variantes` | variantes elegibles por el usuario: id a nombres por idioma |

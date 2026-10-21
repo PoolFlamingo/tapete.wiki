@@ -44,7 +44,7 @@ flowchart TD
 
 See [Designer-Overview](Designer-Overview) for the type table. Engine-relevant details:
 
-- `FineTuning::limitado()` clamps everything: offsets to +-`AJUSTE_MAX_MM` (3 mm); `rules_box_opacity` to 0..1; `art_radius` 0..20 mm; `card_radius` 0..6 mm; text sizes to `TAMANO_TEXTO_MIN..MAX` (0.5..1.6); line spacing to `INTERLINEADO_MIN..MAX` (0.7..1.6). `efectivo` always applies it.
+- `FineTuning::limitado()` clamps everything: offsets to +-`AJUSTE_MAX_MM` (3 mm); `rules_box_opacity` to 0..1; `art_radius` 0..20 mm; `card_radius` 0..6 mm; `art_fade` 0..`DIFUMINADO_MAX_MM` (25 mm); `art_fade_extension` 0..`EXTENSION_DIFUMINADO_MAX_MM` (35 mm); `rules_box_height` +-`ALTO_CAJA_MAX_MM` (10 mm); text sizes to `TAMANO_TEXTO_MIN..MAX` (0.5..1.6); line spacing to `INTERLINEADO_MIN..MAX` (0.7..1.6). `efectivo` always applies it.
 - Title squeeze constants: `ESTRECHADO_DEFECTO` 0.65, range `ESTRECHADO_MIN` 0.55 to `ESTRECHADO_MAX` 0.75, `ESTRECHADO_BASE_DEFECTO` 1.0.
 - `Aviso` variants: `SinTextoOficial`, `TextoNoCabe { hueco, sobra }`, `TituloReducido { hueco }`, `ReglasEditadas`, `FaltaNombre`, `LetraNoEncontrada`, `FaltanSimbolos`, `PackSinLayout`, `EstiloNoEnElPack`, `LayoutDesconocido`, `ColeccionPerdida`, `SinCinta`.
 - Tests: `modelo.rs` round-trips a two-face design, checks the 108-card deck stays under 2 MB of JSON (`peso_de_un_deck_disenado`), and checks that a pre-2.0 `DeckCard` JSON still parses without a `design` key (`una_carta_1x_se_lee_igual_y_no_escribe_design`).
@@ -123,7 +123,7 @@ Not to be confused with `src-tauri/src/diseno/borrador.rs` (the app-side Scryfal
    - With rotation: scale up to cover the rotated rectangle, then draw with a bicubic rotation transform.
    - No image: a neutral dark gradient (`sin_arte`), unless the style has `fondo` layers. The hueco may use box variables so the art reaches the type bar.
    - The result is returned to the caller as `Pieza.arte` (fractions of the canvas) for `render_capa`.
-8. **Art window** (`ventanaArte`): `ventana_svg` paints black outside the window with rounded corners (radius from the style, or `FineTuning.art_radius`).
+8. **Art window** (`ventanaArte`): `ventana_svg` paints black outside the window with rounded corners (radius from the style, or `FineTuning.art_radius`). Just before it, the **art fade** (`FineTuning.art_fade` or the style's `difuminadoArte`, plus the extension) is painted over the artwork.
 9. **Pack layers** (`Carta::capas`). Each `Capa` is skipped unless its `si` condition holds for the `Hechos` (corona/fr/cinta/emblema set here, the rest from `hechos_de`). Then:
    - `cajaReglas` layers paint the requested box tint in their zone (`tinte_caja`) and nothing else;
    - PNG layers (`capa_png`) resolve `{color}`/`{color1}`/`{color2}` in the path (`Capa::png_para`), evaluate the zone expressions with the box variables (a zone that references a variable the card lacks is skipped), and paint with `png_trozo` (full stretch; with `desde` only that piece of the PNG, on its own spot unless `en` says otherwise; with `mascara` cut by that PNG's alpha) or `png_en_tramos` (`tramos`: top and bottom slices keep proportions, only the middle stretches); blend (`mezcla`) and opacity apply through `pintura_con`. The sized result is cached by `imagenes_png::trozo` (key: pack hash, path, piece, mask, size, scaling), so dragging the art does not redo the crop and mask; the frame colour effects (gradient, custom tint) apply to the piece the same way;
@@ -156,6 +156,9 @@ Applied inside `Carta::hueco`, `escala_texto`, `estilo_texto`, `pintar_cara` and
 | `rules_line_spacing`, `footer_line_spacing` | Multiply the line height / footer row pitch. |
 | `rules_box_opacity` | See step 3. |
 | `art_radius`, `card_radius` | Corner radii (mm), see steps 8 and the corner mask. |
+| `art_fade` (mm) | Fades the bottom edge of the artwork into black (`difuminar_abajo`, painted over the artwork and under the pack layers: smooth at both ends, fully black 1.5 mm before its end because the frame usually covers that edge). `None` uses the style's `difuminadoArte` (the built-in extended frame: 12 mm with 7 mm of extension); 0 turns it off. |
+| `art_fade_extension` (mm) | How far the artwork continues below its window, fading out (the variable `extensionArte`, so the frame's black starts that much lower; the fade ends there). With an own `art_fade` the extension is the card's own (or none); without it, the card's if set, else the style's `extensionDifuminado`. |
+| `rules_box_height` (mm) | Raises (positive) or lowers (negative) the top edge of the rules box; exposed to packs as the variable `subeCaja`. Dynamic box: `alto_max` and `alto_comodo` grow by the positive amount, the requested height is the natural one plus the offset, and with a negative value the text is refitted into the lower box (smaller font if needed, never below padding + 3 mm). Fixed frames (built-in extended and classic) move their art, type line, emblem and box edge with `subeCaja`. Image frames (Original, Balatro) ignore it. |
 
 ### Colour tinting for image frames (`ExtraMarco`)
 

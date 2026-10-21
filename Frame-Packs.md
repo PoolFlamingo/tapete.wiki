@@ -97,6 +97,11 @@ All geometry is in **millimetres on a 63 x 88 card**; a style or layout may decl
 | `{{refuerzoCaja}}` | 0..1, how much more opaque the box was asked to be (for image frames with the box baked in: draw a black rect under it with that opacity) |
 | `{{tintaCrema}} {{tintaFr}}` | ink on cream and on the P/T box |
 | `{{yReglas}} {{altoReglas}} {{yTipo}} {{yTipo04}}` | dynamic-box geometry. In SVGs `yReglas`/`altoReglas` are the whole box (top and full height); in hueco expressions they are the text area. `yTipo04` is `yTipo + 0.4` |
+| `{{extensionArte}}` | mm the artwork continues below its window (the fine-tuning fade extension, or the style's `extensionDifuminado`; 0 by default). The black below the art has to start that much lower. |
+| `{{subeCaja}}` | mm the rules box was asked to be taller in the fine tuning (negative = shorter; 0 by default). |
+| `{{= 56.25 - subeCaja}}` | An arithmetic expression (sums and subtractions) over the numeric variables, so a fixed frame can move its type bar and the top edge of its box. |
+
+Hueco expressions can use `yReglas`, `altoReglas`, `yTipo` and `subeCaja` in sums and subtractions: `"y": "yTipo+0.4"`, `"h": "52.5 - subeCaja"`. A pack that does not use `subeCaja` does not change with that setting; in the dynamic box the requested height is simply added to it.
 
 ## `pack.json` reference (version 3)
 
@@ -143,6 +148,8 @@ Each of `W U B R G gold artifact land colorless`: `claro`, `medio`, `oscuro` (fr
 | `radio` | screen corner radius in mm (default 3); print is square unless the fine-tuning radius is set |
 | `coronaLegendaria` | legendary cards get the crown automatically; default only for `borderless` |
 | `ventanaArte` | art window mask: `{x, y, w, h, radio, soloAbajo, repintar, repintarTras}` |
+| `difuminadoArte` | mm of the bottom edge of the artwork faded into black so it does not end abruptly (the built-in extended frame: 12). Fine tuning can override it |
+| `extensionDifuminado` | mm the artwork continues below its window, fading out; goes with `difuminadoArte` |
 | `nombre` | display name per language (own styles) |
 | `base` | the built-in style this own style inherits behaviour from (and falls back to if the pack is missing); default `classic`; must be one of the four |
 | `variantes` | user-selectable variants: id to names per language |

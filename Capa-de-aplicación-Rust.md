@@ -36,6 +36,7 @@ sequenceDiagram
     ST->>ST: registro::iniciar(app_log_dir)
     ST->>ST: AppState::open(paths): dirs, library.db + migraciones, rellenar_refs, BlobStore, Recursos, Scryfall, Externo
     ST->>TAU: manage(AppState)
+    ST->>ST: lanza una tarea: original::completar (marcos Original que falten)
     ST->>ST: lanza un hilo: tras 3 s muestra la ventana si sigue oculta
     TAU->>WV: crea la ventana (visible false, fondo 1d1b19)
     WV->>FE: carga index.html y JS

@@ -62,9 +62,9 @@ Only `.json`, `.svg` and `.png` files are read (`recursos.rs` → `tipo_de`); ot
 
 | `PackError` | Cause |
 |---|---|
-| `Json` | `pack.json` not parseable; or a style `base` that is not one of the four built-in styles; or a layer with both/neither of `svg` and `png`; or a `cajaReglas` layer that is not alone with a zone; or an own symbol that fails to parse |
-| `Version` | `version` is 0 or greater than `VERSION_PACK` (2). An older app therefore rejects a v2 pack instead of painting it wrongly. The builtin pack declares version 1; Original and Balatro declare 2 |
-| `FaltaFichero` | a layer's SVG, a PNG for any palette (checked for every palette and, for `{color1}`/`{color2}`, for every single-colour combination), a label background PNG, the loyalty PNG, an own symbol file, or `pack.json` itself is missing |
+| `Json` | `pack.json` not parseable; or a style `base` that is not one of the four built-in styles; or a layer with both/neither of `svg` and `png`; or a `cajaReglas` layer that is not alone with a zone; or `desde`/`mascara` on a layer that is not PNG or that has `tramos`; or an own symbol that fails to parse |
+| `Version` | `version` is 0 or greater than `VERSION_PACK` (3). An older app therefore rejects a newer pack instead of painting it wrongly. The builtin pack declares version 1, Balatro 2, Original 3 (it uses `desde`/`mascara`) |
+| `FaltaFichero` | a layer's SVG, a layer's `mascara` PNG, a PNG for any palette (checked for every palette and, for `{color1}`/`{color2}`, for every single-colour combination), a label background PNG, the loyalty PNG, an own symbol file, or `pack.json` itself is missing |
 | `FaltaHueco` | a style lacks one of `titulo`, `tipo`, `reglas`, `pie` (`HUECOS_OBLIGATORIOS`) |
 | `FaltaEstilo` | requested style absent (`Pack::estilo`) |
 | `Color` | a malformed colour (`#rgb`, `#rrggbb`, `#rrggbbaa` accepted), or a missing palette |
@@ -98,7 +98,7 @@ All geometry is in **millimetres on a 63 x 88 card**; a style or layout may decl
 | `{{tintaCrema}} {{tintaFr}}` | ink on cream and on the P/T box |
 | `{{yReglas}} {{altoReglas}} {{yTipo}} {{yTipo04}}` | dynamic-box geometry. In SVGs `yReglas`/`altoReglas` are the whole box (top and full height); in hueco expressions they are the text area. `yTipo04` is `yTipo + 0.4` |
 
-## `pack.json` reference (version 2)
+## `pack.json` reference (version 3)
 
 ### Root (`PackDef`)
 
@@ -160,6 +160,8 @@ Each of `W U B R G gold artifact land colorless`: `claro`, `medio`, `oscuro` (fr
 | `png` | path of a PNG; `{color}` becomes the palette letter, `{color1}` / `{color2}` the first and second card colour in WUBRG order (colourless letter if none; both equal with one colour), used for the colour squares near the title |
 | `en` | zone `{x, y, w, h}` (each may be an expression) the PNG is stretched to; absent means the whole canvas |
 | `tramos` | `[top, bottom]` mm: those slices (at the scale of the zone width) are drawn without distortion and only the middle stretches (growing boxes with corners) |
+| `desde` | (v3) zone `{x, y, w, h}` in mm (expressions allowed) measured as if the PNG covered the whole card: only that piece is drawn. Without `en` it lands on the same spot of the card; with `en`, stretched to that zone. Used to borrow a piece of another frame (the Original borderless takes the classic's parchment rules box) |
+| `mascara` | (v3) path of a card-sized PNG whose alpha multiplies the layer's alpha (Card Conjurer masks such as `m15MaskType.png`: only the type bar). With `desde`, the same piece of the mask is used. No `{color}`: one mask for every colour. Neither field combines with `tramos` or SVG layers |
 | `cajaReglas` | `true` with `en` and no `png`/`svg`: paints the requested rules-box tint there when the design asks for a dark, light or custom box (image frames have the box baked in). The rules text then takes the ink that reads on that tint |
 | `colores` | per-layer palette-to-letter overrides |
 | `si` | condition (below) |
@@ -236,11 +238,16 @@ Location: `src-tauri/crates/proxy-core/assets/marcos/builtin/`, embedded with `i
 
 Decision: the M15 image frames from the Card Conjurer project are **not shipped** in the repository or installers. They are downloaded on first use and verified.
 
-- Definition: `assets/marcos/original/pack.json` (id `original`, version 2, `origen` = Card Conjurer), four SVGs (`cinta.svg`, `cubierta-corona.svg`, `refuerzo-caja.svg`, `sombra-pie.svg`) and `imagenes.json`: `{ commit, base, imagenes: { path: sha256 } }`. Currently 51 PNGs under `m15/regular` (16), `m15/borderless` (9 plus 8 P/T), `m15/crowns` (18), pinned to a 40-hex commit of the public repository, base `img/frames/`.
-- Two styles: `borderless` (full-bleed "showcase" frame, crown overlay, P/T box; `cajaPorDefecto: tinte`, `ventanaArte` with `repintar` zones and `repintarTras: 4`, `coronaLegendaria` on) and `classic` (regular M15 frame, `cajaPorDefecto: clara`). Both use **fixed** rules boxes baked into the image plus a `cajaReglas` layer, not the dynamic box; other styles and all layouts come from the builtin pack through the fallback chain.
+- Definition: `assets/marcos/original/pack.json` (id `original`, version 3, `origen` = Card Conjurer), four SVGs (`cinta.svg`, `cubierta-corona.svg`, `refuerzo-caja.svg`, `sombra-pie.svg`) and `imagenes.json`: `{ commit, base, imagenes: { path: sha256 } }`. Currently 53 PNGs (about 37 MB) under `m15/regular` (8 frames, 8 P/T, masks `m15MaskTitle.png` and `m15MaskType.png`), `m15/new/extended` (8), `m15/borderless` (9), `m15/crowns` (18), pinned to a 40-hex commit of the public repository, base `img/frames/`.
+- Three styles that share the classic's marble bars and parchment, so a deck looks consistent whichever style each card uses. Decision: Card Conjurer's own extended and borderless frames are smoother (dark translucent type bar, translucent plates with no grain), so the pieces that carry the texture are borrowed from the regular frame with `mascara` and `desde`:
+  - `classic`: regular M15 frame (`m15/regular/m15Frame{color}.png`), `cajaPorDefecto: clara`.
+  - `extended`: `m15/new/extended/{color}.png` (letters `w u b r g m a l`; colourless uses `a` like the classic uses `A`), art from y 7.4 mm to under the type bar, full width; the regular frame masked with `m15MaskType.png` on top for a marble type bar; the **floating** crown (there are no side borders under the title for the regular crown to rest on); the classic's P/T box and text colours.
+  - `borderless`: Card Conjurer's generic showcase frame (`ventanaArte` with `repintar` zones and `repintarTras: 4`), with the regular frame masked by `m15MaskTitle.png` and `m15MaskType.png` for the bars, the regular frame's rules-box interior moved onto the showcase box with `desde` + `en`, the classic's P/T box, dark text and `cajaPorDefecto: clara`. A requested dark, light or tinted box is still painted over the parchment by the `cajaReglas` layer.
+  - All three use **fixed** rules boxes baked into the image plus a `cajaReglas` layer, not the dynamic box; the full-art basic land style and all layouts come from the builtin pack through the fallback chain.
 - Download (`original.rs`): URL = `https://raw.githubusercontent.com/Investigamer/cardconjurer/<commit>/<base><path>`. `descargar` always rewrites the definition files with the version embedded in the app, lists the images whose on-disk SHA-256 does not match (`pendientes`/`bueno`), fetches those one by one, **rejects any file whose SHA-256 differs** (`ErrorCode::Network` with `fichero`), writes atomically into `app_data_dir/marcos/original/`, reports progress, and calls `recargar_pack("original")`. Progress event: `original://progress` with `{ done, total }`. `info()` returns `OriginalInfo { listo, faltan, total }`.
 - `leer_packs` calls `original::definicion_al_dia` on every start so the pack definition on disk always matches the app version even if the images were downloaded long ago.
-- Tests (`original.rs`): the list is well formed (40-char commit, trailing-slash base, more than 40 images, `.png` paths without `..`, 64-char hashes); a file with another hash is rejected; an old definition is rewritten; nothing downloaded means all pending. `en_vivo` (ignored) downloads for real.
+- A newer app may ask for images an older one did not download (the extended style's). `leer_packs` and `recargar_pack` load this pack with `original::cargar`: if the full pack fails, it keeps only the styles that load on their own, so the missing ones fall back to the builtin pack instead of the whole Original pack disappearing. At startup `lib.rs` spawns `original::completar`, which downloads whatever is pending when the folder already has a `pack.json` (never on a fresh install: that stays opt-in). Without network it only logs a warning and retries on the next start or when the user picks the pack.
+- Tests (`original.rs`): the list is well formed (40-char commit, trailing-slash base, more than 40 images, `.png` paths without `..`, 64-char hashes); a file with another hash is rejected; an old definition is rewritten; nothing downloaded means all pending; without the newer images the pack loads without the extended style (`sin_las_imagenes_nuevas_carga_sin_ese_estilo`). `en_vivo` (ignored) downloads for real. In `proxy-core`, `el_pack_original_es_valido_con_sus_imagenes` checks the image list is exactly what the layers ask for, masks included.
 
 ## Downloadable packs
 

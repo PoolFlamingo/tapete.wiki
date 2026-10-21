@@ -237,7 +237,7 @@ The **Design** tab (and "Diseñar proxy" in each card's menu) creates your own v
 
 - **Text** in Spanish and English from the real card; for cards with no Spanish printing there is a suggested translation built from official phrases.
 - **Art** from Scryfall, uploaded, pasted or cropped from another card, with zoom, framing and rotation (dragging is instant: the art is moved on screen while Rust renders the exact card afterwards).
-- **Frames and styles** from a frame pack, with colour, legendary crown and rules box automatic or manual. Besides the house pack there are the **"Original" image frames** (Card Conjurer M15, normal and borderless), downloaded on first use rather than shipped.
+- **Frames and styles** from a frame pack, with colour, legendary crown and rules box automatic or manual. Besides the house pack there are the **"Original" image frames** (Card Conjurer M15 for the borderless, extended and classic styles, all with the same marble bars and parchment rules box), downloaded on first use rather than shipped. If an update needs new frame images, the app fetches them on its own at start.
 - **Free fonts** downloadable from inside the app (classical/medieval/fantasy for titles, very legible ones for rules, plus a pixel font), and per-collection control of how much the title and type line are condensed.
 - **Downloadable frame packs**; the first is **Balatro** (pixel art, seven styles: Joker, Planeswalker, Spectral, Tarot, Planet, Voucher, Land) with ready-made backs, tokens and lands to add to the deck. See [Frame Packs](Frame-Packs).
 - **Collections** carry a set symbol and numbering so the whole deck looks like one edition.

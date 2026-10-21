@@ -62,9 +62,9 @@ Solo se leen los ficheros `.json`, `.svg` y `.png` (`recursos.rs` → `tipo_de`)
 
 | `PackError` | Causa |
 |---|---|
-| `Json` | `pack.json` no se puede analizar; o un `base` de estilo que no es uno de los cuatro estilos integrados; o una capa con ambos o ninguno de `svg` y `png`; o una capa `cajaReglas` que no está sola con una zona; o un símbolo propio que no se puede analizar |
-| `Version` | `version` es 0 o mayor que `VERSION_PACK` (2). Una app más antigua rechaza así un pack v2 en lugar de pintarlo mal. El pack integrado declara la versión 1; Original y Balatro declaran la 2 |
-| `FaltaFichero` | falta el SVG de una capa, un PNG para alguna paleta (se comprueba para cada paleta y, para `{color1}`/`{color2}`, para cada combinación de un solo color), un PNG de fondo de etiqueta, el PNG de lealtad, un fichero de símbolo propio o el propio `pack.json` |
+| `Json` | `pack.json` no se puede analizar; o un `base` de estilo que no es uno de los cuatro estilos integrados; o una capa con ambos o ninguno de `svg` y `png`; o una capa `cajaReglas` que no está sola con una zona; o `desde`/`mascara` en una capa que no es PNG o que lleva `tramos`; o un símbolo propio que no se puede analizar |
+| `Version` | `version` es 0 o mayor que `VERSION_PACK` (3). Una app más antigua rechaza así un pack más nuevo en lugar de pintarlo mal. El pack integrado declara la versión 1, Balatro la 2 y Original la 3 (usa `desde`/`mascara`) |
+| `FaltaFichero` | falta el SVG de una capa, el PNG de la `mascara` de una capa, un PNG para alguna paleta (se comprueba para cada paleta y, para `{color1}`/`{color2}`, para cada combinación de un solo color), un PNG de fondo de etiqueta, el PNG de lealtad, un fichero de símbolo propio o el propio `pack.json` |
 | `FaltaHueco` | a un estilo le falta uno de `titulo`, `tipo`, `reglas`, `pie` (`HUECOS_OBLIGATORIOS`) |
 | `FaltaEstilo` | falta el estilo pedido (`Pack::estilo`) |
 | `Color` | un color mal formado (se aceptan `#rgb`, `#rrggbb`, `#rrggbbaa`), o falta una paleta |
@@ -98,7 +98,7 @@ Toda la geometría está en **milímetros sobre una carta de 63 x 88**; un estil
 | `{{tintaCrema}} {{tintaFr}}` | tinta sobre crema y sobre la caja de F/R |
 | `{{yReglas}} {{altoReglas}} {{yTipo}} {{yTipo04}}` | geometría de la caja dinámica. En los SVG, `yReglas`/`altoReglas` son la caja entera (parte superior y altura total); en las expresiones de hueco son el área de texto. `yTipo04` es `yTipo + 0.4` |
 
-## Referencia de `pack.json` (versión 2)
+## Referencia de `pack.json` (versión 3)
 
 ### Raíz (`PackDef`)
 
@@ -160,6 +160,8 @@ Cada una de `W U B R G gold artifact land colorless`: `claro`, `medio`, `oscuro`
 | `png` | ruta de un PNG; `{color}` se convierte en la letra de la paleta, `{color1}` / `{color2}` en el primer y el segundo color de la carta en orden WUBRG (la letra de incoloro si no hay; ambos iguales con un solo color), usados para los cuadrados de color cerca del título |
 | `en` | zona `{x, y, w, h}` (cada una puede ser una expresión) a la que se estira el PNG; si falta, todo el lienzo |
 | `tramos` | `[arriba, abajo]` mm: esas franjas (a la escala del ancho de la zona) se dibujan sin deformación y solo se estira la del medio (cajas que crecen con esquinas) |
+| `desde` | (v3) zona `{x, y, w, h}` en mm (admite expresiones) medida como si el PNG cubriera la carta entera: solo se dibuja ese trozo. Sin `en` va en el mismo sitio de la carta; con `en`, estirado a esa zona. Sirve para tomar una pieza de otro marco (el despejado de Original toma el pergamino de la caja de reglas del clásico) |
+| `mascara` | (v3) ruta de un PNG del tamaño de la carta cuyo alfa multiplica el de la capa (máscaras de Card Conjurer como `m15MaskType.png`: solo la barra del tipo). Con `desde`, se usa el mismo trozo de la máscara. Sin `{color}`: una máscara para todos los colores. Ninguno de los dos se combina con `tramos` ni con capas SVG |
 | `cajaReglas` | `true` con `en` y sin `png`/`svg`: pinta ahí el tinte de caja de reglas pedido cuando el diseño pide una caja oscura, clara o personalizada (los marcos de imagen llevan la caja cocida). El texto de reglas toma entonces la tinta que se lee sobre ese tinte |
 | `colores` | sobrescrituras de paleta a letra por capa |
 | `si` | condición (abajo) |
@@ -236,11 +238,16 @@ Ubicación: `src-tauri/crates/proxy-core/assets/marcos/builtin/`, incrustado con
 
 Decisión: los marcos de imagen M15 del proyecto Card Conjurer **no se distribuyen** en el repositorio ni en los instaladores. Se descargan la primera vez que se usan y se verifican.
 
-- Definición: `assets/marcos/original/pack.json` (id `original`, versión 2, `origen` = Card Conjurer), cuatro SVG (`cinta.svg`, `cubierta-corona.svg`, `refuerzo-caja.svg`, `sombra-pie.svg`) e `imagenes.json`: `{ commit, base, imagenes: { path: sha256 } }`. Actualmente 51 PNG bajo `m15/regular` (16), `m15/borderless` (9 más 8 de F/R), `m15/crowns` (18), fijados a un commit de 40 hex del repositorio público, base `img/frames/`.
-- Dos estilos: `borderless` (marco «showcase» a sangre completa, superposición de corona, caja de F/R; `cajaPorDefecto: tinte`, `ventanaArte` con zonas `repintar` y `repintarTras: 4`, `coronaLegendaria` activada) y `classic` (marco M15 normal, `cajaPorDefecto: clara`). Ambos usan cajas de reglas **fijas** cocidas en la imagen más una capa `cajaReglas`, no la caja dinámica; los demás estilos y todos los layouts salen del pack integrado por la cadena de recursos de reserva.
+- Definición: `assets/marcos/original/pack.json` (id `original`, versión 3, `origen` = Card Conjurer), cuatro SVG (`cinta.svg`, `cubierta-corona.svg`, `refuerzo-caja.svg`, `sombra-pie.svg`) e `imagenes.json`: `{ commit, base, imagenes: { path: sha256 } }`. Actualmente 53 PNG (unos 37 MB) bajo `m15/regular` (8 marcos, 8 de F/R, máscaras `m15MaskTitle.png` y `m15MaskType.png`), `m15/new/extended` (8), `m15/borderless` (9), `m15/crowns` (18), fijados a un commit de 40 hex del repositorio público, base `img/frames/`.
+- Tres estilos que comparten las barras de mármol y el pergamino del clásico, para que un mazo se vea coherente use cada carta el estilo que use. Decisión: los marcos extendido y despejado propios de Card Conjurer son más lisos (barra de tipo negra translúcida, placas translúcidas sin grano), así que las piezas que llevan la textura se toman del marco normal con `mascara` y `desde`:
+  - `classic`: marco M15 normal (`m15/regular/m15Frame{color}.png`), `cajaPorDefecto: clara`.
+  - `extended`: `m15/new/extended/{color}.png` (letras `w u b r g m a l`; el incoloro usa `a`, como el clásico usa `A`), ilustración desde y 7,4 mm hasta debajo de la barra del tipo, a todo el ancho; encima, el marco normal con la máscara `m15MaskType.png` para una barra de tipo de mármol; la corona **flotante** (no hay bordes laterales bajo el título donde apoyar la normal); la caja de F/R y los colores de texto del clásico.
+  - `borderless`: el marco «showcase» genérico de Card Conjurer (`ventanaArte` con zonas `repintar` y `repintarTras: 4`), con el marco normal recortado por `m15MaskTitle.png` y `m15MaskType.png` para las barras, el interior de la caja de reglas del marco normal llevado a la caja del showcase con `desde` + `en`, la caja de F/R del clásico, texto oscuro y `cajaPorDefecto: clara`. Una caja oscura, clara o con tinte pedida se sigue pintando sobre el pergamino con la capa `cajaReglas`.
+  - Los tres usan cajas de reglas **fijas** cocidas en la imagen más una capa `cajaReglas`, no la caja dinámica; el estilo de tierra básica a sangre y todos los layouts salen del pack integrado por la cadena de recursos de reserva.
 - Descarga (`original.rs`): URL = `https://raw.githubusercontent.com/Investigamer/cardconjurer/<commit>/<base><path>`. `descargar` reescribe siempre los ficheros de definición con la versión incrustada en la app, lista las imágenes cuyo SHA-256 en disco no coincide (`pendientes`/`bueno`), las baja una a una, **rechaza cualquier fichero cuyo SHA-256 difiera** (`ErrorCode::Network` con `fichero`), escribe de forma atómica en `app_data_dir/marcos/original/`, informa del progreso y llama a `recargar_pack("original")`. Evento de progreso: `original://progress` con `{ done, total }`. `info()` devuelve `OriginalInfo { listo, faltan, total }`.
 - `leer_packs` llama a `original::definicion_al_dia` en cada arranque para que la definición del pack en disco coincida siempre con la versión de la app aunque las imágenes se bajaran hace mucho.
-- Tests (`original.rs`): la lista está bien formada (commit de 40 caracteres, base con barra final, más de 40 imágenes, rutas `.png` sin `..`, hashes de 64 caracteres); se rechaza un fichero con otro hash; se reescribe una definición antigua; si no se ha descargado nada, todo está pendiente. `en_vivo` (ignorado) descarga de verdad.
+- Una app más nueva puede pedir imágenes que una anterior no bajó (las del extendido). `leer_packs` y `recargar_pack` cargan este pack con `original::cargar`: si el pack entero falla, se queda solo con los estilos que cargan por sí solos, así que los que faltan caen al pack integrado en vez de desaparecer todo el pack Original. Al arrancar, `lib.rs` lanza `original::completar`, que baja lo pendiente cuando la carpeta ya tiene un `pack.json` (nunca en una instalación nueva: eso sigue siendo a petición). Sin red solo registra un aviso y lo vuelve a intentar en el siguiente arranque o cuando el usuario elige el pack.
+- Tests (`original.rs`): la lista está bien formada (commit de 40 caracteres, base con barra final, más de 40 imágenes, rutas `.png` sin `..`, hashes de 64 caracteres); se rechaza un fichero con otro hash; se reescribe una definición antigua; si no se ha descargado nada, todo está pendiente; sin las imágenes nuevas el pack carga sin el estilo extendido (`sin_las_imagenes_nuevas_carga_sin_ese_estilo`). `en_vivo` (ignorado) descarga de verdad. En `proxy-core`, `el_pack_original_es_valido_con_sus_imagenes` comprueba que la lista de imágenes es justo la que piden las capas, máscaras incluidas.
 
 ## Packs descargables
 

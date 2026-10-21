@@ -128,7 +128,7 @@ A footer note reminds the user to print at 100 % (no "fit to page") so the measu
 | edgeDarkening | disabled | Only for old scans; amount 80, band 8 %, auto-detect on, applies to Scryfall images only. |
 | duplex | off | Most users print single-sided. |
 | quality / encoding | 600 dpi / JPEG 95 | Print-quality default with sane size. |
-| designLang | `En` (decks saved without it: `Es`) | Language designed cards are painted in (`DesignLang`). Set from the ES/EN toggle in the PDF section of the export panel (and the one in the designer); a print preset never carries it. |
+| designLang | `En` (decks saved without it: `Es`) | Language designed cards are painted in (`DesignLang`). Set from the ES/EN toggle in the PDF section of the export panel (and the one in the designer); a print preset never carries it. Changing it re-renders the baked thumbnails of designed cards (`ponerIdiomaDiseno` → `design_rerender`), since the sheet shows those. |
 
 Test `los_ajustes_por_defecto_son_los_de_fabricard` in `model.rs` pins several of these.
 

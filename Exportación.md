@@ -129,7 +129,7 @@ Una nota al pie recuerda al usuario que imprima al 100 % (sin «ajustar a la pá
 | edgeDarkening | desactivado | Solo para escaneos viejos; cantidad 80, banda 8 %, detección automática activada, se aplica solo a imágenes de Scryfall. |
 | duplex | apagado | La mayoría imprime a una cara. |
 | quality / encoding | 600 dpi / JPEG 95 | Valor por defecto de calidad de impresión con un tamaño razonable. |
-| designLang | `En` (mazos guardados sin él: `Es`) | Idioma en que se pintan las cartas diseñadas (`DesignLang`). Se cambia con el selector ES/EN de la sección PDF del panel de exportar (y con el del diseñador); un preset de impresión no lo lleva. Al cambiarlo se rehacen las miniaturas de las cartas diseñadas (`ponerIdiomaDiseno` → `design_rerender`), porque la hoja enseña esas. |
+| designLang | `En` (mazos guardados sin él: `Es`) | Idioma en que se pintan las cartas diseñadas (`DesignLang`). Cualquiera de los 15 idiomas; se cambia con el selector «Idioma de las cartas diseñadas» (`SelectorIdioma`, bandera y nombre propio) de la sección PDF del panel de exportar (y con el de la vista previa de Diseñar); un preset de impresión no lo lleva. El cambio pasa por `ponerIdiomaDiseno` (`src/features/disenar/renumerar.ts`): en un idioma que no sea el español ni el inglés lanza antes `completarIdioma` (trabajo `design_complete_lang`: baja la letra de japonés, coreano o chino si hace falta y la impresión de cada carta diseñada a la que le falte ese idioma) y luego rehace las miniaturas de las cartas diseñadas (`design_rerender`), porque la hoja enseña esas. Véase [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador). |
 
 El test `los_ajustes_por_defecto_son_los_de_fabricard` de `model.rs` fija varios de ellos.
 

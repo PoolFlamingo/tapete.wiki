@@ -23,12 +23,13 @@ The frontend is a React 19 + TypeScript single-page UI served inside the Tauri 2
 |---|---|
 | `src/main.tsx` | Bootstrap: provider tree, pre-mount theme, window show. |
 | `src/App.tsx` | Mounts `AppShell` (three views) plus every global dialog; starts the boot hooks. |
-| `src/components/` | Shared, non-feature components (providers, `Confirmar`, `campos.tsx`, `LimiteError`, `TooltipsNativos`). |
+| `src/components/` | Shared, non-feature components (providers, `Confirmar`, `campos.tsx`, `LimiteError`, `TooltipsNativos`, `SelectorIdioma`, `Emoji`/`Bandera`). |
 | `src/components/ui/` | shadcn-style primitives on top of `radix-ui` (see table below). |
-| `src/lib/` | Pure helpers and the IPC layer (`ipc.ts`, `image-url.ts`, `deck-ops.ts`, `cartas.ts`, `trabajos.ts`, `dialogos.ts`, `imagen-viva.ts`, `errores.ts`, `themes.ts`, `tema-inicial.ts`, `temas-instalados.ts`, `SmoothScroll.ts`, `utils.ts`). |
+| `src/lib/` | Pure helpers and the IPC layer (`ipc.ts`, `image-url.ts`, `deck-ops.ts`, `cartas.ts`, `trabajos.ts`, `dialogos.ts`, `imagen-viva.ts`, `errores.ts`, `idiomas.ts`, `por-idioma.ts`, `themes.ts`, `tema-inicial.ts`, `temas-instalados.ts`, `SmoothScroll.ts`, `utils.ts`). |
 | `src/stores/` | Zustand stores, see [State Stores](State-Stores). |
 | `src/features/<area>/` | Screens per area: `decklist`, `preview`, `export`, `variants`, `card-editor`, `library`, `stats`, `set-browser`, `shell`, `settings`, `disenar`. |
-| `src/i18n/en/` | English dictionaries, one file per area. |
+| `src/i18n/` | Interface dictionaries, one folder per language (`<code>/`, one file per area + `index.ts`), the pure translator `traducir.ts`, the lazy loader `cargar.ts`, the types `tipos.ts` and the translators' glossary `GLOSARIO.md`. See [Internationalization](Internationalization). |
+| `src/assets/emoji/` | The Noto Color Emoji images the UI uses (flags of the language picker), with `fuentes.json` and `LICENSE.md`. See "Emoji and flags" below. |
 | `src/bindings/` | Generated TS types from Rust (do not edit). |
 | `src/index.css`, `src/themes.css`, `src/fonts.css`, `src/styles/` | Tailwind 4 entry, theme palettes, local fonts, skins and materials, see [Themes and Skins](Themes-and-Skins). |
 | `src/hooks/use-foco-en-marcos.ts` | Returns focus from an `<iframe>`/`<embed>` viewer to the dialog so `Esc` keeps working. |
@@ -40,8 +41,8 @@ The frontend is a React 19 + TypeScript single-page UI served inside the Tauri 2
 1. In production only (`!import.meta.env.DEV`), a bubbling `contextmenu` listener calls `preventDefault()` unless the event is already `defaultPrevented` (so Radix context menus on cards still work, but the WebView's "Reload / Inspect" menu never shows).
 2. `prepararTemasInstalados()` (`src/lib/temas-instalados.ts`): injects the CSS of installed tweakcn themes and appends them to `THEMES` **before** React mounts, because `ThemeProvider` only accepts a stored theme that is in `THEMES`.
 3. `ponerTemaAntesDeMontar()` (`src/lib/tema-inicial.ts`): writes `data-theme`, the `dark` class and the skin/background/material attributes on `<html>` so the very first paint already has the right colours (no white flash).
-4. Renders the provider tree (below).
-5. `ensenarVentana()` calls `getCurrentWindow().show()`. The window is created hidden with a dark background in `tauri.conf.json` (`visible: false`, `backgroundColor`), because WebKitGTK gives no animation frames (`requestAnimationFrame`) to a hidden window and waiting for a paint made the window appear ~3 s late. Rust also shows it on `PageLoadEvent::Finished` and a 3-second fallback thread in `src-tauri/src/lib.rs`; the window-state plugin is configured to **not** persist visibility.
+4. `cargarDiccionario(leerIdioma())` (`src/i18n/cargar.ts`) and, when it settles (`finally`), `montar()` renders the provider tree (below). Only English is in the main bundle; awaiting the chosen language's chunk before the first render avoids a flash of English text. If it fails to load, the app mounts anyway and the strings fall back to English.
+5. Meanwhile (without waiting for the dictionary or a paint) `ensenarVentana()` calls `getCurrentWindow().show()`. The window is created hidden with a dark background in `tauri.conf.json` (`visible: false`, `backgroundColor`), because WebKitGTK gives no animation frames (`requestAnimationFrame`) to a hidden window and waiting for a paint made the window appear ~3 s late. Rust also shows it on `PageLoadEvent::Finished` and a 3-second fallback thread in `src-tauri/src/lib.rs`; the window-state plugin is configured to **not** persist visibility.
 
 ```mermaid
 flowchart TD
@@ -121,6 +122,8 @@ Non-`ui` shared components:
 | `src/components/tooltips-nativos.tsx` | Runtime net for native `title` (below). |
 | `src/components/smooth-scroll-client.tsx` | Mounts `SmoothScroll` according to the "Smooth scroll" setting. |
 | `src/components/theme-provider.tsx`, `language-provider.tsx` | Inherited providers; see [Themes and Skins](Themes-and-Skins) and [Internationalization](Internationalization). |
+| `src/components/selector-idioma.tsx` | `SelectorIdioma`: a `Select` of languages (flag + native name, each item with its own `lang` attribute), defaulting to all of `IDIOMAS`. Used for the interface language (Settings) and the design language (export panel, Diseñar preview). |
+| `src/components/emoji.tsx` | `Emoji`, `Bandera`, `urlEmoji`, `nombreNoto`, `banderaDe`: emoji and flags as Noto images (below). |
 
 ### The dialog exit protocol
 
@@ -145,11 +148,19 @@ Closing because a job *finished* (the action calls `onCerrar`) is parent state, 
 | `imagen-viva.ts` | Real-time preview helpers: `CargaUltima` (load one image at a time, only the last requested survives), `useImagenViva`, `useRafaga` (is a value changing faster than every 250 ms?), `useAlRitmo` (throttle with trailing value). See [Live Preview](Live-Preview). |
 | `themes.ts`, `tema-inicial.ts`, `temas-instalados.ts` | Theme catalogue and boot-time theme helpers; see [Themes and Skins](Themes-and-Skins). |
 | `SmoothScroll.ts` | TypeScript port of "SmoothScroll for websites" (animates native `scrollTop`; not Lenis). Desktop-only gate: enabled for any non-mobile user agent, because the upstream Chrome/Safari check skipped some WebKitGTK user agents. `puedeMoverseY` is exported as a pure function. |
+| `idiomas.ts` | The single table of the 15 languages: `LANGS`, type `Lang`, `IDIOMAS` (`codigo`, `nativo`, `pais`, `locale`, `impresas`), `esLang`, `idioma(codigo)` (unknown code: English), `localeDe(lang)` and `IDIOMAS_SCRYFALL` (the 11 with printed cards, English first, Portuguese with its short name). Codes are Scryfall's (`pt`, `zhs`, `zht`) so interface, design and deck languages share keys; the BCP-47 tag lives in `locale` and is what every `Intl` call and `<html lang>` use. See [Internationalization](Internationalization). |
+| `por-idioma.ts` | Reading and writing Rust's `ByLang<T>` beyond `es`/`en`: `porIdioma` (falls back to `en`, like `ByLang::get`), `tieneIdioma`, `conIdioma`, `textosDe` (no English fallback for other languages, like `FaceDesign::textos`) and `sinTextoEn`. Needed because `ts-rs` cannot flatten the generic map, so the binding only shows `es` and `en`. See [Designer Engine](Designer-Engine). |
 | `utils.ts` | `cn()` (`clsx` + `tailwind-merge`). |
 
 ### Long jobs: `lanzarTrabajo`
 
-`src/lib/trabajos.ts` solves a race: a short Rust job can emit its final event **before** the `invoke` that launches it returns its `jobId`. So the helper (1) subscribes to both progress and done events first, (2) launches, (3) buffers any events that arrive while `jobId` is still unknown, then replays/filters them by `jobId`, and (4) returns `{ jobId, fin }` where `fin` resolves with the done payload (also when it carries an error). Callers (`src/features/decklist/acciones.ts` `resolver`, `src/features/export/acciones.ts`, `png-dialog.tsx`, `lote-dialog.tsx`, `vincular-lote.tsx`) mirror progress into `useTrabajo` (see [State Stores](State-Stores)) and cancel with `job_cancel` or `export_cancel`.
+`src/lib/trabajos.ts` solves a race: a short Rust job can emit its final event **before** the `invoke` that launches it returns its `jobId`. So the helper (1) subscribes to both progress and done events first, (2) launches, (3) buffers any events that arrive while `jobId` is still unknown, then replays/filters them by `jobId`, and (4) returns `{ jobId, fin }` where `fin` resolves with the done payload (also when it carries an error). Callers (`src/features/decklist/acciones.ts` `resolver`, `src/features/export/acciones.ts`, `png-dialog.tsx`, `lote-dialog.tsx`, `vincular-lote.tsx`, `completarIdioma` in `src/features/disenar/renumerar.ts`) mirror progress into `useTrabajo` (see [State Stores](State-Stores)) and cancel with `job_cancel` or `export_cancel`.
+
+## Emoji and flags
+
+The UI never relies on the system emoji font for what it paints itself. `src/components/emoji.tsx` maps an emoji to a Noto Color Emoji image in `src/assets/emoji/` (`import.meta.glob`, file name `emoji_u<codepoints>` without the `U+FE0F` variation selector); `<Emoji>` renders it at 1em, or the plain character if the app does not ship that image; `<Bandera pais="ES">` builds the flag from two regional indicators. Why images and not a font: WebKit on macOS does not paint COLRv1 fonts, and Windows' Segoe UI Emoji has no flags, so the language picker would show letters instead of flags there.
+
+The images are copied by `scripts/emoji-noto.mjs` (the flags of `src/lib/idiomas.ts` plus any emoji passed as arguments; `--desde <clone>` works offline) from a fixed commit of `googlefonts/noto-emoji`: flags from `third_party/region-flags/waved-svg/` (public domain), the rest from `2D/svg/` (Apache 2.0, `LICENSE.md`). `fuentes.json` records the commit and each file's source path and SHA-256. An SVG over 64 KB (Spain's flag, because of its coat of arms) is stored as a 128 px wide PNG converted with Inkscape, since at 1em the detail is invisible. Where a symbol is just an icon, lucide is used instead (the count of designed cards in the library list carries a lucide `Pencil`, not a `✎` character).
 
 ## WebKitGTK and platform considerations
 
@@ -205,14 +216,15 @@ See [Testing and CI](Testing-and-CI) for how these run in CI, and [Development S
 
 ## Tests that guard the frontend foundations
 
-`src/lib/__tests__/`: `cartas.test.ts`, `deck-ops.test.ts`, `dialogos.test.ts`, `errores.test.ts`, `imagen-viva.test.ts`, `image-url.test.ts`, `tema-inicial.test.ts`, `temas-instalados.test.ts`, `trabajos.test.ts`. Store tests are listed in [State Stores](State-Stores). There are no component (DOM) tests: the Vitest environment is `node`.
+`src/lib/__tests__/`: `cartas.test.ts`, `deck-ops.test.ts`, `dialogos.test.ts`, `errores.test.ts`, `idiomas.test.ts` (the 15 languages in `LANGS` order, canonical BCP-47 locales, the 11 Scryfall languages, unknown code falls back to English), `imagen-viva.test.ts`, `image-url.test.ts`, `tema-inicial.test.ts`, `temas-instalados.test.ts`, `trabajos.test.ts`. `src/i18n/__tests__/traducir.test.ts` covers the fallback chain, plurals and number formatting; `src/components/__tests__/emoji.test.tsx` checks that every language's flag has an image (rendered with `react-dom/server`, no DOM). Store tests are listed in [State Stores](State-Stores). There are no DOM component tests: the Vitest environment is `node`.
 
 ## Where to start when extending
 
 - New Rust command: add the row to `Commands` in `src/lib/ipc.ts`, export the types with `#[derive(TS)] #[ts(export)]` and run `pnpm bindings`.
 - New Rust event: add it to `Events` in `ipc.ts`; for a long job use `lanzarTrabajo`.
 - New dialog: build it from `Dialog*` (`DialogCuerpo` for scrolling, `DialogFormulario` for forms), add a `Dialogo` variant in `ui-store.ts` and mount it in `App.tsx`.
-- New text: `t("Spanish source")` plus the English entry, see [Internationalization](Internationalization).
+- New text: `t("Spanish source")` plus an entry in every language's dictionary, see [Internationalization](Internationalization).
+- New emoji in the UI: `node scripts/emoji-noto.mjs <emoji>` and render it with `<Emoji>`.
 - New persisted preference: see [State Stores](State-Stores) for the keys already in use.
 
 ## See also

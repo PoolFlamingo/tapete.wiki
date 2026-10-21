@@ -12,7 +12,7 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `biome.json`, `knip.json`, `lint-staged.config.mjs`, `.husky/` | Lint, dead-code and commit hooks | [Development-Setup](Development-Setup), [Testing-and-CI](Testing-and-CI) |
 | `vite.config.ts`, `vitest.config.ts`, `tsconfig*.json` | Build and test configuration | [Frontend-Architecture](Frontend-Architecture) |
 | `.github/workflows/ci.yml`, `release.yml` | CI gates and release pipeline | [Testing-and-CI](Testing-and-CI), [Releases-and-Auto-Updates](Releases-and-Auto-Updates) |
-| `scripts/` | `idiomas.mjs`, `sin-title-nativo.mjs`, `release.mjs`, `release-notas.mjs`, icon/back-image helpers | [Testing-and-CI](Testing-and-CI), [Releases-and-Auto-Updates](Releases-and-Auto-Updates) |
+| `scripts/` | `idiomas.mjs`, `sin-title-nativo.mjs`, `release.mjs`, `release-notas.mjs`, `emoji-noto.mjs`, icon/back-image helpers, `__tests__/` (`idiomas.test.mjs`, `release-notas.test.mjs`) | [Testing-and-CI](Testing-and-CI), [Releases-and-Auto-Updates](Releases-and-Auto-Updates), [Frontend-Architecture](Frontend-Architecture) |
 | `README.md`, `README.es.md`, `docs/presentacion/` | User-facing presentation and screenshots | [User-Guide](User-Guide) |
 | `docs/packs-de-marcos.md` | Original pack-format document | [Frame-Packs](Frame-Packs) |
 | `CLAUDE.md` | Project instructions for the AI assistant | [Conventions](Conventions) |
@@ -32,11 +32,11 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `src-tauri/src/archidekt.rs` | Archidekt deck import | [Decklist-Parsing](Decklist-Parsing) |
 | `src-tauri/src/fuentes/` (`mod`, `cockatrice`, `mtgio`, `mtgjson`) | Allow-listed external sources | [External-Sources](External-Sources) |
 | `src-tauri/src/ocr.rs`, `src-tauri/src/originales.rs`, `src-tauri/src/commands/identify.rs` | OCR and original-name identification | [Card-Identification-and-OCR](Card-Identification-and-OCR) |
-| `src-tauri/src/diseno/` (`borrador`, `recursos`, `pintar`, `vista`, `arte`, `lote`, `png`, `traduccion`, `portapapeles`, `original`, `descargables`, `letras_libres`) | Designer application side | [Designer-App-Layer](Designer-App-Layer), [Frame-Packs](Frame-Packs) |
+| `src-tauri/src/diseno/` (`borrador`, `recursos`, `pintar`, `vista`, `arte`, `lote`, `png`, `traduccion`, `portapapeles`, `original`, `descargables`, `letras_libres`, `idioma`, `letras_cjk`) | Designer application side (`idioma`: complete a design language in a deck; `letras_cjk`: download the Japanese, Korean and Chinese fonts) | [Designer-App-Layer](Designer-App-Layer), [Frame-Packs](Frame-Packs) |
 | `src-tauri/src/temas.rs` | tweakcn theme install | [Themes-and-Skins](Themes-and-Skins) |
 | `src-tauri/src/actualizar.rs` | In-app updater | [Releases-and-Auto-Updates](Releases-and-Auto-Updates) |
 | `src-tauri/tauri.conf.json`, `src-tauri/capabilities/`, `src-tauri/build.rs` | Tauri configuration | [Rust-App-Layer](Rust-App-Layer) |
-| `src-tauri/assets/` (`letras-libres.json`, `packs-descargables.json`, `reverso-generico.png`) | Pinned catalogues and the generic card back | [Frame-Packs](Frame-Packs) |
+| `src-tauri/assets/` (`letras-libres.json`, `packs-descargables.json`, `letras-cjk.json`, `reverso-generico.png`) | Pinned catalogues (free fonts, downloadable packs, Noto Sans JP/KR/SC/TC) and the generic card back | [Frame-Packs](Frame-Packs), [Designer-App-Layer](Designer-App-Layer) |
 
 ## Rust: `src-tauri/crates/proxy-core/` (pure engine)
 
@@ -49,9 +49,9 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `src-tauri/crates/proxy-core/src/pdf/` (`compose`, `estimate`, `calibration`) | PDF generation | [Imaging-and-PDF](Imaging-and-PDF), [Export](Export) |
 | `src-tauri/crates/proxy-core/src/decklist/` (`mod`, `exportar`) | List parser and exporter | [Decklist-Parsing](Decklist-Parsing) |
 | `src-tauri/crates/proxy-core/src/stats/` (`mod`, `funciones`, `mana`, `prob`) | Statistics | [Statistics](Statistics) |
-| `src-tauri/crates/proxy-core/src/diseno/` (`modelo`, `efectivo`, `pack`, `texto`, `pintar`, `render`, `componer`, `maquetacion`, `estructura`, `cuerpos`, `simbolos`, `letras`, `emoji`, `borrador`) | Designer engine | [Designer-Engine](Designer-Engine), [Designer-Composition](Designer-Composition), [Frame-Packs](Frame-Packs) |
-| `src-tauri/crates/proxy-core/assets/marcos/builtin/`, `src-tauri/crates/proxy-core/assets/marcos/original/imagenes.json`, `src-tauri/crates/proxy-core/assets/fuentes/` | Built-in pack, Original hash manifest, bundled fonts | [Frame-Packs](Frame-Packs), [Designer-Engine](Designer-Engine) |
-| `src-tauri/crates/proxy-core/tests/` (`dorados.rs`, `layouts.rs`, `dorados/`, `comun/`) | Golden and layout tests | [Testing-and-CI](Testing-and-CI), [Designer-Engine](Designer-Engine) |
+| `src-tauri/crates/proxy-core/src/diseno/` (`modelo`, `efectivo`, `pack`, `texto`, `pintar`, `render`, `componer`, `maquetacion`, `estructura`, `cuerpos`, `simbolos`, `letras`, `emoji`, `borrador`, `textos_motor`, `tipos_idiomas`) | Designer engine (`textos_motor`: fixed words the engine paints per design language; `tipos_idiomas`: offline type lines in other languages) | [Designer-Engine](Designer-Engine), [Designer-Composition](Designer-Composition), [Frame-Packs](Frame-Packs) |
+| `src-tauri/crates/proxy-core/assets/marcos/builtin/`, `src-tauri/crates/proxy-core/assets/marcos/original/imagenes.json`, `src-tauri/crates/proxy-core/assets/fuentes/` | Built-in pack, Original hash manifest, bundled fonts (Spectral, Montserrat, Caladea, and `Noto-COLRv1.ttf` with `Noto-COLRv1-LICENSE.txt` for colour emoji) | [Frame-Packs](Frame-Packs), [Designer-Engine](Designer-Engine) |
+| `src-tauri/crates/proxy-core/tests/` (`dorados.rs`, `layouts.rs`, `dorados/`, `comun/`, `compatibilidad/diseno-2.5.9.json`) | Golden and layout tests, and the saved 2.5.9 design for compatibility tests | [Testing-and-CI](Testing-and-CI), [Designer-Engine](Designer-Engine) |
 
 ## Frontend: `src/`
 
@@ -59,10 +59,11 @@ Where each area of the repository lives and which wiki page documents it. File l
 |---|---|---|
 | `main.tsx`, `App.tsx` | Entry, providers, window reveal | [Frontend-Architecture](Frontend-Architecture), [Settings-and-Shell](Settings-and-Shell) |
 | `bindings/` | Generated TypeScript types (do not edit) | [IPC-and-Error-Handling](IPC-and-Error-Handling) |
-| `lib/` (`ipc`, `errores`, `trabajos`, `dialogos`, `image-url`, `imagen-viva`, `deck-ops`, `cartas`, `themes`, `tema-inicial`, `temas-instalados`, `SmoothScroll`, `utils`) | Shared helpers | [Frontend-Architecture](Frontend-Architecture), [IPC-and-Error-Handling](IPC-and-Error-Handling) |
+| `lib/` (`ipc`, `errores`, `trabajos`, `dialogos`, `image-url`, `imagen-viva`, `deck-ops`, `cartas`, `idiomas`, `por-idioma`, `themes`, `tema-inicial`, `temas-instalados`, `SmoothScroll`, `utils`) | Shared helpers (`idiomas`: the table of the 15 languages; `por-idioma`: `ByLang` beyond `es`/`en`) | [Frontend-Architecture](Frontend-Architecture), [IPC-and-Error-Handling](IPC-and-Error-Handling) |
 | `stores/` (`deck-store`, `plan-store`, `ui-store`, `trabajo-store`, `actualizacion-store`) | Screen state | [State-Stores](State-Stores) |
-| `components/`, `components/ui/` | Shared and base components | [Frontend-Architecture](Frontend-Architecture) |
-| `i18n/en/` | English dictionaries by area | [Internationalization](Internationalization) |
+| `components/`, `components/ui/` | Shared and base components (including `selector-idioma.tsx` and `emoji.tsx`) | [Frontend-Architecture](Frontend-Architecture), [Settings-and-Shell](Settings-and-Shell) |
+| `assets/emoji/` | Noto Color Emoji images for the UI, `fuentes.json`, `LICENSE.md` | [Frontend-Architecture](Frontend-Architecture) |
+| `i18n/` (`<code>/` per language, `cargar.ts`, `traducir.ts`, `tipos.ts`, `GLOSARIO.md`) | Interface dictionaries by language and area, lazy loading, translation with plurals, translators' glossary | [Internationalization](Internationalization) |
 | `themes.css`, `index.css`, `fonts.css` | Theme tokens, global rules, fonts | [Themes-and-Skins](Themes-and-Skins) |
 | `features/decklist/` | Left panel | [Decklist-Panel](Decklist-Panel) |
 | `features/variants/` | Add card, printings, linking | [Add-Card-and-Variants](Add-Card-and-Variants), [Card-Identification-and-OCR](Card-Identification-and-OCR) |

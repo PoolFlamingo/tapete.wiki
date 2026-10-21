@@ -12,7 +12,7 @@ Dónde vive cada área del repositorio y qué página de la wiki la documenta. L
 | `biome.json`, `knip.json`, `lint-staged.config.mjs`, `.husky/` | Lint, código muerto y hooks de commit | [Preparación del entorno de desarrollo](Preparación-del-entorno-de-desarrollo), [Tests y CI](Tests-y-CI) |
 | `vite.config.ts`, `vitest.config.ts`, `tsconfig*.json` | Configuración de build y de tests | [Arquitectura del frontend](Arquitectura-del-frontend) |
 | `.github/workflows/ci.yml`, `release.yml` | Puertas del CI y canalización de releases | [Tests y CI](Tests-y-CI), [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas) |
-| `scripts/` | `idiomas.mjs`, `sin-title-nativo.mjs`, `release.mjs`, `release-notas.mjs`, ayudantes de iconos e imágenes de reverso | [Tests y CI](Tests-y-CI), [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas) |
+| `scripts/` | `idiomas.mjs`, `sin-title-nativo.mjs`, `release.mjs`, `release-notas.mjs`, `emoji-noto.mjs`, ayudantes de iconos e imágenes de reverso, `__tests__/` (`idiomas.test.mjs`, `release-notas.test.mjs`) | [Tests y CI](Tests-y-CI), [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas), [Arquitectura del frontend](Arquitectura-del-frontend) |
 | `README.md`, `README.es.md`, `docs/presentacion/` | Presentación para el usuario y capturas | [Guía de usuario](Guía-de-usuario) |
 | `docs/packs-de-marcos.md` | Documento original del formato de packs | [Packs de marcos](Packs-de-marcos) |
 | `CLAUDE.md` | Instrucciones del proyecto para el asistente de IA | [Convenciones](Convenciones) |
@@ -32,11 +32,11 @@ Dónde vive cada área del repositorio y qué página de la wiki la documenta. L
 | `src-tauri/src/archidekt.rs` | Importación de mazos de Archidekt | [Parseo de la lista del mazo](Parseo-de-la-lista-del-mazo) |
 | `src-tauri/src/fuentes/` (`mod`, `cockatrice`, `mtgio`, `mtgjson`) | Fuentes externas con lista de permitidos | [Fuentes externas](Fuentes-externas) |
 | `src-tauri/src/ocr.rs`, `src-tauri/src/originales.rs`, `src-tauri/src/commands/identify.rs` | OCR e identificación del nombre original | [Identificación de cartas y OCR](Identificación-de-cartas-y-OCR) |
-| `src-tauri/src/diseno/` (`borrador`, `recursos`, `pintar`, `vista`, `arte`, `lote`, `png`, `traduccion`, `portapapeles`, `original`, `descargables`, `letras_libres`) | Lado de aplicación del diseñador | [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador), [Packs de marcos](Packs-de-marcos) |
+| `src-tauri/src/diseno/` (`borrador`, `recursos`, `pintar`, `vista`, `arte`, `lote`, `png`, `traduccion`, `portapapeles`, `original`, `descargables`, `letras_libres`, `idioma`, `letras_cjk`) | Lado de aplicación del diseñador (`idioma`: completar un idioma de diseño en un deck; `letras_cjk`: bajar las letras de japonés, coreano y chino) | [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador), [Packs de marcos](Packs-de-marcos) |
 | `src-tauri/src/temas.rs` | Instalación de temas de tweakcn | [Temas y skins](Temas-y-skins) |
 | `src-tauri/src/actualizar.rs` | Actualizador dentro de la app | [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas) |
 | `src-tauri/tauri.conf.json`, `src-tauri/capabilities/`, `src-tauri/build.rs` | Configuración de Tauri | [Capa de aplicación Rust](Capa-de-aplicación-Rust) |
-| `src-tauri/assets/` (`letras-libres.json`, `packs-descargables.json`, `reverso-generico.png`) | Catálogos fijados y el reverso genérico de carta | [Packs de marcos](Packs-de-marcos) |
+| `src-tauri/assets/` (`letras-libres.json`, `packs-descargables.json`, `letras-cjk.json`, `reverso-generico.png`) | Catálogos fijados (letras libres, packs descargables, Noto Sans JP/KR/SC/TC) y el reverso genérico de carta | [Packs de marcos](Packs-de-marcos), [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador) |
 
 ## Rust: `src-tauri/crates/proxy-core/` (motor puro)
 
@@ -49,9 +49,9 @@ Dónde vive cada área del repositorio y qué página de la wiki la documenta. L
 | `src-tauri/crates/proxy-core/src/pdf/` (`compose`, `estimate`, `calibration`) | Generación del PDF | [Imagen y PDF](Imagen-y-PDF), [Exportación](Exportación) |
 | `src-tauri/crates/proxy-core/src/decklist/` (`mod`, `exportar`) | Parser y exportador de listas | [Parseo de la lista del mazo](Parseo-de-la-lista-del-mazo) |
 | `src-tauri/crates/proxy-core/src/stats/` (`mod`, `funciones`, `mana`, `prob`) | Estadísticas | [Estadísticas](Estadísticas) |
-| `src-tauri/crates/proxy-core/src/diseno/` (`modelo`, `efectivo`, `pack`, `texto`, `pintar`, `render`, `componer`, `maquetacion`, `estructura`, `cuerpos`, `simbolos`, `letras`, `emoji`, `borrador`) | Motor del diseñador | [Motor del diseñador](Motor-del-diseñador), [Composición del diseñador](Composición-del-diseñador), [Packs de marcos](Packs-de-marcos) |
-| `src-tauri/crates/proxy-core/assets/marcos/builtin/`, `src-tauri/crates/proxy-core/assets/marcos/original/imagenes.json`, `src-tauri/crates/proxy-core/assets/fuentes/` | Pack incluido, manifiesto de hashes de Original, letras incluidas | [Packs de marcos](Packs-de-marcos), [Motor del diseñador](Motor-del-diseñador) |
-| `src-tauri/crates/proxy-core/tests/` (`dorados.rs`, `layouts.rs`, `dorados/`, `comun/`) | Tests dorados y de layouts | [Tests y CI](Tests-y-CI), [Motor del diseñador](Motor-del-diseñador) |
+| `src-tauri/crates/proxy-core/src/diseno/` (`modelo`, `efectivo`, `pack`, `texto`, `pintar`, `render`, `componer`, `maquetacion`, `estructura`, `cuerpos`, `simbolos`, `letras`, `emoji`, `borrador`, `textos_motor`, `tipos_idiomas`) | Motor del diseñador (`textos_motor`: las palabras fijas que pinta el motor en cada idioma de diseño; `tipos_idiomas`: líneas de tipo sin red en otros idiomas) | [Motor del diseñador](Motor-del-diseñador), [Composición del diseñador](Composición-del-diseñador), [Packs de marcos](Packs-de-marcos) |
+| `src-tauri/crates/proxy-core/assets/marcos/builtin/`, `src-tauri/crates/proxy-core/assets/marcos/original/imagenes.json`, `src-tauri/crates/proxy-core/assets/fuentes/` | Pack incluido, manifiesto de hashes de Original, letras incluidas (Spectral, Montserrat, Caladea y `Noto-COLRv1.ttf` con `Noto-COLRv1-LICENSE.txt` para los emoji en color) | [Packs de marcos](Packs-de-marcos), [Motor del diseñador](Motor-del-diseñador) |
+| `src-tauri/crates/proxy-core/tests/` (`dorados.rs`, `layouts.rs`, `dorados/`, `comun/`, `compatibilidad/diseno-2.5.9.json`) | Tests dorados y de layouts, y el diseño guardado por la 2.5.9 para los tests de compatibilidad | [Tests y CI](Tests-y-CI), [Motor del diseñador](Motor-del-diseñador) |
 
 ## Frontend: `src/`
 
@@ -59,10 +59,11 @@ Dónde vive cada área del repositorio y qué página de la wiki la documenta. L
 |---|---|---|
 | `main.tsx`, `App.tsx` | Entrada, proveedores, mostrar la ventana | [Arquitectura del frontend](Arquitectura-del-frontend), [Ajustes y shell](Ajustes-y-shell) |
 | `bindings/` | Tipos de TypeScript generados (no editar) | [IPC y manejo de errores](IPC-y-manejo-de-errores) |
-| `lib/` (`ipc`, `errores`, `trabajos`, `dialogos`, `image-url`, `imagen-viva`, `deck-ops`, `cartas`, `themes`, `tema-inicial`, `temas-instalados`, `SmoothScroll`, `utils`) | Ayudantes compartidos | [Arquitectura del frontend](Arquitectura-del-frontend), [IPC y manejo de errores](IPC-y-manejo-de-errores) |
+| `lib/` (`ipc`, `errores`, `trabajos`, `dialogos`, `image-url`, `imagen-viva`, `deck-ops`, `cartas`, `idiomas`, `por-idioma`, `themes`, `tema-inicial`, `temas-instalados`, `SmoothScroll`, `utils`) | Ayudantes compartidos (`idiomas`: la tabla de los 15 idiomas; `por-idioma`: `ByLang` más allá de `es`/`en`) | [Arquitectura del frontend](Arquitectura-del-frontend), [IPC y manejo de errores](IPC-y-manejo-de-errores) |
 | `stores/` (`deck-store`, `plan-store`, `ui-store`, `trabajo-store`, `actualizacion-store`) | Estado de la pantalla | [Stores de estado](Stores-de-estado) |
-| `components/`, `components/ui/` | Componentes compartidos y base | [Arquitectura del frontend](Arquitectura-del-frontend) |
-| `i18n/en/` | Diccionarios en inglés por área | [Internacionalización](Internacionalización) |
+| `components/`, `components/ui/` | Componentes compartidos y base (entre ellos `selector-idioma.tsx` y `emoji.tsx`) | [Arquitectura del frontend](Arquitectura-del-frontend), [Ajustes y shell](Ajustes-y-shell) |
+| `assets/emoji/` | Imágenes de Noto Color Emoji para la interfaz, `fuentes.json`, `LICENSE.md` | [Arquitectura del frontend](Arquitectura-del-frontend) |
+| `i18n/` (`<código>/` por idioma, `cargar.ts`, `traducir.ts`, `tipos.ts`, `GLOSARIO.md`) | Diccionarios de la interfaz por idioma y área, carga perezosa, traducción con plurales, glosario de los traductores | [Internacionalización](Internacionalización) |
 | `themes.css`, `index.css`, `fonts.css` | Tokens de tema, reglas globales, letras | [Temas y skins](Temas-y-skins) |
 | `features/decklist/` | Panel izquierdo | [Panel de la lista del mazo](Panel-de-la-lista-del-mazo) |
 | `features/variants/` | Añadir carta, impresiones, vinculación | [Añadir carta y variantes](Añadir-carta-y-variantes), [Identificación de cartas y OCR](Identificación-de-cartas-y-OCR) |

@@ -53,7 +53,7 @@ Cuerpo, de arriba abajo:
 
 | Sección | Componente | Efecto | Persistencia |
 |---|---|---|---|
-| Idioma | `ToggleGroup` en línea («Español» / «English») | Idioma de la interfaz, inmediato, sin recarga. | `localStorage["proxybuilder.lang"]`; véase [Internacionalización](Internacionalización). |
+| Idioma | `SelectorIdioma` (`src/components/selector-idioma.tsx`): un `Select` con la bandera y el nombre propio de cada idioma, sobre los 15 idiomas de `IDIOMAS` (`src/lib/idiomas.ts`) | Idioma de la interfaz, sin recarga. Primero se carga el diccionario nuevo y el cambio llega cuando está, así que la pantalla nunca enseña textos a medio traducir. | `localStorage["proxybuilder.lang"]`; véase [Internacionalización](Internacionalización). |
 | Actualizaciones | `Actualizaciones` (`actualizaciones.tsx`) | Buscar ahora, descargar, reiniciar; el interruptor de actualización automática. | Interruptor: `useUi().actualizarSola` en `proxybuilder.preferencias`. La máquina de estados, en memoria. |
 | Nombres en otros idiomas | `NombresIdiomas` (`nombres-idiomas.tsx`) | Descarga opcional del índice de nombres de MTGJSON. | En disco, por Rust (véase abajo). |
 | Apariencia | `Appearance` (`appearance.tsx`) | Modo, escala, scroll suave, skin, filigrana, fondo, material, efectos, tema de color, «Más temas…». | Claves de `localStorage` listadas en [Temas y skins](Temas-y-skins). |
@@ -67,6 +67,8 @@ Cuerpo, de arriba abajo:
 - La línea de estado dice que, en las instalaciones `.deb`/`.rpm`, el sistema pedirá la contraseña al reiniciar (`ActualizacionInfo.pidePermiso`).
 
 Los detalles de la máquina de estados están en [Stores de estado](Stores-de-estado); el actualizador de Rust, las comprobaciones de firma y el formato de las releases, en [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas). La actualización se rechaza con `Busy` mientras corre un trabajo largo, y el mazo se guarda antes (`guardarAhora()`).
+
+El mismo `SelectorIdioma` elige el **idioma de diseño** en el panel de exportar y en la vista previa de Diseñar (`src/features/export/export-panel.tsx`, `src/features/disenar/vista-previa.tsx`): los idiomas de la interfaz, del diseño y del deck comparten los códigos de Scryfall de `src/lib/idiomas.ts`, así que un solo componente sirve para los tres. Las banderas son imágenes de Noto Color Emoji (`Bandera` en `src/components/emoji.tsx`), no la letra de emoji del sistema, porque la Segoe UI Emoji de Windows no tiene banderas; véase [Arquitectura del frontend](Arquitectura-del-frontend).
 
 ### Nombres en otros idiomas (`NombresIdiomas`)
 

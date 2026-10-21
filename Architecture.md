@@ -167,6 +167,7 @@ The app asks Tauri for directories in `lib.rs` setup and stores them in `state::
 | `app_data_dir/library.db` | SQLite (WAL): `decks`, `deck_cards`, `blobs`, `blob_refs`, `presets`, `app_settings`, `scryfall_cards`, `tags`, `deck_tags`; migrations `0001`–`0004` in `src-tauri/src/store/migrations/` | `state.rs` → `AppState::open`, `store/db.rs` → `Db` | No |
 | `app_data_dir/blobs/<2 hex>/<sha256>.<ext>` | Every image used by a deck (Scryfall PNGs, uploads, generated, designed) | `store/blobs.rs` → `BlobStore` | No |
 | `app_data_dir/fuentes/`, `marcos/`, `simbolos/` | Designer resources: imported fonts, frame packs (including downloaded packs and the "Original" frames), mana symbols | `diseno/recursos.rs` → `Recursos` | Re-downloadable, but user imports are lost |
+| `app_data_dir/letras-cjk/` | Noto Sans JP/KR/SC/TC (`<code>.ttf`) and their OFL licence, downloaded the first time a deck uses Japanese, Korean or Chinese as design language | `diseno/letras_cjk.rs`, read by `diseno/recursos.rs` | Yes (re-downloaded and SHA-256 checked) |
 | `app_data_dir/modelos/` | OCR models, downloaded the first time OCR is used | `ocr.rs` | Yes (re-downloaded) |
 | `app_data_dir/temas/` | Installed tweakcn themes (`<id>.json`) and their fonts (`fuentes/<hash>.woff2`) | `temas.rs` | Themes uninstalled |
 | `app_cache_dir/renders/` | Thumbnail JPEGs keyed by `RenderSpec::key()`; `t/` search-result thumbnails; `b/` reduced artwork | `render.rs`, `protocol.rs`, `diseno/vista.rs` | Yes (`cache_clear`) |

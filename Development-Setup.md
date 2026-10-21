@@ -69,7 +69,7 @@ All from `package.json`:
 | `pnpm test` | `vitest run` | Frontend and script unit tests |
 | `pnpm check:biome` | `biome check .` | Lint + format check |
 | `pnpm check:title` | `node scripts/sin-title-nativo.mjs` | Fails on native `title=` attributes |
-| `pnpm idiomas` | `node scripts/idiomas.mjs` | Fails if an English translation is missing |
+| `pnpm idiomas` | `node scripts/idiomas.mjs` | Fails if any interface language is missing a translation or has mismatched placeholders/plurals; `node scripts/idiomas.mjs --detalle` also lists the warnings (see [Testing and CI](Testing-and-CI)) |
 | `pnpm check:knip` | `knip` | Unused files and dependencies |
 | `pnpm check:clippy` | `cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings` | Rust lints; warnings are errors |
 | `pnpm check:rust-fmt` | `cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check` | Rust format check |
@@ -98,14 +98,14 @@ flowchart LR
 | `src/stores/` | Zustand stores: `deck-store`, `plan-store`, `ui-store`, `trabajo-store`, `actualizacion-store` (see [State Stores](State-Stores)) |
 | `src/lib/` | `ipc.ts` (the only door to Rust), `trabajos.ts`, `image-url.ts`, `dialogos.ts`, `errores.ts`, themes helpers |
 | `src/components/` | Shared components and the `ui/` primitives (shadcn-style, Radix) |
-| `src/i18n/en/` | English dictionary, one file per area (see [Internationalization](Internationalization)) |
+| `src/i18n/` | Interface dictionaries, one folder per language code with one file per area, plus the translator and the lazy loader (see [Internationalization](Internationalization)) |
 | `src/bindings/` | **Generated** TypeScript types from Rust (do not edit; excluded from Biome and Knip) |
 | `src/themes.css`, `src/index.css`, `src/styles/`, `src/fonts.css` | Theme tokens and global CSS (excluded from Biome) |
 | `src-tauri/src/` | App crate: `lib.rs` (bootstrap + command registration only), `commands/<area>.rs`, `store/`, `scryfall/`, `fuentes/`, `diseno/`, `ocr.rs`, `actualizar.rs`, `temas.rs`, `error.rs`, `state.rs`, `jobs.rs`, `protocol.rs`, `registro.rs` (see [Rust App Layer](Rust-App-Layer)) |
 | `src-tauri/crates/proxy-core/` | Pure core: `decklist`, `layout`, `imaging`, `pdf`, `stats`, `diseno`, `model.rs`, `paper.rs`, `units.rs`. No Tauri, no network, no database. Has the golden tests in `tests/` |
-| `src-tauri/assets/` | Bundled assets and manifests, e.g. `letras-libres.json`, `packs-descargables.json` |
+| `src-tauri/assets/` | Bundled assets and manifests, e.g. `letras-libres.json`, `packs-descargables.json`, `letras-cjk.json` |
 | `src-tauri/capabilities/default.json` | Tauri permissions of the main window; no `fs` permission, all disk access goes through Rust commands |
-| `scripts/` | `idiomas.mjs`, `sin-title-nativo.mjs`, `release.mjs`, `release-notas.mjs`, `__tests__/`, `icono.py` and `reverso.py` (generate the app icon and the generic card back with Pillow; run by hand) |
+| `scripts/` | `idiomas.mjs`, `sin-title-nativo.mjs`, `release.mjs`, `release-notas.mjs`, `emoji-noto.mjs` (copies the Noto Color Emoji images the UI uses into `src/assets/emoji/`; run by hand, needs network or `--desde <clone>`, and `inkscape` on the `PATH` only when an SVG is over 64 KB and must be converted to PNG), `__tests__/`, `icono.py` and `reverso.py` (generate the app icon and the generic card back with Pillow; run by hand) |
 | `docs/` | `packs-de-marcos.md` (frame-pack format) and `presentacion/` (README screenshots; `en/` for the English ones) |
 | `.github/workflows/` | `ci.yml`, `release.yml` |
 

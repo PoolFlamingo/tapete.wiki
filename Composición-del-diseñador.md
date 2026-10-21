@@ -97,7 +97,7 @@ Puntos de entrada: `render(motor, e, cara, lang, rec, card, ancho_px, salida)`, 
 | Caso | Función | Cómo se construye |
 |---|---|---|
 | Normal, fichas, dorso de transform/MDFC/batalla, reversible, saga, clase, planeswalker, aventura… | `cara_simple` | Una sola llamada a `pintar_cara`. Elige el layout del pack con `layout_de_cara` (abajo). Añade un indicador de cara para `Transformable`/`Batalla`/`Meld` (sol = cara 0, luna = cara 1) y `Mdfc` (triángulos de anverso/reverso más la tira de la otra cara con su línea de tipo y su coste). Para `Aventura` pasa `aventura = Some(1)` de modo que la cara 1 (la aventura) se dibuja como una columna de libro dentro de la caja de reglas de la cara 0. |
-| Split, Fuse, Room | `partida` | Dos minicartas renderizadas con el estilo normal y rotadas 90 grados a la izquierda en las dos mitades de la carta (la primera mitad abajo, la segunda arriba, de modo que al girar la carta a la derecha se lee de izquierda a derecha). Fuse reserva una tira de 6 mm (`franja_fusionar`, layout del pack `fusionar`, 88 x 6) a la derecha y quita la línea Fuse de las mitades escribiendo un `rules_override` temporal que no se informa como «editado a mano». |
+| Split, Fuse, Room | `partida` | Dos minicartas renderizadas con el estilo normal y rotadas 90 grados a la izquierda en las dos mitades de la carta (la primera mitad abajo, la segunda arriba, de modo que al girar la carta a la derecha se lee de izquierda a derecha). Fuse reserva una tira de 6 mm (`franja_fusionar`, layout del pack `fusionar`, 88 x 6) a la derecha y quita la línea Fuse de las mitades escribiendo un `rules_override` temporal que no se informa como «editado a mano». La línea de Fusionar se reconoce en cualquier idioma de diseño (`textos_motor::es_linea_fusionar`); la franja enseña la línea de Fusionar de la primera mitad o, si no la tiene, `textos_motor::recordatorio_fusionar(lang)`. |
 | Aftermath | `secuela` | Mitad superior normal con el layout del pack `secuelaArriba` (63 x 51 mm, sin pie); mitad inferior con `secuelaAbajo` (33 x 63 mm, sin ilustración) rotada a la izquierda; el pie sale de `pie_suelto`. |
 | Flip | `flip` | La cara 0 en toda la carta con el layout `flip`; la cara 1 en un lienzo transparente sin ilustración, rotada 180 grados; el pie sale de `pie_suelto`. El layout `flip` del pack solo dibuja la *mitad superior*. |
 | Anverso de batalla, plano | `apaisada` | Se pinta apaisada (lienzo intercambiado: ancho = alto de la carta) con el layout `batalla` (88 x 63) o `plano` (127 x 88,9) y luego se rota a la izquierda sobre la carta vertical. |
@@ -124,15 +124,15 @@ Después `render::estilo_para` resuelve el nombre: un layout del *estilo* (`Esti
 
 ## `estructura.rs`: analizar el texto de reglas
 
-Todos los patrones aceptan el texto Oracle en inglés y la impresión en español. El texto que no sigue su patrón se queda como texto normal (quien llama comprueba «menos de dos secciones» y recurre a él). `limpiar()` quita antes las líneas que son solo un marcador como `//Level_2//` que Scryfall deja en algunas impresiones.
+Todos los patrones aceptan el texto Oracle en inglés y la impresión en español; los niveles de clase, las cabeceras de caso y los rangos de leveler aceptan además todos los demás idiomas impresos (véase la tabla). El texto que no sigue su patrón se queda como texto normal (quien llama comprueba «menos de dos secciones» y recurre a él). `limpiar()` quita antes las líneas que son solo un marcador como `//Level_2//` que Scryfall deja en algunas impresiones.
 
 | Función | Patrón | Salida |
 |---|---|---|
 | `planeswalker` | la línea empieza por `+1:`, `-2:`, `0:`, `+X:` (el signo puede ser `+ - - – −`; el menos se normaliza al menos tipográfico) | `Vec<Habilidad { coste: Option, texto }>`; las líneas sin coste son habilidades estáticas |
 | `saga` | la línea empieza por numerales romanos unidos por comas y luego un guion (`I, II — texto`); las líneas anteriores al primer capítulo son la introducción; las líneas posteriores a un capítulo sin numeral lo continúan | `Saga { intro, capitulos: Vec<Capitulo { numeros, texto }> }` (también `a_romano`) |
-| `clase` | una línea `{coste}: Level N` / `Nivel N` empieza un nivel; el primer nivel no tiene cabecera | `Vec<Tramo>` |
-| `caso` | líneas que empiezan por `To solve` / `Solved` / `Resolver` / `Para resolver` / `Para resolverlo` / `Resuelto` más un guion | `Vec<Tramo>` |
-| `leveler` | `LEVEL`/`NIVEL` `2-6` u `8+`; una línea `a/b` posterior es la F/R de ese rango | `Vec<Tramo { cabecera, fr, texto }>` |
+| `clase` | una línea `{coste}: Level N` empieza un nivel, con la palabra de nivel de cualquier idioma impreso (`Nivel`, `Niveau`, `Stufe`, `Livello`, `Nível`, `Уровень`, `Рівень`, `Poziom`, `レベル`, `等级`, `等級`; el coreano pone el número delante, `2레벨`; se aceptan cifras de ancho completo y `：`), sacada de *Wizard Class* en cada idioma (`NIVEL_CLASE`); el primer nivel no tiene cabecera | `Vec<Tramo>` |
+| `caso` | líneas que empiezan por una cabecera de caso más un guion (`To solve` / `Solved`, `Resolver` / `Para resolver` / `Para resolverlo` / `Resuelto`, `À résoudre` / `Résolue`, `Lösen` / `Gelöst`, `Risolvere` / `Risolto`, `解明条件` / `解明完了`, `侦办` / `侦结`…, de *Case of the Shattered Pact*; el chino usa `～` como guion) | `Vec<Tramo>` |
+| `leveler` | la palabra de nivel de cualquier idioma (`textos_motor::palabras_nivel`: `LEVEL`, `NIVEL`, `STUFE`, `等级`…) más `2-6`, u `8+`; una línea `a/b` posterior es la F/R de ese rango | `Vec<Tramo { cabecera, fr, texto }>` |
 | `estacion` | `8+ | texto`; el texto con aspecto de `F/R` pasa a ser el `fr` del umbral | `Vec<Tramo>` |
 | `prototipo` | `Prototype {1}{B}{B} — 3/3 (...)` o la disposición en español (línea de coste, `Prototipo. (...)`, F/R suelta) | `Prototipo { coste, fr, recordatorio, resto }` |
 | `mazmorra` | `Nombre de la sala — texto (Leads to: A, B)` / `(Lleva a: ...)` | `Vec<Sala { nombre, texto, lleva_a }>` |
@@ -156,7 +156,7 @@ Construye el `Contenido`; lo que no encaja devuelve `Texto` plano.
 | `Lealtad` | una sección por habilidad, insignia = coste de lealtad, `banda` alterna, `repartir: true`, sin divisores |
 | `Capitulos` | sección de introducción opcional y luego una sección por capítulo con una insignia de numerales; `repartir`, `rayas` |
 | `Niveles` / `Caso` | secciones encabezadas por la cabecera del nivel / «Solved» (en negrita, puede contener símbolos); necesita al menos dos secciones |
-| `Leveler` | secciones con una insignia `Nivel` (palabra `NIVEL` o `LEVEL` según el idioma) y la F/R del rango; sin `repartir` |
+| `Leveler` | secciones con una insignia `Nivel` (la palabra del idioma de diseño, `textos_motor::palabra_nivel(lang)`) y la F/R del rango; sin `repartir` |
 | `Estacion` | como leveler sin la palabra de la etiqueta |
 | `Prototipo` | una sección con banda con la caja de prototipo y el recordatorio, más una sección para el resto |
 | `aventura(...)` | `Contenido::Aventura`: columna izquierda = aventura (nombre y coste, tipo en cursiva, reglas), derecha = reglas de la criatura y ambientación |
@@ -218,7 +218,7 @@ Los planos, planes y Vanguard tienen un tamaño físico de 88,9 x 127 mm (3,5 x 
 - Una composición nueva necesita tres cambios coordinados: la clasificación en `maquetacion()`, una rama en `componer::render` (y `es_simple` si no es una cara simple) y un layout en el pack integrado **y** en cualquier pack que deba soportarla (si no, `PackSinLayout`).
 - Como las cartas compuestas llaman a `pintar_cara` varias veces con un diseño clonado, los avisos se deduplican en `render` y las ediciones temporales de `rules_override` no deben filtrar un aviso `ReglasEditadas` (véase el tratamiento de Fuse en `partida`).
 - `cuerpo()` es por cara pero `maquetacion()` es por carta; una carta transform puede tener dos cuerpos distintos.
-- El análisis de la estructura del texto en español depende de las palabras clave impresas en español (`Nivel`, `Resolver`, `Prototipo`, `Lleva a`). Las impresiones con otra redacción recurren a texto plano.
+- El análisis de la estructura depende de las palabras clave impresas. Los niveles de clase, las cabeceras de caso y los rangos de leveler conocen todos los idiomas impresos; el prototipo (`Prototipo`) y las salas de mazmorra (`Lleva a`) solo el inglés y el español. Las impresiones con otra redacción recurren a texto plano.
 
 ## Véase también
 

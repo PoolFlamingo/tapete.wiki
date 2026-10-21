@@ -69,7 +69,7 @@ Todos de `package.json`:
 | `pnpm test` | `vitest run` | Tests unitarios del frontend y de los scripts |
 | `pnpm check:biome` | `biome check .` | Lint + comprobación de formato |
 | `pnpm check:title` | `node scripts/sin-title-nativo.mjs` | Falla ante atributos `title=` nativos |
-| `pnpm idiomas` | `node scripts/idiomas.mjs` | Falla si falta una traducción al inglés |
+| `pnpm idiomas` | `node scripts/idiomas.mjs` | Falla si a algún idioma de la interfaz le falta una traducción o no le cuadran los marcadores o los plurales; `node scripts/idiomas.mjs --detalle` lista además los avisos (véase [Tests y CI](Tests-y-CI)) |
 | `pnpm check:knip` | `knip` | Ficheros y dependencias sin usar |
 | `pnpm check:clippy` | `cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings` | Lints de Rust; los avisos son errores |
 | `pnpm check:rust-fmt` | `cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check` | Comprobación del formato de Rust |
@@ -98,14 +98,14 @@ flowchart LR
 | `src/stores/` | Stores de Zustand: `deck-store`, `plan-store`, `ui-store`, `trabajo-store`, `actualizacion-store` (véase [Stores de estado](Stores-de-estado)) |
 | `src/lib/` | `ipc.ts` (la única puerta hacia Rust), `trabajos.ts`, `image-url.ts`, `dialogos.ts`, `errores.ts`, utilidades de temas |
 | `src/components/` | Componentes compartidos y las primitivas de `ui/` (estilo shadcn, Radix) |
-| `src/i18n/en/` | Diccionario en inglés, un fichero por área (véase [Internacionalización](Internacionalización)) |
+| `src/i18n/` | Diccionarios de la interfaz, una carpeta por código de idioma con un fichero por área, más el traductor y el cargador perezoso (véase [Internacionalización](Internacionalización)) |
 | `src/bindings/` | Tipos de TypeScript **generados** desde Rust (no se editan; excluidos de Biome y de Knip) |
 | `src/themes.css`, `src/index.css`, `src/styles/`, `src/fonts.css` | Tokens de temas y CSS global (excluidos de Biome) |
 | `src-tauri/src/` | Crate de la app: `lib.rs` (solo arranque y registro de comandos), `commands/<área>.rs`, `store/`, `scryfall/`, `fuentes/`, `diseno/`, `ocr.rs`, `actualizar.rs`, `temas.rs`, `error.rs`, `state.rs`, `jobs.rs`, `protocol.rs`, `registro.rs` (véase [Capa de aplicación Rust](Capa-de-aplicación-Rust)) |
 | `src-tauri/crates/proxy-core/` | Núcleo puro: `decklist`, `layout`, `imaging`, `pdf`, `stats`, `diseno`, `model.rs`, `paper.rs`, `units.rs`. Sin Tauri, sin red, sin base de datos. Tiene los tests dorados en `tests/` |
-| `src-tauri/assets/` | Recursos incluidos y manifiestos, p. ej. `letras-libres.json`, `packs-descargables.json` |
+| `src-tauri/assets/` | Recursos incluidos y manifiestos, p. ej. `letras-libres.json`, `packs-descargables.json`, `letras-cjk.json` |
 | `src-tauri/capabilities/default.json` | Permisos de Tauri de la ventana principal; sin permiso `fs`, todo el acceso a disco pasa por comandos de Rust |
-| `scripts/` | `idiomas.mjs`, `sin-title-nativo.mjs`, `release.mjs`, `release-notas.mjs`, `__tests__/`, `icono.py` y `reverso.py` (generan el icono de la app y el reverso genérico de carta con Pillow; se ejecutan a mano) |
+| `scripts/` | `idiomas.mjs`, `sin-title-nativo.mjs`, `release.mjs`, `release-notas.mjs`, `emoji-noto.mjs` (copia a `src/assets/emoji/` las imágenes de Noto Color Emoji que usa la interfaz; se ejecuta a mano, con red o con `--desde <clon>`, y pide `inkscape` en el `PATH` solo cuando un SVG pasa de 64 KB y hay que pasarlo a PNG), `__tests__/`, `icono.py` y `reverso.py` (generan el icono de la app y el reverso genérico de carta con Pillow; se ejecutan a mano) |
 | `docs/` | `packs-de-marcos.md` (formato de los packs de marcos) y `presentacion/` (capturas del README; `en/` para las inglesas) |
 | `.github/workflows/` | `ci.yml`, `release.yml` |
 

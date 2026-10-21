@@ -58,7 +58,7 @@ Decision: filtering, sorting and grouping happen in the web view (pure functions
 | `src/features/library/menu-deck.tsx` | Shared deck menu: `MenuDeck` (dropdown) and `MenuContextualDeck` (right click) over one `Items` component |
 | `src/features/library/propiedades-dialog.tsx` | Properties dialog (name, tags, notes, cover, summary) |
 | `src/features/library/etiqueta-dialog.tsx` | Create / edit tag dialog |
-| `src/features/library/piezas.tsx` | Small pieces: tag chips, colour pips, `IDIOMAS`, `CLASES`, `FORMATOS`, `useFecha`, `useHace`, `useDinero` |
+| `src/features/library/piezas.tsx` | Small pieces: tag chips, colour pips, `IDIOMAS` (the native names of `IDIOMAS_SCRYFALL` from `src/lib/idiomas.ts`, plus a translated "Phyrexian" for `ph`, which is not an app language), `CLASES`, `FORMATOS`, `useFecha`, `useHace`, `useDinero` (dates, relative times and prices formatted with `localeDe(lang)`, the interface language's locale) |
 | `src/features/library/__tests__/organizar.test.ts` | Tests for `organizar.ts` |
 
 ## Data model
@@ -205,7 +205,7 @@ All pure functions; the screen only calls them inside `useMemo`.
 - **Tag dialog** (`etiqueta-dialog.tsx`): creating a tag with a name that exists just applies the existing one to the selected decks; renaming onto another tag's name is blocked (`bloqueada`).
 - **Properties dialog** (`propiedades-dialog.tsx`): name, tags, notes and cover. It loads cards via `deck_peek` and offers one card per distinct front image as a cover choice; saving only calls the commands whose value changed (`deck_rename`, `deck_notes_set`, `deck_cover_set`; choosing the first card stores `null`). It also shows the summary built from `DeckDetails` (class, colours, lands, average cost, estimated price, languages, own/linked images, designed/ready, double-faced, dates).
 - **Grid** (`vista-cuadricula.tsx`): cover thumbnails through `urlMiniatura(d.thumbnail, PORTADA, …)` (neutral edit parameters, 244 or 488 px by card size) mounted only when visible (`useVisible`, with the `RaizScroll` of the main `ScrollArea`).
-- **List** (`vista-lista.tsx`): `COLUMNAS` (name, colours, class, cards, average cost, price, language, own, modified, opened). `queCaben(ancho)` measures the available width with a `ResizeObserver` and drops lower-priority columns (`quitar` order) until the rest fit. Clicking a sortable header changes the sort.
+- **List** (`vista-lista.tsx`): `COLUMNAS` (name, colours, class, cards, average cost, price, language, own, modified, opened). The "own" cell also shows the number of designed cards after a lucide `Pencil` icon. `queCaben(ancho)` measures the available width with a `ResizeObserver` and drops lower-priority columns (`quitar` order) until the rest fit. Clicking a sortable header changes the sort.
 - **Footer** (`Pie`): visible deck count ("Showing a of b"), total cards, and an estimated total price (EUR if any deck has it, otherwise USD).
 - **Import/export**: "Import .pbdeck" (`deck_import_package`) and per-deck "Export .pbdeck" (`deck_export_package`; file dialogs through `src/lib/dialogos.ts`).
 - **Delete**: if the open deck is deleted, a new empty deck is created and opened.

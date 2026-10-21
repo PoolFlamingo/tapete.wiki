@@ -120,7 +120,7 @@ Distribución hipergeométrica con log-binomiales (`ln_comb`). `exacta(total, su
 | Precios | `precios.tsx` | Total, media, la más cara, sin precio, por tipo, tramos de precio, tabla de cartas ordenada por precio total |
 | Legalidad | `legalidad.tsx` | Legalidad por formato con infractoras, problemas de construcción, detalles del bracket de Commander |
 
-Las piezas compartidas están en `piezas.tsx` (`Cifra`, `Bloque`, `Lista`, `ListaCartas`). `ListaCartas` y la tabla de precios tienen un botón «seleccionar estas cartas en el deck»: `seleccionarEnDeck(ids, text)` selecciona esas copias en la vista previa, cierra el diálogo y lo anuncia (por eso `CartaCuenta`/`CartaPrecio` llevan los `ids` de las copias). `textos.ts` contiene los nombres de visualización y los colores (`COLORES`, `TIPOS`, `RAREZAS`, `FUNCIONES`, `CLASES_MAZO`, `BRACKETS`, `formatoMoneda`) y todas las cadenas pasan por `t()`; Rust devuelve claves, nunca prosa. Capturas: `docs/presentacion/estadisticas-{resumen,funciones,probabilidades,precios}.jpg`.
+Las piezas compartidas están en `piezas.tsx` (`Cifra`, `Bloque`, `Lista`, `ListaCartas`). Los precios los formatea `formatoMoneda(lang, moneda)` (`textos.ts`) y las fechas de salida de `tipos.tsx`, `toLocaleDateString`, los dos con `localeDe(lang)` (`src/lib/idiomas.ts`), así que siguen el idioma de la interfaz. `ListaCartas` y la tabla de precios tienen un botón «seleccionar estas cartas en el deck»: `seleccionarEnDeck(ids, text)` selecciona esas copias en la vista previa, cierra el diálogo y lo anuncia (por eso `CartaCuenta`/`CartaPrecio` llevan los `ids` de las copias). `textos.ts` contiene los nombres de visualización y los colores (`COLORES`, `TIPOS`, `RAREZAS`, `FUNCIONES`, `CLASES_MAZO`, `BRACKETS`, `formatoMoneda`) y todas las cadenas pasan por `t()`; Rust devuelve claves, nunca prosa. Capturas: `docs/presentacion/estadisticas-{resumen,funciones,probabilidades,precios}.jpg`.
 
 ## Tests
 
@@ -130,7 +130,7 @@ Las piezas compartidas están en `piezas.tsx` (`Cifra`, `Bloque`, `Lista`, `List
 
 ## Por dónde empezar para ampliarlo
 
-- Nueva estadística: añade el campo a `DeckStats` (con el derive `TS`), calcúlalo en `stats()` con un test, ejecuta `pnpm bindings`, añade la interfaz en la pestaña adecuada y las cadenas (fuente en español en `t()`, inglés en `src/i18n/en/`).
+- Nueva estadística: añade el campo a `DeckStats` (con el derive `TS`), calcúlalo en `stats()` con un test, ejecuta `pnpm bindings`, añade la interfaz en la pestaña adecuada y las cadenas (fuente en español en `t()`, traducciones en `src/i18n/<código>/` de cada idioma).
 - Nueva categoría de función: añade la clave a `FUNCIONES`, una lista de patrones a `FUENTES`/`Patrones`, una entrada `pares` en `funciones()` y una entrada en `FUNCIONES` de `textos.ts`.
 - Nuevo dato necesario de Scryfall: añádelo a `StatInput`, rellénalo en `entrada()` y recuerda que las cartas cacheadas que no lo tengan deben volver a pedirse (véase la señal de frescura `keywords.is_some()`).
 

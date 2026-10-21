@@ -79,7 +79,7 @@ Las nueve paletas (`W U B R G gold artifact land colorless`) son obligatorias. L
 - Directorio: `app_data_dir/marcos/<id>/`. `leer_packs` carga `builtin` (incrustado) más todos los directorios que haya ahí al arrancar; un directorio que no supera la validación se omite en silencio.
 - `Recursos::importar_pack(ruta)`: lee una carpeta o un `.zip` (`leer_zip`: topes por fichero de 8 MiB para json/svg y 32 MiB para png; superar uno falla con `InvalidInput` / `motivo: "pack_grande"`; las entradas con `..` se omiten; si todo está en una única carpeta de primer nivel, ese prefijo se quita; los topes no se aplican a las importaciones de carpeta), valida, **sanea el id** a `[A-Za-z0-9_-]`, rechaza un id vacío o `builtin` (`motivo: "pack_id"`), sustituye cualquier directorio existente con ese id, escribe los ficheros de forma atómica (`escribir_atomico`) y registra el pack. Importar de nuevo el mismo id lo sustituye.
 - `quitar_pack(id)`: rechaza `builtin` y los ids que contengan `/`, `\` o `.`.
-- `PackInfo { id, nombre, importado, estilos, estilos_propios, origen }` va a la interfaz; `importado` es falso solo para builtin. `estilos_propios` lista los estilos propios con nombres por idioma, `base` y variantes (`EstiloPropio`, `VariantePack`).
+- `PackInfo { id, nombre, importado, estilos, estilos_propios, origen }` va a la interfaz; `importado` es falso solo para builtin. `estilos_propios` lista los estilos propios con sus nombres por código de idioma (`EstiloPropio.nombres`), `base` y variantes (`VariantePack.nombres`), tal como los trae el pack; la interfaz elige el del idioma de la interfaz, si no el inglés, si no el id (`nombreEnIdioma` en `src/features/disenar/estilos.ts`).
 
 ## Unidades, expresiones y variables
 
@@ -122,7 +122,7 @@ Los huecos pueden usar `yReglas`, `altoReglas`, `yTipo` y `subeCaja` en sumas y 
 | `insignias` | `{fondo, borde, texto, pngLealtad}` | colores de las insignias de sección y un PNG opcional para la insignia de lealtad |
 | `coloresTexto` | `{resalte, habilidad}` | color de los tramos `[[highlight]]` y de las palabras de habilidad en las reglas. Sin él, los marcadores se quitan y todo sale del color normal |
 | `sustituir` | mapa de carácter a carácter | caracteres que la letra del pack no tiene y sus reemplazos, aplicados solo con este pack (se pasan a `Maquetador.sustituir`) |
-| `plantillaPie` | mapa de idioma a plantilla | el pie por defecto del pack por idioma (recurre a `en`). Se usa solo cuando la plantilla de la colección es la de fábrica (`pie_del_pack`) |
+| `plantillaPie` | mapa de código de idioma a plantilla | el pie por defecto del pack por idioma de diseño (recurre a `en`). Se usa solo cuando la plantilla de la colección es la de fábrica (`pie_del_pack`). Véase la sección «Textos por idioma» |
 | `separacionCoste` | float | hueco entre los símbolos del coste como fracción del lado del símbolo (por defecto 0,05) |
 
 ### Paletas (`PaletaDef`)
@@ -132,6 +132,19 @@ Cada una de `W U B R G gold artifact land colorless`: `claro`, `medio`, `oscuro`
 ### Letras (`LetraDef`)
 
 `familia`, `peso` (por defecto 400), `mayuscula`: altura de las mayúsculas dividida por el cuerpo del em. El texto se dimensiona por la altura de las mayúsculas, que es lo que ve el ojo: `tamaño de letra = hueco.mayuscula(mm) / letra.mayuscula`. La familia debe estar cargada en el motor.
+
+Una letra de un pack no tiene por qué cubrir todos los idiomas. Lo que le falte del latín («ș», «ł»…) o del cirílico sale de Spectral o Montserrat, registradas como respaldo por escritura (`Letras::respaldos`), en vez de pintar cuadrados. El japonés, el coreano y el chino salen de Noto Sans JP, KR, SC o TC, que la app baja la primera vez que se elige uno de esos idiomas de diseño (`Letras::cargar_cjk`). Véase [Motor del diseñador](Motor-del-diseñador).
+
+### Textos por idioma
+
+`nombre` y `variantes` de los estilos, el `texto` de las `etiquetas` y la `plantillaPie` son mapas **código de idioma → texto** (`BTreeMap<String, String>` en `pack.rs`). Los códigos son los de la app (los de Scryfall): `es`, `en`, `fr`, `de`, `it`, `pt` (portugués de Brasil), `ro`, `pl`, `nl`, `ru`, `uk`, `ja`, `ko`, `zhs` (chino simplificado) y `zht` (chino tradicional). Un pack puede traer los que quiera:
+
+- `nombre` y `variantes` se enseñan en el idioma de la **interfaz**; sin él, en inglés; sin inglés, el id.
+- `etiquetas` y `plantillaPie` se pintan en el idioma de **diseño** de la carta; sin él, en inglés.
+- Una clave que no es de ningún idioma de la app nunca se consulta, así que en la práctica se ignora.
+- `{lang}` en la plantilla del pie es el código que llevan las cartas impresas en ese idioma (`textos_motor::codigo_pie`: `FR`, `DE`, `JP`, `KR`, `CS`, `CT`…; el español sigue como `ES`).
+
+La guía de autores `docs/packs-de-marcos.md` (sección «Textos por idioma») recoge las mismas reglas para quien hace packs.
 
 ### Estilos (`EstiloDef`)
 
@@ -285,7 +298,7 @@ Comportamiento:
 
 ### Balatro
 
-El único pack descargable hasta ahora (`id: balatro`, versión 2, `escalado: pixel`). Marcos de pixel art con la temática del juego, construidos a partir de siete plantillas PSD, cada una expuesta como estilo propio: `joker`, `planeswalker`, `espectral`, `tarot`, `planeta`, `vale`, `tierra` (los ids siguen en español porque los diseños guardados se refieren a ellos; los nombres para mostrar son bilingües). Seis heredan de `classic`, `tierra` de `fullArt`. Usa:
+El único pack descargable hasta ahora (`id: balatro`, versión 2, `escalado: pixel`). Marcos de pixel art con la temática del juego, construidos a partir de siete plantillas PSD, cada una expuesta como estilo propio: `joker`, `planeswalker`, `espectral`, `tarot`, `planeta`, `vale`, `tierra` (los ids siguen en español porque los diseños guardados se refieren a ellos; los nombres para mostrar salen de los mapas `nombre` por idioma del pack). Seis heredan de `classic`, `tierra` de `fullArt`. Usa:
 
 - `layouts`: todos los estilos tienen un layout `ficha`; `tierra` tiene además `basica`, elegido por `layoutSi` cuando la carta es una tierra básica.
 - 31 símbolos propios (`W U B R G C T`, `0` a `20`, `X Y Z`) dibujados como fichas de póker, con `separacionCoste` 0,122.
@@ -353,7 +366,7 @@ Flujo (`letras_libres.rs`):
 - **Contenido fijado.** Todo el contenido remoto de los packs se direcciona por un hash de commit completo y se verifica con un SHA-256 guardado en el binario de la app (`imagenes.json`, `packs-descargables.json`, `letras-libres.json`). Se rechaza una rama sobrescrita a la fuerza, un fichero cambiado o una respuesta manipulada (`ErrorCode::Network`), así que un host comprometido no puede inyectar imágenes ni letras.
 - **Escrituras atómicas.** Los ficheros se escriben con `escribir_atomico` (temporal y luego renombrado), de modo que un fallo no deja ningún fichero a medias que pueda pasar por completo; la siguiente ejecución vuelve a comprobar los hashes.
 - **Lista de permitidos para el repositorio de packs.** `descargables.rs` pasa por `state.externo` (`fuentes::Externo`), que solo acepta la lista cerrada `PERMITIDOS` de `src-tauri/src/fuentes/mod.rs` (la entrada del repositorio de packs es `raw.githubusercontent.com` con el prefijo de ruta `/PoolFlamingo/proxy-builder-packs/`), vuelve a comprobar cada redirección y limita cada descarga a `MAX_IMAGEN` (15 MiB). Un test unitario comprueba que todas las URL del manifiesto superan la lista.
-- **Original y letras.** `original.rs` y `letras_libres.rs` usan su propio cliente `reqwest` con URL de repositorio fijadas en tiempo de compilación (Card Conjurer, Google Fonts) y los hashes fijados, no la lista de permitidos de `Externo`. Sus prefijos de URL no los puede controlar el usuario.
+- **Original y letras.** `original.rs`, `letras_libres.rs` y `letras_cjk.rs` (las letras CJK, catálogo `src-tauri/assets/letras-cjk.json`, véase [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador)) usan su propio cliente `reqwest` con URL de repositorio fijadas en tiempo de compilación (Card Conjurer, Google Fonts) y los hashes fijados, no la lista de permitidos de `Externo`. Sus prefijos de URL no los puede controlar el usuario.
 - **Vista web.** El contenido del pack lo baja Rust; la vista web nunca sale a la red (su CSP en `tauri.conf.json` solo permite `connect-src` a los endpoints de IPC), solo muestra imágenes renderizadas mediante `pbimg://`. Véanse [Arquitectura](Arquitectura) y [Fuentes externas](Fuentes-externas).
 - **Packs de usuario.** Solo se leen `.json`, `.svg`, `.png`; los topes de tamaño se aplican a los zip; el id se sanea y `builtin` está reservado; las rutas que contienen `..` se omiten. Un pack de usuario es de confianza en la medida en que `resvg` rasteriza sus SVG; **Deducido:** un SVG hostil, como mucho, puede producir píxeles incorrectos o malgastar CPU, ya que no interviene ningún motor de scripts.
 - **Licencias.** Las letras descargadas conservan el texto de su licencia junto a ellas en `fuentes/licencias/`.

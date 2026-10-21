@@ -58,7 +58,7 @@ Decisión: filtrar, ordenar y agrupar ocurre en la vista web (funciones puras en
 | `src/features/library/menu-deck.tsx` | Menú de mazo compartido: `MenuDeck` (desplegable) y `MenuContextualDeck` (clic derecho) sobre un único componente `Items` |
 | `src/features/library/propiedades-dialog.tsx` | Diálogo de propiedades (nombre, etiquetas, notas, portada, resumen) |
 | `src/features/library/etiqueta-dialog.tsx` | Diálogo de crear / editar etiqueta |
-| `src/features/library/piezas.tsx` | Piezas pequeñas: chips de etiqueta, puntos de color, `IDIOMAS`, `CLASES`, `FORMATOS`, `useFecha`, `useHace`, `useDinero` |
+| `src/features/library/piezas.tsx` | Piezas pequeñas: chips de etiqueta, puntos de color, `IDIOMAS` (los nombres propios de `IDIOMAS_SCRYFALL` de `src/lib/idiomas.ts`, más «Phyrexiano» traducido para `ph`, que no es un idioma de la app), `CLASES`, `FORMATOS`, `useFecha`, `useHace`, `useDinero` (fechas, tiempos relativos y precios con `localeDe(lang)`, el locale del idioma de la interfaz) |
 | `src/features/library/__tests__/organizar.test.ts` | Tests de `organizar.ts` |
 
 ## Modelo de datos
@@ -205,7 +205,7 @@ Todas son funciones puras; la pantalla solo las llama dentro de `useMemo`.
 - **Diálogo de etiqueta** (`etiqueta-dialog.tsx`): crear una etiqueta con un nombre que ya existe simplemente aplica la existente a los mazos seleccionados; renombrar sobre el nombre de otra etiqueta está bloqueado (`bloqueada`).
 - **Diálogo de propiedades** (`propiedades-dialog.tsx`): nombre, etiquetas, notas y portada. Carga las cartas mediante `deck_peek` y ofrece una carta por cada imagen frontal distinta como opción de portada; al guardar solo llama a los comandos cuyo valor cambió (`deck_rename`, `deck_notes_set`, `deck_cover_set`; elegir la primera carta guarda `null`). También muestra el resumen construido a partir de `DeckDetails` (clase, colores, tierras, coste medio, precio estimado, idiomas, imágenes propias/vinculadas, diseñadas/listas, doble cara, fechas).
 - **Cuadrícula** (`vista-cuadricula.tsx`): miniaturas de portada mediante `urlMiniatura(d.thumbnail, PORTADA, …)` (parámetros de edición neutros, 244 o 488 px según el tamaño de la tarjeta) montadas solo cuando son visibles (`useVisible`, con el `RaizScroll` del `ScrollArea` principal).
-- **Lista** (`vista-lista.tsx`): `COLUMNAS` (nombre, colores, clase, cartas, coste medio, precio, idioma, propias, modificado, abierto). `queCaben(ancho)` mide el ancho disponible con un `ResizeObserver` y descarta las columnas de menor prioridad (orden de `quitar`) hasta que el resto caben. Pulsar la cabecera de una columna ordenable cambia la ordenación.
+- **Lista** (`vista-lista.tsx`): `COLUMNAS` (nombre, colores, clase, cartas, coste medio, precio, idioma, propias, modificado, abierto). La celda «propias» enseña además el número de cartas diseñadas tras un icono `Pencil` de lucide. `queCaben(ancho)` mide el ancho disponible con un `ResizeObserver` y descarta las columnas de menor prioridad (orden de `quitar`) hasta que el resto caben. Pulsar la cabecera de una columna ordenable cambia la ordenación.
 - **Pie** (`Pie`): recuento de mazos visibles («Mostrando a de b»), total de cartas y un precio total estimado (EUR si algún mazo lo tiene, si no USD).
 - **Importar/exportar**: «Importar .pbdeck» (`deck_import_package`) y «Exportar .pbdeck» por mazo (`deck_export_package`; diálogos de ficheros mediante `src/lib/dialogos.ts`).
 - **Borrar**: si se borra el mazo abierto, se crea y abre un mazo vacío nuevo.

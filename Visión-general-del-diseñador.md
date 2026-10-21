@@ -8,7 +8,7 @@ Esta página define los conceptos y muestra cómo encajan las piezas. Los detall
 
 ## Qué es el diseñador (y qué no es)
 
-- **Pinta cartas** a partir de datos: una cara de una carta por llamada, a cualquier ancho en píxeles, en un idioma dado (`es` o `en`). La misma llamada sirve para la vista previa en pantalla, las miniaturas, la exportación a PNG y el PDF (véase [Imagen y PDF](Imagen-y-PDF)).
+- **Pinta cartas** a partir de datos: una cara de una carta por llamada, a cualquier ancho en píxeles, en un idioma de diseño dado (cualquiera de los 15 códigos de `DesignLang`; véase la sección «Idiomas de diseño»). La misma llamada sirve para la vista previa en pantalla, las miniaturas, la exportación a PNG y el PDF (véase [Imagen y PDF](Imagen-y-PDF)).
 - **No** edita el texto mecánico de la carta. El coste, la línea de tipo, el texto de reglas, la fuerza/resistencia, la rareza y el nombre original son una instantánea de los datos de Scryfall (`CardData`) que el formulario nunca edita. Lo único que escribe el usuario es temático: nombre, ambientación, ilustración, marco, pie. Las reglas se pueden sobrescribir a mano (`FaceTexts.rules_override`), lo que marca la carta como «editada a mano» con un `Aviso::ReglasEditadas`.
 - Es **determinista**. Nada lee las letras del sistema; solo se usan las letras cargadas en el motor, así que una carta se renderiza igual en todas las máquinas. `render` es una función pura de sus entradas (`src-tauri/crates/proxy-core/tests/dorados.rs` → `dos_renders_iguales_dan_los_mismos_bytes`).
 - Sigue la regla del proyecto «lo pesado vive en Rust»: React nunca maqueta texto ni calcula geometría (véase [Arquitectura](Arquitectura)).
@@ -20,8 +20,8 @@ Todos están definidos en `src-tauri/crates/proxy-core/src/diseno/modelo.rs` y s
 | Concepto | Tipo | Qué contiene |
 |---|---|---|
 | Diseño de carta | `CardDesign` | El diseño completo de una carta: `style`, `estilo_pack` / `variante_pack` opcionales, `frame` propio opcional, un `FaceDesign` por cara, `before` (cómo restaurar la carta original), la instantánea `card`, `footer`, `options`, `emblem`, el id de `collection`, `thumb_key`. Se guarda en `DeckCard.design` (opcional; ausente en las cartas no diseñadas). |
-| Instantánea mecánica | `CardData` / `FaceData` | El `layout` de Scryfall, palabras clave, rareza, efectos de marco, colores, identidad de color, `cmc`, edición, número de coleccionista, artista y, por cara: nombre, coste de maná, línea de tipo y reglas **por idioma** (`ByLang<String>`), nombre impreso en español, colores, fuerza, resistencia, lealtad, defensa. También `oversized`, modificadores de Vanguard, `meld_arriba`, `sin_texto_es` (sin impresión en español: el texto `es` es el texto Oracle en inglés). |
-| Cara temática | `FaceDesign` / `FaceTexts` / `ArtRef` | Por cara: ilustración opcional (`ArtRef { image, source, framing }`) y textos por idioma (`name`, `flavor`, `rules_override`). |
+| Instantánea mecánica | `CardData` / `FaceData` | El `layout` de Scryfall, palabras clave, rareza, efectos de marco, colores, identidad de color, `cmc`, edición, número de coleccionista, artista y, por cara: nombre, coste de maná, línea de tipo y reglas **por idioma** (`ByLang<String>`), nombre impreso en español (`printed_name_es`) y en los demás idiomas (`printed_names`), colores, fuerza, resistencia, lealtad, defensa. También `oversized`, modificadores de Vanguard, `meld_arriba`, `sin_texto_es` / `sin_texto` (idiomas sin impresión: su texto es el texto Oracle en inglés). |
+| Cara temática | `FaceDesign` / `FaceTexts` / `ArtRef` | Por cara: ilustración opcional (`ArtRef { image, source, framing }`) y textos por idioma (`ByLang<FaceTexts>`: `name`, `flavor`, `rules_override`). |
 | Colección | `Collection` | Un aspecto de grupo reutilizable: estilo por defecto, marco, emblema, código de edición, letra de rareza, año, artista, crédito, universo, colocación del nombre original, plantilla de pie por idioma, letra de título/reglas, límites de estrechado del título, grosores de letra, ajustes finos. Se guarda en la tabla `presets` con `kind = collection` (véase el comentario de documentación de `Collection`). |
 | Opciones de marco | `FrameOptions` | `pack` (`builtin` o el id de un pack importado), `color` (`FrameColor`: `Auto`, `Palette`, `Gradient`, `Custom`), `crown` (`OnOffAuto`), `rules_box` (`RulesBox`: `Auto`, `Dark`, `Light`, `Tint`). |
 | Ajustes finos | `FineTuning` | Desplazamientos en milímetros por texto, opacidad de la caja de reglas, radios de esquina de la ilustración y de la carta, difuminado de abajo de la ilustración, altura de la caja de reglas, multiplicadores de tamaño por texto, multiplicadores de interlineado. Vive en la colección o en la carta. Siempre pasa por `FineTuning::limitado()`. |
@@ -55,7 +55,20 @@ Motivo: cambiar una colección (por ejemplo, el color de su marco) debe reestili
 - Como lo que se hashea es el diseño *efectivo*, editar una colección cambia la huella de todas las cartas que la usan y nunca se sirve un renderizado obsoleto.
 - `efectivo` borra `thumb_key` y pone `status` a `Draft` en su copia, de modo que lo que no cambia píxeles no cambia la huella.
 - Subir `VERSION_MOTOR` invalida todos los renderizados en caché y todas las miniaturas guardadas (un `CardDesign.thumb_key` que no coincide dispara `design_rerender`).
+- Solo el idioma pintado entra en la huella (`solo_su_idioma`): editar el nombre francés no repinta la carta en español. Si el texto del diseño lleva algún emoji, se añade `|emoji-noto`, así un cambio de letra de emoji solo repinta esas cartas. Véase [Motor del diseñador](Motor-del-diseñador).
 - Trampa conocida: un campo opcional nuevo en `CardDesign` debe usar `skip_serializing_if = "Option::is_none"`; si no, cambia el JSON de todos los diseños existentes y con él su huella. Los comentarios de `estilo_pack` y `variante_pack` dicen justo esto.
+
+## Idiomas de diseño
+
+El idioma de diseño es por mazo (`PrintSettings.design_lang`: inglés en los mazos nuevos; los guardados antes de existir el campo se leen en español por `#[serde(default)]`) e independiente del idioma de la interfaz. `DesignLang` tiene 15 valores con los códigos de Scryfall, en el orden de la tabla de idiomas de la app (`src/lib/idiomas.ts`): `es`, `en`, `fr`, `de`, `it`, `pt` (Brasil), `ro`, `pl`, `nl`, `ru`, `uk`, `ja`, `ko`, `zhs`, `zht`.
+
+- Cada valor por idioma es un `ByLang<T>`: `es` y `en` siempre, los demás solo si existen. Un diseño que solo usa español e inglés se guarda byte a byte como en la 2.5.x, que lo sigue leyendo; los códigos desconocidos de versiones más nuevas se ignoran.
+- El español y el inglés se comportan exactamente como antes (mismas huellas, mismos píxeles). Los demás idiomas no toman prestados los textos temáticos ingleses: sin textos propios, la carta enseña el nombre y las reglas impresos oficiales.
+- El rumano, el polaco, el neerlandés y el ucraniano no tienen impresiones en Scryfall (`DesignLang::impresas()` es falso): las reglas son el Oracle en inglés y la carta lleva `Aviso::SinTextoOficial`; las líneas de tipo y las palabras fijas del motor salen de tablas sin red.
+- El japonés, el coreano y el chino necesitan una letra descargada (Noto Sans JP/KR/SC/TC); mientras no está, la carta lleva `Aviso::FaltanLetras`.
+- Elegir un idioma nuevo completa los diseños del mazo (bajando la impresión de cada carta) desde la app; véase [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador).
+
+Detalles del modelo y del motor: [Motor del diseñador](Motor-del-diseñador).
 
 ## Cómo encaja en la app
 
@@ -90,7 +103,7 @@ flowchart LR
 - **Arrastrar la ilustración** no espera a Rust: la app pinta la carta una vez sin ilustración (`render_capa` → `CapaVista`) y React coloca la ilustración debajo con las mismas cuentas que `pintar_arte`. Véase [Interfaz del diseñador](Interfaz-del-diseñador).
 - **PDF**: el exportador pinta cada carta diseñada desde el diseño al tamaño y los PPP pedidos en lugar de incrustar un bitmap. Véase [Imagen y PDF](Imagen-y-PDF) y [Exportación](Exportación).
 - **Cartas grandes** (planos, planes, Vanguard) tienen sus propias hojas en el `PagePlan`, porque miden 88,9 x 127 mm (`medida_grande`). Véase [Motor de maquetación](Motor-de-maquetación) y [Composición del diseñador](Composición-del-diseñador).
-- **Recursos** (los SVG de símbolos de Scryfall, las letras importadas, los packs de marcos) viven bajo `app_data_dir` (`simbolos/`, `fuentes/`, `marcos/<id>/`) y los carga `src-tauri/src/diseno/recursos.rs`. Su huella combinada (`Instantanea.huella`) entra en la huella de renderizado. Detalles en [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador).
+- **Recursos** (los SVG de símbolos de Scryfall, las letras importadas, los packs de marcos) viven bajo `app_data_dir` (`simbolos/`, `fuentes/`, `marcos/<id>/`, `letras-cjk/`) y los carga `src-tauri/src/diseno/recursos.rs`. Su huella combinada (`Instantanea.huella`) entra en la huella de renderizado. Detalles en [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador).
 
 ## Mapa de módulos (`src-tauri/crates/proxy-core/src/diseno/`)
 
@@ -99,7 +112,7 @@ flowchart LR
 | `modelo.rs` | `CardDesign`, `CardData`, `Collection`, `FineTuning`, `Aviso`, constantes | esta página |
 | `efectivo.rs` | `efectivo`, `DisenoEfectivo`, `huella` | esta página |
 | `borrador.rs` | utilidades de texto puras: sustitución del nombre en las reglas, nombre/reglas efectivos, numeración del pie | [Motor del diseñador](Motor-del-diseñador) |
-| `letras.rs` | catálogo de letras (`Letras`) sin letras del sistema | [Motor del diseñador](Motor-del-diseñador) |
+| `letras.rs` | catálogo de letras (`Letras`) sin letras del sistema; respaldos de latín/cirílico y CJK | [Motor del diseñador](Motor-del-diseñador) |
 | `texto.rs` | texto enriquecido, composición/maquetación con `parley`, ajuste a la caja | [Motor del diseñador](Motor-del-diseñador) |
 | `pintar.rs` | contornos de glifos a píxeles con `tiny-skia` | [Motor del diseñador](Motor-del-diseñador) |
 | `simbolos.rs` | SVG de símbolos de maná y símbolos propios del pack | [Motor del diseñador](Motor-del-diseñador) |
@@ -107,7 +120,10 @@ flowchart LR
 | `pack.rs` | formato de pack de marcos, validación, definiciones de los packs integrado y Original | [Packs de marcos](Packs-de-marcos) |
 | `componer.rs` | partidas, secuela, flip, batalla, meld, cartas grandes | [Composición del diseñador](Composición-del-diseñador) |
 | `maquetacion.rs` | layout de Scryfall a `Maquetacion` / `Cuerpo` | [Composición del diseñador](Composición-del-diseñador) |
-| `estructura.rs` | convierte el texto de reglas en habilidades, capítulos, niveles | [Composición del diseñador](Composición-del-diseñador) |
+| `estructura.rs` | convierte el texto de reglas en habilidades, capítulos, niveles (palabras de nivel y cabeceras en todos los idiomas impresos) | [Composición del diseñador](Composición-del-diseñador) |
+| `textos_motor.rs` | palabras fijas que pinta el motor por idioma de diseño (palabra de nivel, recordatorio de Fusionar, código de idioma del pie) | [Motor del diseñador](Motor-del-diseñador) |
+| `tipos_idiomas.rs` | líneas de tipo sin red en los idiomas que no son el español | [Motor del diseñador](Motor-del-diseñador) |
+| `emoji.rs` | pintado de emoji en color (Noto COLRv1) | [Motor del diseñador](Motor-del-diseñador) |
 | `cuerpos.rs` | cuerpos de secciones con insignias, columnas de aventura, mazmorra | [Composición del diseñador](Composición-del-diseñador) |
 
 Tipo de error público: `DisenoError` (`LetraNoValida`, `SimboloNoValido`, `Lienzo`). Constantes: `VERSION_DISENO` (1, formato de `CardDesign`), `VERSION_MOTOR` (versión del motor), `MM_POR_PT`.

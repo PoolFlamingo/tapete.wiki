@@ -79,7 +79,7 @@ All nine palettes (`W U B R G gold artifact land colorless`) are mandatory. Huec
 - Directory: `app_data_dir/marcos/<id>/`. `leer_packs` loads `builtin` (embedded) plus every directory there at startup; a directory that fails validation is silently skipped.
 - `Recursos::importar_pack(ruta)`: reads a folder or `.zip` (`leer_zip`: per-file caps of 8 MiB for json/svg and 32 MiB for png, exceeding one fails with `InvalidInput` / `motivo: "pack_grande"`; entries with `..` are skipped; if everything sits in one top-level folder, that prefix is stripped; the caps are not applied to folder imports), validates, **sanitises the id** to `[A-Za-z0-9_-]`, rejects an empty id or `builtin` (`motivo: "pack_id"`), replaces any existing directory of that id, writes files atomically (`escribir_atomico`) and registers the pack. Importing the same id again replaces it.
 - `quitar_pack(id)`: refuses `builtin` and ids containing `/`, `\` or `.`.
-- `PackInfo { id, nombre, importado, estilos, estilos_propios, origen }` goes to the UI; `importado` is false only for builtin. `estilos_propios` lists own styles with names per language, `base` and variants (`EstiloPropio`, `VariantePack`).
+- `PackInfo { id, nombre, importado, estilos, estilos_propios, origen }` goes to the UI; `importado` is false only for builtin. `estilos_propios` lists own styles with their names per language code (`EstiloPropio.nombres`), `base` and variants (`VariantePack.nombres`), passed as the pack wrote them; the UI picks the interface language, else English, else the id (`nombreEnIdioma` in `src/features/disenar/estilos.ts`).
 
 ## Units, expressions and variables
 
@@ -122,7 +122,7 @@ Hueco expressions can use `yReglas`, `altoReglas`, `yTipo` and `subeCaja` in sum
 | `insignias` | `{fondo, borde, texto, pngLealtad}` | colours of section badges and an optional loyalty-badge PNG |
 | `coloresTexto` | `{resalte, habilidad}` | colour of `[[highlight]]` spans and of ability words in rules. Without it the markers are stripped and everything is normal colour |
 | `sustituir` | map char to char | characters the pack font lacks and their replacements, applied only with this pack (set into `Maquetador.sustituir`) |
-| `plantillaPie` | map lang to template | the pack's default footer per language (falls back to `en`). Used only when the collection's template is the factory default (`pie_del_pack`) |
+| `plantillaPie` | map language code to template | the pack's default footer per design language (falls back to `en`). Used only when the collection's template is the factory default (`pie_del_pack`). See [Texts per language](#texts-per-language) |
 | `separacionCoste` | float | gap between cost symbols as a fraction of symbol side (default 0.05) |
 
 ### Palettes (`PaletaDef`)
@@ -132,6 +132,19 @@ Each of `W U B R G gold artifact land colorless`: `claro`, `medio`, `oscuro` (fr
 ### Fonts (`LetraDef`)
 
 `familia`, `peso` (default 400), `mayuscula`: cap height divided by the em body. Text is sized by cap height, which is what the eye sees: `font size = hueco.mayuscula(mm) / letra.mayuscula`. The family must be loaded in the engine.
+
+A pack font does not need to cover every language. Characters it lacks from Latin («ș», «ł»…) or Cyrillic are taken from Spectral or Montserrat, registered as script fallbacks (`Letras::respaldos`), instead of painting boxes. Japanese, Korean and Chinese come from Noto Sans JP, KR, SC or TC, which the app downloads the first time one of those design languages is chosen (`Letras::cargar_cjk`). See [Designer-Engine](Designer-Engine).
+
+### Texts per language
+
+`nombre` and `variantes` of the styles, the `texto` of the `etiquetas` and the `plantillaPie` are maps **language code → text** (`BTreeMap<String, String>` in `pack.rs`). The codes are the app's (Scryfall's): `es`, `en`, `fr`, `de`, `it`, `pt` (Brazilian Portuguese), `ro`, `pl`, `nl`, `ru`, `uk`, `ja`, `ko`, `zhs` (Simplified Chinese), `zht` (Traditional Chinese). A pack can bring any subset:
+
+- `nombre` and `variantes` are shown in the **interface** language; without it, English; without English, the id.
+- `etiquetas` and `plantillaPie` are painted in the card's **design** language; without it, English.
+- A key that is not an app language is never looked up, so it is effectively ignored.
+- `{lang}` in the footer template is the code printed on real cards in that language (`textos_motor::codigo_pie`: `FR`, `DE`, `JP`, `KR`, `CS`, `CT`…; Spanish stays `ES`).
+
+The authoring guide `docs/packs-de-marcos.md` (section «Textos por idioma») documents the same rules for pack authors.
 
 ### Styles (`EstiloDef`)
 
@@ -285,7 +298,7 @@ Behaviour:
 
 ### Balatro
 
-The only downloadable pack so far (`id: balatro`, version 2, `escalado: pixel`). Pixel-art frames themed after the game, built from seven PSD templates, each exposed as an own style: `joker`, `planeswalker`, `espectral`, `tarot`, `planeta`, `vale`, `tierra` (the ids stay in Spanish because saved designs refer to them; display names are bilingual). Six inherit from `classic`, `tierra` from `fullArt`. It uses:
+The only downloadable pack so far (`id: balatro`, version 2, `escalado: pixel`). Pixel-art frames themed after the game, built from seven PSD templates, each exposed as an own style: `joker`, `planeswalker`, `espectral`, `tarot`, `planeta`, `vale`, `tierra` (the ids stay in Spanish because saved designs refer to them; display names come from the pack's per-language `nombre` maps). Six inherit from `classic`, `tierra` from `fullArt`. It uses:
 
 - `layouts`: every style has a `ficha` layout; `tierra` also `basica`, selected by `layoutSi` when the card is a basic land.
 - 31 own symbols (`W U B R G C T`, `0` to `20`, `X Y Z`) drawn as poker chips, with `separacionCoste` 0.122.
@@ -353,7 +366,7 @@ Flow (`letras_libres.rs`):
 - **Pinned content.** All remote pack content is addressed by a full commit hash and verified by a SHA-256 stored in the app binary (`imagenes.json`, `packs-descargables.json`, `letras-libres.json`). A force-pushed branch, a changed file or a tampered response is rejected (`ErrorCode::Network`), so a compromised host cannot inject images or fonts.
 - **Atomic writes.** Files are written through `escribir_atomico` (temp then rename), so a crash leaves no half file that could pass as complete; the next run re-checks hashes.
 - **Allowlist for the packs repo.** `descargables.rs` goes through `state.externo` (`fuentes::Externo`), which only accepts the closed list `PERMITIDOS` in `src-tauri/src/fuentes/mod.rs` (the packs repo entry is `raw.githubusercontent.com` with path prefix `/PoolFlamingo/proxy-builder-packs/`), re-checks every redirect and caps each download at `MAX_IMAGEN` (15 MiB). A unit test asserts every manifest URL passes the list.
-- **Original and fonts.** `original.rs` and `letras_libres.rs` use their own `reqwest` client with compile-time fixed repository URLs (Card Conjurer, Google Fonts) and the pinned hashes, not the `Externo` allowlist. Their URL prefixes are not user-controllable.
+- **Original and fonts.** `original.rs`, `letras_libres.rs` and `letras_cjk.rs` (the CJK fonts, catalogue `src-tauri/assets/letras-cjk.json`, see [Designer-App-Layer](Designer-App-Layer)) use their own `reqwest` client with compile-time fixed repository URLs (Card Conjurer, Google Fonts) and the pinned hashes, not the `Externo` allowlist. Their URL prefixes are not user-controllable.
 - **Web view.** Pack content is fetched by Rust; the web view never goes to the network (its CSP in `tauri.conf.json` only allows `connect-src` to the IPC endpoints), it only displays rendered images via `pbimg://`. See [Architecture](Architecture) and [External-Sources](External-Sources).
 - **User packs.** Only `.json`, `.svg`, `.png` are read; size caps apply to zips; the id is sanitised and `builtin` is reserved; paths containing `..` are skipped. A user pack is trusted to the extent that its SVGs are rasterised by `resvg`; **Inferred:** a hostile SVG can at worst produce wrong pixels or waste CPU, as no script engine is involved.
 - **Licensing.** Downloaded fonts keep their licence text next to them in `fuentes/licencias/`.

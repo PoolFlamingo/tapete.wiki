@@ -15,7 +15,7 @@ Formas de entrar: la pestaña «Diseñar», o la opción «Diseñar proxy» / «
 ```
 ┌ barra superior: ‹ › Alt+←/→ │ Renumerar │ Diseñar el deck │ Exportar imágenes │ Colecciones │ Letras, marcos y símbolos
 ├────────────┬─────────────────────────────┬────────────────────────┐
-│ListaCartas │ VistaPrevia (ES/EN, cara,   │ Formulario (6 pestañas)│
+│ListaCartas │ VistaPrevia (idioma, cara,  │ Formulario (6 pestañas)│
 │(grupos)    │ margen de seguridad, capa de│ + pie: quitar,         │
 │            │ ilustración, avisos)        │ descartar, Guardar,    │
 │            │                             │ Guardar y siguiente    │
@@ -28,17 +28,18 @@ Los tres paneles son un `ResizablePanelGroup` (ids `lista`, `vista`, `formulario
 
 | Fichero | Función |
 |---|---|
-| `disenar-screen.tsx` | Esqueleto de la pantalla: selección, idioma ES/EN, cara, recursos, atajo de teclado, botones de guardar |
+| `disenar-screen.tsx` | Esqueleto de la pantalla: selección, idioma de diseño, cara, recursos, atajo de teclado, botones de guardar |
 | `use-borrador.ts` | El hook de edición: carga/crea el diseño, registra las vistas previas, avisos, guardar/quitar |
 | `use-resumen.ts` | `design_structure` con retardo (tipo de maquetación y cómo se reparte el texto) |
 | `grupos.ts` | Agrupa las cartas del mazo por carta de Scryfall; `aplicarAlDeck`, `quitarDiseno`, `antesDe`, `numerosUsados` |
 | `lista-cartas.tsx` | Lista de la izquierda con insignias de estado y búsqueda |
-| `vista-previa.tsx` | Centro: la imagen de la carta, selectores de idioma/cara, arrastre en vivo de la ilustración, lista de avisos |
+| `vista-previa.tsx` | Centro: la imagen de la carta, selector de idioma y de cara, arrastre en vivo de la ilustración, lista de avisos |
 | `arte-en-vivo.tsx` | El compositor de la capa superpuesta que se usa al arrastrar la ilustración |
 | `encuadre.ts` | Matemáticas del encuadre compartidas con Rust (`moverEncuadre`, `geometriaArte`, `claveCapa`) |
 | `formulario.tsx` | Panel derecho, 6 pestañas; exporta también `EditorMarco` (reutilizado por las colecciones) |
 | `ajustes-finos.tsx` | Controles de ajustes finos (`AjustesFinos`, `AJUSTES_CERO`, `hayAjustes`) que usan el formulario y las colecciones |
-| `estilos.ts` | Estilos integrados y estilos propios de los packs en un solo selector |
+| `estilos.ts` | Estilos integrados y estilos propios de los packs en un solo selector; `nombreEnIdioma` elige el nombre de un pack en el idioma de la interfaz |
+| `renumerar.ts` | `renumerar`, `rehacerMiniaturas`, `ponerIdiomaDiseno` (cambiar el idioma de diseño del deck) y `completarIdioma` (el trabajo `design_complete_lang`) |
 | `textos.ts` | Tablas de etiquetas (estilos, paletas, rarezas, maquetaciones) y `textoAviso`/`esGrave` |
 | `traduccion.tsx` | Panel de «Traducción sugerida» |
 | `colecciones-dialog.tsx` | Gestor de colecciones |
@@ -58,12 +59,12 @@ No hay un store dedicado al diseñador. El estado se reparte según su duración
 |---|---|---|
 | El mazo (cartas, cada una con un `design` opcional) | `useDeck` (`src/stores/deck-store.ts`) | La fuente de verdad; se puede deshacer con `setCartas` |
 | Qué carta se está diseñando (`disenando`), pestaña actual (`vista`), diálogo abierto | `useUi` | Sesión de la app |
-| `lang` (ES/EN de la vista previa en pantalla), `cara` (índice de cara), `soloEsta`, `colecciones`, `packs`, `simbolos` | `useState` en `DisenarScreen` | Mientras la vista está montada |
+| `cara` (índice de cara), `soloEsta`, `colecciones`, `packs`, `simbolos`, `versionLetras` | `useState` en `DisenarScreen` | Mientras la vista está montada |
 | `design`, `original`, `huella`, `avisos`, `cargando`, `guardando` | `useBorrador` | Por cada carta seleccionada |
 | Colección recordada para los borradores nuevos | clave de `localStorage` `proxybuilder.disenar.coleccion` (`coleccionRecordada`/`recordarColeccion`) | Por equipo, envuelto en try/catch |
 | Progreso de descarga de los marcos Original / packs descargables | `useMarcosOriginales`, `usePacksDescargables` | Sesión de la app |
 
-`DisenarScreen` lee `lang` directamente de `deck.settings.designLang` y el selector ES/EN lo escribe con `setAjustes`, así que lo que enseña el diseñador es lo que imprime el PDF (véase [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador)).
+`DisenarScreen` lee `lang` directamente de `deck.settings.designLang` (no es estado de la pantalla), así que lo que enseña el diseñador es lo que imprime el PDF (véase [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador)). El selector de idioma de la vista previa llama a `ponerIdiomaDiseno(lang)` (`renumerar.ts`), la misma función que el selector del panel de exportación: escribe `designLang` con `setAjustes` y, en cualquier idioma que no sea el español ni el inglés, lanza `completarIdioma` (el trabajo `design_complete_lang`, tipo de trabajo `"idioma"`: baja la letra de japonés, coreano o chino si hace falta y la impresión de cada carta diseñada a la que le falte ese idioma; véase [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador)) y luego `rehacerMiniaturas()`. Al acabar sube `versionLetras`, que forma parte de la clave de recursos, así que la vista previa se vuelve a pedir (una letra CJK recién bajada cambia la imagen sin cambiar nada más que la pantalla conozca).
 
 ### Grupos
 
@@ -112,8 +113,8 @@ La carta mostrada es lo que Rust pinta para el hash registrado: `<img src={urlDi
 - **Resolución**: un `ResizeObserver` sobre el marco elige 1000 / 745 / 488 px a partir de `clientWidth × devicePixelRatio` (>760, >500, si no).
 - **Modo ráfaga**: `useRafaga(huella)` es verdadero mientras el hash cambia más a menudo que cada 250 ms; entonces la URL pide como máximo 488 px para seguir al cursor, y la resolución completa llega cuando acaba la ráfaga.
 - **Nunca en blanco**: `useImagenViva` sigue mostrando la última imagen cargada hasta que la siguiente ha terminado de cargar.
-- **Controles**: selector ES/EN (`lang`), selector de cara cuando el diseño tiene más de una («Cara n» para las caras impresas, «Parte n» para las partes de las maquetaciones split/adventure, usando `resumen.carasImpresas`) y un interruptor «Margen de seguridad» que dibuja un rectángulo discontinuo a 3 mm de cada borde (porcentajes `3/63`, `3/88`).
-- **Lista de avisos** bajo la carta: `textoAviso(a, t)` convierte cada variante de `Aviso` en texto traducido; `esGrave` (el texto no cabe, faltan símbolos) la pone en ámbar con un icono de advertencia.
+- **Controles**: el selector de idioma (`SelectorIdioma` de `src/components/selector-idioma.tsx`: los 15 idiomas con su bandera y su nombre propio), selector de cara cuando el diseño tiene más de una («Cara n» para las caras impresas, «Parte n» para las partes de las maquetaciones split/adventure, usando `resumen.carasImpresas`) y un interruptor «Margen de seguridad» que dibuja un rectángulo discontinuo a 3 mm de cada borde (porcentajes `3/63`, `3/88`).
+- **Lista de avisos** bajo la carta: `textoAviso(a, t)` convierte cada variante de `Aviso` en texto traducido (los idiomas, por su nombre propio); `esGrave` (el texto no cabe, faltan símbolos, faltan letras) la pone en ámbar con un icono de advertencia. El aviso `faltanLetras` lleva un botón «Bajar las letras», que simplemente vuelve a elegir ese idioma, así que `completarIdioma` baja la letra.
 
 ### Arrastre en vivo de la ilustración
 
@@ -164,7 +165,7 @@ Seis pestañas en un componente `Tabs`; `cambiar(d => d')` es la única manera d
 | Pestaña | Contenido |
 |---|---|
 | Carta | Datos originales de solo lectura (nombre, coste, tipo, F/R, rareza, set/número, maquetación detectada mediante `MAQUETACIONES`), `Partes` (cómo se reparte el texto), selector de estilo, selector de variante (estilos de pack con `variantes`), selector de colección + «Gestionar colecciones…», interruptor «Lista para imprimir» (`status`) |
-| Textos | Por idioma (español, inglés): nombre temático, texto de ambientación, reglas (el texto oficial se muestra de solo lectura; «Escribir a mano» fija `rulesOverride`; «Restaurar el oficial» lo borra); `TraduccionSugerida`; interruptor «Poner el texto de ambientación» (`options.showFlavor`); cualquier texto puede llevar emoji, que el motor pinta en color (véase [Motor del diseñador](Motor-del-diseñador)) |
+| Textos | Dos bloques: el idioma de diseño del deck y, debajo, el inglés (el original); con el inglés como idioma de diseño, inglés y español. Cada uno con nombre temático, texto de ambientación, reglas (el texto oficial se muestra de solo lectura; «Escribir a mano» fija `rulesOverride`; «Restaurar el oficial» lo borra); `TraduccionSugerida`. Los textos se leen y escriben con `textosDe`/`conIdioma` de `src/lib/por-idioma.ts`, porque el tipo generado `ByLang` solo declara `es` y `en` (véase [Arquitectura del frontend](Arquitectura-del-frontend)); un idioma que no es el español ni el inglés enseña los campos vacíos en vez de los textos ingleses, igual que `FaceDesign::textos` en Rust. Interruptor «Poner el texto de ambientación» (`options.showFlavor`); cualquier texto puede llevar emoji, que el motor pinta en color (véase [Motor del diseñador](Motor-del-diseñador)) |
 | Arte | Subir imagen / Pegar / Arte de Scryfall / Recortar de una carta; origen y tamaño; aviso bajo 900 px de ancho; deslizadores de zoom (1–3), desplazamiento horizontal/vertical (-1..1), rotación (-180..180); «Encuadre inicial» |
 | Marco | Interruptor «Marco propio para esta carta» (`design.frame`), `EditorMarco`, emblema (el de la colección / ninguno / propio), estrechado de título propio |
 | Pie | Número de colección (al escribirlo se fija `numberManual`), letra de rareza, código de set, artista, crédito, universo, año, colocación del «Nombre original»; vacío significa «el de la colección» (el placeholder muestra el valor heredado) |
@@ -173,20 +174,20 @@ Seis pestañas en un componente `Tabs`; `cambiar(d => d')` es la única manera d
 Detalles que conviene saber:
 
 - **Fuentes de ilustración** (`PestanaArte`): «Subir» abre el diálogo de ficheros nativo mediante `abrirParaImportar` (`src/lib/dialogos.ts`), importa el fichero con `blob_import_files` y luego `art_from_blob`. «Pegar» llama a `art_from_clipboard` (Rust lee el portapapeles porque WebKitGTK deniega `navigator.clipboard.read()`). «Arte de Scryfall» llama a `art_from_scryfall` con el `scryfallId` de la carta y la cara actual. «Recortar de una carta…» abre `RecortarDialog`. Los deslizadores y el arrastre en la vista previa escriben el mismo `framing`.
-- **Estilos** (`estilos.ts`): el selector fusiona los `ESTILOS` integrados (Despejado, Enmarcado extendido, Enmarcado clásico, Paisaje) con los estilos propios del pack. Un estilo de pack se guarda como `style` (su estilo integrado base, que sirve de alternativa si el pack no lo tiene) + `estiloPack` (su id), y se muestra como el valor `pack:<id>`; `elegirEstilo` lo convierte de vuelta. `packEfectivo(design, colecciones)` = el pack de marcos de la carta; si no, el de la colección; si no, `"builtin"`. Cambiar el pack de marcos en la pestaña Marco borra `estiloPack` si el pack nuevo no lo tiene.
+- **Estilos** (`estilos.ts`): el selector fusiona los `ESTILOS` integrados (Despejado, Enmarcado extendido, Enmarcado clásico, Paisaje) con los estilos propios del pack, con el nombre de `nombreEnIdioma(nombres, lang, id)`: el del pack en el idioma de la interfaz; si no, el inglés; si no, el id (igual con las variantes). Un estilo de pack se guarda como `style` (su estilo integrado base, que sirve de alternativa si el pack no lo tiene) + `estiloPack` (su id), y se muestra como el valor `pack:<id>`; `elegirEstilo` lo convierte de vuelta. `packEfectivo(design, colecciones)` = el pack de marcos de la carta; si no, el de la colección; si no, `"builtin"`. Cambiar el pack de marcos en la pestaña Marco borra `estiloPack` si el pack nuevo no lo tiene.
 - **Editor de marco** (`EditorMarco`, exportado y reutilizado por las colecciones): selector de pack, color (automático / un color de la paleta / degradado / hex personalizado), corona de legendaria (auto/sí/no), caja de reglas (auto/oscura/clara/teñida). Los packs aún no instalados aparecen como «Original (descargar)» y «<Pack> (descargar)»; al elegir uno se inicia la descarga en Rust con una barra de progreso y luego se aplica el pack.
 - **Ajustes finos** (`ajustes-finos.tsx` → `AjustesFinos`): tamaño de título/tipo/reglas/F-R/pie (50–160 %), interlineado de reglas y pie (70–160 %), desplazamiento vertical por elemento en mm (-3..3), opacidad extra de la caja de reglas, radio propio para la ventana de la ilustración y para las esquinas de la carta. Un tamaño del 100 % se guarda como `undefined`; en las reglas, `rulesSize === undefined` significa «automático» (el interruptor «Reglas: tamaño automático»). `hayAjustes` indica si algo difiere de `AJUSTES_CERO`. «Ajustes propios para esta carta» copia los ajustes finos de la colección como punto de partida. En «Caja de reglas»: «Altura de la caja de reglas» (-10..10 mm de 0,5 en 0,5; 0 = como el marco, se guarda como `undefined`). Bajo la ilustración: un interruptor «Difuminado de la ilustración a medida» que guarda `artFade: 12, artFadeExtension: 7` (los valores del extendido) y enseña los deslizadores «Difuminado de la ilustración» (0–25 mm) y «Extensión del difuminado» (0–35 mm); apagarlo borra los dos. `hayAjustes` también cuenta `artFade`, `artFadeExtension` y `rulesBoxHeight`.
 - **Pasar a la colección**: `PestanaAjustes.pasarAColeccion` guarda los ajustes finos de la carta en su colección (`collection_save`), borra los propios de la carta y llama a `rehacerMiniaturas()` para que se actualicen las miniaturas de las demás cartas.
-- **Traducción sugerida** (`traduccion.tsx`): solo se muestra cuando la carta no tiene texto en español (`card.sinTextoEs`) o su línea de tipo en español es igual a la inglesa. «Buscar frases oficiales» llama a `design_suggest_translation` (lento: una búsqueda en Scryfall por frase); el resultado muestra las frases encontradas (en verde) frente a las que se quedan en inglés (en ámbar), con «Usar» para la línea de tipo y «Usar como reglas en español» (fija `rulesOverride` en el texto en español). La respuesta se descarta si la carta o la cara cambiaron entretanto (ref `claveActual`).
+- **Traducción sugerida** (`traduccion.tsx`): trabaja en el idioma de diseño del deck. No sale en inglés ni en los idiomas sin cartas impresas (`idioma(lang).impresas` falso); en los demás, solo cuando ese idioma no tiene texto oficial (`sinTextoEn(card, lang)` de `por-idioma.ts`) o su línea de tipo es igual a la inglesa. «Buscar frases oficiales» llama a `design_suggest_translation(design, cara, lang)` (lento: una búsqueda en Scryfall por frase); el resultado muestra las frases encontradas (`traducida`, en verde) frente a las que se quedan en inglés (en ámbar), con «Usar» para la línea de tipo y «Usar como reglas en {idioma}» (fija `rulesOverride` en el texto de ese idioma). La respuesta se descarta si la carta o la cara cambiaron entretanto (ref `claveActual`).
 
 ## Diálogos
 
 | Diálogo | Fichero | Comandos | Notas |
 |---|---|---|---|
-| Colecciones | `colecciones-dialog.tsx` | `collection_list/save/delete`, `fonts_list`, `packs_list`, `blob_import_files` | Lista lateral con menú por fila (duplicar, borrar); secciones del editor General, Marco, Emblema, Letras (familia de título/reglas, grosores 400–900), Pie (código de set, letra de rareza, artista, crédito, universo, año, plantillas de pie ES/EN con los tokens `{num} {rarity} {original} {set} {lang} {artist} {credit} {universe} {year} {brush} {star}`, tabulador = columna, salto de línea = fila, el texto tras `{>}` se alinea a la derecha), Ajustes finos. Cerrar con cambios sin guardar pide confirmación (`cambiosSinGuardar`). Al cerrar, si se guardó o borró algo, se ejecuta `rehacerMiniaturas()`. |
+| Colecciones | `colecciones-dialog.tsx` | `collection_list/save/delete`, `fonts_list`, `packs_list`, `blob_import_files` | Lista lateral con menú por fila (duplicar, borrar); secciones del editor General, Marco, Emblema, Letras (familia de título/reglas, grosores 400–900), Pie (código de set, letra de rareza, artista, crédito, universo, año, plantillas de pie en español y en inglés, y una más para el idioma de diseño del deck cuando es otro (`Plantilla del pie ({idioma})`, escrita con `conIdioma`), con los tokens `{num} {rarity} {original} {set} {lang} {artist} {credit} {universe} {year} {brush} {star}`, tabulador = columna, salto de línea = fila, el texto tras `{>}` se alinea a la derecha), Ajustes finos. Cerrar con cambios sin guardar pide confirmación (`cambiosSinGuardar`). Al cerrar, si se guardó o borró algo, se ejecuta `rehacerMiniaturas()`. |
 | Letras, marcos y símbolos | `recursos-dialog.tsx` | `fonts_list/import/remove`, `fonts_free_list`, `font_free_download`, `packs_list/import/remove`, `original_*`, `packs_downloadable_*`, `pack_extra_use`, `symbols_status` | Pestañas Letras / Packs de marcos / Símbolos. Importa `.ttf/.otf` y packs desde una carpeta o un `.zip`; catálogo de letras OFL libres con muestras PNG de `src/assets/letras/`; filas de packs descargables con un panel «Contenido» cuyos extras (reversos, fichas, tierras básicas, cartas hechas) se pueden fijar como reverso del mazo (`useDeck.aplicar({ defaultBack })`) o insertar como carta propia (`cartaPropia` + `insertar`). Al cerrar, `rehacerMiniaturas()` si algo cambió. |
 | Diseñar el deck | `lote-dialog.tsx` | `design_drafts_for_deck`, `job_cancel`, eventos `design://progress/done` | Alcance todo/selección, selector de colección, barra de progreso, cancelar. Los resultados se recogen y se aplican al mazo en un único `setCartas` incluso si se cancela. Los errores de red/límite de peticiones abortan; los fallos por carta se cuentan y se notifican. |
-| Exportar imágenes | `png-dialog.tsx` | `design_export_png`, `job_cancel`, eventos `designpng://progress/done` | 300/600/900 ppp, idioma ES/EN/ambos, carpeta con `elegirCarpetaParaExportar`; las copias se exportan una sola vez. |
+| Exportar imágenes | `png-dialog.tsx` | `design_export_png`, `design_complete_lang` (con `completarIdioma`), `job_cancel`, eventos `designpng://progress/done` | 300/600/900 ppp; «Idiomas»: una casilla por cada uno de los 15 idiomas (bandera y nombre propio), con el idioma de diseño del deck marcado de fábrica; carpeta con `elegirCarpetaParaExportar`. Antes de exportar, cada idioma elegido que no sea el español ni el inglés se completa en las cartas elegidas y se rehacen las miniaturas, porque Rust pinta los datos que tenga el diseño. Los idiomas se mandan en el orden de la tabla; cada uno va a una carpeta con su código. Las copias se exportan una sola vez. |
 | Recortar ilustración | `recortar-dialog.tsx` | `art_from_card` | Lista las cartas del mazo que tienen imagen y aún no están diseñadas, una por blob; se arrastra un rectángulo (propuesta inicial `x .08, y .11, w .84, h .45`); debe tener al menos un 5 % por lado; el resultado es un blob PNG. |
 
 Todos los trabajos largos usan `lanzarTrabajo` (`src/lib/trabajos.ts`): se suscribe a los eventos de progreso y de fin **antes** de lanzar, para que un trabajo rápido no pueda perder su evento final, y almacena los eventos en un búfer hasta que se conoce el `jobId`.
@@ -198,7 +199,7 @@ Todos los trabajos largos usan `lanzarTrabajo` (`src/lib/trabajos.ts`): se suscr
 
 ## Internacionalización
 
-Reglas del proyecto: todo texto pasa por `t("cadena fuente en español")`; el inglés va en `src/i18n/en/disenar.ts` (registro indexado por la cadena en español, ~390 líneas); las tablas de etiquetas que viven fuera de los componentes usan `paraTraducir("…")` (una marca sin efecto para que `pnpm idiomas` vea el literal) y se traducen con `t()` donde se pintan (`textos.ts`, `GROSORES`, `TIPOS_EXTRA`). `pnpm idiomas` (`scripts/idiomas.mjs`) falla cuando falta una cadena pedida, y una cadena no debe aparecer en dos ficheros de área. Rust nunca escribe prosa para el usuario: los avisos llegan como variantes de `Aviso` y los convierte en texto `textoAviso`; los errores, `useLang().mensaje(e)`. Véase [Internacionalización](Internacionalización).
+Reglas del proyecto: todo texto pasa por `t("cadena fuente en español")`; la traducción de cada idioma va en `src/i18n/<código>/disenar.ts` (registro indexado por la cadena en español); las tablas de etiquetas que viven fuera de los componentes usan `paraTraducir("…")` (una marca sin efecto para que `pnpm idiomas` vea el literal) y se traducen con `t()` donde se pintan (`textos.ts`, `GROSORES`, `TIPOS_EXTRA`). `pnpm idiomas` (`scripts/idiomas.mjs`) falla cuando falta una cadena pedida, y una cadena no debe aparecer en dos ficheros de área. Rust nunca escribe prosa para el usuario: los avisos llegan como variantes de `Aviso` y los convierte en texto `textoAviso`; los errores, `useLang().mensaje(e)`. Véase [Internacionalización](Internacionalización).
 
 ## Tests
 
@@ -208,7 +209,7 @@ Reglas del proyecto: todo texto pasa por `t("cadena fuente en español")`; el in
 | `.../estilos.test.ts` | estilos integrados + de pack en un solo selector; `elegirEstilo` |
 | `.../grupos.test.ts` | `scryfallDe`, `agrupar`, `estadoDe`, `antesDe`, `numerosUsados`, `aplicarAlDeck`, `quitarDiseno` |
 | `.../renumerar.test.ts` | `aplicarCambiadas`, `renumerar`, `rehacerMiniaturas` (errores, ediciones concurrentes) |
-| `.../textos.test.ts` | cada variante de `Aviso` tiene texto, `esGrave`, nombres de maquetación únicos |
+| `.../textos.test.ts` | cada variante de `Aviso` tiene texto, los idiomas por su nombre propio (`faltanLetras`, `reglasEditadas`, `faltaNombre`), `esGrave`, nombres de maquetación únicos |
 | `src/lib/__tests__/imagen-viva.test.ts` | `CargaUltima` |
 
 No hay tests de componente para el formulario ni para la vista previa; el comportamiento en vivo se comprueba ejecutando la app. Se ejecutan con `pnpm check` ([Tests y CI](Tests-y-CI)).
@@ -224,7 +225,7 @@ No hay tests de componente para el formulario ni para la vista previa; el compor
 
 ## Por dónde empezar para ampliarlo
 
-- Campo nuevo del formulario: añade el campo al modelo de Rust (`CardDesign`/`DesignOptions`/`FooterOptions`, `#[derive(TS)]`), regenera los bindings (`pnpm bindings`), añade un control en la función `Pestana…` adecuada usando `cambiar`, asegúrate de que el motor lo lee (si no, el hash no cambiará de forma visible) y añade las cadenas en español e inglés.
+- Campo nuevo del formulario: añade el campo al modelo de Rust (`CardDesign`/`DesignOptions`/`FooterOptions`, `#[derive(TS)]`), regenera los bindings (`pnpm bindings`), añade un control en la función `Pestana…` adecuada usando `cambiar`, asegúrate de que el motor lo lee (si no, el hash no cambiará de forma visible) y escribe las cadenas fuente en español y añade su traducción al `disenar.ts` de cada idioma (si no, falla `pnpm idiomas`).
 - Diálogo nuevo: añade un tipo de `Dialogo` en `ui-store.ts`, móntalo en `src/App.tsx` y reutiliza `lanzarTrabajo` para los trabajos.
 - Aviso nuevo: añade la variante de `Aviso` en Rust, un caso en `textoAviso` (**Deducido:** el `switch` no tiene `default`, así que el compilador debería señalar el caso que falte) y una línea de test en `textos.test.ts`.
 

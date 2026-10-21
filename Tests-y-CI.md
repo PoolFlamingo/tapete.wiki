@@ -33,7 +33,7 @@ flowchart TD
 | Tests unitarios | `pnpm test` (`vitest run`) | Falla un test |
 | Lint + formato | `pnpm check:biome` (`biome check .`) | Error de lint o formato incorrecto (tabuladores, comillas, ancho de línea 100; véase `biome.json`) |
 | Tooltips nativos | `pnpm check:title` | Un `.tsx` pone `title=` en un elemento HTML o en un componente que lo pasa al DOM |
-| Traducciones | `pnpm idiomas` | Una cadena pasada a `t()` no tiene entrada en inglés, o una cadena está en dos ficheros del diccionario |
+| Traducciones | `pnpm idiomas` | Un idioma de `src/lib/idiomas.ts` no tiene diccionario, a uno le falta una cadena pasada a `t()`, una cadena está en dos ficheros de área, o no cuadran los marcadores o las formas de plural (véase abajo) |
 | Código muerto | `pnpm check:knip` (`knip`) | Ficheros o dependencias sin usar |
 | Formato de Rust | `pnpm check:rust-fmt` | `cargo fmt --check` informa de diferencias |
 | Lints de Rust | `pnpm check:clippy` | Cualquier aviso de clippy (`-D warnings`, todos los targets, todo el workspace), incluidos `unwrap`/`expect` fuera de tests |
@@ -51,7 +51,9 @@ Filosofía: los componentes de React no se renderizan en los tests. El código p
 | Carpeta | Tests (ficheros) |
 |---|---|
 | `src/stores/__tests__/` | `deck-store`, `deck-store-abrir`, `ui-store`, `plan-store`, `trabajo-store`, `actualizacion-store` |
-| `src/lib/__tests__/` | `cartas`, `deck-ops`, `dialogos`, `errores`, `image-url`, `imagen-viva`, `tema-inicial`, `temas-instalados`, `trabajos` (el ayudante de trabajos que escucha antes de lanzar) |
+| `src/lib/__tests__/` | `cartas`, `deck-ops`, `dialogos`, `errores`, `idiomas` (la tabla de idiomas), `image-url`, `imagen-viva`, `tema-inicial`, `temas-instalados`, `trabajos` (el ayudante de trabajos que escucha antes de lanzar) |
+| `src/i18n/__tests__/` | `traducir` (respaldo idioma, inglés, español; formas del plural ruso por `n`; un `n` que no es número usa `other`; números con el formato del idioma de la interfaz; `cargarDiccionario`) |
+| `src/components/__tests__/` | `emoji` (la bandera de cada idioma tiene imagen; pintado a texto con `react-dom/server`, sin DOM) |
 | `src/features/decklist/__tests__/` | `acciones` |
 | `src/features/export/__tests__/` | `acciones` |
 | `src/features/library/__tests__/` | `organizar` (filtrar, ordenar, agrupar, selección) |
@@ -60,7 +62,7 @@ Filosofía: los componentes de React no se renderizan en los tests. El código p
 | `src/features/card-editor/__tests__/` | `propagar` (aplicar a la carta / copias / todas) |
 | `src/features/disenar/__tests__/` | `estilos`, `encuadre`, `grupos`, `renumerar`, `textos` |
 | `src/features/stats/__tests__/` | `textos` |
-| `scripts/__tests__/` | `release-notas.test.mjs` (análisis de argumentos, plantilla y limpieza de las notas de la versión, reescritura de las notas de `latest.json`) |
+| `scripts/__tests__/` | `release-notas.test.mjs` (análisis de argumentos, plantilla y limpieza de las notas de la versión, reescritura de las notas de `latest.json`), `idiomas.test.mjs` (`comprobar`: claves que faltan, marcadores cambiados, categorías de plural que faltan o son de otro idioma, plural sin `{n}`, avisos, un área que `index.ts` no funde) |
 
 Trampa conocida: el comportamiento del scroll y de las animaciones de la interfaz real **no** lo cubre ningún test automático; hay que probarlo a mano en WebKitGTK (véase [Preparación del entorno de desarrollo](Preparación-del-entorno-de-desarrollo)).
 
@@ -85,9 +87,10 @@ Ubicación: `src-tauri/crates/proxy-core/tests/`.
 
 | Fichero | Qué es |
 |---|---|
-| `dorados.rs` | Casos base por estilo, cada uno renderizado con el motor real y comparado con un PNG guardado en `tests/dorados/` |
+| `dorados.rs` | Casos base por estilo, cada uno renderizado con el motor real y comparado con un PNG guardado en `tests/dorados/`; además `dorados_en_otros_idiomas` (`idioma-fr.png`, `idioma-ru.png`, `idioma-ro.png`: latín con diacríticos, cirílico y un idioma sin cartas impresas; comprueba que no sale `FaltanLetras` y que `SinTextoOficial` solo sale en rumano) |
 | `layouts.rs` | Un dorado por cada maquetación especial de Magic en `tests/dorados/layouts/` (planeswalker, saga, clase, case, split, flip, transform, MDFC, batalla, meld, mazmorra, plano, vanguard...) usando datos reales de cartas guardados en `tests/dorados/layouts/datos/*.json` |
 | `comun/mod.rs` | Ayudantes compartidos: ilustración sintética (`arte(seed)`), emblema, símbolos dibujados en local y `diferencia()` |
+| `compatibilidad/diseno-2.5.9.json` | Un diseño tal como lo guardaba la versión 2.5.9, para los tests de compatibilidad de abajo |
 
 Puntos de diseño:
 
@@ -98,6 +101,16 @@ Puntos de diseño:
 - **Tests de determinismo**: `dos_renders_iguales_dan_los_mismos_bytes` comprueba que dos renderizados de un mismo caso son idénticos byte a byte (el PDF y la vista previa dependen del determinismo); `cambiar_un_color_del_pack_cambia_el_dorado` demuestra que editar la paleta de un pack cambia el resultado (protege contra que se ignoren los colores del pack).
 - `las_cartas_grandes_salen_a_su_medida` comprueba que las cartas grandes (planos, planes, Vanguard) se renderizan a su propio tamaño.
 
+### Compatibilidad con versiones anteriores (idiomas de diseño)
+
+Añadir idiomas no puede cambiar lo que ya son los diseños en español e inglés, ni en disco ni en pantalla. Lo fijan tres tests:
+
+- `diseno::efectivo::tests::las_huellas_en_espanol_e_ingles_son_las_de_antes`: huellas de render (`huella`) fijas, sacadas de la 2.5.9, en español e inglés. Si cambiaran, se volverían a pintar todas las cartas diseñadas.
+- `diseno::modelo::tests::un_diseno_de_antes_se_reescribe_igual`: `tests/compatibilidad/diseno-2.5.9.json` se lee y se vuelve a escribir **idéntico byte a byte** (guardar un deck en esta versión no reescribe los diseños de antes).
+- En el mismo módulo, `otro_idioma_se_guarda_tras_es_y_en_y_lo_lee_la_version_de_antes`: un diseño con otro idioma deja `es` y `en` primero, una estructura antigua de dos campos lo sigue leyendo y una clave de un idioma desconocido se ignora.
+
+Véase [Motor del diseñador](Motor-del-diseñador) para `ByLang` y la huella.
+
 ### Tests ignorados (manuales) y sus variables de entorno
 
 Se ejecutan con `cargo test <ruta> -- --ignored --nocapture`. Necesitan datos locales o la red y nunca forman parte de CI.
@@ -105,6 +118,7 @@ Se ejecutan con `cargo test <ruta> -- --ignored --nocapture`. Necesitan datos lo
 | Variable | Usada por | Significado |
 |---|---|---|
 | `PB_ACTUALIZAR_DORADOS` | `tests/dorados.rs`, `tests/layouts.rs` | Reescribir los dorados en vez de compararlos |
+| `PB_CJK` | `dorados::dorado_en_japones` | Ruta de un fichero de Noto Sans JP (la app la baja aparte, así que no está en el repo); compara con `idioma-ja.png`. Sin la letra, el render lleva `FaltanLetras`. |
 | `PB_BALATRO` | `tests/comun` `pack_balatro()`, `layouts::balatro_matriz`, `dorados::balatro_*` | Carpeta del pack de marcos Balatro (el repositorio de packs aparte) |
 | `PB_SALIDA` | igual | Carpeta de salida de las hojas de contacto (por defecto, un directorio temporal) |
 | `PB_ORIGINAL` | `dorados::original_con_sus_imagenes`, `original_colores` | Carpeta con las imágenes de marcos «Original» descargadas |
@@ -125,13 +139,16 @@ Otros ejemplos de `#[ignore]`: descargas en vivo (`diseno/original.rs` `en_vivo`
 
 ### `scripts/idiomas.mjs` (`pnpm idiomas`)
 
-Protege el contrato de i18n: el texto de la interfaz se escribe en español dentro de `t("...")`, y el diccionario en inglés (`src/i18n/en/*.ts`, unido en `index.ts`) tiene como clave **la cadena fuente en español**. Como `t()` recurre en silencio al español cuando falta una clave, una traducción ausente compilaría y se vería bien, y solo se notaría con la app en inglés; este script es la forma de enterarse. Hace lo siguiente:
+Vigila el contrato de i18n: el texto de la interfaz se escribe en español dentro de `t("...")`, y cada diccionario (`src/i18n/<código>/<área>.ts`, fundido en el `index.ts` de su carpeta) se indexa por **la cadena fuente en español**. Como `t()` cae en silencio a un respaldo (el idioma, luego el inglés, luego la fuente en español), una traducción que falta compila y se pinta bien y solo se vería con la app en ese idioma; este script es la forma de enterarse. Hace esto:
 
-1. Lee todos los `src/i18n/en/*.ts` (salvo `index.ts`) y recoge las claves, informando de cualquier clave presente en **dos ficheros** (la unión dejaría ganar en silencio al último).
-2. Recorre `src/**/*.ts(x)` (saltándose `bindings`, `node_modules`, los tests y el propio diccionario) y extrae cada literal de cadena en `t("...")` y `paraTraducir("...")`.
-3. Falla listando cada cadena pedida sin clave en inglés y el fichero que la pidió.
+1. Reúne las cadenas pedidas: cada literal entre comillas dobles de `t("...")` y `paraTraducir("...")` en `src/**/*.ts(x)` (salta `bindings`, `node_modules`, las carpetas que empiezan por punto, los `*.test.ts(x)` y el propio `src/i18n/`).
+2. Lee la tabla de idiomas de `src/lib/idiomas.ts` y carga cada carpeta de diccionario transpilando sus `.ts` con `typescript` (así los valores, plurales incluidos, son datos reales y no coincidencias de una regex). Las carpetas que empiezan por `_` (como `__tests__`) se saltan.
+3. En cada idioma salvo el español, **falla** si: falta su carpeta; una cadena pedida no tiene entrada; una clave está en dos áreas (al fundir ganaría la última en silencio); falta un área del diccionario inglés o `index.ts` no la funde; los marcadores `{x}` no son los de la clave española (también en cada forma de un plural); hay un plural en una clave sin `{n}`; o a un plural le falta, o le sobra, una categoría de `Intl.PluralRules(locale)` de su idioma. Una carpeta que no es de ningún idioma de la tabla también es un error.
+4. **Avisa** (sin fallar) de las entradas que nadie pide y de los valores idénticos al inglés (sin contar los nombres de marca de `IDENTICAS_PERMITIDAS` del script ni las claves de un `src/i18n/<código>/identicas.json` opcional). `--detalle` lista cada aviso; si no, solo sale cuántos hay.
 
-Trampas conocidas: solo se ven los literales entre comillas dobles directamente dentro de `t(...)`; un `t(` con una plantilla literal o una variable no se comprueba. `paraTraducir("...")` (función identidad, `src/components/language-provider.tsx`) existe para marcar textos que viven en tablas de datos y se traducen en otro sitio (por ejemplo `TEXTOS` en `src/lib/errores.ts`). Véase [Internacionalización](Internacionalización).
+Sus partes puras (`leerPedidas`, `leerTabla`, `leerDiccionarios`, `comprobar`) se exportan y se prueban en `scripts/__tests__/idiomas.test.mjs`.
+
+Trampas: solo se ven los literales entre comillas dobles directamente dentro de `t(...)`; un `t(` con una plantilla literal o una variable no se comprueba. `paraTraducir("...")` (función identidad, `src/components/language-provider.tsx`) existe para marcar textos que viven en tablas de datos y se traducen en otro sitio (por ejemplo `TEXTOS` en `src/lib/errores.ts`). Véase [Internacionalización](Internacionalización).
 
 ### `scripts/sin-title-nativo.mjs` (`pnpm check:title`)
 
@@ -183,7 +200,7 @@ Cada entrada de la matriz: checkout, bibliotecas de Linux (solo en Linux), pnpm,
 | Un comando de Tauri o el comportamiento del store/BD | El `#[cfg(test)]` del módulo en `src-tauri/src/...`, usando un `AppState` temporal |
 | Parsers de red | Un fixture guardado junto al módulo, más un test en vivo con `#[ignore]` |
 | Lógica de stores/lib del frontend | `__tests__/` junto al código, simulando `@/lib/ipc` |
-| Una cadena nueva de la interfaz | Una entrada en el `src/i18n/en/<área>.ts` correspondiente (la puerta te lo dirá) |
+| Una cadena nueva de la interfaz | Una entrada en el `src/i18n/<código>/<área>.ts` correspondiente de cada idioma (la puerta te lo dirá) |
 
 ## Véase también
 

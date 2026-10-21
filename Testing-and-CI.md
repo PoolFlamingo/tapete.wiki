@@ -33,7 +33,7 @@ flowchart TD
 | Unit tests | `pnpm test` (`vitest run`) | A test fails |
 | Lint + format | `pnpm check:biome` (`biome check .`) | Lint error or wrong formatting (tabs, quotes, line width 100; see `biome.json`) |
 | Native tooltips | `pnpm check:title` | A `.tsx` puts `title=` on an HTML element or a pass-through component |
-| Translations | `pnpm idiomas` | A string passed to `t()` has no English entry, or one string is in two dictionary files |
+| Translations | `pnpm idiomas` | A language of `src/lib/idiomas.ts` has no dictionary, a string passed to `t()` is missing in one, one string is in two area files, placeholders or plural forms do not match (see below) |
 | Dead code | `pnpm check:knip` (`knip`) | Unused files or dependencies |
 | Rust format | `pnpm check:rust-fmt` | `cargo fmt --check` reports differences |
 | Rust lints | `pnpm check:clippy` | Any clippy warning (`-D warnings`, all targets, whole workspace), including `unwrap`/`expect` outside tests |
@@ -51,7 +51,9 @@ Philosophy: React components are not rendered in tests. The tested code is the l
 | Folder | Tests (files) |
 |---|---|
 | `src/stores/__tests__/` | `deck-store`, `deck-store-abrir`, `ui-store`, `plan-store`, `trabajo-store`, `actualizacion-store` |
-| `src/lib/__tests__/` | `cartas`, `deck-ops`, `dialogos`, `errores`, `image-url`, `imagen-viva`, `tema-inicial`, `temas-instalados`, `trabajos` (the listen-before-launch job helper) |
+| `src/lib/__tests__/` | `cartas`, `deck-ops`, `dialogos`, `errores`, `idiomas` (the language table), `image-url`, `imagen-viva`, `tema-inicial`, `temas-instalados`, `trabajos` (the listen-before-launch job helper) |
+| `src/i18n/__tests__/` | `traducir` (fallback language, English, Spanish; Russian plural forms by `n`; non-number `n` uses `other`; numbers formatted in the UI language; `cargarDiccionario`) |
+| `src/components/__tests__/` | `emoji` (every language's flag has an image; rendered to a string with `react-dom/server`, no DOM) |
 | `src/features/decklist/__tests__/` | `acciones` |
 | `src/features/export/__tests__/` | `acciones` |
 | `src/features/library/__tests__/` | `organizar` (filter, sort, group, selection) |
@@ -60,7 +62,7 @@ Philosophy: React components are not rendered in tests. The tested code is the l
 | `src/features/card-editor/__tests__/` | `propagar` (apply to card / copies / all) |
 | `src/features/disenar/__tests__/` | `estilos`, `encuadre`, `grupos`, `renumerar`, `textos` |
 | `src/features/stats/__tests__/` | `textos` |
-| `scripts/__tests__/` | `release-notas.test.mjs` (argument parsing, release notes template and cleaning, `latest.json` notes rewriting) |
+| `scripts/__tests__/` | `release-notas.test.mjs` (argument parsing, release notes template and cleaning, `latest.json` notes rewriting), `idiomas.test.mjs` (`comprobar`: missing keys, changed placeholders, missing or foreign plural categories, plural without `{n}`, warnings, an area not merged by `index.ts`) |
 
 Gotcha: the scroll and animation behaviour of the real UI is **not** covered by any automated test; it has to be tried by hand in WebKitGTK (see [Development Setup](Development-Setup)).
 
@@ -85,9 +87,10 @@ Location: `src-tauri/crates/proxy-core/tests/`.
 
 | File | What |
 |---|---|
-| `dorados.rs` | Base cases per style, each rendered with the real engine and compared to a stored PNG in `tests/dorados/` |
+| `dorados.rs` | Base cases per style, each rendered with the real engine and compared to a stored PNG in `tests/dorados/`; also `dorados_en_otros_idiomas` (`idioma-fr.png`, `idioma-ru.png`, `idioma-ro.png`: Latin with diacritics, Cyrillic and a language without printed cards, asserting no `FaltanLetras` and `SinTextoOficial` only for Romanian) |
 | `layouts.rs` | One golden per special Magic layout in `tests/dorados/layouts/` (planeswalker, saga, class, case, split, flip, transform, MDFC, battle, meld, dungeon, plane, vanguard...) using real card data saved in `tests/dorados/layouts/datos/*.json` |
 | `comun/mod.rs` | Shared helpers: synthetic art (`arte(seed)`), emblem, symbols drawn locally, and `diferencia()` |
+| `compatibilidad/diseno-2.5.9.json` | A design as saved by version 2.5.9, used by the compatibility tests below |
 
 Design points:
 
@@ -98,6 +101,16 @@ Design points:
 - **Determinism tests**: `dos_renders_iguales_dan_los_mismos_bytes` asserts two renders of one case are byte-identical (the PDF and preview rely on determinism); `cambiar_un_color_del_pack_cambia_el_dorado` proves a pack palette edit changes the output (guards against the pack colours being ignored).
 - `las_cartas_grandes_salen_a_su_medida` checks large cards (planes, schemes, Vanguard) render at their own size.
 
+### Compatibility with older versions (design languages)
+
+Adding languages must not change what Spanish and English designs already are, on disk or on screen. Three tests pin that down:
+
+- `diseno::efectivo::tests::las_huellas_en_espanol_e_ingles_son_las_de_antes`: fixed render hashes (`huella`) taken from 2.5.9 for Spanish and English. If they changed, every existing designed card would be re-rendered.
+- `diseno::modelo::tests::un_diseno_de_antes_se_reescribe_igual`: `tests/compatibilidad/diseno-2.5.9.json` is read and written back **byte-identical** (so saving a deck in this version does not rewrite older designs).
+- In the same module, `otro_idioma_se_guarda_tras_es_y_en_y_lo_lee_la_version_de_antes`: a design with another language keeps `es` and `en` first, an older two-field struct still reads it, and an unknown language key is ignored.
+
+See [Designer Engine](Designer-Engine) for `ByLang` and the fingerprint.
+
 ### Ignored (manual) tests and their environment variables
 
 Run with `cargo test <path> -- --ignored --nocapture`. They need local data or the network and are never part of CI.
@@ -105,6 +118,7 @@ Run with `cargo test <path> -- --ignored --nocapture`. They need local data or t
 | Variable | Used by | Meaning |
 |---|---|---|
 | `PB_ACTUALIZAR_DORADOS` | `tests/dorados.rs`, `tests/layouts.rs` | Rewrite goldens instead of comparing |
+| `PB_CJK` | `dorados::dorado_en_japones` | Path of a Noto Sans JP font file (the app downloads it apart, so it is not in the repo); compares with `idioma-ja.png`. Without the font the render carries `FaltanLetras`. |
 | `PB_BALATRO` | `tests/comun` `pack_balatro()`, `layouts::balatro_matriz`, `dorados::balatro_*` | Folder of the Balatro frame pack (the separate packs repository) |
 | `PB_SALIDA` | same | Output folder for contact sheets (defaults to a temp dir) |
 | `PB_ORIGINAL` | `dorados::original_con_sus_imagenes`, `original_colores` | Folder with the downloaded "Original" frame images |
@@ -125,11 +139,14 @@ Other `#[ignore]` examples: live downloads (`diseno/original.rs` `en_vivo`, `des
 
 ### `scripts/idiomas.mjs` (`pnpm idiomas`)
 
-Guards the i18n contract: UI text is written in Spanish inside `t("...")`, and the English dictionary (`src/i18n/en/*.ts`, merged in `index.ts`) is keyed by **the Spanish source string**. Because `t()` silently falls back to Spanish when a key is missing, a missing translation would compile and render fine and would only be visible with the app in English; this script is the way to notice. It:
+Guards the i18n contract: UI text is written in Spanish inside `t("...")`, and every dictionary (`src/i18n/<code>/<area>.ts`, merged in that folder's `index.ts`) is keyed by **the Spanish source string**. Because `t()` silently falls back (language, then English, then the Spanish source), a missing translation compiles and renders fine and would only be visible with the app in that language; this script is the way to notice. It:
 
-1. Reads every `src/i18n/en/*.ts` (except `index.ts`) and collects keys, reporting any key present in **two files** (the merge would silently let the last one win).
-2. Walks `src/**/*.ts(x)` (skipping `bindings`, `node_modules`, tests and the dictionary itself) and extracts every string literal in `t("...")` and `paraTraducir("...")`.
-3. Fails listing each requested string with no English key and the file that asked for it.
+1. Collects the requested strings: every double-quoted literal in `t("...")` and `paraTraducir("...")` under `src/**/*.ts(x)` (skipping `bindings`, `node_modules`, dot folders, `*.test.ts(x)` and `src/i18n/` itself).
+2. Reads the language table from `src/lib/idiomas.ts` and loads each dictionary folder by transpiling its `.ts` files with `typescript` (so values, including plural objects, are real data, not regex matches). Folders starting with `_` (such as `__tests__`) are skipped.
+3. For every language except Spanish, **fails** when: its folder is missing; a requested string has no entry; a key is in two areas (the merge would let the last win silently); an area of the English dictionary is missing or not merged by `index.ts`; the `{x}` placeholders differ from the Spanish key (also in each plural form); a plural object sits on a key without `{n}`; or a plural lacks, or adds, a category of that language's `Intl.PluralRules(locale)`. A folder that is not a language of the table is also an error.
+4. **Warns** (without failing) about entries nobody requests and values identical to English (ignoring brand names in the script's `IDENTICAS_PERMITIDAS` and the keys listed in an optional `src/i18n/<code>/identicas.json`). `--detalle` prints each warning; by default only the count shows.
+
+Its pure parts (`leerPedidas`, `leerTabla`, `leerDiccionarios`, `comprobar`) are exported and tested in `scripts/__tests__/idiomas.test.mjs`.
 
 Gotchas: only double-quoted literals directly inside `t(...)` are seen; a `t(` with a template literal or a variable is not checked. `paraTraducir("...")` (identity function, `src/components/language-provider.tsx`) exists to mark texts that live in data tables and are translated elsewhere (for example `TEXTOS` in `src/lib/errores.ts`). See [Internationalization](Internationalization).
 
@@ -183,7 +200,7 @@ Each leg: checkout, Linux libs (Linux only), pnpm, Node 22, Rust stable (with bo
 | A Tauri command or store/DB behaviour | The module's `#[cfg(test)]` in `src-tauri/src/...`, using a temp `AppState` |
 | Network parsers | A saved fixture next to the module, plus an `#[ignore]` live test |
 | Frontend store/lib logic | `__tests__/` next to the code, mocking `@/lib/ipc` |
-| A new UI string | An entry in the matching `src/i18n/en/<area>.ts` (the gate will tell you) |
+| A new UI string | An entry in the matching `src/i18n/<code>/<area>.ts` of every language (the gate will tell you) |
 
 ## See also
 

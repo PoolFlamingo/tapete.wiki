@@ -53,7 +53,7 @@ Body, top to bottom:
 
 | Section | Component | Effect | Persistence |
 |---|---|---|---|
-| Language | inline `ToggleGroup` ("Español" / "English") | Interface language, immediate, no reload. | `localStorage["proxybuilder.lang"]`; see [Internationalization](Internationalization). |
+| Language | `SelectorIdioma` (`src/components/selector-idioma.tsx`): a `Select` with each language's flag and its own name, over the 15 languages of `IDIOMAS` (`src/lib/idiomas.ts`) | Interface language, no reload. The new dictionary is loaded first and the switch happens when it arrives, so the screen never shows half-translated text. | `localStorage["proxybuilder.lang"]`; see [Internationalization](Internationalization). |
 | Updates | `Actualizaciones` (`actualizaciones.tsx`) | Check now, download, restart; the auto-update switch. | Switch: `useUi().actualizarSola` in `proxybuilder.preferencias`. State machine in memory. |
 | Names in other languages | `NombresIdiomas` (`nombres-idiomas.tsx`) | Optional download of the MTGJSON name index. | On disk by Rust (see below). |
 | Appearance | `Appearance` (`appearance.tsx`) | Mode, scale, smooth scroll, skin, filigree, background, material, effects, colour theme, "More themes...". | `localStorage` keys listed in [Themes and Skins](Themes-and-Skins). |
@@ -67,6 +67,8 @@ Body, top to bottom:
 - The status line says that on `.deb`/`.rpm` installs the system will ask for the password on restart (`ActualizacionInfo.pidePermiso`).
 
 State machine details are in [State Stores](State-Stores); the Rust updater, signature checks and release format are in [Releases and Auto Updates](Releases-and-Auto-Updates). Updating is refused with `Busy` while a long job runs, and the deck is saved first (`guardarAhora()`).
+
+The same `SelectorIdioma` picks the **design language** in the export panel and in the Diseñar preview (`src/features/export/export-panel.tsx`, `src/features/disenar/vista-previa.tsx`): interface, design and deck languages share the Scryfall codes of `src/lib/idiomas.ts`, so one component serves all three. The flags are Noto Color Emoji images (`Bandera` in `src/components/emoji.tsx`), not the system emoji font, because Windows' Segoe UI Emoji has no flags; see [Frontend Architecture](Frontend-Architecture).
 
 ### Names in other languages (`NombresIdiomas`)
 

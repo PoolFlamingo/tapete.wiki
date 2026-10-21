@@ -13,7 +13,7 @@ Capturas: ![Añadir carta](https://raw.githubusercontent.com/PoolFlamingo/proxy-
 | `src/features/variants/add-card-dialog.tsx` | `AddCardDialog`: búsqueda (nombre o sintaxis de Scryfall, autocompletado), elegir una impresión, copias, añadir |
 | `src/features/variants/variant-dialog.tsx` | `VariantDialog`: todas las impresiones de una carta, reemplazar esta copia o todas las copias |
 | `src/features/variants/rejilla-cartas.tsx` | `RejillaCartas`: la rejilla de miniaturas compartida (también la usan el [Explorador de sets](Explorador-de-sets) y el diálogo de fichas del [Panel de la lista del mazo](Panel-de-la-lista-del-mazo)) |
-| `src/features/variants/filtros.tsx` | `FiltrosBusqueda` (idioma + «Solo alta resolución»), `idiomaParaRust` |
+| `src/features/variants/filtros.tsx` | `FiltrosBusqueda` (idioma + «Solo alta resolución»; las opciones de idioma son «cualquiera» más `IDIOMAS_SCRYFALL` de `src/lib/idiomas.ts`, con su nombre propio), `idiomaParaRust` |
 | `src/features/variants/traer.ts` | `traerCarta`: resumen -> `DeckCard`, eligiendo el comando de Scryfall o el de la fuente externa |
 | `src/features/variants/vincular.ts` | `vincular`, `desvincular`, `propiasPorImagen`, `estaVinculada` |
 | `src/features/variants/vincular-dialog.tsx` | `VincularDialog`: vincular una carta propia (búsqueda u OCR) |

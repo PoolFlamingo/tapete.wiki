@@ -23,12 +23,13 @@ El frontend es una interfaz de una sola página en React 19 + TypeScript servida
 |---|---|
 | `src/main.tsx` | Arranque: árbol de proveedores, tema previo al montaje, mostrar la ventana. |
 | `src/App.tsx` | Monta `AppShell` (tres vistas) y todos los diálogos globales; arranca los hooks de inicio. |
-| `src/components/` | Componentes compartidos que no son de una feature (proveedores, `Confirmar`, `campos.tsx`, `LimiteError`, `TooltipsNativos`). |
+| `src/components/` | Componentes compartidos que no son de una feature (proveedores, `Confirmar`, `campos.tsx`, `LimiteError`, `TooltipsNativos`, `SelectorIdioma`, `Emoji`/`Bandera`). |
 | `src/components/ui/` | Primitivas al estilo shadcn sobre `radix-ui` (véase la tabla de abajo). |
-| `src/lib/` | Helpers puros y la capa de IPC (`ipc.ts`, `image-url.ts`, `deck-ops.ts`, `cartas.ts`, `trabajos.ts`, `dialogos.ts`, `imagen-viva.ts`, `errores.ts`, `themes.ts`, `tema-inicial.ts`, `temas-instalados.ts`, `SmoothScroll.ts`, `utils.ts`). |
+| `src/lib/` | Helpers puros y la capa de IPC (`ipc.ts`, `image-url.ts`, `deck-ops.ts`, `cartas.ts`, `trabajos.ts`, `dialogos.ts`, `imagen-viva.ts`, `errores.ts`, `idiomas.ts`, `por-idioma.ts`, `themes.ts`, `tema-inicial.ts`, `temas-instalados.ts`, `SmoothScroll.ts`, `utils.ts`). |
 | `src/stores/` | Stores de Zustand, véase [Stores de estado](Stores-de-estado). |
 | `src/features/<área>/` | Pantallas por área: `decklist`, `preview`, `export`, `variants`, `card-editor`, `library`, `stats`, `set-browser`, `shell`, `settings`, `disenar`. |
-| `src/i18n/en/` | Diccionarios en inglés, un fichero por área. |
+| `src/i18n/` | Diccionarios de la interfaz, una carpeta por idioma (`<código>/`, un fichero por área + `index.ts`), el traductor puro `traducir.ts`, el cargador perezoso `cargar.ts`, los tipos `tipos.ts` y el glosario de los traductores `GLOSARIO.md`. Véase [Internacionalización](Internacionalización). |
+| `src/assets/emoji/` | Las imágenes de Noto Color Emoji que usa la interfaz (las banderas del selector de idioma), con `fuentes.json` y `LICENSE.md`. Véase «Emoji y banderas» más abajo. |
 | `src/bindings/` | Tipos TS generados desde Rust (no se editan). |
 | `src/index.css`, `src/themes.css`, `src/fonts.css`, `src/styles/` | Entrada de Tailwind 4, paletas de temas, letras locales, skins y materiales, véase [Temas y skins](Temas-y-skins). |
 | `src/hooks/use-foco-en-marcos.ts` | Devuelve el foco desde un visor `<iframe>`/`<embed>` al diálogo para que `Esc` siga funcionando. |
@@ -40,8 +41,8 @@ El frontend es una interfaz de una sola página en React 19 + TypeScript servida
 1. Solo en producción (`!import.meta.env.DEV`), un listener de `contextmenu` en fase de burbujeo llama a `preventDefault()` salvo que el evento ya esté `defaultPrevented` (así los menús contextuales de Radix sobre las cartas siguen funcionando, pero nunca aparece el menú «Recargar / Inspeccionar» del WebView).
 2. `prepararTemasInstalados()` (`src/lib/temas-instalados.ts`): inyecta el CSS de los temas de tweakcn instalados y los añade a `THEMES` **antes** de que React monte, porque `ThemeProvider` solo acepta un tema guardado que esté en `THEMES`.
 3. `ponerTemaAntesDeMontar()` (`src/lib/tema-inicial.ts`): escribe `data-theme`, la clase `dark` y los atributos de skin/fondo/material en `<html>` para que ya el primer pintado tenga los colores correctos (sin destello blanco).
-4. Renderiza el árbol de proveedores (abajo).
-5. `ensenarVentana()` llama a `getCurrentWindow().show()`. La ventana se crea oculta y con fondo oscuro en `tauri.conf.json` (`visible: false`, `backgroundColor`), porque WebKitGTK no da fotogramas de animación (`requestAnimationFrame`) a una ventana oculta y esperar a un pintado hacía que la ventana apareciera unos 3 s tarde. Rust también la muestra en `PageLoadEvent::Finished` y con un hilo de respaldo de 3 segundos en `src-tauri/src/lib.rs`; el plugin window-state está configurado para **no** guardar la visibilidad.
+4. `cargarDiccionario(leerIdioma())` (`src/i18n/cargar.ts`) y, cuando termina (`finally`), `montar()` renderiza el árbol de proveedores (abajo). Solo el inglés va en el paquete principal; esperar al trozo del idioma elegido antes del primer render evita que la app salga un instante en inglés. Si no carga, se monta igual y los textos caen al inglés.
+5. Mientras tanto (sin esperar al diccionario ni a un pintado) `ensenarVentana()` llama a `getCurrentWindow().show()`. La ventana se crea oculta y con fondo oscuro en `tauri.conf.json` (`visible: false`, `backgroundColor`), porque WebKitGTK no da fotogramas de animación (`requestAnimationFrame`) a una ventana oculta y esperar a un pintado hacía que la ventana apareciera unos 3 s tarde. Rust también la muestra en `PageLoadEvent::Finished` y con un hilo de respaldo de 3 segundos en `src-tauri/src/lib.rs`; el plugin window-state está configurado para **no** guardar la visibilidad.
 
 ```mermaid
 flowchart TD
@@ -121,6 +122,8 @@ Componentes compartidos que no son de `ui`:
 | `src/components/tooltips-nativos.tsx` | Red de seguridad en ejecución para el `title` nativo (abajo). |
 | `src/components/smooth-scroll-client.tsx` | Monta `SmoothScroll` según el ajuste «Scroll suave». |
 | `src/components/theme-provider.tsx`, `language-provider.tsx` | Proveedores heredados; véanse [Temas y skins](Temas-y-skins) e [Internacionalización](Internacionalización). |
+| `src/components/selector-idioma.tsx` | `SelectorIdioma`: un `Select` de idiomas (bandera + nombre propio, cada elemento con su atributo `lang`), por defecto con todo `IDIOMAS`. Lo usan el idioma de la interfaz (Ajustes) y el de diseño (panel de exportar, vista previa de Diseñar). |
+| `src/components/emoji.tsx` | `Emoji`, `Bandera`, `urlEmoji`, `nombreNoto`, `banderaDe`: emoji y banderas como imágenes de Noto (abajo). |
 
 ### El protocolo de salida de los diálogos
 
@@ -145,11 +148,19 @@ Cerrar porque un trabajo *ha terminado* (la acción llama a `onCerrar`) es estad
 | `imagen-viva.ts` | Helpers de vista previa en tiempo real: `CargaUltima` (carga una imagen cada vez, solo sobrevive la última pedida), `useImagenViva`, `useRafaga` (¿un valor cambia más rápido que cada 250 ms?), `useAlRitmo` (throttle con valor final). Véase [Vista previa en vivo](Vista-previa-en-vivo). |
 | `themes.ts`, `tema-inicial.ts`, `temas-instalados.ts` | Catálogo de temas y helpers de tema para el arranque; véase [Temas y skins](Temas-y-skins). |
 | `SmoothScroll.ts` | Port a TypeScript de «SmoothScroll for websites» (anima el `scrollTop` nativo; no es Lenis). Puerta solo para escritorio: activo con cualquier user agent no móvil, porque la comprobación de Chrome/Safari original dejaba fuera algunos user agents de WebKitGTK. `puedeMoverseY` se exporta como función pura. |
+| `idiomas.ts` | La tabla única de los 15 idiomas: `LANGS`, el tipo `Lang`, `IDIOMAS` (`codigo`, `nativo`, `pais`, `locale`, `impresas`), `esLang`, `idioma(codigo)` (con un código desconocido, el inglés), `localeDe(lang)` e `IDIOMAS_SCRYFALL` (los 11 con cartas impresas, el inglés primero y el portugués con su nombre corto). Los códigos son los de Scryfall (`pt`, `zhs`, `zht`) para que los idiomas de la interfaz, del diseño y del deck compartan claves; la etiqueta BCP-47 va en `locale` y es la que usan todas las llamadas a `Intl` y `<html lang>`. Véase [Internacionalización](Internacionalización). |
+| `por-idioma.ts` | Leer y escribir el `ByLang<T>` de Rust más allá de `es`/`en`: `porIdioma` (cae a `en`, como `ByLang::get`), `tieneIdioma`, `conIdioma`, `textosDe` (sin respaldo inglés para los demás idiomas, como `FaceDesign::textos`) y `sinTextoEn`. Hace falta porque `ts-rs` no sabe aplanar el mapa genérico y el binding solo enseña `es` y `en`. Véase [Motor del diseñador](Motor-del-diseñador). |
 | `utils.ts` | `cn()` (`clsx` + `tailwind-merge`). |
 
 ### Trabajos largos: `lanzarTrabajo`
 
-`src/lib/trabajos.ts` resuelve una condición de carrera: un trabajo corto de Rust puede emitir su evento final **antes** de que el `invoke` que lo lanza devuelva su `jobId`. Por eso el helper (1) se suscribe primero a los eventos de progreso y de fin, (2) lanza, (3) guarda en un búfer los eventos que llegan mientras `jobId` aún es desconocido, y luego los reproduce/filtra por `jobId`, y (4) devuelve `{ jobId, fin }`, donde `fin` se resuelve con el payload de fin (también cuando lleva un error). Quienes lo llaman (`resolver` en `src/features/decklist/acciones.ts`, `src/features/export/acciones.ts`, `png-dialog.tsx`, `lote-dialog.tsx`, `vincular-lote.tsx`) reflejan el progreso en `useTrabajo` (véase [Stores de estado](Stores-de-estado)) y cancelan con `job_cancel` o `export_cancel`.
+`src/lib/trabajos.ts` resuelve una condición de carrera: un trabajo corto de Rust puede emitir su evento final **antes** de que el `invoke` que lo lanza devuelva su `jobId`. Por eso el helper (1) se suscribe primero a los eventos de progreso y de fin, (2) lanza, (3) guarda en un búfer los eventos que llegan mientras `jobId` aún es desconocido, y luego los reproduce/filtra por `jobId`, y (4) devuelve `{ jobId, fin }`, donde `fin` se resuelve con el payload de fin (también cuando lleva un error). Quienes lo llaman (`resolver` en `src/features/decklist/acciones.ts`, `src/features/export/acciones.ts`, `png-dialog.tsx`, `lote-dialog.tsx`, `vincular-lote.tsx`, `completarIdioma` en `src/features/disenar/renumerar.ts`) reflejan el progreso en `useTrabajo` (véase [Stores de estado](Stores-de-estado)) y cancelan con `job_cancel` o `export_cancel`.
+
+## Emoji y banderas
+
+La interfaz nunca depende de la letra de emoji del sistema para lo que pinta ella. `src/components/emoji.tsx` lleva cada emoji a una imagen de Noto Color Emoji de `src/assets/emoji/` (`import.meta.glob`, fichero `emoji_u<puntos de código>` sin el selector de variante `U+FE0F`); `<Emoji>` la pinta a 1em, o el carácter tal cual si la app no trae esa imagen; `<Bandera pais="ES">` compone la bandera con dos indicadores regionales. Por qué imágenes y no una letra: WebKit en macOS no pinta letras COLRv1, y la Segoe UI Emoji de Windows no tiene banderas, así que allí el selector de idioma enseñaría letras en vez de banderas.
+
+Las imágenes las copia `scripts/emoji-noto.mjs` (las banderas de `src/lib/idiomas.ts` y los emoji que se le pasen; con `--desde <clon>`, sin red) de un commit fijo de `googlefonts/noto-emoji`: las banderas de `third_party/region-flags/waved-svg/` (dominio público) y el resto de `2D/svg/` (Apache 2.0, `LICENSE.md`). `fuentes.json` guarda el commit y la ruta de origen y el SHA-256 de cada fichero. Un SVG de más de 64 KB (la bandera de España, por su escudo) se guarda como PNG de 128 px de ancho pasado por Inkscape: a 1em el detalle no se ve. Donde un símbolo es solo un icono, se usa lucide (la cuenta de cartas diseñadas de la lista de la biblioteca lleva un `Pencil` de lucide, no el carácter `✎`).
 
 ## WebKitGTK y consideraciones de plataforma
 
@@ -205,14 +216,15 @@ Véase [Tests y CI](Tests-y-CI) para saber cómo se ejecutan en CI, y [Preparaci
 
 ## Tests que protegen los cimientos del frontend
 
-`src/lib/__tests__/`: `cartas.test.ts`, `deck-ops.test.ts`, `dialogos.test.ts`, `errores.test.ts`, `imagen-viva.test.ts`, `image-url.test.ts`, `tema-inicial.test.ts`, `temas-instalados.test.ts`, `trabajos.test.ts`. Los tests de los stores se listan en [Stores de estado](Stores-de-estado). No hay tests de componentes (DOM): el entorno de Vitest es `node`.
+`src/lib/__tests__/`: `cartas.test.ts`, `deck-ops.test.ts`, `dialogos.test.ts`, `errores.test.ts`, `idiomas.test.ts` (los 15 idiomas en el orden de `LANGS`, locales BCP-47 canónicos, los 11 de Scryfall, un código desconocido cae al inglés), `imagen-viva.test.ts`, `image-url.test.ts`, `tema-inicial.test.ts`, `temas-instalados.test.ts`, `trabajos.test.ts`. `src/i18n/__tests__/traducir.test.ts` cubre la cadena de respaldo, los plurales y el formato de los números; `src/components/__tests__/emoji.test.tsx` comprueba que la bandera de cada idioma tiene imagen (pintada con `react-dom/server`, sin DOM). Los tests de los stores se listan en [Stores de estado](Stores-de-estado). No hay tests de componentes con DOM: el entorno de Vitest es `node`.
 
 ## Por dónde empezar para ampliarlo
 
 - Comando nuevo de Rust: añade la fila a `Commands` en `src/lib/ipc.ts`, exporta los tipos con `#[derive(TS)] #[ts(export)]` y ejecuta `pnpm bindings`.
 - Evento nuevo de Rust: añádelo a `Events` en `ipc.ts`; para un trabajo largo usa `lanzarTrabajo`.
 - Diálogo nuevo: constrúyelo con `Dialog*` (`DialogCuerpo` para el scroll, `DialogFormulario` para formularios), añade una variante de `Dialogo` en `ui-store.ts` y móntalo en `App.tsx`.
-- Texto nuevo: `t("Cadena fuente en español")` más la entrada en inglés, véase [Internacionalización](Internacionalización).
+- Texto nuevo: `t("Cadena fuente en español")` más una entrada en el diccionario de cada idioma, véase [Internacionalización](Internacionalización).
+- Emoji nuevo en la interfaz: `node scripts/emoji-noto.mjs <emoji>` y pintarlo con `<Emoji>`.
 - Preferencia persistida nueva: véase [Stores de estado](Stores-de-estado) para las claves que ya se usan.
 
 ## Véase también

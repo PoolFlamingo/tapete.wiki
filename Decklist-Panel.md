@@ -85,7 +85,7 @@ Cancel: `cancelarTrabajo` calls `job_cancel { jobId }` (`commands/cards.rs`, ret
 
 | Control | Store field (`useUi`) | Notes |
 |---|---|---|
-| Card language (`IDIOMAS`: en, es, fr, de, it, pt, ja, ko, ru, zhs, zht) | `lang` | Sent as `ResolveOptions.lang`. If the language does not exist for a card, the resolver falls back to English and marks `meta.langFallback` (badge "↩ EN"). |
+| Card language (`IDIOMAS`, built from `IDIOMAS_SCRYFALL` of `src/lib/idiomas.ts`: en, es, fr, de, it, pt, ja, ko, ru, zhs, zht, each shown by its own name, untranslated) | `lang` | Sent as `ResolveOptions.lang`. If the language does not exist for a card, the resolver falls back to English and marks `meta.langFallback` (badge "↩ EN"). |
 | Images | `imagePolicy` (`ImagePolicy`: `withImage`, `bestAvailable`, `highresOnly`) | Which printing is chosen when the list does not give a set. |
 | Preview quality | `calidadVista` (244, 488, 672, 745 px) | Screen only; the PDF always uses export resolution. |
 | Ask before replacing | `pedirConfirmacionAlCargar` | Default on. |

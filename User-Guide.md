@@ -41,7 +41,7 @@ Gotchas that matter to a user:
 - **The installers are not code-signed** for the OS. Windows SmartScreen shows "unknown publisher" (More info, then Run anyway); on macOS, Gatekeeper asks you to open the app with right click, then Open, the first time. (They *are* signed for the in-app updater; that is a different signature.)
 - **Self-update** exists from version 2.4.0. Older versions must be replaced by hand once. After that the app checks on start and every 6 hours, downloads quietly and offers to restart.
 - The window starts hidden and appears when the page has loaded, so you do not see a white flash.
-- The default UI language is **English**; choose Spanish in Settings (it is remembered).
+- The default UI language is **English**. Settings offers 15: Spanish, English, French, German, Italian, Portuguese (Brazil), Romanian, Polish, Dutch, Russian, Ukrainian, Japanese, Korean, Simplified and Traditional Chinese (the choice is remembered). A string not yet translated into your language shows in English.
 
 Building from source is covered in [Development Setup](Development-Setup).
 
@@ -235,14 +235,15 @@ See [Deck Library](Deck-Library).
 
 The **Design** tab (and "Diseñar proxy" in each card's menu) creates your own version of a card with a new frame and translated text. The result prints from its design at export resolution.
 
-- **Text** in Spanish and English from the real card; for cards with no Spanish printing there is a suggested translation built from official phrases.
+- **Text** from the real card in the deck's **design language**: any of the same 15 languages, chosen in the export panel ("Language of designed cards") or above the card preview. Name, type line and rules come from the official printing in that language; Romanian, Polish, Dutch and Ukrainian have no printed cards, so their rules stay in the English Oracle (with a warning) while the fixed words of the frame are translated. Switching to a new language fetches it for the cards already designed (a themed name you typed is kept). For cards with no printing in that language there is a suggested translation built from official phrases.
+- **Japanese, Korean and Chinese** need extra fonts (Noto Sans, about 10–18 MB each). They are downloaded the first time you pick one of those design languages; until then the card shows the warning "The {idioma} fonts are missing…" with a "Download the fonts" button.
 - **Art** from Scryfall, uploaded, pasted or cropped from another card, with zoom, framing and rotation (dragging is instant: the art is moved on screen while Rust renders the exact card afterwards).
 - **Frames and styles** from a frame pack, with colour, legendary crown and rules box automatic or manual. Besides the house pack there are the **"Original" image frames** (Card Conjurer M15 for the borderless, extended and classic styles, all with the same marble bars and parchment rules box), downloaded on first use rather than shipped. If an update needs new frame images, the app fetches them on its own at start.
 - **Free fonts** downloadable from inside the app (classical/medieval/fantasy for titles, very legible ones for rules, plus a pixel font), and per-collection control of how much the title and type line are condensed.
 - **Downloadable frame packs**; the first is **Balatro** (pixel art, seven styles: Joker, Planeswalker, Spectral, Tarot, Planet, Voucher, Land) with ready-made backs, tokens and lands to add to the deck. See [Frame Packs](Frame-Packs).
 - **Collections** carry a set symbol and numbering so the whole deck looks like one edition.
 - Almost every Magic layout: planeswalkers, sagas, classes, cases, levels, adventures, split, flip, double-faced, battles, meld, dungeons, large cards.
-- **Design the whole deck** at once (one draft per card, to review) and **export PNGs** at 300/600/900 DPI into `es/` and `en/` folders.
+- **Design the whole deck** at once (one draft per card, to review) and **export PNGs** at 300/600/900 DPI in the languages you tick (the deck's design language by default), each into its own folder named by its code (`es/`, `en/`, `fr/`…). Languages the cards do not have yet are fetched first.
 
 ![The card editor](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/editor-de-cartas.jpg)
 
@@ -256,7 +257,7 @@ The gear opens a dialog (`src/features/settings/settings-dialog.tsx`, `SettingsD
 
 | Section | Component | What it does |
 |---|---|---|
-| Language | `SettingsDialog` | Spanish or English. Remembered in the browser storage key `proxybuilder.lang` (`language-provider.tsx`). Default English. |
+| Language | `SettingsDialog` | A drop-down with the 15 interface languages, each with its flag and its own name (`SelectorIdioma`). Remembered in the browser storage key `proxybuilder.lang` (`language-provider.tsx`). Default English. It changes only the interface, not the language of printings or of designed cards. |
 | Updates | `settings/actualizaciones.tsx` (`Actualizaciones`) | "Buscar ahora" (check now); a switch to look for and download new versions automatically (on by default; `ui-store` preference `actualizarSola`); shows notes, progress, and "Reiniciar y actualizar". On a copy that did not come from an installer (for example `pnpm tauri dev`) it says updates are only available in the installed app. See [Releases and Auto-Updates](Releases-and-Auto-Updates). |
 | Names in other languages | `settings/nombres-idiomas.tsx` (`NombresIdiomas`) | Downloads (the size is shown on the button) an MTGJSON-derived index of card names in every language into a local SQLite database, so foreign-language names resolve offline. Can be updated or removed. |
 | Appearance | `settings/appearance.tsx` (`Appearance`) | Light/dark/system; interface size; smooth scrolling; surface style (Flat, Zeus embossed 3D, Hera floating glass) with optional filigree; background (plain or gradient) for the Flat style; card material (solid, glass, matte with grain); effects (blur, grain, shadow strength, whether side panels are included); colour theme (more than forty built in). |
@@ -273,7 +274,7 @@ The app uses the OS-standard per-app folders for the identifier `com.estigio.pro
 
 | Folder | Contents | Safe to delete? |
 |---|---|---|
-| App data dir | `library.db` (SQLite: decks, tags, presets, settings), `blobs/` (deck images by SHA-256), fonts, packs, installed themes, OCR models | No: decks depend on `blobs/` |
+| App data dir | `library.db` (SQLite: decks, tags, presets, settings), `blobs/` (deck images by SHA-256), fonts (including the downloaded Japanese/Korean/Chinese ones), packs, installed themes, OCR models | No: decks depend on `blobs/` |
 | App cache dir | `renders/` (thumbnails and derivatives), Scryfall name catalogue | Yes: it is rebuilt |
 | App log dir | `proxy-builder.log` (every network request is logged, which lets you verify a saved deck downloads nothing) | Yes |
 

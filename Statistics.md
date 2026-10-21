@@ -120,7 +120,7 @@ Hypergeometric distribution with log-binomials (`ln_comb`). `exacta(total, succe
 | Prices | `precios.tsx` | Total, average, most expensive, without price, by type, price buckets, card table sorted by total price |
 | Legality | `legalidad.tsx` | Per-format legality with offenders, construction problems, Commander bracket details |
 
-Shared pieces are in `piezas.tsx` (`Cifra`, `Bloque`, `Lista`, `ListaCartas`). `ListaCartas` and the price table have a "select these cards in the deck" button: `seleccionarEnDeck(ids, text)` selects those copies in the preview, closes the dialog and announces it (this is why `CartaCuenta`/`CartaPrecio` carry copy `ids`). `textos.ts` holds the display names and colours (`COLORES`, `TIPOS`, `RAREZAS`, `FUNCIONES`, `CLASES_MAZO`, `BRACKETS`, `formatoMoneda`) and all strings go through `t()`; Rust returns keys, never prose. Screenshots: `docs/presentacion/en/estadisticas-{resumen,funciones,probabilidades,precios}.jpg`.
+Shared pieces are in `piezas.tsx` (`Cifra`, `Bloque`, `Lista`, `ListaCartas`). Prices are formatted by `formatoMoneda(lang, moneda)` (`textos.ts`) and the release dates in `tipos.tsx` by `toLocaleDateString`, both with `localeDe(lang)` (`src/lib/idiomas.ts`), so they follow the interface language. `ListaCartas` and the price table have a "select these cards in the deck" button: `seleccionarEnDeck(ids, text)` selects those copies in the preview, closes the dialog and announces it (this is why `CartaCuenta`/`CartaPrecio` carry copy `ids`). `textos.ts` holds the display names and colours (`COLORES`, `TIPOS`, `RAREZAS`, `FUNCIONES`, `CLASES_MAZO`, `BRACKETS`, `formatoMoneda`) and all strings go through `t()`; Rust returns keys, never prose. Screenshots: `docs/presentacion/en/estadisticas-{resumen,funciones,probabilidades,precios}.jpg`.
 
 ## Tests
 
@@ -130,7 +130,7 @@ Shared pieces are in `piezas.tsx` (`Cifra`, `Bloque`, `Lista`, `ListaCartas`). `
 
 ## Where to start when extending
 
-- New statistic: add the field to `DeckStats` (with `TS` derive), compute it in `stats()` with a test, run `pnpm bindings`, add the UI in the right tab and the strings (Spanish source in `t()`, English in `src/i18n/en/`).
+- New statistic: add the field to `DeckStats` (with `TS` derive), compute it in `stats()` with a test, run `pnpm bindings`, add the UI in the right tab and the strings (Spanish source in `t()`, translations in `src/i18n/<code>/` of every language).
 - New function category: add the key to `FUNCIONES`, a pattern list to `FUENTES`/`Patrones`, a `pares` entry in `funciones()`, and an entry in `FUNCIONES` of `textos.ts`.
 - New data needed from Scryfall: add it to `StatInput`, fill it in `entrada()`, and remember that cached cards lacking it must be refetched (see the `keywords.is_some()` freshness marker).
 

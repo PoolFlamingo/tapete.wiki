@@ -97,7 +97,7 @@ Entry points: `render(motor, e, cara, lang, rec, card, ancho_px, salida)`, `rend
 | Case | Function | How it is built |
 |---|---|---|
 | Normal, tokens, transform/MDFC/battle back, reversible, saga, class, planeswalker, adventure… | `cara_simple` | One `pintar_cara` call. Chooses the pack layout with `layout_de_cara` (below). Adds a face indicator for `Transformable`/`Batalla`/`Meld` (sun = face 0, moon = face 1) and `Mdfc` (front/back triangles plus the other-face strip with its type line and cost). For `Aventura` passes `aventura = Some(1)` so face 1 (the adventure) is drawn as a book column inside face 0's rules box. |
-| Split, Fuse, Room | `partida` | Two mini cards rendered with the normal style and rotated 90 degrees left into the two halves of the card (first half at the bottom, second at the top, so turning the card right reads left to right). Fuse reserves a 6 mm strip (`franja_fusionar`, pack layout `fusionar`, 88 x 6) on the right and removes the Fuse line from the halves by writing a temporary `rules_override` that is not reported as "hand-edited". |
+| Split, Fuse, Room | `partida` | Two mini cards rendered with the normal style and rotated 90 degrees left into the two halves of the card (first half at the bottom, second at the top, so turning the card right reads left to right). Fuse reserves a 6 mm strip (`franja_fusionar`, pack layout `fusionar`, 88 x 6) on the right and removes the Fuse line from the halves by writing a temporary `rules_override` that is not reported as "hand-edited". The Fuse line is recognised in any design language (`textos_motor::es_linea_fusionar`); the strip shows the first half's Fuse line, or `textos_motor::recordatorio_fusionar(lang)` if it has none. |
 | Aftermath | `secuela` | Top half normal with pack layout `secuelaArriba` (63 x 51 mm, no footer); bottom half with `secuelaAbajo` (33 x 63 mm, no artwork) rotated left; the footer comes from `pie_suelto`. |
 | Flip | `flip` | Face 0 on the whole card with layout `flip`; face 1 on a transparent canvas without artwork, rotated 180 degrees; footer from `pie_suelto`. The pack's `flip` layout only draws the *top half*. |
 | Battle front, Plane | `apaisada` | Painted landscape (canvas swapped: width = card height) with layout `batalla` (88 x 63) or `plano` (127 x 88.9), then rotated left onto the portrait card. |
@@ -124,15 +124,15 @@ For `cara_simple` the layout name is, in order:
 
 ## `estructura.rs`: parsing the rules text
 
-All patterns accept the English Oracle text and the Spanish printing. Text that does not follow its pattern stays normal text (callers check "fewer than two sections" and fall back). `limpiar()` first removes lines that are only a marker like `//Level_2//` that Scryfall leaves in some printings.
+All patterns accept the English Oracle text and the Spanish printing; class levels, case headers and leveler ranges also accept every other printed language (see the table). Text that does not follow its pattern stays normal text (callers check "fewer than two sections" and fall back). `limpiar()` first removes lines that are only a marker like `//Level_2//` that Scryfall leaves in some printings.
 
 | Function | Pattern | Output |
 |---|---|---|
 | `planeswalker` | line starts with `+1:`, `-2:`, `0:`, `+X:` (sign may be `+ - - – −`; minus is normalised to the typographic minus) | `Vec<Habilidad { coste: Option, texto }>`; lines without a cost are static abilities |
 | `saga` | line starts with Roman numerals joined by commas, then a dash (`I, II — text`); lines before the first chapter are the intro; lines after a chapter without numeral continue it | `Saga { intro, capitulos: Vec<Capitulo { numeros, texto }> }` (also `a_romano`) |
-| `clase` | a line `{cost}: Level N` / `Nivel N` starts a level; the first level has no header | `Vec<Tramo>` |
-| `caso` | lines beginning `To solve` / `Solved` / `Resolver` / `Para resolver` / `Para resolverlo` / `Resuelto` plus a dash | `Vec<Tramo>` |
-| `leveler` | `LEVEL`/`NIVEL` `2-6` or `8+`; a following `a/b` line is that range's P/T | `Vec<Tramo { cabecera, fr, texto }>` |
+| `clase` | a line `{cost}: Level N` starts a level, with the level word of any printed language (`Nivel`, `Niveau`, `Stufe`, `Livello`, `Nível`, `Уровень`, `Рівень`, `Poziom`, `レベル`, `等级`, `等級`; Korean puts the number first, `2레벨`; full-width digits and `：` accepted), from *Wizard Class* in each language (`NIVEL_CLASE`); the first level has no header | `Vec<Tramo>` |
+| `caso` | lines beginning with a case header plus a dash (`To solve` / `Solved`, `Resolver` / `Para resolver` / `Para resolverlo` / `Resuelto`, `À résoudre` / `Résolue`, `Lösen` / `Gelöst`, `Risolvere` / `Risolto`, `解明条件` / `解明完了`, `侦办` / `侦结`…, from *Case of the Shattered Pact*; Chinese uses `～` as the dash) | `Vec<Tramo>` |
+| `leveler` | the level word of any language (`textos_motor::palabras_nivel`: `LEVEL`, `NIVEL`, `STUFE`, `等级`…) plus `2-6`, or `8+`; a following `a/b` line is that range's P/T | `Vec<Tramo { cabecera, fr, texto }>` |
 | `estacion` | `8+ | text`; text that looks like `P/T` becomes the threshold's `fr` | `Vec<Tramo>` |
 | `prototipo` | `Prototype {1}{B}{B} — 3/3 (...)` or the Spanish layout (cost line, `Prototipo. (...)`, loose P/T) | `Prototipo { coste, fr, recordatorio, resto }` |
 | `mazmorra` | `Room name — text (Leads to: A, B)` / `(Lleva a: ...)` | `Vec<Sala { nombre, texto, lleva_a }>` |
@@ -156,7 +156,7 @@ Builds the `Contenido`; anything not matching returns plain `Texto`.
 | `Lealtad` | one section per ability, badge = loyalty cost, alternating `banda`, `repartir: true`, no dividers |
 | `Capitulos` | optional intro section, then one section per chapter with a numerals badge; `repartir`, `rayas` |
 | `Niveles` / `Caso` | sections headed by the level / "Solved" header (bold, can contain symbols); needs at least two sections |
-| `Leveler` | sections with a `Nivel` badge (word `NIVEL` or `LEVEL` by language) and the range's P/T; no `repartir` |
+| `Leveler` | sections with a `Nivel` badge (the design language's word, `textos_motor::palabra_nivel(lang)`) and the range's P/T; no `repartir` |
 | `Estacion` | like leveler without the label word |
 | `Prototipo` | a banded section with the prototype box and reminder, plus a section for the rest |
 | `aventura(...)` | `Contenido::Aventura`: left column = adventure (name and cost, italic type, rules), right = creature rules and flavour |
@@ -218,7 +218,7 @@ Planes, schemes and Vanguard have a physical size of 88.9 x 127 mm (3.5 x 5 in).
 - A new composition needs three coordinated changes: the classification in `maquetacion()`, a branch in `componer::render` (and `es_simple` if it is not a simple face), and a layout in the builtin pack **and** in any pack that should support it (otherwise `PackSinLayout`).
 - Because composed cards call `pintar_cara` several times with a cloned design, warnings are de-duplicated in `render` and temporary `rules_override` edits must not leak a `ReglasEditadas` warning (see the Fuse handling in `partida`).
 - `cuerpo()` is per face but `maquetacion()` is per card; a transform card can have two different bodies.
-- Spanish text structure parsing depends on printed Spanish keywords (`Nivel`, `Resolver`, `Prototipo`, `Lleva a`). Printings with other wording fall back to plain text.
+- Structure parsing depends on printed keywords. Class levels, case headers and leveler ranges know every printed language; prototype (`Prototipo`) and dungeon rooms (`Lleva a`) only know English and Spanish. Printings with other wording fall back to plain text.
 
 ## See also
 

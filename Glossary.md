@@ -54,6 +54,9 @@ Domain and project terms used across the wiki. Much of the code uses Spanish ide
 | **Collection** (*colección*) | A named set of design defaults shared by many cards. |
 | **Effective design** (*efectivo*) | Card design over collection over factory defaults, merged by `diseno::efectivo`. |
 | **`huella`** | Hash of the effective design and its inputs, used as cache key and in `pbimg://…/d/<huella>/<width>` URLs. |
+| **Design language** (*idioma de diseño*, `DesignLang`) | The language a designed card's texts are rendered in: one of the 15 codes of the app (Scryfall's), chosen per deck (`PrintSettings.designLang`). Distinct from the interface language and from the card-printing language. See [Designer-Overview](Designer-Overview). |
+| **`ByLang<T>`** | A value per design language: `es` and `en` always, the others only when present (`otros`). See [Designer-Engine](Designer-Engine). |
+| **CJK fonts** (*letras CJK*) | Noto Sans JP, KR, SC and TC, downloaded on first use of Japanese, Korean or Chinese as design language (too large for the installer). |
 | **Pack** | A frame pack: layers, SVGs, fonts, styles and conditions in the format described in [Frame-Packs](Frame-Packs). |
 | **Original frames** | M15 image frames from Card Conjurer, downloaded on demand, pinned to a commit and SHA-256. |
 | **Balatro pack** | The first downloadable pack (pixel art, seven styles). |
@@ -83,7 +86,8 @@ Domain and project terms used across the wiki. Much of the code uses Spanish ide
 | **`call()`** | The only way the UI invokes Rust (`src/lib/ipc.ts`). |
 | **Store** | A zustand store (`deck-store`, `plan-store`, `ui-store`, `trabajo-store`, `actualizacion-store`). See [State-Stores](State-Stores). |
 | **Skin** | Visual style layer (Hera, Zeus) combined with theme and material. See [Themes-and-Skins](Themes-and-Skins). |
-| **`t()`** | Translation function: the argument is the Spanish source string, English lives in `src/i18n/en/<area>.ts`. See [Internationalization](Internationalization). |
+| **`t()`** | Translation function: the argument is the Spanish source string; each translation lives in `src/i18n/<code>/<area>.ts`, keyed by that string. See [Internationalization](Internationalization). |
+| **Interface language** (*idioma de la interfaz*) | One of the 15 UI languages of `src/lib/idiomas.ts` (English by default), stored in `proxybuilder.lang`. See [Internationalization](Internationalization). |
 | **`ScrollArea`** | The shared scroll component; native `overflow-auto` is not used. |
 
 ## See also

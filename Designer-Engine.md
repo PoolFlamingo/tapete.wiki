@@ -21,7 +21,8 @@ Crate path: `src-tauri/crates/proxy-core/src/diseno/`.
 | `render_capa(...) -> Option<CapaVista>` | `componer.rs` | The card without its artwork, on transparency, plus where the artwork goes. For live artwork dragging. |
 | `Salida::{Pantalla, Impresion}` | `render.rs` | Screen: rounded transparent corners. Print: opaque, square corners (the cutter rounds them; bleed repeats the edge). |
 | `reducida(img, lado)` | `render.rs` | Downscale an artwork to at most `lado` px on the long side (the image the live preview moves). |
-| `Letras::{nuevas, cargar, cargar_emoji, tiene}` | `letras.rs` | Font catalogue; `cargar_emoji` registers the colour emoji font as the generic emoji family. |
+| `Letras::{nuevas, cargar, cargar_emoji, respaldos, cargar_cjk, tiene, tiene_escritura}` | `letras.rs` | Font catalogue; `cargar_emoji` registers the colour emoji font as the generic emoji family; `respaldos` and `cargar_cjk` register per-script fallbacks (see below). |
+| `textos_motor`, `tipos_idiomas` | `textos_motor.rs`, `tipos_idiomas.rs` | Fixed words the engine paints and offline type lines, per design language (see [Design languages](#design-languages)). |
 | `Simbolos`, `SimbolosPropios` | `simbolos.rs` | Scryfall symbol SVGs and pack-own symbols. |
 
 Dependencies (`src-tauri/crates/proxy-core/Cargo.toml`): `parley` (layout/shaping), `skrifa` (glyph outlines), `tiny-skia` (rasteriser), `resvg` (SVG: frames and symbols), `fast_image_resize` (Lanczos3 and pixel resizing), `image`, `regex`, `sha2`.
@@ -46,8 +47,9 @@ See [Designer-Overview](Designer-Overview) for the type table. Engine-relevant d
 
 - `FineTuning::limitado()` clamps everything: offsets to +-`AJUSTE_MAX_MM` (3 mm); `rules_box_opacity` to 0..1; `art_radius` 0..20 mm; `card_radius` 0..6 mm; `art_fade` 0..`DIFUMINADO_MAX_MM` (25 mm); `art_fade_extension` 0..`EXTENSION_DIFUMINADO_MAX_MM` (35 mm); `rules_box_height` +-`ALTO_CAJA_MAX_MM` (10 mm); text sizes to `TAMANO_TEXTO_MIN..MAX` (0.5..1.6); line spacing to `INTERLINEADO_MIN..MAX` (0.7..1.6). `efectivo` always applies it.
 - Title squeeze constants: `ESTRECHADO_DEFECTO` 0.65, range `ESTRECHADO_MIN` 0.55 to `ESTRECHADO_MAX` 0.75, `ESTRECHADO_BASE_DEFECTO` 1.0.
-- `Aviso` variants: `SinTextoOficial`, `TextoNoCabe { hueco, sobra }`, `TituloReducido { hueco }`, `ReglasEditadas`, `FaltaNombre`, `LetraNoEncontrada`, `FaltanSimbolos`, `PackSinLayout`, `EstiloNoEnElPack`, `LayoutDesconocido`, `ColeccionPerdida`, `SinCinta`.
-- Tests: `modelo.rs` round-trips a two-face design, checks the 108-card deck stays under 2 MB of JSON (`peso_de_un_deck_disenado`), and checks that a pre-2.0 `DeckCard` JSON still parses without a `design` key (`una_carta_1x_se_lee_igual_y_no_escribe_design`).
+- `Aviso` variants: `SinTextoOficial`, `TextoNoCabe { hueco, sobra }`, `TituloReducido { hueco }`, `ReglasEditadas`, `FaltaNombre`, `LetraNoEncontrada`, `FaltanSimbolos`, `PackSinLayout`, `EstiloNoEnElPack`, `LayoutDesconocido`, `ColeccionPerdida`, `SinCinta`, `FaltanLetras { lang }`.
+- Per-language values (`DesignLang`, `ByLang<T>`, `FaceData.printed_names`, `CardData.sin_texto`) are described in [Design languages](#design-languages).
+- Tests: `modelo.rs` round-trips a two-face design, checks the 108-card deck stays under 2 MB of JSON (`peso_de_un_deck_disenado`), checks that a pre-2.0 `DeckCard` JSON still parses without a `design` key (`una_carta_1x_se_lee_igual_y_no_escribe_design`), and the language compatibility tests listed below.
 
 ## `borrador.rs` (core): text before painting
 
@@ -55,7 +57,9 @@ Not to be confused with `src-tauri/src/diseno/borrador.rs` (the app-side Scryfal
 
 - `reglas_efectivas(d, cara, lang)`: the rules text that is painted. A hand-written `rules_override` wins, but the original card name is still replaced by the thematic one.
 - `sustituir_nombre(texto, originales, propio, espanol)`: replaces the original names (full names first, longest first, then their short forms such as the part before the comma) by the thematic name. Whole words only (`cambiar_palabra`). It uses private-use marker characters so an already-substituted name is never replaced twice. In Spanish, `quitar_articulos` drops the article before the substituted name (`del` becomes `de`, `al` becomes `a`, `el/la/los/las` removed) because the thematic name is usually a character name, not an object.
-- `nombre_efectivo`: thematic name, else the printed Spanish name (es) or the English name (en). `nombre_original`: all face names joined with ` // `.
+- `reglas_efectivas` looks for the original names to replace in the face name, every face name and the name printed in that language (`FaceData::printed_name(lang)`); the Spanish article rule only applies to `DesignLang::Es`.
+- `nombre_efectivo`: thematic name of that language (`FaceDesign::textos(lang)`), else the printed name in that language (`FaceData::printed_name(lang)`), else the English name. `nombre_original`: all face names joined with ` // `.
+- `tipo_en_espanol(en)` (Spanish grammar) and `tipo_traducido(en, lang)` (Spanish, or `tipos_idiomas::tipo_en` for the other languages; `None` in English or when unknown) build a type line without network. `arreglar_tipos(card, lang)` fills the type of faces that still carry the English one (designs saved before the translation was known); `arreglar_tipos_es` is the Spanish shortcut.
 - `siguiente_numero` / `numero`: footer numbering, `0001...` for cards and `T001...` for tokens, above the highest already in the deck.
 
 ## `letras.rs`: fonts without the system
@@ -63,7 +67,9 @@ Not to be confused with `src-tauri/src/diseno/borrador.rs` (the app-side Scryfal
 `Letras` wraps a `parley::FontContext` built with `CollectionOptions { shared: false, system_fonts: false }`. Only fonts passed to `cargar(Vec<u8>)` (TTF/OTF, variable fonts included) exist. Rationale: a card must look the same on every machine, and a missing system font must never silently change layout.
 
 - Built-in fonts (`LETRAS_DE_FABRICA` in `render.rs`, via `include_bytes!` from `assets/fuentes/`): Spectral Regular/Italic/SemiBold/Bold and Montserrat (variable). Their licences are alongside (`Spectral-LICENSE.txt`, `Montserrat-LICENSE.txt`).
-- Emoji font (`LETRA_DE_EMOJI` in `render.rs`): Twemoji Mozilla (COLR, solid-colour layers, about 1.4 MB; graphics CC BY 4.0, licence in `Twemoji-LICENSE.txt`). `Motor::de_fabrica` loads it with `Letras::cargar_emoji`, which sets it as `GenericFamily::Emoji`. `parley` already asks for that family whenever a cluster is an emoji (ZWJ sequences, skin tones, flags, `U+FE0F`), after the text family, so no text font needs to carry emoji and a card never shows an empty box for them. It is bundled (not downloaded) because emoji can appear in any text of any card. Caladea is in `assets/fuentes/` only as a test fixture (`letras.rs` and `recursos.rs` tests).
+- Emoji font (`LETRA_DE_EMOJI` in `render.rs`): Noto Color Emoji in COLRv1 (`assets/fuentes/Noto-COLRv1.ttf`, the `2D/fonts/Noto-COLRv1.ttf` file of `googlefonts/noto-emoji` at a fixed commit whose SHA-256 is noted next to the constant, about 5 MB; OFL 1.1, licence in `Noto-COLRv1-LICENSE.txt`). `Motor::de_fabrica` loads it with `Letras::cargar_emoji`, which sets it as `GenericFamily::Emoji`. `parley` already asks for that family whenever a cluster is an emoji (ZWJ sequences, skin tones, flags, `U+FE0F`), after the text family, so no text font needs to carry emoji and a card never shows an empty box for them. It is bundled (not downloaded) because emoji can appear in any text of any card. Caladea is in `assets/fuentes/` only as a test fixture (`letras.rs` and `recursos.rs` tests).
+- **Latin and Cyrillic fallback.** `Motor::de_fabrica` calls `Letras::respaldos(&["Spectral", "Montserrat"])`, which appends those families as fontique fallbacks for the `Latn` and `Cyrl` scripts. A pack or imported font that lacks «ș», «ł» or the Cyrillic alphabet takes only those characters from the house fonts instead of painting boxes; characters the requested font has are untouched. The house fonts cover the Latin of every app language and Russian/Ukrainian Cyrillic.
+- **CJK fonts.** Japanese, Korean and Chinese need fonts that are too big to bundle (Noto Sans JP/KR/SC/TC, downloaded by the app; see [Designer-App-Layer](Designer-App-Layer)). `Letras::cargar_cjk(datos, escritura)` registers one as a fallback for its scripts both with its language (`ja`, `ko`, `zh-Hans`, `zh-Hant`) and without one, so the same ideograph gets the Japanese or the Chinese form depending on the text's locale, and a stray ideograph in a Latin-script card still has a font. `tiene_escritura(e)` is always true for `Escritura::Latina`/`Cirilica` and true for a CJK script once its font is loaded; the painter raises `Aviso::FaltanLetras { lang }` when it is false.
 - Imported and downloaded fonts are loaded by the app into every thread's `Motor` (`Recursos::con_motor` in `src-tauri/src/diseno/recursos.rs`, rebuilt when the font "generation" counter changes). Font ids are the SHA-256 of the file. See [Frame-Packs](Frame-Packs#free-fonts-catalogue) for the downloadable OFL catalogue.
 - A collection can ask for another title/rules family (`font_title`, `font_rules`). If it is not loaded, `Carta::letra_sin_peso` falls back to the pack's font and records `Aviso::LetraNoEncontrada`.
 
@@ -76,6 +82,7 @@ Not to be confused with `src-tauri/src/diseno/borrador.rs` (the app-side Scryfal
    - Highlight and ability-word spans use private-use markers (`RESALTE`, `HABILIDAD`), stripped in `maquetar` and painted in the pack's `coloresTexto` colours if the pack has them; otherwise the markers vanish and the text is the normal colour.
 2. **`Maquetador::maquetar(letras, parrafo, estilo, ancho)`** lays one paragraph out with `parley`: default family/size/weight/line height, forced lining numerals (`"lnum"`, plus `"smcp"` for small caps), italics as ranges, colour spans, then `break_all_lines(ancho)` and `align`. `ancho = None` means a single line.
    - Symbols are **inline boxes** of side `estilo.tam * LADO_SIMBOLO` (0.80), gap `HUECO_SIMBOLO` (0.05), dropped `BAJA_SIMBOLO` (0.09) below the baseline. Consecutive symbols (`{2}{U}{U}:`) form **one box** with the trailing punctuation (`: , . ; )`) attached as a nested `Bloque` (`Grupo.cola`), so a cost never splits across lines.
+   - `Maquetador.locale` (`Option<parley::Language>`) is passed to `parley` as the text language: it picks Japanese versus Chinese glyph forms and locale-specific forms. `componer::preparar` sets it from `DesignLang::locale()` only for languages other than Spanish and English; for those two it stays `None`, so their layout (and pixels) are exactly what they were before more languages existed.
    - `Maquetador.sustituir` is a list of (char, replacement) pairs set from the pack's `sustituir` map (`componer::preparar`), for characters a pack font lacks.
 3. **`Estilo`** (family, weight, size px, `interlinea`, colour, `Alinear`, `versalitas`, `resalte`, `habilidad`) is the paint-ready style. `Bloque` is a laid-out paragraph (`ancho`, `alto`, `base`, plus `ultima_linea_ancho()`).
 4. **Fitting**:
@@ -91,7 +98,11 @@ Not to be confused with `src-tauri/src/diseno/borrador.rs` (the app-side Scryfal
 - Synthetic italic (`synthesis().skew()`) is applied as a shear in the pen; synthetic bold draws an extra stroke of `0.035 * size`.
 - Inline boxes paint their symbols through `Simbolos::pintar`; in shadow mode a symbol becomes a circle of the shadow colour. Missing symbols are returned as codes (painted grey) and surface as `Aviso::FaltanSimbolos`.
 - `pintar_caja` paints a rules box and the flavour divider; `tiene_glifo(datos, c)` checks a font for a character.
-- Colour glyphs (emoji): before taking an outline, each glyph is offered to `emoji::pintar_glifo`, which asks `skrifa` for its colour layers (`color_glyphs`) and paints them in place with a `ColorPainter` (`emoji.rs`): per layer, a clip with the layer's glyph and a fill from the CPAL palette 0. It uses the same baseline, size and `escala_x` as the text. In shadow mode (`Pincel.color`) every layer takes the shadow colour. Limits: gradients (COLRv1) are painted with the colour of their first stop and layer compositing is ignored; Twemoji only uses solid colours. Bump `VERSION_MOTOR` if the emoji font changes.
+- Colour glyphs (emoji): before taking an outline, each glyph is offered to `emoji::pintar_glifo`, which asks `skrifa` for its colour layers (`color_glyphs`) and paints them in place with a `ColorPainter` (`Pintor` in `emoji.rs`). It uses the same baseline, size and `escala_x` as the text. In shadow mode (`Pincel.color`) every layer takes the shadow colour.
+  - **Brushes**: solid colours from CPAL palette 0 (`0xFFFF` = the text colour), and linear, radial and sweep gradients as `tiny_skia` `LinearGradient` / `RadialGradient` / `SweepGradient` shaders. Almost every Noto emoji uses gradients. A gradient tiny-skia cannot build (degenerate, negative radius) falls back to the average colour of its stops (`medio`).
+  - **Composite layers**: `push_layer` opens an offscreen `Pixmap` the size of the canvas; fills go to the topmost one; `pop_layer` draws it onto the layer below (or the canvas) with the `BlendMode` matching the COLR `CompositeMode` (`fusion`).
+  - **Clip versus brush transform**: a glyph clip (`Recorte::Glifo`) stores the transform active when it was pushed. Noto pushes a further transform for the gradient after the clip, so the fill paints the path with the clip's transform and gives the shader only the difference (current transform relative to the clip's). Using the current transform for the path would move the outline.
+  - `es_emoji(c)`: whether the emoji font has `c` (and `c >= U+2190`, below which any text font has it). Used by the render hash, see [Render hash and emoji](#render-hash-and-emoji).
 
 ## `simbolos.rs`: mana symbols
 
@@ -130,7 +141,7 @@ Not to be confused with `src-tauri/src/diseno/borrador.rs` (the app-side Scryfal
    - SVG layers are `rellenar`-ed with the variables and rendered by `resvg` over the whole canvas (`Lienzo::svg`). A layer not found in the pack falls back to the builtin pack's files.
    - If the style has `ventanaArte.repintar` and the user set `art_radius`, layers are split at `repintarTras`: after the first group, `repintar_ventana` re-paints the artwork (or black) over the zones where the frame image drew a baked-in curve, then the remaining layers follow.
 10. **Texts**, in this order: cost (`coste`: right-aligned symbols, with a dark circle behind each unless the pack has own symbols; the title width is reduced to stay left of the cost when both are on the same row), face indicator (sun/moon/triangles for transform and MDFC, pushes the title right), title, ribbon with the original name (`cinta`), type line (width reduced by the label pill), label pill (`etiqueta`: rarity/legendary/basic land type), emblem (`imagen`, fitted undistorted), fullArt colour symbol, rules content (`pintar_contenido`) or dungeon rooms (`pintar_mazmorra`), Vanguard hand/life, MDFC other-face strip (`franja_otra_cara`), power/toughness (or loyalty, or defense; `fr_texto`), footer (`pie`).
-11. **Warnings** (missing name, hand-edited rules, no Spanish text) are added and the `Pieza` returned.
+11. **Warnings** (missing name, hand-edited rules, missing fonts for the script, no official text in the design language) are added and the `Pieza` returned.
 
 Afterwards `componer::render` removes duplicate warnings, adds `FaltanSimbolos` (excluding the built-in icons), and applies the corner mask: `FineTuning.card_radius` when set (screen and print), else the style's `radio` on screen and square for print. `de_pixmap` un-premultiplies to `RgbaImage`.
 
@@ -184,12 +195,41 @@ Image-based packs (Original, Balatro) have one PNG per colour instead of a gradi
 | `TituloReducido` | title/type had to shrink after squeezing |
 | `FaltaNombre` | no thematic name for the face and language |
 | `ReglasEditadas` | `rules_override` present |
-| `SinTextoOficial` | Spanish requested, `CardData.sin_texto_es` |
+| `SinTextoOficial` | the design language has no printing (`CardData::sin_texto_en(lang)`: Spanish via `sin_texto_es`, other languages via `sin_texto`; always for Romanian, Polish, Dutch and Ukrainian, which Scryfall does not print); rules are the English Oracle |
+| `FaltanLetras { lang }` | the language's script has no loaded font (`Letras::tiene_escritura` false: Japanese, Korean or Chinese before their font is downloaded) |
 | `LetraNoEncontrada` | collection font not loaded |
 | `FaltanSimbolos` | symbol code with no SVG/PNG |
 | `SinCinta` | original name in ribbon requested, style has no `cinta` hueco |
 | `PackSinLayout`, `EstiloNoEnElPack`, `LayoutDesconocido` | see [Designer-Composition](Designer-Composition) and [Frame-Packs](Frame-Packs) |
 | `ColeccionPerdida` | added by the app, not the engine |
+
+## Design languages
+
+A design can be painted in any of 15 languages. The codes are Scryfall's and the same as the interface (`src/lib/idiomas.ts`), so the UI, design and deck languages share keys.
+
+| Item | Where | Meaning |
+|---|---|---|
+| `DesignLang` | `modelo.rs` | `Es En Fr De It Pt Ro Pl Nl Ru Uk Ja Ko Zhs Zht`. `TODOS` lists them in that order, which also decides the key order when saving a `ByLang` and must not change. `codigo()` / `de_codigo()` (Scryfall code), `impresas()` (false for `Ro`, `Pl`, `Nl`, `Uk`: Scryfall has no cards in them, rules come from the English Oracle), `escritura()` → `Escritura` (`Latina`, `Cirilica`, `Japonesa`, `Coreana`, `ChinaSimplificada`, `ChinaTradicional`: which fonts are needed), `locale()` (BCP-47, e.g. `zh-Hant-TW`). |
+| `ByLang<T>` | `modelo.rs` | `es` and `en` always, plus `otros: BTreeMap<DesignLang, T>` flattened into the same object. Saved as `{ "es": …, "en": …, "fr": … }`: `es` and `en` first and always (2.5.x requires them and ignores the rest), the others only if present, so a design that only uses Spanish and English is saved byte for byte as before. `Deserialize` is hand-written and tolerant: missing `es`/`en` become defaults, unknown codes (from a newer version) are ignored. `get(lang)` falls back to `en`; `get_mut(lang)` creates the entry; `tiene(lang)` says whether it has its own value. `ts-rs` cannot flatten a generic map, so `otros` is `#[ts(skip)]` and the frontend reads/writes the extra keys through `src/lib/por-idioma.ts`. |
+| `FaceDesign::textos(lang)` | `modelo.rs` | The face texts in `lang`. Languages other than Spanish and English do **not** fall back to the English texts: without their own, the name is the printed one and the rules the official ones (the app copies a thematic name into a new language when it is chosen). `reglas_a_mano()`: any language has `rules_override`. |
+| `FaceData.printed_names` | `modelo.rs` | Printed name per code for the other languages (`printed_name_es` stays for Spanish, so 2.5.x keeps reading it; English is `name`). Read and write with `printed_name(lang)` / `poner_printed_name(lang, nombre)`. Not serialised when empty. |
+| `CardData.sin_texto` | `modelo.rs` | Codes of the other languages without a printing (`sin_texto_es` stays for Spanish). `sin_texto_en(lang)`, `poner_sin_texto(lang, sin)` (kept sorted), `tiene_idioma(lang)` (es/en always; otherwise known to be unprinted or every face has rules in that language). |
+
+Engine text that is not card data:
+
+- `textos_motor.rs`: `palabra_nivel(lang)` (the level word of a leveler, «NIVEL», «STUFE», «等级»…), `palabras_nivel()` (all of them, to recognise ranges in any language), `recordatorio_fusionar(lang)` / `palabra_fusionar(lang)` / `es_linea_fusionar(linea)` (Fuse keyword and reminder), and `codigo_pie(lang)` (the `{lang}` code of the footer template). Printed languages take their words from real cards on Scryfall (noted next to each value); Romanian, Polish, Dutch, Ukrainian and Korean Fuse have no official source. The footer codes were checked on real cards (`FR`, `DE`, `IT`, `JP`, `KR`, `CS`, `CT`, `RU`); Spanish stays `ES` although Spanish cards print `SP`, because changing it would change every Spanish card already made.
+- `tipos_idiomas.rs`: offline type lines for the languages other than Spanish (`tipo_en(en, lang)`). To avoid inventing a grammar per language (gender, cases), its tables hold **whole phrases** per common combination («Legendary Land», «Basic Land»…) plus common subtypes, with the separator and subtype joiner per language; each phrase notes the real card it comes from. Anything unknown returns `None` (Scryfall's printing, or English, wins). Italian changes word order with several subtypes, so it only knows one (`union: None`). This avoids «Land» on a Polish card when Scryfall has no printed type line.
+- `estructura.rs`: level ranges (`palabras_nivel`), class levels and case headers («To solve», «À résoudre», «解明条件»… from *Case of the Shattered Pact*) are recognised in every printed language, so sections and badges work whatever the design language.
+
+### Render hash and emoji
+
+`efectivo::huella` hashes `solo_su_idioma(e, lang)`: the design without the texts of languages that are not painted, so editing one language never re-renders another. For Spanish and English the reduced design is exactly what it was before more languages existed (the other languages are dropped too), so their hashes, and their cached renders, did not change. When the serialised design contains an emoji (`emoji::es_emoji`), `|emoji-noto` is added to the hash: switching the emoji font re-renders only cards with emoji, instead of every card as bumping `VERSION_MOTOR` would.
+
+### Compatibility tests
+
+- `efectivo::tests::las_huellas_en_espanol_e_ingles_son_las_de_antes`: fixed hashes produced by 2.5.9 for Spanish and English.
+- `modelo::tests::un_diseno_de_antes_se_reescribe_igual`: `tests/compatibilidad/diseno-2.5.9.json` is read and written back byte-identical.
+- `modelo::tests::otro_idioma_se_guarda_tras_es_y_en_y_lo_lee_la_version_de_antes`: a design with another language saves it after `es` and `en`, the old two-field struct still reads it, and an unknown language key is ignored.
 
 ## Golden tests
 
@@ -198,10 +238,11 @@ Directory: `src-tauri/crates/proxy-core/tests/` (`dorados.rs`, `layouts.rs`, `co
 - `dorados.rs` → `dorados_de_los_casos_base`: 13 base cases (legendary creature, ribbon variant, extended legendary, two-colour wall, long title, sorcery, creature in classic, artifact in borderless and classic, extended land, full-art basic, extended and classic tokens) rendered at `ANCHO` = 420 px with the **builtin pack**, built-in fonts, synthetic art and synthetic symbols (`comun`: hand-drawn so there are no rights issues), print output. Each image is compared to `tests/dorados/<name>.png`; a case fails at **0.5 %** of pixels differing by more than 8/255 in any channel (`comun::diferencia`). The test also asserts no `FaltanSimbolos` warning.
 - `dos_renders_iguales_dan_los_mismos_bytes`: identical inputs give identical bytes; print output is opaque; screen output has a transparent corner pixel; poker size renders at the right aspect.
 - `cambiar_un_color_del_pack_cambia_el_dorado`: editing a palette changes `Pack.huella` and the image.
+- `dorados_en_otros_idiomas`: the same card in French, Russian and Romanian against `tests/dorados/idioma-fr.png`, `idioma-ru.png`, `idioma-ro.png`, asserting no `FaltanLetras` and `SinTextoOficial` only for Romanian (no printing). `dorado_en_japones` (ignored) compares `idioma-ja.png`; it needs the downloaded Japanese font: `PB_CJK=<NotoSansJP[wght].ttf> cargo test -p proxy-core --test dorados -- --ignored dorado_en_japones`.
 - `tests/layouts.rs` → `dorados_de_los_layouts`, `las_cartas_grandes_salen_a_su_medida` (see [Designer-Composition](Designer-Composition)).
 - Ignored, run on demand with environment variables: `tiempos` (timings), `original_con_sus_imagenes` (`PB_ORIGINAL`, folder of Card Conjurer frames; renders classic, extended and borderless), `original_colores` (same three styles with every frame colour and rules box), `balatro_con_sus_imagenes` and `balatro_contra_el_autor` (`PB_BALATRO`, `PB_AUTOR`, `PB_SALIDA`), `letras_libres_a_ojo` (`PB_GF`), `balatro_matriz` in `layouts.rs`. These need external assets and are for eyeballing, not CI.
 - Updating goldens: `PB_ACTUALIZAR_DORADOS=1 cargo test -p proxy-core --test dorados` (and `--test layouts`) rewrites the images. Do it only for intended visual changes and review the diff; also bump `VERSION_MOTOR` when pixels change on purpose so caches refresh.
-- Unit tests live next to the code: `render.rs` (41, covering palettes, gradients, styles, layouts, footers, tinting, sizes), `componer.rs` (22), `cuerpos.rs` (18), `texto.rs`, `pintar.rs`, `pack.rs`, `efectivo.rs`.
+- Unit tests live next to the code: `render.rs` (palettes, gradients, styles, layouts, footers, tinting, sizes), `componer.rs`, `cuerpos.rs`, `texto.rs`, `pintar.rs`, `pack.rs`, `efectivo.rs`, `textos_motor.rs`, `tipos_idiomas.rs`, `estructura.rs`.
 
 Also `src-tauri/crates/proxy-core/examples/disenar.rs` renders sample cards to disk for eyeballing, and `examples/prototipo.rs` is the early prototype kept as a reference (not app code).
 

@@ -41,7 +41,7 @@ Trampas conocidas que importan a un usuario:
 - **Los instaladores no están firmados** para el sistema operativo. Windows SmartScreen muestra «editor desconocido» (Más información, luego Ejecutar de todas formas); en macOS, Gatekeeper te pide abrir la app la primera vez con clic derecho y luego Abrir. (Sí están firmados para el actualizador de la app; es otra firma distinta.)
 - **La autoactualización** existe desde la versión 2.4.0. Las versiones anteriores hay que sustituirlas a mano una vez. Después, la app comprueba al arrancar y cada 6 horas, descarga en silencio y ofrece reiniciar.
 - La ventana arranca oculta y aparece cuando la página ha cargado, así que no ves un destello blanco.
-- El idioma por defecto de la interfaz es el **inglés**; elige el español en Ajustes (se recuerda).
+- El idioma por defecto de la interfaz es el **inglés**. Ajustes ofrece 15: español, inglés, francés, alemán, italiano, portugués (Brasil), rumano, polaco, neerlandés, ruso, ucraniano, japonés, coreano, chino simplificado y chino tradicional (la elección se recuerda). Una cadena que aún no esté traducida a tu idioma sale en inglés.
 
 Compilar desde el código fuente se explica en [Preparación del entorno de desarrollo](Preparación-del-entorno-de-desarrollo).
 
@@ -235,14 +235,15 @@ Véase [Biblioteca de mazos](Biblioteca-de-mazos).
 
 La pestaña **Diseñar** (y «Diseñar proxy» en el menú de cada carta) crea tu propia versión de una carta con un marco nuevo y el texto traducido. El resultado se imprime desde su diseño a la resolución de exportación.
 
-- **Texto** en español e inglés a partir de la carta real; para las cartas sin impresión en español hay una traducción sugerida construida con frases oficiales.
+- **Texto** de la carta real en el **idioma de diseño** del deck: cualquiera de los mismos 15 idiomas, elegido en el panel de exportar («Idioma de las cartas diseñadas») o encima de la vista previa de la carta. El nombre, la línea de tipo y las reglas salen de la impresión oficial en ese idioma; el rumano, el polaco, el neerlandés y el ucraniano no tienen cartas impresas, así que sus reglas se quedan en el Oracle inglés (con un aviso) mientras las palabras fijas del marco sí se traducen. Al pasar a un idioma nuevo, se baja para las cartas ya diseñadas (un nombre temático que hayas escrito se conserva). Para las cartas sin impresión en ese idioma hay una traducción sugerida construida con frases oficiales.
+- **El japonés, el coreano y el chino** necesitan letras aparte (Noto Sans, unos 10–18 MB cada una). Se bajan la primera vez que eliges uno de esos idiomas de diseño; hasta entonces la carta enseña el aviso «Faltan las letras de {idioma}» con un botón «Bajar las letras».
 - **Ilustración** de Scryfall, subida, pegada o recortada de otra carta, con zoom, encuadre y rotación (arrastrar es instantáneo: la ilustración se mueve en pantalla mientras Rust renderiza después la carta exacta).
 - **Marcos y estilos** de un pack de marcos, con color, corona de legendaria y caja de reglas automáticos o manuales. Además del pack de la casa están los **marcos de imagen «Original»** (Card Conjurer M15 para los estilos despejado, extendido y clásico, todos con las mismas barras de mármol y la caja de reglas de pergamino), que se descargan al usarlos por primera vez en lugar de incluirse. Si una actualización necesita imágenes de marco nuevas, la app las baja sola al arrancar.
 - **Letras libres** descargables desde dentro de la app (clásicas/medievales/de fantasía para títulos, muy legibles para reglas, y una letra pixelada), y control por colección de cuánto se condensan el título y la línea de tipo.
 - **Packs de marcos descargables**; el primero es **Balatro** (pixel art, siete estilos: Joker, Planeswalker, Spectral, Tarot, Planet, Voucher, Land) con reversos, fichas y tierras ya hechos para añadir al mazo. Véase [Packs de marcos](Packs-de-marcos).
 - Las **colecciones** llevan un símbolo de set y una numeración para que todo el mazo parezca de una misma edición.
 - Casi todas las maquetaciones de Magic: planeswalkers, sagas, clases, cases, niveles, aventuras, partidas, flip, doble cara, batallas, meld, mazmorras, cartas grandes.
-- **Diseñar todo el mazo** de una vez (un borrador por carta, para revisar) y **exportar PNG** a 300/600/900 PPP en carpetas `es/` y `en/`.
+- **Diseñar todo el mazo** de una vez (un borrador por carta, para revisar) y **exportar PNG** a 300/600/900 PPP en los idiomas que marques (de fábrica, el idioma de diseño del deck), cada uno en su carpeta con su código (`es/`, `en/`, `fr/`…). Los idiomas que las cartas aún no tienen se bajan antes.
 
 ![El editor de cartas](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/editor-de-cartas.jpg)
 
@@ -256,7 +257,7 @@ El engranaje abre un diálogo (`src/features/settings/settings-dialog.tsx`, `Set
 
 | Sección | Componente | Qué hace |
 |---|---|---|
-| Idioma | `SettingsDialog` | Español o inglés. Se recuerda en la clave de almacenamiento del navegador `proxybuilder.lang` (`language-provider.tsx`). Por defecto, inglés. |
+| Idioma | `SettingsDialog` | Un desplegable con los 15 idiomas de la interfaz, cada uno con su bandera y su nombre propio (`SelectorIdioma`). Se recuerda en la clave de almacenamiento del navegador `proxybuilder.lang` (`language-provider.tsx`). Por defecto, inglés. Solo cambia la interfaz, no el idioma de las impresiones ni el de las cartas diseñadas. |
 | Actualizaciones | `settings/actualizaciones.tsx` (`Actualizaciones`) | «Buscar ahora»; un interruptor para buscar y descargar versiones nuevas automáticamente (activado de fábrica; preferencia `actualizarSola` de `ui-store`); muestra notas, progreso y «Reiniciar y actualizar». En una copia que no viene de un instalador (por ejemplo `pnpm tauri dev`) dice que las actualizaciones solo están disponibles en la app instalada. Véase [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas). |
 | Nombres en otros idiomas | `settings/nombres-idiomas.tsx` (`NombresIdiomas`) | Descarga (el tamaño se muestra en el botón) un índice de nombres de cartas en todos los idiomas, derivado de MTGJSON, a una base de datos SQLite local, para que los nombres en otros idiomas se resuelvan sin conexión. Se puede actualizar o quitar. |
 | Apariencia | `settings/appearance.tsx` (`Appearance`) | Claro/oscuro/sistema; tamaño de la interfaz; scroll suave; estilo de superficie (Plano, Zeus relieve 3D, Hera cristal flotante) con filigrana opcional; fondo (liso o degradado) para el estilo Plano; material de las tarjetas (sólido, cristal, mate con grano); efectos (desenfoque, grano, intensidad de la sombra, si se incluyen los paneles laterales); tema de color (más de cuarenta incluidos). |
@@ -273,7 +274,7 @@ La app usa las carpetas por aplicación estándar del sistema operativo para el 
 
 | Carpeta | Contenido | ¿Se puede borrar? |
 |---|---|---|
-| Carpeta de datos de la app | `library.db` (SQLite: mazos, etiquetas, presets, ajustes), `blobs/` (imágenes de los mazos por SHA-256), letras, packs, temas instalados, modelos de OCR | No: los mazos dependen de `blobs/` |
+| Carpeta de datos de la app | `library.db` (SQLite: mazos, etiquetas, presets, ajustes), `blobs/` (imágenes de los mazos por SHA-256), letras (también las de japonés, coreano y chino que se bajan), packs, temas instalados, modelos de OCR | No: los mazos dependen de `blobs/` |
 | Carpeta de caché de la app | `renders/` (miniaturas y derivados), catálogo de nombres de Scryfall | Sí: se reconstruye |
 | Carpeta de registros de la app | `proxy-builder.log` (se registra cada petición de red, lo que permite comprobar que un mazo guardado no descarga nada) | Sí |
 

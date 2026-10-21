@@ -232,6 +232,7 @@ Todo lo que sigue es relativo al `app_data_dir` o `app_cache_dir` de la platafor
 | `fuentes/<sha256>.<ttf\|otf>`, `fuentes/licencias/` | Letras importadas por el usuario o del catálogo de letras libres, con sus licencias | `diseno/recursos.rs`, `diseno/letras_libres.rs` | Solo si aceptas que los diseños que las usan recurran a otra letra. Las letras importadas por el usuario no se pueden recuperar. |
 | `marcos/<id>/` | Packs de marcos: `original` (marcos de Card Conjurer, descargado), packs descargables como Balatro y packs importados por el usuario | `diseno/original.rs`, `diseno/descargables.rs`, `diseno/recursos.rs` | Los descargados: sí (se vuelven a descargar y se comprueba su SHA-256). Los packs importados por el usuario: no hay copia en ningún otro sitio. |
 | `packs-extras/<id>/` | Contenido extra de los packs descargables (reversos, fichas, cartas hechas), guardado aparte del pack | `diseno/descargables.rs` | Sí (se vuelve a descargar). |
+| `letras-cjk/<código>.ttf`, `letras-cjk/Noto-CJK-OFL.txt` | Noto Sans JP/KR/SC/TC para las cartas diseñadas en japonés, coreano y chino (`ja`, `ko`, `zhs`, `zht`; unos 10–18 MB cada una) y su licencia OFL, bajadas la primera vez que un deck usa uno de esos idiomas de diseño | `diseno/letras_cjk.rs`, `diseno/recursos.rs` (`guardar_cjk`, `leer_cjk`) | Sí (se vuelven a bajar y se comprueba su SHA-256 al elegir otra vez el idioma; mientras, esas cartas enseñan el aviso de que faltan letras). |
 
 ### `app_cache_dir`
 

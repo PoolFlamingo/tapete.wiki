@@ -13,7 +13,7 @@ Screenshots: ![Add card](https://raw.githubusercontent.com/PoolFlamingo/proxy-bu
 | `src/features/variants/add-card-dialog.tsx` | `AddCardDialog`: search (name or Scryfall syntax, autocomplete), pick a printing, copies, add |
 | `src/features/variants/variant-dialog.tsx` | `VariantDialog`: all printings of a card, replace this copy or all copies |
 | `src/features/variants/rejilla-cartas.tsx` | `RejillaCartas`: the shared thumbnail grid (also used by [Set Browser](Set-Browser) and the token dialog of the [Decklist Panel](Decklist-Panel)) |
-| `src/features/variants/filtros.tsx` | `FiltrosBusqueda` (language + "high resolution only"), `idiomaParaRust` |
+| `src/features/variants/filtros.tsx` | `FiltrosBusqueda` (language + "high resolution only"; the language options are "any" plus `IDIOMAS_SCRYFALL` of `src/lib/idiomas.ts`, by their own names), `idiomaParaRust` |
 | `src/features/variants/traer.ts` | `traerCarta`: summary -> `DeckCard`, choosing the Scryfall or the external-source command |
 | `src/features/variants/vincular.ts` | `vincular`, `desvincular`, `propiasPorImagen`, `estaVinculada` |
 | `src/features/variants/vincular-dialog.tsx` | `VincularDialog`: link one own card (search or OCR) |

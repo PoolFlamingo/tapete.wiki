@@ -232,6 +232,7 @@ Everything below is relative to the platform's `app_data_dir` or `app_cache_dir`
 | `fuentes/<sha256>.<ttf\|otf>`, `fuentes/licencias/` | Fonts imported by the user or from the free-fonts catalogue, with their licences | `diseno/recursos.rs`, `diseno/letras_libres.rs` | Only if you accept designs that use them falling back to another font. User-imported fonts are not recoverable. |
 | `marcos/<id>/` | Frame packs: `original` (Card Conjurer frames, downloaded), downloadable packs such as Balatro, and packs imported by the user | `diseno/original.rs`, `diseno/descargables.rs`, `diseno/recursos.rs` | Downloaded ones: yes (re-downloaded and SHA-256 checked). User-imported packs: no backup elsewhere. |
 | `packs-extras/<id>/` | Extra content of downloadable packs (backs, tokens, ready-made cards), kept apart from the pack | `diseno/descargables.rs` | Yes (re-downloaded). |
+| `letras-cjk/<code>.ttf`, `letras-cjk/Noto-CJK-OFL.txt` | Noto Sans JP/KR/SC/TC for designed cards in Japanese, Korean and Chinese (`ja`, `ko`, `zhs`, `zht`; about 10–18 MB each) and their OFL licence, downloaded the first time a deck uses one of those design languages | `diseno/letras_cjk.rs`, `diseno/recursos.rs` (`guardar_cjk`, `leer_cjk`) | Yes (re-downloaded and SHA-256 checked when the language is chosen again; meanwhile those cards show the missing-fonts warning). |
 
 ### `app_cache_dir`
 

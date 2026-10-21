@@ -11,7 +11,7 @@ Todo el estado del frontend vive en stores de [Zustand](https://github.com/pmndr
 | `useDeck` | `src/stores/deck-store.ts` | Rust (SQLite) mediante `deck_save`, autoguardado con debounce | El mazo abierto, el historial de deshacer/rehacer, el estado de guardado. |
 | `usePlan` | `src/stores/plan-store.ts` | ninguna (derivado) | El `PagePlan` que calcula Rust para el mazo abierto. |
 | `useUi` | `src/stores/ui-store.ts` | clave de `localStorage` `proxybuilder.preferencias` (solo el subconjunto de preferencias) | Vista, zoom, selección, diálogo abierto, última acción, preferencias de la lista. |
-| `useTrabajo` | `src/stores/trabajo-store.ts` | ninguna | El único trabajo largo en curso (resolver una lista o exportar un PDF). |
+| `useTrabajo` | `src/stores/trabajo-store.ts` | ninguna | El único trabajo largo en curso (resolver una lista, exportar un PDF o completar un idioma de diseño). |
 | `useActualizacion` | `src/stores/actualizacion-store.ts` | ninguna | Máquina de estados de la actualización dentro de la app. |
 | `useTemasInstalados` | `src/lib/temas-instalados.ts` | clave de `localStorage` `proxybuilder.temasInstalados` (espejo) | Temas de tweakcn instalados; véase [Temas y skins](Temas-y-skins). |
 | `useBiblioteca`, `usePrefsBiblioteca`, `useFiltrosBiblioteca` | `src/features/library/store.ts`, `preferencias.ts` | Rust para los datos; `proxybuilder.biblioteca` para las preferencias de vista; los filtros no se persisten | Datos y vista de la biblioteca; véase [Biblioteca de mazos](Biblioteca-de-mazos). |
@@ -116,7 +116,7 @@ Dos grupos de campos en un mismo store.
 
 | Campo | Valor por defecto | Significado |
 |---|---|---|
-| `lang` | `"en"` | Idioma con el que se piden las **impresiones de las cartas** (código de idioma de Scryfall: `en es fr de it pt ja ko ru zhs zht`). *No* es el idioma de la interfaz (ese es `proxybuilder.lang`, véase [Internacionalización](Internacionalización)). Se envía como `ResolveOptions.lang` y lo usa el diálogo de añadir carta. |
+| `lang` | `"en"` | Idioma con el que se piden las **impresiones de las cartas** (código de idioma de Scryfall: `en es fr de it pt ja ko ru zhs zht`, la lista `IDIOMAS_SCRYFALL` de `src/lib/idiomas.ts`). *No* es el idioma de la interfaz (ese es `proxybuilder.lang`, véase [Internacionalización](Internacionalización)). Se envía como `ResolveOptions.lang` y lo usa el diálogo de añadir carta. |
 | `imagePolicy` | `"withImage"` | `ImagePolicy` = `bestAvailable` / `withImage` / `highresOnly`: qué impresión se elige cuando la lista no indica set. |
 | `addTokens` | `false` | Añade las fichas relacionadas al resolver una lista. |
 | `calidadVista` | `488` | Ancho de la miniatura de la vista previa (`AnchoMiniatura`; el selector ofrece 244 / 488 / 672 / 745). Solo pantalla; el PDF usa siempre la resolución de exportación. |
@@ -131,7 +131,7 @@ Protección: `src/stores/__tests__/ui-store.test.ts` (valores por defecto, mezcl
 
 ## `useTrabajo`: el trabajo largo en marcha (`src/stores/trabajo-store.ts`)
 
-`actual: EstadoTrabajo | null`, donde `EstadoTrabajo = { tipo: "resolver" | "exportar", jobId: number | null, fase: string, hechas, total }`. Acciones: `empezar(tipo, fase)`, `setId(jobId)`, `avanzar(fase, hechas, total)`, `terminar()`. Solo un trabajo a la vez: `resolver()` en `src/features/decklist/acciones.ts` lanza `{ code: "Busy" }` si `actual` está fijado; `fase` ya es texto traducido. El pie del panel izquierdo y el botón de exportar lo leen; `cancelarTrabajo()` llama a `export_cancel` o a `job_cancel` con `jobId`. El `jobId` es `null` hasta que `lanzarTrabajo` retorna (véase [Arquitectura del frontend](Arquitectura-del-frontend)). En el lado de Rust, la guarda equivalente es `AppState::ocupado()`, que además hace que `update_install` devuelva `Busy`, de modo que una actualización nunca mate una exportación de PDF.
+`actual: EstadoTrabajo | null`, donde `EstadoTrabajo = { tipo: TipoTrabajo, jobId: number | null, fase: string, hechas, total }`. Acciones: `empezar(tipo, fase)`, `setId(jobId)`, `avanzar(fase, hechas, total)`, `terminar()`. Solo un trabajo a la vez: `resolver()` en `src/features/decklist/acciones.ts` lanza `{ code: "Busy" }` si `actual` está fijado; `fase` ya es texto traducido. El pie del panel izquierdo y el botón de exportar lo leen; `TipoTrabajo` es `"resolver" | "exportar" | "idioma"`; `"idioma"` es el trabajo `design_complete_lang` que lanza `completarIdioma` (`src/features/disenar/renumerar.ts`) cuando el deck pasa a un idioma de diseño que les falta a sus diseños, o antes de exportar PNG en ese idioma (véase [Interfaz del diseñador](Interfaz-del-diseñador)). `cancelarTrabajo()` (`src/features/decklist/acciones.ts`) llama a `export_cancel` con `"exportar"` y a `job_cancel` con los demás, con `jobId`. El `jobId` es `null` hasta que `lanzarTrabajo` retorna (véase [Arquitectura del frontend](Arquitectura-del-frontend)). En el lado de Rust, la guarda equivalente es `AppState::ocupado()`, que además hace que `update_install` devuelva `Busy`, de modo que una actualización nunca mate una exportación de PDF.
 
 Otras operaciones largas (identificar en bloque, exportar PNG de diseños, descarga de marcos originales) mantienen su propio estado de progreso local en vez de `useTrabajo`.
 

@@ -11,7 +11,7 @@ All frontend state lives in [Zustand](https://github.com/pmndrs/zustand) stores.
 | `useDeck` | `src/stores/deck-store.ts` | Rust (SQLite) via `deck_save`, debounced autosave | The open deck, undo/redo history, save state. |
 | `usePlan` | `src/stores/plan-store.ts` | none (derived) | The `PagePlan` computed by Rust for the open deck. |
 | `useUi` | `src/stores/ui-store.ts` | `localStorage` key `proxybuilder.preferencias` (preferences subset only) | View, zoom, selection, open dialog, last action, list preferences. |
-| `useTrabajo` | `src/stores/trabajo-store.ts` | none | The one long job in flight (resolve a list or export a PDF). |
+| `useTrabajo` | `src/stores/trabajo-store.ts` | none | The one long job in flight (resolve a list, export a PDF or complete a design language). |
 | `useActualizacion` | `src/stores/actualizacion-store.ts` | none | In-app update state machine. |
 | `useTemasInstalados` | `src/lib/temas-instalados.ts` | `localStorage` key `proxybuilder.temasInstalados` (mirror) | Installed tweakcn themes; see [Themes and Skins](Themes-and-Skins). |
 | `useBiblioteca`, `usePrefsBiblioteca`, `useFiltrosBiblioteca` | `src/features/library/store.ts`, `preferencias.ts` | Rust for data; `proxybuilder.biblioteca` for view prefs; filters not persisted | Library data and view; see [Deck Library](Deck-Library). |
@@ -116,7 +116,7 @@ Two groups of fields in one store.
 
 | Field | Default | Meaning |
 |---|---|---|
-| `lang` | `"en"` | Language used to fetch **card printings** (Scryfall language code: `en es fr de it pt ja ko ru zhs zht`). This is *not* the interface language (that is `proxybuilder.lang`, see [Internationalization](Internationalization)). Sent as `ResolveOptions.lang` and used by the add-card dialog. |
+| `lang` | `"en"` | Language used to fetch **card printings** (Scryfall language code: `en es fr de it pt ja ko ru zhs zht`, the list `IDIOMAS_SCRYFALL` of `src/lib/idiomas.ts`). This is *not* the interface language (that is `proxybuilder.lang`, see [Internationalization](Internationalization)). Sent as `ResolveOptions.lang` and used by the add-card dialog. |
 | `imagePolicy` | `"withImage"` | `ImagePolicy` = `bestAvailable` / `withImage` / `highresOnly`: which printing is chosen when the list gives no set. |
 | `addTokens` | `false` | Add related tokens when resolving a list. |
 | `calidadVista` | `488` | Preview thumbnail width (`AnchoMiniatura`; the selector offers 244 / 488 / 672 / 745). Screen only; the PDF always uses export resolution. |
@@ -131,7 +131,7 @@ Guard: `src/stores/__tests__/ui-store.test.ts` (defaults, merge over stored, bro
 
 ## `useTrabajo`: the running long job (`src/stores/trabajo-store.ts`)
 
-`actual: EstadoTrabajo | null` where `EstadoTrabajo = { tipo: "resolver" | "exportar", jobId: number | null, fase: string, hechas, total }`. Actions: `empezar(tipo, fase)`, `setId(jobId)`, `avanzar(fase, hechas, total)`, `terminar()`. Only one job at a time: `resolver()` in `src/features/decklist/acciones.ts` throws `{ code: "Busy" }` if `actual` is set; `fase` is already translated text. The left panel footer and the export button read it; `cancelarTrabajo()` calls `export_cancel` or `job_cancel` with `jobId`. The `jobId` is `null` until `lanzarTrabajo` returns (see [Frontend Architecture](Frontend-Architecture)). On the Rust side the matching guard is `AppState::ocupado()`, which also makes `update_install` return `Busy` so an update never kills a PDF export.
+`actual: EstadoTrabajo | null` where `EstadoTrabajo = { tipo: TipoTrabajo, jobId: number | null, fase: string, hechas, total }`. Actions: `empezar(tipo, fase)`, `setId(jobId)`, `avanzar(fase, hechas, total)`, `terminar()`. Only one job at a time: `resolver()` in `src/features/decklist/acciones.ts` throws `{ code: "Busy" }` if `actual` is set; `fase` is already translated text. The left panel footer and the export button read it; `TipoTrabajo` is `"resolver" | "exportar" | "idioma"`; `"idioma"` is the `design_complete_lang` job started by `completarIdioma` (`src/features/disenar/renumerar.ts`) when the deck switches to a design language its designs lack, or before a PNG export in such a language (see [Designer UI](Designer-UI)). `cancelarTrabajo()` (`src/features/decklist/acciones.ts`) calls `export_cancel` for `"exportar"` and `job_cancel` otherwise, with `jobId`. The `jobId` is `null` until `lanzarTrabajo` returns (see [Frontend Architecture](Frontend-Architecture)). On the Rust side the matching guard is `AppState::ocupado()`, which also makes `update_install` return `Busy` so an update never kills a PDF export.
 
 Other long operations (identify batch, design PNG export, original-frames download) keep their own local progress state instead of `useTrabajo`.
 

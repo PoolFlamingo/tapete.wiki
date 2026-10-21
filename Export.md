@@ -129,7 +129,7 @@ A footer note reminds the user to print at 100 % (no "fit to page") so the measu
 | edgeDarkening | disabled | Only for old scans; amount 80, band 8 %, auto-detect on, applies to Scryfall images only. |
 | duplex | off | Most users print single-sided. |
 | quality / encoding | 600 dpi / JPEG 95 | Print-quality default with sane size. |
-| designLang | `En` (decks saved without it: `Es`) | Language designed cards are painted in (`DesignLang`). Set from the ES/EN toggle in the PDF section of the export panel (and the one in the designer); a print preset never carries it. Changing it re-renders the baked thumbnails of designed cards (`ponerIdiomaDiseno` → `design_rerender`), since the sheet shows those. |
+| designLang | `En` (decks saved without it: `Es`) | Language designed cards are painted in (`DesignLang`). Any of the 15 languages; set from the "Language of designed cards" selector (`SelectorIdioma`, flag + native name) in the PDF section of the export panel (and the one in the Diseñar preview); a print preset never carries it. Changing it goes through `ponerIdiomaDiseno` (`src/features/disenar/renumerar.ts`): for a language other than Spanish and English it first runs `completarIdioma` (job `design_complete_lang`: downloads the Japanese/Korean/Chinese font if needed and the printing of every designed card missing that language), then re-renders the baked thumbnails of designed cards (`design_rerender`), since the sheet shows those. See [Designer App Layer](Designer-App-Layer). |
 
 Test `los_ajustes_por_defecto_son_los_de_fabricard` in `model.rs` pins several of these.
 

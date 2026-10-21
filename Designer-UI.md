@@ -15,7 +15,7 @@ Ways to enter: the "Diseñar" tab, or the card context menu item "Diseñar proxy
 ```
 ┌ top bar: ‹ › Alt+←/→ │ Renumber │ Design the deck │ Export images │ Collections │ Letters, frames and symbols
 ├───────────┬─────────────────────────────┬────────────────────────┐
-│ ListaCartas│ VistaPrevia (ES/EN, face,   │ Formulario (6 tabs)    │
+│ ListaCartas│ VistaPrevia (language, face,│ Formulario (6 tabs)    │
 │ (groups)  │ safe margin, art overlay,   │ + footer: remove,      │
 │           │ warnings)                   │ discard, Save, Save+next│
 └───────────┴─────────────────────────────┴────────────────────────┘
@@ -27,17 +27,18 @@ The three panels are a `ResizablePanelGroup` (ids `lista`, `vista`, `formulario`
 
 | File | Role |
 |---|---|
-| `disenar-screen.tsx` | Screen shell: selection, ES/EN language, face, resources, keyboard shortcut, save buttons |
+| `disenar-screen.tsx` | Screen shell: selection, design language, face, resources, keyboard shortcut, save buttons |
 | `use-borrador.ts` | The editing hook: loads/creates the design, registers previews, warnings, save/remove |
 | `use-resumen.ts` | Debounced `design_structure` (layout kind and how text splits) |
 | `grupos.ts` | Grouping of deck cards by Scryfall card; `aplicarAlDeck`, `quitarDiseno`, `antesDe`, `numerosUsados` |
 | `lista-cartas.tsx` | Left list with status badges and search |
-| `vista-previa.tsx` | Centre: the card image, language/face toggles, live artwork dragging, warnings list |
+| `vista-previa.tsx` | Centre: the card image, language selector and face toggle, live artwork dragging, warnings list |
 | `arte-en-vivo.tsx` | The overlay compositor used while dragging artwork |
 | `encuadre.ts` | Framing maths shared with Rust (`moverEncuadre`, `geometriaArte`, `claveCapa`) |
 | `formulario.tsx` | Right panel, 6 tabs; also exports `EditorMarco` (reused by collections) |
 | `ajustes-finos.tsx` | Fine-tuning controls (`AjustesFinos`, `AJUSTES_CERO`, `hayAjustes`) used by the form and collections |
-| `estilos.ts` | Built-in styles and pack-specific styles in one selector |
+| `estilos.ts` | Built-in styles and pack-specific styles in one selector; `nombreEnIdioma` picks a pack name in the interface language |
+| `renumerar.ts` | `renumerar`, `rehacerMiniaturas`, `ponerIdiomaDiseno` (change the deck's design language) and `completarIdioma` (the `design_complete_lang` job) |
 | `textos.ts` | Label tables (styles, palettes, rarities, layouts) and `textoAviso`/`esGrave` |
 | `traduccion.tsx` | "Suggested translation" panel |
 | `colecciones-dialog.tsx` | Collections manager |
@@ -57,12 +58,12 @@ There is no dedicated designer store. State is split by lifetime:
 |---|---|---|
 | The deck (cards, each with an optional `design`) | `useDeck` (`src/stores/deck-store.ts`) | The truth; undoable via `setCartas` |
 | Which card is being designed (`disenando`), current tab (`vista`), open dialog | `useUi` | App session |
-| `lang` (ES/EN of the on-screen preview), `cara` (face index), `soloEsta`, `colecciones`, `packs`, `simbolos` | `useState` in `DisenarScreen` | While the view is mounted |
+| `cara` (face index), `soloEsta`, `colecciones`, `packs`, `simbolos`, `versionLetras` | `useState` in `DisenarScreen` | While the view is mounted |
 | `design`, `original`, `huella`, `avisos`, `cargando`, `guardando` | `useBorrador` | Per selected card |
 | Remembered collection for new drafts | `localStorage` key `proxybuilder.disenar.coleccion` (`coleccionRecordada`/`recordarColeccion`) | Per machine, wrapped in try/catch |
 | Download progress of Original / downloadable packs | `useMarcosOriginales`, `usePacksDescargables` | App session |
 
-`DisenarScreen` reads `lang` straight from `deck.settings.designLang` and the ES/EN toggle writes it back with `setAjustes`, so what the designer shows is what the PDF prints (see [Designer App Layer](Designer-App-Layer#how-the-pdf-paints-designed-cards)).
+`DisenarScreen` reads `lang` straight from `deck.settings.designLang` (it is not screen state), so what the designer shows is what the PDF prints (see [Designer App Layer](Designer-App-Layer#how-the-pdf-paints-designed-cards)). The language selector of the preview calls `ponerIdiomaDiseno(lang)` (`renumerar.ts`), the same function as the selector in the export panel: it writes `designLang` with `setAjustes`, and for any language other than Spanish and English runs `completarIdioma` (the `design_complete_lang` job, job type `"idioma"`: downloads the Japanese/Korean/Chinese font if needed and fetches the printing of every designed card missing that language; see [Designer App Layer](Designer-App-Layer)), then `rehacerMiniaturas()`. When it finishes `versionLetras` is bumped; it is part of the resources key, so the preview is requested again (a newly downloaded CJK font changes the image without changing anything else the screen knows about).
 
 ### Groups
 
@@ -111,8 +112,8 @@ The card shown is whatever Rust paints for the registered hash: `<img src={urlDi
 - **Resolution**: a `ResizeObserver` on the frame picks 1000 / 745 / 488 px from `clientWidth × devicePixelRatio` (>760, >500, else).
 - **Burst mode**: `useRafaga(huella)` is true while the hash changes more often than every 250 ms; the URL then asks for at most 488 px so it follows the cursor, and the full resolution comes when the burst ends.
 - **Never blank**: `useImagenViva` keeps showing the last loaded image until the next one has finished loading.
-- **Controls**: ES/EN toggle (`lang`), face toggle when the design has more than one face ("Face n" for printed faces, "Part n" for split/adventure parts, using `resumen.carasImpresas`), and a "Safety margin" switch drawing a dashed rectangle inset 3 mm from each edge (`3/63`, `3/88` percentages).
-- **Warnings list** under the card: `textoAviso(a, t)` maps each `Aviso` variant to translated text; `esGrave` (text does not fit, missing symbols) makes it amber with a warning icon.
+- **Controls**: the language selector (`SelectorIdioma` from `src/components/selector-idioma.tsx`: the 15 languages with flag and native name), face toggle when the design has more than one face ("Face n" for printed faces, "Part n" for split/adventure parts, using `resumen.carasImpresas`), and a "Safety margin" switch drawing a dashed rectangle inset 3 mm from each edge (`3/63`, `3/88` percentages).
+- **Warnings list** under the card: `textoAviso(a, t)` maps each `Aviso` variant to translated text (languages by their native name); `esGrave` (text does not fit, missing symbols, missing fonts) makes it amber with a warning icon. The `faltanLetras` warning carries a "Download the fonts" button, which simply selects that language again, so `completarIdioma` downloads the font.
 
 ### Live artwork dragging
 
@@ -163,7 +164,7 @@ Six tabs in a `Tabs` component; `cambiar(d => d')` is the only way to edit the d
 | Tab | Content |
 |---|---|
 | Carta (Card) | Read-only original data (name, cost, type, P/T, rarity, set/number, detected layout via `MAQUETACIONES`), `Partes` (how the text splits), style selector, variant selector (pack styles with `variantes`), collection selector + "Manage collections…", "Ready to print" switch (`status`) |
-| Textos (Texts) | Per language (Spanish, English): themed name, flavour text, rules (official text shown read-only; "Write by hand" sets `rulesOverride`; "Restore the official" clears it); `TraduccionSugerida`; "Show flavour text" switch (`options.showFlavor`); any text may contain emoji, painted in colour by the engine (see [Designer-Engine](Designer-Engine)) |
+| Textos (Texts) | Two blocks: the deck's design language and, below it, English (the original); with English as design language, English and Spanish. Each has themed name, flavour text, rules (official text shown read-only; "Write by hand" sets `rulesOverride`; "Restore the official" clears it); `TraduccionSugerida`. Texts are read and written with `textosDe`/`conIdioma` from `src/lib/por-idioma.ts`, because the generated `ByLang` type only declares `es` and `en` (see [Frontend Architecture](Frontend-Architecture)); a language other than Spanish or English shows empty fields rather than the English texts, matching `FaceDesign::textos` in Rust. "Show flavour text" switch (`options.showFlavor`); any text may contain emoji, painted in colour by the engine (see [Designer-Engine](Designer-Engine)) |
 | Arte (Art) | Upload image / Paste / Scryfall art / Crop from a card; source and size; warning under 900 px width; sliders for zoom (1–3), horizontal/vertical offset (-1..1), rotation (-180..180); "Initial framing" |
 | Marco (Frame) | "Own frame for this card" switch (`design.frame`), `EditorMarco`, emblem (collection's / none / own), custom title squeeze |
 | Pie (Footer) | Collection number (typing sets `numberManual`), rarity letter, set code, artist, credit, universe, year, "original name" placement; empty means "from the collection" (placeholder shows the inherited value) |
@@ -172,20 +173,20 @@ Six tabs in a `Tabs` component; `cambiar(d => d')` is the only way to edit the d
 Details worth knowing:
 
 - **Artwork sources** (`PestanaArte`): "Upload" opens the native file dialog through `abrirParaImportar` (`src/lib/dialogos.ts`), imports it with `blob_import_files`, then `art_from_blob`. "Paste" calls `art_from_clipboard` (Rust reads the clipboard because WebKitGTK denies `navigator.clipboard.read()`). "Scryfall art" calls `art_from_scryfall` for the card's `scryfallId` and current face. "Crop from a card…" opens `RecortarDialog`. Sliders and the preview drag write the same `framing`.
-- **Styles** (`estilos.ts`): the selector merges built-in `ESTILOS` (Borderless, Extended, Classic, Full art) with the pack's own styles. A pack style is stored as `style` (its built-in base, used as fallback if the pack lacks it) + `estiloPack` (its id), and shown as the value `pack:<id>`; `elegirEstilo` converts back. `packEfectivo(design, colecciones)` = card frame pack, else collection's, else `"builtin"`. Changing the frame pack in the Marco tab clears `estiloPack` if the new pack lacks it.
+- **Styles** (`estilos.ts`): the selector merges built-in `ESTILOS` (Borderless, Extended, Classic, Full art) with the pack's own styles, named with `nombreEnIdioma(nombres, lang, id)`: the pack's name in the interface language, else English, else the id (the same for variants). A pack style is stored as `style` (its built-in base, used as fallback if the pack lacks it) + `estiloPack` (its id), and shown as the value `pack:<id>`; `elegirEstilo` converts back. `packEfectivo(design, colecciones)` = card frame pack, else collection's, else `"builtin"`. Changing the frame pack in the Marco tab clears `estiloPack` if the new pack lacks it.
 - **Frame editor** (`EditorMarco`, exported and reused by collections): pack selector, colour (auto / one palette colour / gradient / custom hex), legendary crown (auto/on/off), rules box (auto/dark/light/tint). Packs not yet installed appear as "Original (download)" and "<Pack> (download)"; picking one starts the Rust download with a progress bar and then applies the pack.
 - **Fine tuning** (`ajustes-finos.tsx` → `AjustesFinos`): size of title/type/rules/P-T/footer (50–160 %), rules and footer line spacing (70–160 %), per-element vertical offset in mm (-3..3), extra opacity of the rules box, own radius for the artwork window and for the card corners. A 100 % size is stored as `undefined`; for rules, `rulesSize === undefined` means "automatic" (the toggle "Rules: automatic size"). `hayAjustes` reports whether anything differs from `AJUSTES_CERO`. "Own settings for this card" copies the collection's fine tuning as a starting point. Under "Rules box": "Rules box height" (-10..10 mm in 0.5 steps; 0 = as the frame, stored as `undefined`). Under the art: a "Custom art fade" switch that stores `artFade: 12, artFadeExtension: 7` (the extended frame's values) and shows the sliders "Art fade" (0–25 mm) and "Fade extension" (0–35 mm); switching it off clears both. `hayAjustes` also counts `artFade`, `artFadeExtension` and `rulesBoxHeight`.
 - **Pass to collection**: `PestanaAjustes.pasarAColeccion` saves the card's fine tuning into its collection (`collection_save`), clears the card's own, and calls `rehacerMiniaturas()` so other cards' thumbnails update.
-- **Suggested translation** (`traduccion.tsx`): shown only when the card has no Spanish text (`card.sinTextoEs`) or its Spanish type line equals the English one. "Search official phrases" calls `design_suggest_translation` (slow: one Scryfall search per sentence); the result shows found sentences (green) vs. left in English (amber), with "Use" for the type line and "Use as Spanish rules" (sets `rulesOverride` on the Spanish text). The response is dropped if the card/face changed meanwhile (`claveActual` ref).
+- **Suggested translation** (`traduccion.tsx`): works on the deck's design language. Hidden for English and for the languages without printed cards (`idioma(lang).impresas` false); otherwise shown only when that language has no official text (`sinTextoEn(card, lang)` from `por-idioma.ts`) or its type line equals the English one. "Search official phrases" calls `design_suggest_translation(design, cara, lang)` (slow: one Scryfall search per sentence); the result shows found sentences (`traducida`, green) vs. left in English (amber), with "Use" for the type line and "Use as rules in {idioma}" (sets `rulesOverride` on that language's text). The response is dropped if the card/face changed meanwhile (`claveActual` ref).
 
 ## Dialogs
 
 | Dialog | File | Commands | Notes |
 |---|---|---|---|
-| Collections | `colecciones-dialog.tsx` | `collection_list/save/delete`, `fonts_list`, `packs_list`, `blob_import_files` | Sidebar list with per-row menu (duplicate, delete); editor sections General, Frame, Emblem, Fonts (title/rules family, weights 400–900), Footer (set code, rarity letter, artist, credit, universe, year, ES/EN footer templates with tokens `{num} {rarity} {original} {set} {lang} {artist} {credit} {universe} {year} {brush} {star}`, tab = column, newline = row, text after `{>}` right-aligned), Fine tuning. Closing with unsaved changes asks for confirmation (`cambiosSinGuardar`). On close, if anything was saved or deleted, `rehacerMiniaturas()` runs. |
+| Collections | `colecciones-dialog.tsx` | `collection_list/save/delete`, `fonts_list`, `packs_list`, `blob_import_files` | Sidebar list with per-row menu (duplicate, delete); editor sections General, Frame, Emblem, Fonts (title/rules family, weights 400–900), Footer (set code, rarity letter, artist, credit, universe, year, Spanish and English footer templates plus one for the deck's design language when it is another ("Footer template ({idioma})", written with `conIdioma`), with tokens `{num} {rarity} {original} {set} {lang} {artist} {credit} {universe} {year} {brush} {star}`, tab = column, newline = row, text after `{>}` right-aligned), Fine tuning. Closing with unsaved changes asks for confirmation (`cambiosSinGuardar`). On close, if anything was saved or deleted, `rehacerMiniaturas()` runs. |
 | Letters, frames and symbols | `recursos-dialog.tsx` | `fonts_list/import/remove`, `fonts_free_list`, `font_free_download`, `packs_list/import/remove`, `original_*`, `packs_downloadable_*`, `pack_extra_use`, `symbols_status` | Tabs Letters / Frame packs / Symbols. Imports `.ttf/.otf`, pack from folder or `.zip`; free OFL fonts catalogue with PNG samples from `src/assets/letras/`; downloadable pack rows with a "Contents" panel whose extras (backs, tokens, basic lands, finished cards) can be set as the deck back (`useDeck.aplicar({ defaultBack })`) or inserted as a custom card (`cartaPropia` + `insertar`). On close, `rehacerMiniaturas()` if anything changed. |
 | Design the deck | `lote-dialog.tsx` | `design_drafts_for_deck`, `job_cancel`, events `design://progress/done` | Scope all/selection, collection selector, progress bar, cancel. Results collected and applied to the deck in one `setCartas` even when cancelled. Network/rate-limit errors abort; per-card failures are counted and reported. |
-| Export images | `png-dialog.tsx` | `design_export_png`, `job_cancel`, events `designpng://progress/done` | 300/600/900 dpi, language ES/EN/both, folder via `elegirCarpetaParaExportar`; copies export once. |
+| Export images | `png-dialog.tsx` | `design_export_png`, `design_complete_lang` (via `completarIdioma`), `job_cancel`, events `designpng://progress/done` | 300/600/900 dpi; "Languages": a checkbox per language of the 15 (flag + native name), the deck's design language ticked by default; folder via `elegirCarpetaParaExportar`. Before exporting, each chosen language other than Spanish and English is completed on the chosen cards, then thumbnails are redone, because Rust paints whatever data the design has. Languages are sent in table order; each lands in a folder named by its code. Copies export once. |
 | Crop artwork | `recortar-dialog.tsx` | `art_from_card` | Lists deck cards that have an image and are not already designed, one per blob; drag a rectangle (initial guess `x .08, y .11, w .84, h .45`); must be at least 5 % per side; the result is a PNG blob. |
 
 All long jobs use `lanzarTrabajo` (`src/lib/trabajos.ts`): it subscribes to the progress and done events **before** launching so a fast job cannot lose its final event, and buffers events until the `jobId` is known.
@@ -197,7 +198,7 @@ All long jobs use `lanzarTrabajo` (`src/lib/trabajos.ts`): it subscribes to the 
 
 ## Internationalisation
 
-Rules from the project: all text through `t("Spanish source string")`; English in `src/i18n/en/disenar.ts` (record keyed by the Spanish string, ~390 lines); label tables that live outside components use `paraTraducir("…")` (a no-op marker so `pnpm idiomas` sees the literal) and are translated with `t()` where rendered (`textos.ts`, `GROSORES`, `TIPOS_EXTRA`). `pnpm idiomas` (`scripts/idiomas.mjs`) fails when a requested string is missing, and a string must not appear in two area files. Rust never writes user prose: warnings arrive as `Aviso` variants and are turned into text by `textoAviso`; errors by `useLang().mensaje(e)`. See [Internationalization](Internationalization).
+Rules from the project: all text through `t("Spanish source string")`; each language's translation in `src/i18n/<code>/disenar.ts` (record keyed by the Spanish string); label tables that live outside components use `paraTraducir("…")` (a no-op marker so `pnpm idiomas` sees the literal) and are translated with `t()` where rendered (`textos.ts`, `GROSORES`, `TIPOS_EXTRA`). `pnpm idiomas` (`scripts/idiomas.mjs`) fails when a requested string is missing, and a string must not appear in two area files. Rust never writes user prose: warnings arrive as `Aviso` variants and are turned into text by `textoAviso`; errors by `useLang().mensaje(e)`. See [Internationalization](Internationalization).
 
 ## Tests
 
@@ -207,7 +208,7 @@ Rules from the project: all text through `t("Spanish source string")`; English i
 | `.../estilos.test.ts` | built-in + pack styles in one selector; `elegirEstilo` |
 | `.../grupos.test.ts` | `scryfallDe`, `agrupar`, `estadoDe`, `antesDe`, `numerosUsados`, `aplicarAlDeck`, `quitarDiseno` |
 | `.../renumerar.test.ts` | `aplicarCambiadas`, `renumerar`, `rehacerMiniaturas` (errors, concurrent edits) |
-| `.../textos.test.ts` | every `Aviso` variant has text, `esGrave`, unique layout names |
+| `.../textos.test.ts` | every `Aviso` variant has text, languages named by their native name (`faltanLetras`, `reglasEditadas`, `faltaNombre`), `esGrave`, unique layout names |
 | `src/lib/__tests__/imagen-viva.test.ts` | `CargaUltima` |
 
 There are no component tests for the form or the preview; the live behaviour is checked by running the app. Run with `pnpm check` ([Testing and CI](Testing-and-CI)).
@@ -223,7 +224,7 @@ There are no component tests for the form or the preview; the live behaviour is 
 
 ## Where to start when extending
 
-- New form field: add the field to the Rust model (`CardDesign`/`DesignOptions`/`FooterOptions`, `#[derive(TS)]`), regenerate bindings (`pnpm bindings`), add a control in the right `Pestana…` function using `cambiar`, make sure the engine reads it (otherwise the hash will not change visibly), add Spanish + English strings.
+- New form field: add the field to the Rust model (`CardDesign`/`DesignOptions`/`FooterOptions`, `#[derive(TS)]`), regenerate bindings (`pnpm bindings`), add a control in the right `Pestana…` function using `cambiar`, make sure the engine reads it (otherwise the hash will not change visibly), write the Spanish source strings and add their translation to every language's `disenar.ts` (`pnpm idiomas` fails otherwise).
 - New dialog: add a `Dialogo` kind in `ui-store.ts`, mount it in `src/App.tsx`, reuse `lanzarTrabajo` for jobs.
 - New warning: add the `Aviso` variant in Rust, a case in `textoAviso` (**Inferred:** the `switch` has no `default`, so the compiler should flag the missing case), and a test line in `textos.test.ts`.
 

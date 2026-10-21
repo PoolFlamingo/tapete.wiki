@@ -2,21 +2,36 @@
 
 [English](Internationalization) · **Español**
 
-La interfaz es bilingüe (inglés y español). El código está escrito en español: toda cadena visible para el usuario pasa por `t("<cadena fuente en español>")`, y la traducción al inglés vive en un diccionario cuya clave es esa misma cadena en español. No hay ninguna librería en ejecución; todo el mecanismo es `src/components/language-provider.tsx`, los diccionarios de `src/i18n/en/` y la comprobación `scripts/idiomas.mjs`, que se impone en CI.
+La interfaz está en 15 idiomas. El código está escrito en español: toda cadena visible para el usuario pasa por `t("<cadena fuente en español>")`, y cada uno de los demás idiomas es un diccionario cuya clave es esa misma cadena en español. No hay ninguna librería de i18n en ejecución; todo el mecanismo es la tabla de idiomas `src/lib/idiomas.ts`, `src/components/language-provider.tsx`, las funciones puras de `src/i18n/traducir.ts`, los diccionarios de `src/i18n/<código>/` (los carga `src/i18n/cargar.ts`) y la comprobación `scripts/idiomas.mjs`, que se impone en CI.
 
 ## Tres «idiomas» distintos (no los confundas)
 
 | Nombre | Dónde vive | Qué controla |
 |---|---|---|
-| **Idioma de la interfaz** | `LanguageProvider`, clave de `localStorage` `proxybuilder.lang` (`"es"` o `"en"`) | Todo el texto de la UI y los mensajes de error de Rust tal como los ve el usuario. |
-| **Idioma de las cartas** | `useUi().lang` (`src/stores/ui-store.ts`), clave dentro de `proxybuilder.preferencias` | En qué idioma se pide a Scryfall la impresión de una carta (`en es fr de it pt ja ko ru zhs zht`). Se elige en «Opciones» del panel de la lista («Idioma de las cartas»). |
+| **Idioma de la interfaz** | `LanguageProvider`, clave de `localStorage` `proxybuilder.lang` (cualquier código de `LANGS`) | Todo el texto de la UI, el formato de números y fechas y los mensajes de error de Rust tal como los ve el usuario. |
+| **Idioma de las cartas** | `useUi().lang` (`src/stores/ui-store.ts`), clave dentro de `proxybuilder.preferencias` | En qué idioma se pide a Scryfall la impresión de una carta. Las opciones salen de `IDIOMAS_SCRYFALL` (`en es fr de it pt ja ko ru zhs zht`, con su nombre propio). Se elige en «Opciones» del panel de la lista («Idioma de las cartas»). |
 | **Idioma del diseño** | `PrintSettings.designLang`, `DesignLang` (Rust) | En qué idioma pinta el texto el **diseñador** de cartas; véase [Visión general del diseñador](Visión-general-del-diseñador). |
 
-Esta página trata solo del primero.
+Esta página trata sobre todo del primero. Los tres comparten los mismos códigos a propósito (siguiente sección).
+
+## La tabla de idiomas: `src/lib/idiomas.ts`
+
+Una sola tabla sirve para la interfaz y para los idiomas de diseño:
+
+| Export | Propósito |
+|---|---|
+| `LANGS` | Los 15 códigos, en el orden de la tabla: `es` (fuente), `en`, `fr`, `de`, `it`, `pt` (Brasil), `ro`, `pl`, `nl`, `ru`, `uk`, `ja`, `ko`, `zhs`, `zht`. De ahí sale `type Lang` (que `language-provider.tsx` vuelve a exportar). |
+| `IDIOMAS` | Un `Idioma` por código: `codigo`, `nativo` (el nombre en su propio idioma, nunca traducido, para que se reconozca en un selector), `pais` (país ISO de su bandera), `locale` (BCP-47) e `impresas` (si Scryfall tiene cartas impresas en él; falso en `ro`, `pl`, `nl`, `uk`). |
+| `esLang(x)` | Guarda de tipo: si `x` es uno de los códigos. |
+| `idioma(codigo)` | El `Idioma` de un código; uno desconocido devuelve el inglés. |
+| `localeDe(lang)` | El locale BCP-47 (`es-ES`, `en-GB`, `pt-BR`, `zh-Hans-CN`, `zh-Hant-TW`…). |
+| `IDIOMAS_SCRYFALL` | Los 11 idiomas con impresiones en Scryfall, en el orden de sus listas (el inglés primero), con el portugués llamado solo «Português», como en las cartas. Sustituye a tres listas que antes estaban escritas a mano (panel de la lista, filtros de variantes, biblioteca). |
+
+Por qué los códigos de Scryfall (`pt`, `zhs`, `zht`) y no BCP-47: así el idioma de la interfaz, el idioma de diseño de una carta (`DesignLang` en Rust usa los mismos códigos en el mismo orden) y el idioma de un deck son la misma clave en todas partes, sin tabla de equivalencias. El BCP-47 vive solo en `locale`, para `Intl` y `<html lang>`.
 
 ## Política del idioma por defecto
 
-Decisión: el idioma de fábrica de la interfaz es el **inglés**; el español se elige en Ajustes y se recuerda. Implementación: `leerIdioma()` en `language-provider.tsx` devuelve `"es"` solo cuando `localStorage["proxybuilder.lang"] === "es"`; cualquier otra cosa (ausente, corrupta, almacenamiento bloqueado) devuelve `"en"`. `index.html` también incluye `<html lang="en">`, y el proveedor mantiene sincronizado `document.documentElement.lang`. El README principal y las notas de las releases de GitHub también están en inglés (`README.es.md` es la copia en español); Deducido: el inglés es el idioma por defecto porque el proyecto apunta a un público más amplio que el de su código fuente en español, mientras que el español sigue siendo de primera clase porque es el idioma en el que se escriben las cadenas.
+Decisión: el idioma de fábrica de la interfaz es el **inglés**; cualquier otro se elige en Ajustes y se recuerda. Implementación: `leerIdioma()` (exportada desde `language-provider.tsx`) devuelve el código guardado cuando `esLang` lo acepta, y `"en"` en cualquier otro caso (ausente, desconocido, almacenamiento bloqueado). `index.html` incluye `<html lang="en">`. El README principal y las notas de las releases de GitHub también están en inglés (`README.es.md` es la copia en español). Deducido: el inglés es el idioma por defecto porque el proyecto apunta a un público más amplio que el de su código fuente en español, mientras que el español sigue siendo de primera clase porque es el idioma en el que se escriben las cadenas.
 
 ## Cómo funciona `t()`
 
@@ -24,27 +39,32 @@ Decisión: el idioma de fábrica de la interfaz es el **inglés**; el español s
 
 | Export | Propósito |
 |---|---|
-| `LanguageProvider` | Proveedor de contexto; estado `lang`, persistido en `setLang`. |
+| `LanguageProvider` | Proveedor de contexto; estado `lang`. |
 | `useLang()` | Devuelve `{ lang, setLang, t, mensaje }`. Lanza un error si se usa fuera del proveedor. |
-| `t(es, vars?)` | `lang === "en" ? (EN[es] ?? es) : es`, y después interpolación de `{name}`. |
-| `mensaje(e)` | Cualquier error (normalmente un `AppError`) como una frase en el idioma actual. |
-| `paraTraducir(es)` | Función identidad que marca una cadena como «traducir más tarde, en otro sitio». Para texto guardado en tablas de datos (p. ej. `MARCAS` en `src/lib/cartas.ts`, `FASES` en `src/features/decklist/acciones.ts`, `TEXTOS` en `src/lib/errores.ts`) que luego se renderiza mediante `t(variable)`. El script de comprobación ve los literales de `paraTraducir("...")`. |
-| `traduccionSuelta(es)` | `t()` sin el proveedor (lee `proxybuilder.lang` directamente). Lo usa solo `LimiteError`, que debe envolver al proveedor para que un fallo dentro del proveedor siga mostrando una pantalla de recuperación traducida. |
-| `type Lang = "es" \| "en"` | |
+| `leerIdioma()` | El idioma guardado, o `"en"`. También la usa `src/main.tsx`. |
+| `paraTraducir(es)` | Función identidad que marca una cadena como «traducir más tarde, en otro sitio». Para texto guardado en tablas de datos (p. ej. `MARCAS` en `src/lib/cartas.ts`, `FASES` en `src/features/decklist/acciones.ts`, `TEXTOS` en `src/lib/errores.ts`) que luego se pinta mediante `t(variable)`. El script de comprobación ve los literales de `paraTraducir("...")`. |
+| `traduccionSuelta(es, vars?)` | `t()` sin el proveedor (lee `proxybuilder.lang` directamente; usa el diccionario de ese idioma si ya está cargado y, si no, el inglés). Lo usa solo `LimiteError`, que debe envolver al proveedor para que un fallo dentro del proveedor siga mostrando una pantalla de recuperación traducida. |
+| `type Lang` | Reexportación del tipo de `src/lib/idiomas.ts`. |
 
-Comportamientos clave:
+`t(es, vars)` es `traducir(es, lang, vars, dic, EN)` de `src/i18n/traducir.ts`, un módulo puro (sin React) para poder probarlo solo:
 
-- **Una entrada que falta recurre a la cadena fuente en español**, nunca a una cadena vacía ni a una clave técnica. Esa red de seguridad también oculta las traducciones que faltan mientras se desarrolla en español, que es justo por lo que existe el script de comprobación.
-- La expresión regular de interpolación es `\{(\w+)\}`; un marcador sin valor correspondiente (o con valor `null`/`undefined`) se deja como `{name}` en lugar de imprimirse como `undefined`. Los valores son `string | number`.
-- No hay mecanismo de plurales. Cadenas como `"{n} cartas"` se corresponden con `"{n} cards"` con independencia de `n`; si un recuento de uno debe leerse bien, escribe cadenas fuente separadas. (Deducido: no existe código de pluralización; no encontré ningún uso de `Intl.PluralRules`.)
-- El formato de números y fechas es independiente de `t()`: los puntos de llamada eligen una configuración regional a partir de `lang` (`lang === "en" ? "en-GB" : "es-ES"`, p. ej. `src/features/stats/textos.ts`, `src/features/library/piezas.tsx`).
-- La función `t` solo se recrea cuando cambia `lang` (`useMemo([lang])`), por lo que es segura en listas de dependencias; los componentes se vuelven a renderizar al cambiar el idioma porque cambia el valor del contexto.
+- **Cadena de respaldo: idioma → inglés → cadena fuente en español.** Una clave que le falta, por ejemplo, al diccionario polaco muestra la entrada inglesa (quien usa la app en polaco entiende mejor el inglés que el español); si al inglés también le falta, se muestra la fuente en español. Nunca una cadena vacía ni una clave técnica. Esa red de seguridad también oculta las traducciones que faltan mientras se programa, que es justo por lo que existe el script de comprobación.
+- **Plurales.** Un valor del diccionario es una cadena o un objeto `Plural` (`src/i18n/tipos.ts`: `zero?`, `one?`, `two?`, `few?`, `many?`, `other`; `Traduccion = string | Plural`, `Diccionario = Record<string, Traduccion>`). La forma se elige por `vars.n` con `Intl.PluralRules(locale)` (en caché por locale); si falta la forma, o si `n` no es un número finito, se usa `other`. Cuando el valor sale del respaldo inglés, la forma la eligen las reglas de plural del inglés.
+- **Interpolación.** Los marcadores `\{(\w+)\}` se sustituyen desde `vars`; un marcador sin valor (o con `null`/`undefined`) se deja como `{name}` en lugar de imprimirse como `undefined`. Los valores numéricos se escriben con el `Intl.NumberFormat` del idioma de la **interfaz** (siempre, aunque el texto haya caído al inglés o al español). De ahí la regla: los recuentos que se pasan a `t()` son números, nunca formateados antes con `toLocaleString`/`toFixed`.
+- El formato de números, fechas, moneda y tiempo relativo fuera de `t()` usa `localeDe(lang)`: `formatoMoneda` en `src/features/stats/textos.ts`, las fechas de `src/features/stats/tipos.tsx`, las fechas, tiempos relativos y precios de `src/features/library/piezas.tsx` y la fecha de los símbolos en `src/features/disenar/recursos-dialog.tsx`.
+- La función `t` solo se recrea cuando cambia `lang` (`useMemo([lang])`), por lo que es segura en listas de dependencias; los componentes se vuelven a pintar al cambiar el idioma porque cambia el valor del contexto.
 
-## Diccionarios
+### Cambiar de idioma
 
-`src/i18n/en/index.ts` fusiona todas las áreas en `EN: Record<string, string>` con spread de objetos (las áreas posteriores ganan en silencio ante claves duplicadas, de ahí la comprobación de colisiones de más abajo).
+`setLang(l)` guarda el código en `localStorage` (si el almacenamiento falla, se ignora: el idioma vive solo en esta sesión), **carga primero el diccionario** (`cargarDiccionario`) y solo después cambia el estado. Mientras carga se queda en pantalla el idioma anterior, sin parpadeo de textos a medio traducir. Una ref (`pedido`) recuerda el último idioma pedido: si se piden dos seguidos, gana el último aunque el diccionario del primero llegue después.
 
-| Fichero | Área (según su cabecera) |
+`<html lang>` recibe el locale completo (`localeDe(lang)`, p. ej. `ja-JP`, `zh-Hant-TW`) y no solo el código: WebKit lo usa para elegir las formas japonesas o chinas de los ideogramas que comparten ambas escrituras.
+
+## Diccionarios y carga perezosa
+
+Cada idioma que no es el español tiene `src/i18n/<código>/` con un fichero por área (las mismas 12 áreas que el inglés) y un `index.ts` que las funde con spread de objetos en `export const DICCIONARIO: Diccionario` (las áreas posteriores ganan en silencio ante claves duplicadas, de ahí la comprobación de colisiones de más abajo). Cada fichero de área es `export const NAME: Diccionario = { "Cadena fuente en español": "traducción", ... }` con indentación de tabuladores (Biome). Una clave puede ser un identificador sin comillas si es una sola palabra (`Ajustes: "Settings"`); si no, es una cadena entrecomillada.
+
+| Fichero | Área |
 |---|---|
 | `comun.ts` | Cadenas compartidas; empieza con los mensajes de `ErrorCode` de `src/lib/errores.ts`. |
 | `ajustes.ts` | Diálogo de Ajustes (apariencia, actualizaciones, temas de tweakcn). |
@@ -59,32 +79,61 @@ Comportamientos clave:
 | `estadisticas.ts` | Diálogo de estadísticas. |
 | `disenar.ts` | La vista del diseñador (el fichero más grande). |
 
-Cada fichero es `export const NAME: Record<string, string> = { "Cadena fuente en español": "English", ... }` con indentación de tabuladores (Biome). Una clave puede ser un identificador sin comillas si es una sola palabra (`Ajustes: "Settings"`); si no, es una cadena entrecomillada.
+Un `src/i18n/<código>/identicas.json` opcional lista las claves en español cuya traducción es, con razón, idéntica a la inglesa en ese idioma (p. ej. «Deck» en alemán); véase el script de comprobación.
+
+`src/i18n/cargar.ts`:
+
+- **El inglés va en el paquete principal** (`EN`): es el respaldo de todos los idiomas, así que tiene que estar siempre.
+- Los demás son **perezosos**: `import.meta.glob(["./*/index.ts", "!./en/index.ts"])` crea un trozo por idioma, que solo se carga al elegirlo, para no meter 14 diccionarios en el arranque.
+- `cargarDiccionario(lang)` carga un idioma una sola vez y lo guarda. El español no tiene diccionario (es la fuente); un idioma sin diccionario, o cuyo trozo no se puede cargar, se resuelve a `undefined` y sus textos caen al inglés.
+- `diccionarioCargado(lang)` devuelve el diccionario guardado, si lo hay.
+
+`src/main.tsx` espera a `cargarDiccionario(leerIdioma())` antes de montar (`.finally(() => montar(raiz))`, así que monta aunque falle la carga), para que la app nunca salga un instante en otro idioma; la ventana se enseña en paralelo (`ensenarVentana()`).
+
+### Glosario y tratamiento
+
+`src/i18n/GLOSARIO.md` fija la terminología de cada idioma para que los términos que se repiten salgan como en las cartas oficiales y siempre igual:
+
+- En los idiomas con cartas impresas (`fr`, `de`, `it`, `pt`, `ru`, `ja`, `ko`, `zhs`, `zht`) los términos de juego salen de cartas reales en Scryfall, con la carta de referencia anotada.
+- `ro`, `pl`, `nl` y `uk` no tienen cartas impresas: los términos siguen el uso de su comunidad y van marcados como sin fuente oficial.
+- Lista lo que nunca se traduce (nombres de productos, formatos de fichero, `.pbdeck`, atajos de teclado, marcadores `{x}`) y el tratamiento de cada idioma (p. ej. `vous` en francés, `du` en alemán, formas impersonales en polaco, です／ます en japonés).
 
 ## Añadir o cambiar una cadena
 
-1. En el componente, escribe el texto visible a través del hook: `const { t } = useLang();` y luego `t("Texto en español")`. Para texto fuera de React, en una tabla a nivel de módulo, envuélvelo en `paraTraducir("...")` y llama a `t(value)` donde se renderice.
-2. Añade el par al diccionario del área correspondiente en `src/i18n/en/<área>.ts`. Reutiliza una clave existente cuando el texto en español sea idéntico **y** signifique lo mismo.
-3. Ejecuta `pnpm idiomas` (también forma parte de `pnpm check`, del hook de pre-commit para los `.ts/.tsx` preparados y de CI).
-4. Usa marcadores `{name}` para las partes dinámicas (`t("Descargando la {version}…", { version })`); nunca concatenes fragmentos traducidos.
+1. En el componente, escribe el texto visible a través del hook: `const { t } = useLang();` y luego `t("Texto en español")`. Para texto fuera de React, en una tabla a nivel de módulo, envuélvelo en `paraTraducir("...")` y llama a `t(value)` donde se pinte.
+2. Añade el par al diccionario del área correspondiente en **todos** los idiomas (`src/i18n/<código>/<área>.ts`), siguiendo `src/i18n/GLOSARIO.md`. Reutiliza una clave existente cuando el texto en español sea idéntico **y** signifique lo mismo.
+3. Para un recuento, usa `{n}` y pasa un número; en los idiomas con varias categorías de plural, escribe un objeto `Plural` con exactamente las categorías de ese idioma (ruso `one/few/many/other`, japonés solo `other`…).
+4. Ejecuta `pnpm idiomas` (también forma parte de `pnpm check`, del hook de pre-commit para los `.ts/.tsx` preparados y de CI).
+5. Usa marcadores `{name}` para las partes dinámicas (`t("Descargando la {version}…", { version })`); nunca concatenes fragmentos traducidos.
 
-Regla de desambiguación: si la misma palabra en español necesita dos traducciones distintas al inglés en sitios diferentes, haz **más larga** la cadena fuente del caso menos genérico (p. ej. añadiendo palabras de contexto). Nunca introduzcas un segundo diccionario ni un argumento de contexto.
+Regla de desambiguación: si la misma palabra en español necesita dos traducciones distintas en sitios diferentes, haz **más larga** la cadena fuente del caso menos genérico (p. ej. añadiendo palabras de contexto). Nunca introduzcas un segundo diccionario ni un argumento de contexto.
 
-Si cambias una cadena fuente en español existente, cambia también su clave en el diccionario; si no, la entrada en inglés queda huérfana y la cadena nueva se reporta como sin traducir. El script no reporta entradas huérfanas del diccionario (claves sin uso), solo las que faltan.
+Si cambias una cadena fuente en español existente, cambia también su clave en todos los diccionarios; si no, las entradas viejas quedan sin uso (un aviso) y la cadena nueva se reporta como que falta (un error).
 
 ## `scripts/idiomas.mjs` (`pnpm idiomas`)
 
 Qué hace:
 
-1. Lee cada `src/i18n/en/*.ts` excepto `index.ts` y extrae las claves con una expresión regular (líneas que empiezan con una cadena entrecomillada o un identificador sin comillas seguido de `:`). Una clave que aparece en dos ficheros es una **colisión** (error): de lo contrario `index.ts` dejaría ganar a la última en silencio.
-2. Recorre `src/` (saltándose `node_modules`, los directorios que empiezan por punto, `bindings`, el directorio de diccionarios y `*.test.ts(x)`) y recoge cada literal entre comillas dobles en `t("...")` y `paraTraducir("...")` (primer argumento, con soporte para los escapes `\"` y `\n`).
-3. Sale con estado 1, listando «N string(s) not translated to English» con el fichero donde se vio cada una por primera vez; imprime `idiomas: N cadenas, todas traducidas.` si todo va bien.
+1. **Cadenas pedidas** (`leerPedidas`). Recorre `src/` (saltándose `node_modules`, los directorios que empiezan por punto, `bindings`, `src/i18n/` y `*.test.ts(x)`) y recoge cada literal entre comillas dobles en `t("...")` y `paraTraducir("...")` (primer argumento; con los escapes `\"` y `\n` resueltos), con el fichero donde se vio cada una por primera vez.
+2. **Idiomas.** Carga `src/lib/idiomas.ts` (`leerTabla`) y cada directorio de diccionario (`leerDiccionarios`; se saltan los que empiezan por `_`) **transpilando el TypeScript con `typescript`** e importando el resultado, así que lee los valores reales (cadenas y objetos de plural) en vez de aproximarlos con expresiones regulares.
+3. **Errores** (estado de salida 1):
+   - un idioma de la tabla sin directorio `src/i18n/<código>/`, o un directorio que no es de ningún idioma de la tabla;
+   - una cadena pedida que no está en el diccionario fundido;
+   - una clave que está en dos áreas;
+   - un área del inglés que le falta al idioma, o un `index.ts` que no la importa (no la funde);
+   - marcadores `{x}` distintos de los de la clave en español (también en cada forma de un plural);
+   - un objeto de plural en una clave sin `{n}`, una categoría que el idioma no tiene o una categoría que falta (las del idioma son `Intl.PluralRules(locale).resolvedOptions().pluralCategories`).
+4. **Avisos** (no fallan): claves que ya no se piden, y valores idénticos al inglés (solo si tienen letras y no son una excepción permitida: la lista global `IDENTICAS_PERMITIDAS` del script o el `identicas.json` del idioma).
+5. Imprime una línea por idioma (`✓ <código>: N cadenas` más el número de avisos, o `✖ <código>: …` seguido de cada error). `--detalle` lista además cada aviso.
 
-Límites que conviene tener presentes (todos se derivan de las expresiones regulares):
+`leerPedidas`, `leerTabla`, `leerDiccionarios` y `comprobar` se exportan para los tests de `scripts/__tests__/idiomas.test.mjs`.
+
+Límites que conviene tener presentes:
 
 - Solo se ven los literales **entre comillas dobles** directamente dentro de `t(` / `paraTraducir(`. `t(variable)`, las cadenas con comillas simples, las plantillas literales o las concatenaciones son invisibles para la comprobación, así que lleva ese texto por `paraTraducir("...")` en su definición.
 - El texto en español escrito en JSX sin `t()` no se detecta en absoluto.
 - Los ficheros `.test.ts(x)` están excluidos.
+- Una traducción equivocada pero bien formada no se puede detectar; el aviso de idénticas al inglés solo pilla las copias sin traducir.
 
 ## Errores: `useLang().mensaje(e)`
 
@@ -103,21 +152,25 @@ export function mensajeDeError(e: unknown, t): string {
 
 Los casos especiales los gestiona el componente que conoce el contexto, usando `params`: por ejemplo `TemasTweakcn` (`src/features/settings/temas-tweakcn.tsx`) comprueba `e.params.motivo === "tema_enlace"` para mostrar «Eso no es un enlace ni un id de un tema de tweakcn.» en lugar del mensaje genérico de entrada inválida. `SaveIndicator` muestra `mensaje(error)` en un tooltip cuando falla el autoguardado.
 
-Los datos que vienen de Rust y se muestran (nombres de Scryfall, texto de reglas, notas de la release) se muestran tal cual: las notas de la release en el panel de actualización son Markdown en inglés de la release de GitHub.
+Los datos que vienen de Rust y se muestran (nombres de Scryfall, texto de reglas, notas de la release) se muestran tal cual: las notas de la release en el panel de actualización son Markdown en inglés de la release de GitHub. Los avisos del diseñador (`Aviso`) llevan un `kind` y parámetros (algunos, un `DesignLang`); la pantalla los redacta y nombra cada idioma por su nombre propio.
 
-## Interfaz para cambiar de idioma
+## Selector de idioma y banderas
 
-`SettingsDialog` (`src/features/settings/settings-dialog.tsx`) renderiza un `ToggleGroup` con «Español» y «English» (sus propios nombres, sin traducir) y llama a `setLang`. El cambio es inmediato para todos los componentes montados; no hay recarga.
+`SelectorIdioma` (`src/components/selector-idioma.tsx`) es un `Select` con los idiomas, su bandera y su nombre propio (cada opción lleva `lang={locale}`, para que su nombre salga con las letras adecuadas). Se usa para el idioma de la interfaz en `SettingsDialog` (`src/features/settings/settings-dialog.tsx`, llama a `setLang`) y para el idioma de diseño en el panel de exportación y en la vista previa de Diseñar (véase [Interfaz del diseñador](Interfaz-del-diseñador)). El cambio llega a todos los componentes montados en cuanto carga el diccionario; no hay recarga.
+
+Las banderas las pinta `<Bandera pais>` de `src/components/emoji.tsx` con imágenes de Noto Color Emoji incluidas en `src/assets/emoji/`, no la letra de emoji del sistema: Segoe UI Emoji de Windows no tiene banderas y WebKit en macOS no pinta letras COLRv1. Véase [Arquitectura del frontend](Arquitectura-del-frontend).
 
 ## Tests y protecciones
 
-- `pnpm idiomas` / `scripts/idiomas.mjs` es la única protección de la completitud (no hay tests unitarios del script).
+- `pnpm idiomas` / `scripts/idiomas.mjs` protege la completitud, los marcadores y las formas de plural. Su lógica se prueba en `scripts/__tests__/idiomas.test.mjs`: un diccionario completo pasa; una clave que falta, un marcador cambiado y una forma de plural que falta fallan; un plural sin `{n}` o con una categoría que el idioma no tiene falla; las claves sin uso y las idénticas al inglés solo avisan; un `index.ts` que no funde un área falla.
+- `src/i18n/__tests__/traducir.test.ts`: respaldo idioma → inglés → español, el plural ruso elegido por `n`, un `n` que no es número usa `other`, números con el formato de cada idioma y `cargarDiccionario` (el inglés ya está, el español no tiene y un idioma sin diccionario no rompe).
+- `src/lib/__tests__/idiomas.test.ts`: la tabla (15 códigos sin repetir en el orden de `LANGS`, locales BCP-47 canónicos, `IDIOMAS_SCRYFALL` son los 11 con cartas impresas, `esLang` y el respaldo inglés de `idioma`).
 - `src/lib/__tests__/errores.test.ts` cubre `esAppError` y `mensajeDeError`.
-- No cubierto: la pluralización, ni los marcadores que no coincidan entre las entradas en español y en inglés (el script no compara los `{marcadores}` entre idiomas; compruébalo a ojo).
+- No cubierto: la calidad de las traducciones (se revisa contra `GLOSARIO.md`).
 
 ## Por dónde empezar para ampliarlo
 
-- Añadir un tercer idioma de interfaz: amplía `Lang`, añade diccionarios `src/i18n/<código>/` con las mismas claves, haz que `traducir()` elija el diccionario, amplía `leerIdioma()` y el selector de `SettingsDialog`, y generaliza `scripts/idiomas.mjs` (ahora mismo tiene fijado `src/i18n/en`). Deducido: esa es la lista completa; nada más lee `lang`, salvo los selectores de configuración regional mencionados arriba.
+- **Añadir un idioma de interfaz:** añádelo a `LANGS` y a `IDIOMAS` en `src/lib/idiomas.ts`; crea `src/i18n/<código>/` con las 12 áreas y un `index.ts` que exporte `DICCIONARIO` (copia la estructura del inglés); añade sus términos y su tratamiento a `src/i18n/GLOSARIO.md`; ejecuta `node scripts/emoji-noto.mjs` para copiar su bandera; ejecuta `pnpm idiomas`. Si además tiene que ser idioma de diseño, `DesignLang` en Rust necesita el mismo código en la misma posición (véase [Motor del diseñador](Motor-del-diseñador)). Deducido: en la pantalla no hace falta cambiar nada más, porque todo lo que usa idiomas recorre la tabla.
 - Traducir una feature nueva: véase «Añadir o cambiar una cadena» más arriba.
 
 ## Véase también
@@ -125,3 +178,4 @@ Los datos que vienen de Rust y se muestran (nombres de Scryfall, texto de reglas
 - [Arquitectura del frontend](Arquitectura-del-frontend), [Ajustes y shell](Ajustes-y-shell)
 - [IPC y manejo de errores](IPC-y-manejo-de-errores), [Convenciones](Convenciones)
 - [Stores de estado](Stores-de-estado) (preferencia del idioma de las cartas)
+- [Visión general del diseñador](Visión-general-del-diseñador) (idiomas de diseño), [Tests y CI](Tests-y-CI)

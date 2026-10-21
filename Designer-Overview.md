@@ -8,7 +8,7 @@ This page defines the concepts and shows how the pieces fit. The details are spl
 
 ## What the designer is (and is not)
 
-- It **paints cards** from data: one face of one card per call, at any pixel width, in a given language (`es` or `en`). The same call serves the on-screen preview, thumbnails, PNG export and the PDF (see [Imaging-and-PDF](Imaging-and-PDF)).
+- It **paints cards** from data: one face of one card per call, at any pixel width, in a given design language (any of the 15 `DesignLang` codes, see [Design languages](#design-languages)). The same call serves the on-screen preview, thumbnails, PNG export and the PDF (see [Imaging-and-PDF](Imaging-and-PDF)).
 - It does **not** edit the mechanical text of the card. Cost, type line, rules text, power/toughness, rarity and original name are a snapshot of Scryfall data (`CardData`) that the form never edits. The only thing the user writes is thematic: name, flavour, artwork, frame, footer. Rules can be overridden by hand (`FaceTexts.rules_override`), which marks the card as "hand-edited" with an `Aviso::ReglasEditadas`.
 - It is **deterministic**. Nothing reads system fonts; only the fonts loaded into the engine are used, so a card renders identically on every machine. `render` is a pure function of its inputs (`src-tauri/crates/proxy-core/tests/dorados.rs` → `dos_renders_iguales_dan_los_mismos_bytes`).
 - It follows the project rule "heavy work lives in Rust": React never lays out text or computes geometry (see [Architecture](Architecture)).
@@ -20,8 +20,8 @@ All of these are defined in `src-tauri/crates/proxy-core/src/diseno/modelo.rs` a
 | Concept | Type | What it holds |
 |---|---|---|
 | Card design | `CardDesign` | The whole design of one card: `style`, optional `estilo_pack` / `variante_pack`, optional own `frame`, one `FaceDesign` per face, `before` (how to restore the original card), the `card` snapshot, `footer`, `options`, `emblem`, `collection` id, `thumb_key`. Stored in `DeckCard.design` (optional; absent for non-designed cards). |
-| Mechanical snapshot | `CardData` / `FaceData` | Scryfall's `layout`, keywords, rarity, frame effects, colours, colour identity, `cmc`, set, collector number, artist, and per face: name, mana cost, type line and rules **per language** (`ByLang<String>`), printed Spanish name, colours, power, toughness, loyalty, defense. Also `oversized`, vanguard modifiers, `meld_arriba`, `sin_texto_es` (no Spanish printing: the `es` text is the English Oracle text). |
-| Thematic face | `FaceDesign` / `FaceTexts` / `ArtRef` | Per face: optional artwork (`ArtRef { image, source, framing }`) and texts per language (`name`, `flavor`, `rules_override`). |
+| Mechanical snapshot | `CardData` / `FaceData` | Scryfall's `layout`, keywords, rarity, frame effects, colours, colour identity, `cmc`, set, collector number, artist, and per face: name, mana cost, type line and rules **per language** (`ByLang<String>`), printed Spanish name (`printed_name_es`) and printed names in the other languages (`printed_names`), colours, power, toughness, loyalty, defense. Also `oversized`, vanguard modifiers, `meld_arriba`, `sin_texto_es` / `sin_texto` (languages without a printing: their text is the English Oracle text). |
+| Thematic face | `FaceDesign` / `FaceTexts` / `ArtRef` | Per face: optional artwork (`ArtRef { image, source, framing }`) and texts per language (`ByLang<FaceTexts>`: `name`, `flavor`, `rules_override`). |
 | Collection | `Collection` | A reusable group look: default style, frame, emblem, set code, rarity letter, year, artist, credit, universe, original-name placement, footer template per language, title/rules font, title squeeze limits, font weights, fine tuning. Stored in the `presets` table with `kind = collection` (see the doc comment on `Collection`). |
 | Frame options | `FrameOptions` | `pack` (`builtin` or an imported pack id), `color` (`FrameColor`: `Auto`, `Palette`, `Gradient`, `Custom`), `crown` (`OnOffAuto`), `rules_box` (`RulesBox`: `Auto`, `Dark`, `Light`, `Tint`). |
 | Fine tuning | `FineTuning` | Millimetre offsets per text, rules-box opacity, art/card corner radii, art fade at the bottom of the illustration, rules-box height, per-text size multipliers, line-spacing multipliers. Lives on the collection or on the card. Always passed through `FineTuning::limitado()`. |
@@ -55,7 +55,20 @@ Why: changing a collection (say, its frame colour) must restyle all its cards at
 - Because the *effective* design is hashed, editing a collection changes the hash of every card that uses it, and a stale render is never served.
 - `efectivo` clears `thumb_key` and resets `status` to `Draft` in its copy, so bookkeeping that does not change pixels does not change the hash.
 - Bumping `VERSION_MOTOR` invalidates every cached render and every stored thumbnail (`CardDesign.thumb_key` mismatch triggers `design_rerender`).
+- Only the painted language enters the hash (`solo_su_idioma`): editing the French name does not re-render the Spanish card. If the design text contains an emoji, `|emoji-noto` is added so a change of emoji font only re-renders those cards. See [Designer-Engine](Designer-Engine).
 - Gotcha: a new optional field on `CardDesign` must use `skip_serializing_if = "Option::is_none"`, otherwise the JSON of every existing design changes and so does its hash. The comments on `estilo_pack` and `variante_pack` say exactly this.
+
+## Design languages
+
+The design language is per deck (`PrintSettings.design_lang`: English for new decks; decks saved before the field existed read as Spanish through `#[serde(default)]`) and is independent of the interface language. `DesignLang` has 15 values with Scryfall's codes, in the order of the app's language table (`src/lib/idiomas.ts`): `es`, `en`, `fr`, `de`, `it`, `pt` (Brazil), `ro`, `pl`, `nl`, `ru`, `uk`, `ja`, `ko`, `zhs`, `zht`.
+
+- Every per-language value is a `ByLang<T>`: `es` and `en` always, the others only when present. A design that only uses Spanish and English is saved byte for byte as in 2.5.x, which keeps reading it; unknown codes from newer versions are ignored.
+- Spanish and English behave exactly as before (same hashes, same pixels). Other languages do not borrow the English thematic texts: without their own, the card shows the official printed name and rules.
+- Romanian, Polish, Dutch and Ukrainian have no Scryfall printings (`DesignLang::impresas()` is false): the rules are the English Oracle text and the card carries `Aviso::SinTextoOficial`; type lines and the engine's fixed words come from offline tables.
+- Japanese, Korean and Chinese need a downloaded font (Noto Sans JP/KR/SC/TC); until it is there the card carries `Aviso::FaltanLetras`.
+- Choosing a new language completes the deck's designs (fetching the printing per card) through the app; see [Designer-App-Layer](Designer-App-Layer).
+
+Details of the model and engine side: [Designer-Engine](Designer-Engine).
 
 ## How it fits in the app
 
@@ -90,7 +103,7 @@ flowchart LR
 - **Artwork dragging** does not wait for Rust: the app paints the card once without the artwork (`render_capa` → `CapaVista`) and React places the artwork underneath with the same maths as `pintar_arte`. See [Designer-UI](Designer-UI).
 - **PDF**: the exporter paints each designed card from the design at the requested size and DPI instead of embedding a bitmap. See [Imaging-and-PDF](Imaging-and-PDF) and [Export](Export).
 - **Big cards** (planes, schemes, Vanguard) get their own sheets in the `PagePlan`, because their size is 88.9 x 127 mm (`medida_grande`). See [Layout-Engine](Layout-Engine) and [Designer-Composition](Designer-Composition).
-- **Resources** (Scryfall symbol SVGs, imported fonts, frame packs) live under `app_data_dir` (`simbolos/`, `fuentes/`, `marcos/<id>/`) and are loaded by `src-tauri/src/diseno/recursos.rs`. Their combined fingerprint (`Instantanea.huella`) enters the render hash. Details in [Designer-App-Layer](Designer-App-Layer).
+- **Resources** (Scryfall symbol SVGs, imported fonts, frame packs) live under `app_data_dir` (`simbolos/`, `fuentes/`, `marcos/<id>/`, `letras-cjk/`) and are loaded by `src-tauri/src/diseno/recursos.rs`. Their combined fingerprint (`Instantanea.huella`) enters the render hash. Details in [Designer-App-Layer](Designer-App-Layer).
 
 ## Module map (`src-tauri/crates/proxy-core/src/diseno/`)
 
@@ -99,7 +112,7 @@ flowchart LR
 | `modelo.rs` | `CardDesign`, `CardData`, `Collection`, `FineTuning`, `Aviso`, constants | this page |
 | `efectivo.rs` | `efectivo`, `DisenoEfectivo`, `huella` | this page |
 | `borrador.rs` | pure text helpers: name substitution in rules, effective name/rules, footer numbering | [Designer-Engine](Designer-Engine) |
-| `letras.rs` | font catalogue (`Letras`) with no system fonts | [Designer-Engine](Designer-Engine) |
+| `letras.rs` | font catalogue (`Letras`) with no system fonts; Latin/Cyrillic and CJK fallbacks | [Designer-Engine](Designer-Engine) |
 | `texto.rs` | rich text, shaping/layout with `parley`, fit-to-box | [Designer-Engine](Designer-Engine) |
 | `pintar.rs` | glyph outlines to pixels with `tiny-skia` | [Designer-Engine](Designer-Engine) |
 | `simbolos.rs` | mana symbol SVGs and pack-own symbols | [Designer-Engine](Designer-Engine) |
@@ -107,7 +120,10 @@ flowchart LR
 | `pack.rs` | frame pack format, validation, builtin/Original definitions | [Frame-Packs](Frame-Packs) |
 | `componer.rs` | split, aftermath, flip, battle, meld, big cards | [Designer-Composition](Designer-Composition) |
 | `maquetacion.rs` | Scryfall layout to `Maquetacion` / `Cuerpo` | [Designer-Composition](Designer-Composition) |
-| `estructura.rs` | parses rules text into abilities, chapters, levels | [Designer-Composition](Designer-Composition) |
+| `estructura.rs` | parses rules text into abilities, chapters, levels (level words and headers in every printed language) | [Designer-Composition](Designer-Composition) |
+| `textos_motor.rs` | fixed words the engine paints per design language (level word, Fuse reminder, footer language code) | [Designer-Engine](Designer-Engine) |
+| `tipos_idiomas.rs` | offline type lines in the languages other than Spanish | [Designer-Engine](Designer-Engine) |
+| `emoji.rs` | colour emoji (Noto COLRv1) painting | [Designer-Engine](Designer-Engine) |
 | `cuerpos.rs` | section bodies with badges, adventure columns, dungeon | [Designer-Composition](Designer-Composition) |
 
 Public error type: `DisenoError` (`LetraNoValida`, `SimboloNoValido`, `Lienzo`). Constants: `VERSION_DISENO` (1, format of `CardDesign`), `VERSION_MOTOR` (engine version), `MM_POR_PT`.

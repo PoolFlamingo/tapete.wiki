@@ -54,6 +54,9 @@ Términos del dominio y del proyecto usados en toda la wiki. Gran parte del cód
 | **Colección** (*collection*) | Un conjunto con nombre de valores de diseño por defecto compartidos por muchas cartas. |
 | **Diseño efectivo** (*efectivo*) | Diseño de la carta sobre colección sobre valores de fábrica, fusionados por `diseno::efectivo`. |
 | **`huella`** | Hash del diseño efectivo y de sus entradas, usado como clave de caché y en las URL `pbimg://…/d/<huella>/<width>`. |
+| **Idioma de diseño** (*design language*, `DesignLang`) | El idioma en que se pintan los textos de una carta diseñada: uno de los 15 códigos de la app (los de Scryfall), elegido por deck (`PrintSettings.designLang`). No es el idioma de la interfaz ni el de las impresiones de las cartas. Véase [Visión general del diseñador](Visión-general-del-diseñador). |
+| **`ByLang<T>`** | Un valor por idioma de diseño: `es` y `en` siempre, los demás solo si existen (`otros`). Véase [Motor del diseñador](Motor-del-diseñador). |
+| **Letras CJK** (*CJK fonts*) | Noto Sans JP, KR, SC y TC, que se bajan la primera vez que se usa el japonés, el coreano o el chino como idioma de diseño (pesan demasiado para el instalador). |
 | **Pack** | Un pack de marcos: capas, SVG, letras, estilos y condiciones en el formato descrito en [Packs de marcos](Packs-de-marcos). |
 | **Marcos Original** (*Original frames*) | Marcos de imagen M15 de Card Conjurer, descargados bajo demanda, fijados a un commit y a un SHA-256. |
 | **Pack Balatro** | El primer pack descargable (pixel art, siete estilos). |
@@ -83,7 +86,8 @@ Términos del dominio y del proyecto usados en toda la wiki. Gran parte del cód
 | **`call()`** | La única forma en que la interfaz invoca a Rust (`src/lib/ipc.ts`). |
 | **Store** | Un store de zustand (`deck-store`, `plan-store`, `ui-store`, `trabajo-store`, `actualizacion-store`). Véase [Stores de estado](Stores-de-estado). |
 | **Skin** | Capa de estilo visual (Hera, Zeus) que se combina con el tema y el material. Véase [Temas y skins](Temas-y-skins). |
-| **`t()`** | Función de traducción: el argumento es la cadena fuente en español, el inglés vive en `src/i18n/en/<area>.ts`. Véase [Internacionalización](Internacionalización). |
+| **`t()`** | Función de traducción: el argumento es la cadena fuente en español; cada traducción vive en `src/i18n/<código>/<área>.ts`, indexada por esa cadena. Véase [Internacionalización](Internacionalización). |
+| **Idioma de la interfaz** (*interface language*) | Uno de los 15 idiomas de la interfaz de `src/lib/idiomas.ts` (inglés de fábrica), guardado en `proxybuilder.lang`. Véase [Internacionalización](Internacionalización). |
 | **`ScrollArea`** | El componente de scroll compartido; no se usa `overflow-auto` nativo. |
 
 ## Véase también

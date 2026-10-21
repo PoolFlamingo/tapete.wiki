@@ -85,7 +85,7 @@ Cancelar: `cancelarTrabajo` llama a `job_cancel { jobId }` (`commands/cards.rs`,
 
 | Control | Campo del store (`useUi`) | Notas |
 |---|---|---|
-| Idioma de las cartas (`IDIOMAS`: en, es, fr, de, it, pt, ja, ko, ru, zhs, zht) | `lang` | Se envía como `ResolveOptions.lang`. Si el idioma no existe para una carta, el resolutor recurre al inglés y marca `meta.langFallback` (insignia «↩ EN»). |
+| Idioma de las cartas (`IDIOMAS`, hecho con `IDIOMAS_SCRYFALL` de `src/lib/idiomas.ts`: en, es, fr, de, it, pt, ja, ko, ru, zhs, zht, cada uno con su nombre propio, sin traducir) | `lang` | Se envía como `ResolveOptions.lang`. Si el idioma no existe para una carta, el resolutor recurre al inglés y marca `meta.langFallback` (insignia «↩ EN»). |
 | Imágenes | `imagePolicy` (`ImagePolicy`: `withImage`, `bestAvailable`, `highresOnly`) | Qué impresión se elige cuando la lista no indica el set. |
 | Calidad de la vista previa | `calidadVista` (244, 488, 672, 745 px) | Solo en pantalla; el PDF siempre usa la resolución de exportación. |
 | Preguntar antes de reemplazar las cartas | `pedirConfirmacionAlCargar` | Activado por defecto. |

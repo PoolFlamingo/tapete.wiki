@@ -28,7 +28,7 @@ The frontend is a React 19 + TypeScript single-page UI served inside the Tauri 2
 | `src/lib/` | Pure helpers and the IPC layer (`ipc.ts`, `image-url.ts`, `deck-ops.ts`, `cartas.ts`, `trabajos.ts`, `dialogos.ts`, `imagen-viva.ts`, `errores.ts`, `idiomas.ts`, `por-idioma.ts`, `themes.ts`, `tema-inicial.ts`, `temas-instalados.ts`, `SmoothScroll.ts`, `utils.ts`). |
 | `src/stores/` | Zustand stores, see [State Stores](State-Stores). |
 | `src/features/<area>/` | Screens per area: `decklist`, `preview`, `export`, `variants`, `card-editor`, `library`, `stats`, `set-browser`, `shell`, `settings`, `disenar`. |
-| `src/i18n/` | Interface dictionaries, one folder per language (`<code>/`, one file per area + `index.ts`), the pure translator `traducir.ts`, the lazy loader `cargar.ts`, the types `tipos.ts` and the translators' glossary `GLOSARIO.md`. See [Internationalization](Internationalization). |
+| `src/i18n/` | Interface dictionaries, one folder per language (`<code>/`, one JSON file per area, merged by the loader), the pure translator `traducir.ts`, the lazy loader `cargar.ts`, the types `tipos.ts` and the translators' glossary `GLOSARIO.md`. See [Internationalization](Internationalization). |
 | `src/assets/emoji/` | The Noto Color Emoji images the UI uses (flags of the language picker), with `fuentes.json` and `LICENSE.md`. See "Emoji and flags" below. |
 | `src/bindings/` | Generated TS types from Rust (do not edit). |
 | `src/index.css`, `src/themes.css`, `src/fonts.css`, `src/styles/` | Tailwind 4 entry, theme palettes, local fonts, skins and materials, see [Themes and Skins](Themes-and-Skins). |

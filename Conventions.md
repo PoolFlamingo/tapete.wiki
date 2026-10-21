@@ -56,7 +56,7 @@ See [Themes and Skins](Themes-and-Skins) and [Frontend Architecture](Frontend-Ar
 
 ## Internationalization
 
-- **All UI text goes through `t()` with the Spanish source string as key**; each translation goes in `src/i18n/<code>/<area>.ts` of every interface language (English is the reference; the terms follow `src/i18n/GLOSARIO.md`). `pnpm idiomas` fails if one is missing, if a key is duplicated across area files, or if placeholders or plural forms do not match. Counts passed to `t()` are numbers (no `toLocaleString`/`toFixed`): `t()` formats them and picks the plural form.
+- **All UI text goes through `t()` with the Spanish source string as key**; each translation goes in `src/i18n/<code>/<area>.json` of every interface language (English is the reference; the terms follow `src/i18n/GLOSARIO.md`). `pnpm idiomas` fails if one is missing, if a key is duplicated across area files, or if placeholders or plural forms do not match. Counts passed to `t()` are numbers (no `toLocaleString`/`toFixed`): `t()` formats them and picks the plural form.
 - Texts that live in data tables and are translated elsewhere are wrapped in `paraTraducir("...")` (identity function) so the checker sees them (for example the error texts in `src/lib/errores.ts`).
 - Variables use `{name}` placeholders: `t("Descargando la {version}…", { version })`.
 - The factory language is English (`localStorage` key `proxybuilder.lang`); `t()` falls back to the Spanish key when no translation exists, which is why the gate matters.
@@ -101,7 +101,7 @@ flowchart TD
     D --> E["5. src/lib/ipc.ts Commands entry"]
     E --> F["6. store action (src/stores) or pure helper + vitest"]
     F --> G["7. component in src/features/area, text via t()"]
-    G --> H["8. Translations in src/i18n/code/area.ts"]
+    G --> H["8. Translations in src/i18n/code/area.json"]
     H --> I["9. pnpm check + Rust gates"]
 ```
 
@@ -112,7 +112,7 @@ flowchart TD
 5. **`src/lib/ipc.ts`**: import the generated type and add the command to the `Commands` interface (`args`, `result`), and any event to `Events`.
 6. **State**: a Zustand store action that `call()`s the command, or a pure helper next to the feature (testable). Errors are kept as raw `AppError` and translated at the edge with `mensaje(e)`. Mock `@/lib/ipc` in the store's test, as `src/stores/__tests__/actualizacion-store.test.ts` does.
 7. **The component** in `src/features/<area>/`: shared `ui/` primitives, density and text size from the design rules, `ScrollArea` for scroll, `WithTooltip` for hints, `t("Spanish text")` for every string.
-8. **Translations** in the matching `src/i18n/<code>/<area>.ts` of every interface language (English first, as the reference).
+8. **Translations** in the matching `src/i18n/<code>/<area>.json` of every interface language (English first, as the reference).
 9. **Gates**: `pnpm check`, `pnpm check:rust-fmt`, `pnpm check:clippy`, `pnpm test:rust`.
 
 Worked example: the updater. `src-tauri/src/actualizar.rs` (logic and plugin wrapper) then `src-tauri/src/commands/actualizar.rs` (four commands, progress event `update://progress`, `Busy` guard) then registration in `lib.rs` then `src/lib/ipc.ts` entries then `src/stores/actualizacion-store.ts` then `features/shell/actualizacion-automatica.tsx` and `features/settings/actualizaciones.tsx` then strings in `src/i18n/en/`. See [Releases and Auto-Updates](Releases-and-Auto-Updates).

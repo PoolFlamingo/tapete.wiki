@@ -28,7 +28,7 @@ El frontend es una interfaz de una sola página en React 19 + TypeScript servida
 | `src/lib/` | Helpers puros y la capa de IPC (`ipc.ts`, `image-url.ts`, `deck-ops.ts`, `cartas.ts`, `trabajos.ts`, `dialogos.ts`, `imagen-viva.ts`, `errores.ts`, `idiomas.ts`, `por-idioma.ts`, `themes.ts`, `tema-inicial.ts`, `temas-instalados.ts`, `SmoothScroll.ts`, `utils.ts`). |
 | `src/stores/` | Stores de Zustand, véase [Stores de estado](Stores-de-estado). |
 | `src/features/<área>/` | Pantallas por área: `decklist`, `preview`, `export`, `variants`, `card-editor`, `library`, `stats`, `set-browser`, `shell`, `settings`, `disenar`. |
-| `src/i18n/` | Diccionarios de la interfaz, una carpeta por idioma (`<código>/`, un fichero por área + `index.ts`), el traductor puro `traducir.ts`, el cargador perezoso `cargar.ts`, los tipos `tipos.ts` y el glosario de los traductores `GLOSARIO.md`. Véase [Internacionalización](Internacionalización). |
+| `src/i18n/` | Diccionarios de la interfaz, una carpeta por idioma (`<código>/`, un JSON por área, que funde el cargador), el traductor puro `traducir.ts`, el cargador perezoso `cargar.ts`, los tipos `tipos.ts` y el glosario de los traductores `GLOSARIO.md`. Véase [Internacionalización](Internacionalización). |
 | `src/assets/emoji/` | Las imágenes de Noto Color Emoji que usa la interfaz (las banderas del selector de idioma), con `fuentes.json` y `LICENSE.md`. Véase «Emoji y banderas» más abajo. |
 | `src/bindings/` | Tipos TS generados desde Rust (no se editan). |
 | `src/index.css`, `src/themes.css`, `src/fonts.css`, `src/styles/` | Entrada de Tailwind 4, paletas de temas, letras locales, skins y materiales, véase [Temas y skins](Temas-y-skins). |

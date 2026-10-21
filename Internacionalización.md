@@ -62,29 +62,29 @@ Decisión: el idioma de fábrica de la interfaz es el **inglés**; cualquier otr
 
 ## Diccionarios y carga perezosa
 
-Cada idioma que no es el español tiene `src/i18n/<código>/` con un fichero por área (las mismas 12 áreas que el inglés) y un `index.ts` que las funde con spread de objetos en `export const DICCIONARIO: Diccionario` (las áreas posteriores ganan en silencio ante claves duplicadas, de ahí la comprobación de colisiones de más abajo). Cada fichero de área es `export const NAME: Diccionario = { "Cadena fuente en español": "traducción", ... }` con indentación de tabuladores (Biome). Una clave puede ser un identificador sin comillas si es una sola palabra (`Ajustes: "Settings"`); si no, es una cadena entrecomillada.
+Cada idioma tiene `src/i18n/<código>/` con un **JSON** por área (las mismas 12 áreas que el inglés). El español es la fuente, así que `es/` tiene la misma organización pero cada cadena vale lo mismo que su clave: `pnpm idiomas` comprueba que cada cadena pedida tenga entrada también ahí, y la app nunca lo carga. Cada fichero es un objeto plano `{ "Cadena fuente en español": "traducción", ... }`, con la indentación de tabuladores de Biome. Son datos, no código: no hay TypeScript que escribir mal, y el script de comprobación los lee sin transpilar. Ya no hay `index.ts`: `cargar.ts` funde todos los ficheros de área de un idioma, así que una área nueva solo necesita su fichero. Las claves van siempre entrecomilladas, como exige JSON. Lo que antes rechazaba el compilador de TypeScript lo rechaza ahora `pnpm idiomas`: una clave repetida dentro de un mismo fichero (`JSON.parse` se quedaría con la última en silencio) y una clave en dos áreas.
 
 | Fichero | Área |
 |---|---|
-| `comun.ts` | Cadenas compartidas; empieza con los mensajes de `ErrorCode` de `src/lib/errores.ts`. |
-| `ajustes.ts` | Diálogo de Ajustes (apariencia, actualizaciones, temas de tweakcn). |
-| `shell.ts` | Barra superior, títulos de paneles, indicador de guardado, botón y toasts de actualización. |
-| `lista.ts` | Panel de la lista, fases de resolución, marcas de carta. |
-| `vista.ts` | Páginas de la vista previa, barra de herramientas, menú de carta, diálogo «mover a». |
-| `exportar.ts` | Panel de exportación, presets, alineación. |
-| `biblioteca.ts` | Biblioteca de mazos. |
-| `cartas.ts` | Diálogos de añadir carta, variantes y editor de carta. |
-| `extras.ts` | Puntos de entrada de las estadísticas y explorador de sets. |
-| `vincular.ts` | Vincular cartas propias con Scryfall; zoom con la rueda; escala de la UI. |
-| `estadisticas.ts` | Diálogo de estadísticas. |
-| `disenar.ts` | La vista del diseñador (el fichero más grande). |
+| `comun.json` | Cadenas compartidas; empieza con los mensajes de `ErrorCode` de `src/lib/errores.ts`. |
+| `ajustes.json` | Diálogo de Ajustes (apariencia, actualizaciones, temas de tweakcn). |
+| `shell.json` | Barra superior, títulos de paneles, indicador de guardado, botón y toasts de actualización. |
+| `lista.json` | Panel de la lista, fases de resolución, marcas de carta. |
+| `vista.json` | Páginas de la vista previa, barra de herramientas, menú de carta, diálogo «mover a». |
+| `exportar.json` | Panel de exportación, presets, alineación. |
+| `biblioteca.json` | Biblioteca de mazos. |
+| `cartas.json` | Diálogos de añadir carta, variantes y editor de carta. |
+| `extras.json` | Puntos de entrada de las estadísticas y explorador de sets. |
+| `vincular.json` | Vincular cartas propias con Scryfall; zoom con la rueda; escala de la UI. |
+| `estadisticas.json` | Diálogo de estadísticas. |
+| `disenar.json` | La vista del diseñador (el fichero más grande). |
 
 Un `src/i18n/<código>/identicas.json` opcional lista las claves en español cuya traducción es, con razón, idéntica a la inglesa en ese idioma (p. ej. «Deck» en alemán); véase el script de comprobación.
 
 `src/i18n/cargar.ts`:
 
 - **El inglés va en el paquete principal** (`EN`): es el respaldo de todos los idiomas, así que tiene que estar siempre.
-- Los demás son **perezosos**: `import.meta.glob(["./*/index.ts", "!./en/index.ts"])` crea un trozo por idioma, que solo se carga al elegirlo, para no meter 14 diccionarios en el arranque.
+- Los demás son **perezosos**: `import.meta.glob(["./*/*.json", "!./en/*.json", "!./*/identicas.json"], { import: "default" })` crea un módulo perezoso por fichero de área. `cargarDiccionario` carga juntos los ficheros del idioma elegido y los funde, así que el arranque no lleva 14 diccionarios.
 - `cargarDiccionario(lang)` carga un idioma una sola vez y lo guarda. El español no tiene diccionario (es la fuente); un idioma sin diccionario, o cuyo trozo no se puede cargar, se resuelve a `undefined` y sus textos caen al inglés.
 - `diccionarioCargado(lang)` devuelve el diccionario guardado, si lo hay.
 
@@ -101,7 +101,7 @@ Un `src/i18n/<código>/identicas.json` opcional lista las claves en español cuy
 ## Añadir o cambiar una cadena
 
 1. En el componente, escribe el texto visible a través del hook: `const { t } = useLang();` y luego `t("Texto en español")`. Para texto fuera de React, en una tabla a nivel de módulo, envuélvelo en `paraTraducir("...")` y llama a `t(value)` donde se pinte.
-2. Añade el par al diccionario del área correspondiente en **todos** los idiomas (`src/i18n/<código>/<área>.ts`), siguiendo `src/i18n/GLOSARIO.md`. Reutiliza una clave existente cuando el texto en español sea idéntico **y** signifique lo mismo.
+2. Añade el par al diccionario del área correspondiente en **todos** los idiomas (`src/i18n/<código>/<área>.json`), siguiendo `src/i18n/GLOSARIO.md`. Reutiliza una clave existente cuando el texto en español sea idéntico **y** signifique lo mismo.
 3. Para un recuento, usa `{n}` y pasa un número; en los idiomas con varias categorías de plural, escribe un objeto `Plural` con exactamente las categorías de ese idioma (ruso `one/few/many/other`, japonés solo `other`…).
 4. Ejecuta `pnpm idiomas` (también forma parte de `pnpm check`, del hook de pre-commit para los `.ts/.tsx` preparados y de CI).
 5. Usa marcadores `{name}` para las partes dinámicas (`t("Descargando la {version}…", { version })`); nunca concatenes fragmentos traducidos.
@@ -115,12 +115,12 @@ Si cambias una cadena fuente en español existente, cambia también su clave en 
 Qué hace:
 
 1. **Cadenas pedidas** (`leerPedidas`). Recorre `src/` (saltándose `node_modules`, los directorios que empiezan por punto, `bindings`, `src/i18n/` y `*.test.ts(x)`) y recoge cada literal entre comillas dobles en `t("...")` y `paraTraducir("...")` (primer argumento; con los escapes `\"` y `\n` resueltos), con el fichero donde se vio cada una por primera vez.
-2. **Idiomas.** Carga `src/lib/idiomas.ts` (`leerTabla`) y cada directorio de diccionario (`leerDiccionarios`; se saltan los que empiezan por `_`) **transpilando el TypeScript con `typescript`** e importando el resultado, así que lee los valores reales (cadenas y objetos de plural) en vez de aproximarlos con expresiones regulares.
+2. **Idiomas.** Carga `src/lib/idiomas.ts` (`leerTabla`), que es código y por eso se sigue **transpilando con `typescript`** e importando. Luego lee cada directorio de diccionario (`leerDiccionarios`; se saltan los que empiezan por `_`): cada `<área>.json` se parsea con `JSON.parse`, y su texto en bruto se revisa por si una clave se repite en el mismo fichero, cosa que `JSON.parse` esconde sin avisar.
 3. **Errores** (estado de salida 1):
    - un idioma de la tabla sin directorio `src/i18n/<código>/`, o un directorio que no es de ningún idioma de la tabla;
    - una cadena pedida que no está en el diccionario fundido;
-   - una clave que está en dos áreas;
-   - un área del inglés que le falta al idioma, o un `index.ts` que no la importa (no la funde);
+   - una clave que está en dos áreas o repetida dentro de un mismo fichero;
+   - un fichero de área del inglés que le falta al idioma;
    - marcadores `{x}` distintos de los de la clave en español (también en cada forma de un plural);
    - un objeto de plural en una clave sin `{n}`, una categoría que el idioma no tiene o una categoría que falta (las del idioma son `Intl.PluralRules(locale).resolvedOptions().pluralCategories`).
 4. **Avisos** (no fallan): claves que ya no se piden, y valores idénticos al inglés (solo si tienen letras y no son una excepción permitida: la lista global `IDENTICAS_PERMITIDAS` del script o el `identicas.json` del idioma).
@@ -162,7 +162,7 @@ Las banderas las pinta `<Bandera pais>` de `src/components/emoji.tsx` con imáge
 
 ## Tests y protecciones
 
-- `pnpm idiomas` / `scripts/idiomas.mjs` protege la completitud, los marcadores y las formas de plural. Su lógica se prueba en `scripts/__tests__/idiomas.test.mjs`: un diccionario completo pasa; una clave que falta, un marcador cambiado y una forma de plural que falta fallan; un plural sin `{n}` o con una categoría que el idioma no tiene falla; las claves sin uso y las idénticas al inglés solo avisan; un `index.ts` que no funde un área falla.
+- `pnpm idiomas` / `scripts/idiomas.mjs` protege la completitud, los marcadores y las formas de plural. Su lógica se prueba en `scripts/__tests__/idiomas.test.mjs`: un diccionario completo pasa; una clave que falta, un marcador cambiado y una forma de plural que falta fallan; un plural sin `{n}` o con una categoría que el idioma no tiene falla; las claves sin uso y las idénticas al inglés solo avisan; un fichero de área que falta falla, y una clave repetida dentro de un mismo fichero también.
 - `src/i18n/__tests__/traducir.test.ts`: respaldo idioma → inglés → español, el plural ruso elegido por `n`, un `n` que no es número usa `other`, números con el formato de cada idioma y `cargarDiccionario` (el inglés ya está, el español no tiene y un idioma sin diccionario no rompe).
 - `src/lib/__tests__/idiomas.test.ts`: la tabla (15 códigos sin repetir en el orden de `LANGS`, locales BCP-47 canónicos, `IDIOMAS_SCRYFALL` son los 11 con cartas impresas, `esLang` y el respaldo inglés de `idioma`).
 - `src/lib/__tests__/errores.test.ts` cubre `esAppError` y `mensajeDeError`.
@@ -170,7 +170,7 @@ Las banderas las pinta `<Bandera pais>` de `src/components/emoji.tsx` con imáge
 
 ## Por dónde empezar para ampliarlo
 
-- **Añadir un idioma de interfaz:** añádelo a `LANGS` y a `IDIOMAS` en `src/lib/idiomas.ts`; crea `src/i18n/<código>/` con las 12 áreas y un `index.ts` que exporte `DICCIONARIO` (copia la estructura del inglés); añade sus términos y su tratamiento a `src/i18n/GLOSARIO.md`; ejecuta `node scripts/emoji-noto.mjs` para copiar su bandera; ejecuta `pnpm idiomas`. Si además tiene que ser idioma de diseño, `DesignLang` en Rust necesita el mismo código en la misma posición (véase [Motor del diseñador](Motor-del-diseñador)). Deducido: en la pantalla no hace falta cambiar nada más, porque todo lo que usa idiomas recorre la tabla.
+- **Añadir un idioma de interfaz:** añádelo a `LANGS` y a `IDIOMAS` en `src/lib/idiomas.ts`; crea `src/i18n/<código>/` con un JSON por área (los 12 del inglés, traducidos); añade sus términos y su tratamiento a `src/i18n/GLOSARIO.md`; ejecuta `node scripts/emoji-noto.mjs` para copiar su bandera; ejecuta `pnpm idiomas`. Si además tiene que ser idioma de diseño, `DesignLang` en Rust necesita el mismo código en la misma posición (véase [Motor del diseñador](Motor-del-diseñador)). Deducido: en la pantalla no hace falta cambiar nada más, porque todo lo que usa idiomas recorre la tabla.
 - Traducir una feature nueva: véase «Añadir o cambiar una cadena» más arriba.
 
 ## Véase también

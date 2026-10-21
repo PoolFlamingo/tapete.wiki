@@ -86,7 +86,7 @@ Términos del dominio y del proyecto usados en toda la wiki. Gran parte del cód
 | **`call()`** | La única forma en que la interfaz invoca a Rust (`src/lib/ipc.ts`). |
 | **Store** | Un store de zustand (`deck-store`, `plan-store`, `ui-store`, `trabajo-store`, `actualizacion-store`). Véase [Stores de estado](Stores-de-estado). |
 | **Skin** | Capa de estilo visual (Hera, Zeus) que se combina con el tema y el material. Véase [Temas y skins](Temas-y-skins). |
-| **`t()`** | Función de traducción: el argumento es la cadena fuente en español; cada traducción vive en `src/i18n/<código>/<área>.ts`, indexada por esa cadena. Véase [Internacionalización](Internacionalización). |
+| **`t()`** | Función de traducción: el argumento es la cadena fuente en español; cada traducción vive en `src/i18n/<código>/<área>.json`, indexada por esa cadena. Véase [Internacionalización](Internacionalización). |
 | **Idioma de la interfaz** (*interface language*) | Uno de los 15 idiomas de la interfaz de `src/lib/idiomas.ts` (inglés de fábrica), guardado en `proxybuilder.lang`. Véase [Internacionalización](Internacionalización). |
 | **`ScrollArea`** | El componente de scroll compartido; no se usa `overflow-auto` nativo. |
 

@@ -62,7 +62,7 @@ Filosofía: los componentes de React no se renderizan en los tests. El código p
 | `src/features/card-editor/__tests__/` | `propagar` (aplicar a la carta / copias / todas) |
 | `src/features/disenar/__tests__/` | `estilos`, `encuadre`, `grupos`, `renumerar`, `textos` |
 | `src/features/stats/__tests__/` | `textos` |
-| `scripts/__tests__/` | `release-notas.test.mjs` (análisis de argumentos, plantilla y limpieza de las notas de la versión, reescritura de las notas de `latest.json`), `idiomas.test.mjs` (`comprobar`: claves que faltan, marcadores cambiados, categorías de plural que faltan o son de otro idioma, plural sin `{n}`, avisos, un área que `index.ts` no funde) |
+| `scripts/__tests__/` | `release-notas.test.mjs` (análisis de argumentos, plantilla y limpieza de las notas de la versión, reescritura de las notas de `latest.json`), `idiomas.test.mjs` (`comprobar`: claves que faltan, marcadores cambiados, categorías de plural que faltan o son de otro idioma, plural sin `{n}`, avisos, una clave repetida en un fichero, un fichero de área que falta) |
 
 Trampa conocida: el comportamiento del scroll y de las animaciones de la interfaz real **no** lo cubre ningún test automático; hay que probarlo a mano en WebKitGTK (véase [Preparación del entorno de desarrollo](Preparación-del-entorno-de-desarrollo)).
 
@@ -139,11 +139,11 @@ Otros ejemplos de `#[ignore]`: descargas en vivo (`diseno/original.rs` `en_vivo`
 
 ### `scripts/idiomas.mjs` (`pnpm idiomas`)
 
-Vigila el contrato de i18n: el texto de la interfaz se escribe en español dentro de `t("...")`, y cada diccionario (`src/i18n/<código>/<área>.ts`, fundido en el `index.ts` de su carpeta) se indexa por **la cadena fuente en español**. Como `t()` cae en silencio a un respaldo (el idioma, luego el inglés, luego la fuente en español), una traducción que falta compila y se pinta bien y solo se vería con la app en ese idioma; este script es la forma de enterarse. Hace esto:
+Vigila el contrato de i18n: el texto de la interfaz se escribe en español dentro de `t("...")`, y cada diccionario (`src/i18n/<código>/<área>.json`, fundido por `cargar.ts`) se indexa por **la cadena fuente en español**. Como `t()` cae en silencio a un respaldo (el idioma, luego el inglés, luego la fuente en español), una traducción que falta compila y se pinta bien y solo se vería con la app en ese idioma; este script es la forma de enterarse. Hace esto:
 
 1. Reúne las cadenas pedidas: cada literal entre comillas dobles de `t("...")` y `paraTraducir("...")` en `src/**/*.ts(x)` (salta `bindings`, `node_modules`, las carpetas que empiezan por punto, los `*.test.ts(x)` y el propio `src/i18n/`).
-2. Lee la tabla de idiomas de `src/lib/idiomas.ts` y carga cada carpeta de diccionario transpilando sus `.ts` con `typescript` (así los valores, plurales incluidos, son datos reales y no coincidencias de una regex). Las carpetas que empiezan por `_` (como `__tests__`) se saltan.
-3. En cada idioma salvo el español, **falla** si: falta su carpeta; una cadena pedida no tiene entrada; una clave está en dos áreas (al fundir ganaría la última en silencio); falta un área del diccionario inglés o `index.ts` no la funde; los marcadores `{x}` no son los de la clave española (también en cada forma de un plural); hay un plural en una clave sin `{n}`; o a un plural le falta, o le sobra, una categoría de `Intl.PluralRules(locale)` de su idioma. Una carpeta que no es de ningún idioma de la tabla también es un error.
+2. Lee la tabla de idiomas de `src/lib/idiomas.ts`, que es código y por eso se transpila con `typescript`. Luego carga cada carpeta de diccionario parseando sus `.json` con `JSON.parse` (los plurales llegan como datos reales) y revisa su texto en bruto por si una clave se repite en el mismo fichero, cosa que `JSON.parse` esconde. Las carpetas que empiezan por `_` (como `__tests__`) se saltan.
+3. En cada idioma salvo el español, **falla** si: falta su carpeta; una cadena pedida no tiene entrada; una clave está en dos áreas (al fundir ganaría la última en silencio) o repetida en un mismo fichero; falta un fichero de área del diccionario inglés; los marcadores `{x}` no son los de la clave española (también en cada forma de un plural); hay un plural en una clave sin `{n}`; o a un plural le falta, o le sobra, una categoría de `Intl.PluralRules(locale)` de su idioma. Una carpeta que no es de ningún idioma de la tabla también es un error. El español (la fuente, `es/`) se comprueba con su propia regla: tiene las mismas áreas y claves que el inglés, y cada valor debe ser igual a su clave.
 4. **Avisa** (sin fallar) de las entradas que nadie pide y de los valores idénticos al inglés (sin contar los nombres de marca de `IDENTICAS_PERMITIDAS` del script ni las claves de un `src/i18n/<código>/identicas.json` opcional). `--detalle` lista cada aviso; si no, solo sale cuántos hay.
 
 Sus partes puras (`leerPedidas`, `leerTabla`, `leerDiccionarios`, `comprobar`) se exportan y se prueban en `scripts/__tests__/idiomas.test.mjs`.
@@ -200,7 +200,7 @@ Cada entrada de la matriz: checkout, bibliotecas de Linux (solo en Linux), pnpm,
 | Un comando de Tauri o el comportamiento del store/BD | El `#[cfg(test)]` del módulo en `src-tauri/src/...`, usando un `AppState` temporal |
 | Parsers de red | Un fixture guardado junto al módulo, más un test en vivo con `#[ignore]` |
 | Lógica de stores/lib del frontend | `__tests__/` junto al código, simulando `@/lib/ipc` |
-| Una cadena nueva de la interfaz | Una entrada en el `src/i18n/<código>/<área>.ts` correspondiente de cada idioma (la puerta te lo dirá) |
+| Una cadena nueva de la interfaz | Una entrada en el `src/i18n/<código>/<área>.json` correspondiente de cada idioma (la puerta te lo dirá) |
 
 ## Véase también
 

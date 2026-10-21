@@ -62,7 +62,7 @@ Philosophy: React components are not rendered in tests. The tested code is the l
 | `src/features/card-editor/__tests__/` | `propagar` (apply to card / copies / all) |
 | `src/features/disenar/__tests__/` | `estilos`, `encuadre`, `grupos`, `renumerar`, `textos` |
 | `src/features/stats/__tests__/` | `textos` |
-| `scripts/__tests__/` | `release-notas.test.mjs` (argument parsing, release notes template and cleaning, `latest.json` notes rewriting), `idiomas.test.mjs` (`comprobar`: missing keys, changed placeholders, missing or foreign plural categories, plural without `{n}`, warnings, an area not merged by `index.ts`) |
+| `scripts/__tests__/` | `release-notas.test.mjs` (argument parsing, release notes template and cleaning, `latest.json` notes rewriting), `idiomas.test.mjs` (`comprobar`: missing keys, changed placeholders, missing or foreign plural categories, plural without `{n}`, warnings, a key repeated in one file, a missing area file) |
 
 Gotcha: the scroll and animation behaviour of the real UI is **not** covered by any automated test; it has to be tried by hand in WebKitGTK (see [Development Setup](Development-Setup)).
 
@@ -139,11 +139,11 @@ Other `#[ignore]` examples: live downloads (`diseno/original.rs` `en_vivo`, `des
 
 ### `scripts/idiomas.mjs` (`pnpm idiomas`)
 
-Guards the i18n contract: UI text is written in Spanish inside `t("...")`, and every dictionary (`src/i18n/<code>/<area>.ts`, merged in that folder's `index.ts`) is keyed by **the Spanish source string**. Because `t()` silently falls back (language, then English, then the Spanish source), a missing translation compiles and renders fine and would only be visible with the app in that language; this script is the way to notice. It:
+Guards the i18n contract: UI text is written in Spanish inside `t("...")`, and every dictionary (`src/i18n/<code>/<area>.json`, merged by `cargar.ts`) is keyed by **the Spanish source string**. Because `t()` silently falls back (language, then English, then the Spanish source), a missing translation compiles and renders fine and would only be visible with the app in that language; this script is the way to notice. It:
 
 1. Collects the requested strings: every double-quoted literal in `t("...")` and `paraTraducir("...")` under `src/**/*.ts(x)` (skipping `bindings`, `node_modules`, dot folders, `*.test.ts(x)` and `src/i18n/` itself).
-2. Reads the language table from `src/lib/idiomas.ts` and loads each dictionary folder by transpiling its `.ts` files with `typescript` (so values, including plural objects, are real data, not regex matches). Folders starting with `_` (such as `__tests__`) are skipped.
-3. For every language except Spanish, **fails** when: its folder is missing; a requested string has no entry; a key is in two areas (the merge would let the last win silently); an area of the English dictionary is missing or not merged by `index.ts`; the `{x}` placeholders differ from the Spanish key (also in each plural form); a plural object sits on a key without `{n}`; or a plural lacks, or adds, a category of that language's `Intl.PluralRules(locale)`. A folder that is not a language of the table is also an error.
+2. Reads the language table from `src/lib/idiomas.ts`, which is code and so is transpiled with `typescript`. Then it loads each dictionary folder by parsing its `.json` files with `JSON.parse` (plural objects come through as real data), and scans their raw text for a key repeated in the same file, which `JSON.parse` would otherwise hide. Folders starting with `_` (such as `__tests__`) are skipped.
+3. For every language except Spanish, **fails** when: its folder is missing; a requested string has no entry; a key is in two areas (the merge would let the last win silently) or twice in the same file; an area file of the English dictionary is missing; the `{x}` placeholders differ from the Spanish key (also in each plural form); a plural object sits on a key without `{n}`; or a plural lacks, or adds, a category of that language's `Intl.PluralRules(locale)`. A folder that is not a language of the table is also an error. Spanish (the source, `es/`) is checked by its own rule: it has the same areas and keys as English, and each value must equal its key.
 4. **Warns** (without failing) about entries nobody requests and values identical to English (ignoring brand names in the script's `IDENTICAS_PERMITIDAS` and the keys listed in an optional `src/i18n/<code>/identicas.json`). `--detalle` prints each warning; by default only the count shows.
 
 Its pure parts (`leerPedidas`, `leerTabla`, `leerDiccionarios`, `comprobar`) are exported and tested in `scripts/__tests__/idiomas.test.mjs`.
@@ -200,7 +200,7 @@ Each leg: checkout, Linux libs (Linux only), pnpm, Node 22, Rust stable (with bo
 | A Tauri command or store/DB behaviour | The module's `#[cfg(test)]` in `src-tauri/src/...`, using a temp `AppState` |
 | Network parsers | A saved fixture next to the module, plus an `#[ignore]` live test |
 | Frontend store/lib logic | `__tests__/` next to the code, mocking `@/lib/ipc` |
-| A new UI string | An entry in the matching `src/i18n/<code>/<area>.ts` of every language (the gate will tell you) |
+| A new UI string | An entry in the matching `src/i18n/<code>/<area>.json` of every language (the gate will tell you) |
 
 ## See also
 

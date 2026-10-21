@@ -56,7 +56,7 @@ Véanse [Temas y skins](Temas-y-skins) y [Arquitectura del frontend](Arquitectur
 
 ## Internacionalización
 
-- **Todo el texto de la interfaz pasa por `t()` con la cadena fuente en español como clave**; cada traducción va en `src/i18n/<código>/<área>.ts` de cada idioma de la interfaz (el inglés es la referencia; los términos siguen `src/i18n/GLOSARIO.md`). `pnpm idiomas` falla si falta alguna, si una clave está duplicada entre ficheros de área o si no cuadran los marcadores o las formas de plural. Las cuentas que se pasan a `t()` son números (sin `toLocaleString`/`toFixed`): `t()` las formatea y elige la forma del plural.
+- **Todo el texto de la interfaz pasa por `t()` con la cadena fuente en español como clave**; cada traducción va en `src/i18n/<código>/<área>.json` de cada idioma de la interfaz (el inglés es la referencia; los términos siguen `src/i18n/GLOSARIO.md`). `pnpm idiomas` falla si falta alguna, si una clave está duplicada entre ficheros de área o si no cuadran los marcadores o las formas de plural. Las cuentas que se pasan a `t()` son números (sin `toLocaleString`/`toFixed`): `t()` las formatea y elige la forma del plural.
 - Los textos que viven en tablas de datos y se traducen en otro sitio se envuelven en `paraTraducir("...")` (función identidad) para que el comprobador los vea (por ejemplo, los textos de error de `src/lib/errores.ts`).
 - Las variables usan marcadores `{name}`: `t("Descargando la {version}…", { version })`.
 - El idioma de fábrica es el inglés (clave de `localStorage` `proxybuilder.lang`); `t()` recurre a la clave en español cuando no existe traducción, por eso importa la puerta.
@@ -101,7 +101,7 @@ flowchart TD
     D --> E["5. entrada en Commands de src/lib/ipc.ts"]
     E --> F["6. acción del store (src/stores) o ayudante puro + vitest"]
     F --> G["7. componente en src/features/area, texto vía t()"]
-    G --> H["8. traducciones en src/i18n/codigo/area.ts"]
+    G --> H["8. traducciones en src/i18n/codigo/area.json"]
     H --> I["9. pnpm check + puertas de Rust"]
 ```
 
@@ -112,7 +112,7 @@ flowchart TD
 5. **`src/lib/ipc.ts`**: importa el tipo generado y añade el comando a la interfaz `Commands` (`args`, `result`), y cualquier evento a `Events`.
 6. **Estado**: una acción de un store de Zustand que haga `call()` al comando, o un ayudante puro junto a la feature (que se pueda probar con tests). Los errores se guardan como `AppError` en bruto y se traducen en el borde con `mensaje(e)`. Simula `@/lib/ipc` en el test del store, como hace `src/stores/__tests__/actualizacion-store.test.ts`.
 7. **El componente** en `src/features/<área>/`: primitivas compartidas de `ui/`, densidad y tamaño de texto de las reglas de diseño, `ScrollArea` para el scroll, `WithTooltip` para las ayudas, `t("texto en español")` para cada cadena.
-8. **Traducciones** en el `src/i18n/<código>/<área>.ts` correspondiente de cada idioma de la interfaz (primero el inglés, que es la referencia).
+8. **Traducciones** en el `src/i18n/<código>/<área>.json` correspondiente de cada idioma de la interfaz (primero el inglés, que es la referencia).
 9. **Puertas**: `pnpm check`, `pnpm check:rust-fmt`, `pnpm check:clippy`, `pnpm test:rust`.
 
 Ejemplo trabajado: el actualizador. `src-tauri/src/actualizar.rs` (lógica y envoltorio del plugin), luego `src-tauri/src/commands/actualizar.rs` (cuatro comandos, evento de progreso `update://progress`, guarda `Busy`), luego el registro en `lib.rs`, luego las entradas de `src/lib/ipc.ts`, luego `src/stores/actualizacion-store.ts`, luego `features/shell/actualizacion-automatica.tsx` y `features/settings/actualizaciones.tsx`, luego las cadenas en `src/i18n/en/`. Véase [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas).

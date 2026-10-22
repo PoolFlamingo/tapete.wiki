@@ -32,7 +32,8 @@ The three panels are a `ResizablePanelGroup` (ids `lista`, `vista`, `formulario`
 | `use-resumen.ts` | Debounced `design_structure` (layout kind and how text splits) |
 | `grupos.ts` | Grouping of deck cards by Scryfall card; `aplicarAlDeck`, `quitarDiseno`, `antesDe`, `numerosUsados` |
 | `lista-cartas.tsx` | Left list with status badges and search |
-| `vista-previa.tsx` | Centre: the card image, language selector and face toggle, live artwork dragging, warnings list |
+| `vista-previa.tsx` | Centre: the card image, language selector and face toggle, live artwork dragging |
+| `incidencias.tsx` | The errors / warnings / information strip under the card, with its hover popover |
 | `arte-en-vivo.tsx` | The overlay compositor used while dragging artwork |
 | `encuadre.ts` | Framing maths shared with Rust (`moverEncuadre`, `geometriaArte`, `claveCapa`) |
 | `formulario.tsx` | Right panel, 6 tabs; also exports `EditorMarco` (reused by collections) |
@@ -114,7 +115,7 @@ The card shown is whatever Rust paints for the registered hash: `<img src={urlDi
 - **Burst mode**: `useRafaga(huella)` is true while the hash changes more often than every 250 ms; the URL then asks for at most 488 px so it follows the cursor, and the full resolution comes when the burst ends.
 - **Never blank**: `useImagenViva` keeps showing the last loaded image until the next one has finished loading.
 - **Controls**: the language selector (`SelectorIdioma` from `src/components/selector-idioma.tsx`: the 15 languages with flag and native name), face toggle when the design has more than one face ("Face n" for printed faces, "Part n" for split/adventure parts, using `resumen.carasImpresas`), and a "Safety margin" switch drawing a dashed rectangle inset 3 mm from each edge (`3/63`, `3/88` percentages).
-- **Warnings list** under the card: `textoAviso(a, t)` maps each `Aviso` variant to translated text (languages by their native name); `esGrave` (text does not fit, missing symbols, missing fonts) makes it amber with a warning icon. The `faltanLetras` warning carries a "Download the fonts" button, which simply selects that language again, so `completarIdioma` downloads the font.
+- **Incidences strip** under the card (`incidencias.tsx` → `Incidencias`, always rendered at a fixed height so the preview never jumps when a warning appears or goes away): one counter per level, even at 0 — errors, warnings and information — from `nivelAviso(a)` in `textos.ts` (`esGrave` = error: text does not fit, missing symbols, missing fonts; `sinTextoOficial` and `reglasEditadas` = information; everything else, where the frame or text degrades, = warning). Hovering (or focusing) a counter opens a popover (`Popover` with `PopoverAnchor`, controlled, closing 150 ms after the pointer leaves so it can be entered) listing its messages, or "no errors/warnings/information to show" when empty. `textoAviso(a, t)` maps each `Aviso` variant to translated text (languages by their native name). The `faltanLetras` error carries a "Download the fonts" button, which simply selects that language again, so `completarIdioma` downloads the font.
 
 ### Live artwork dragging
 

@@ -33,7 +33,8 @@ Los tres paneles son un `ResizablePanelGroup` (ids `lista`, `vista`, `formulario
 | `use-resumen.ts` | `design_structure` con retardo (tipo de maquetación y cómo se reparte el texto) |
 | `grupos.ts` | Agrupa las cartas del mazo por carta de Scryfall; `aplicarAlDeck`, `quitarDiseno`, `antesDe`, `numerosUsados` |
 | `lista-cartas.tsx` | Lista de la izquierda con insignias de estado y búsqueda |
-| `vista-previa.tsx` | Centro: la imagen de la carta, selector de idioma y de cara, arrastre en vivo de la ilustración, lista de avisos |
+| `vista-previa.tsx` | Centro: la imagen de la carta, selector de idioma y de cara, arrastre en vivo de la ilustración |
+| `incidencias.tsx` | La franja de errores, avisos e información bajo la carta, con su globo al pasar el ratón |
 | `arte-en-vivo.tsx` | El compositor de la capa superpuesta que se usa al arrastrar la ilustración |
 | `encuadre.ts` | Matemáticas del encuadre compartidas con Rust (`moverEncuadre`, `geometriaArte`, `claveCapa`) |
 | `formulario.tsx` | Panel derecho, 6 pestañas; exporta también `EditorMarco` (reutilizado por las colecciones) |
@@ -115,7 +116,7 @@ La carta mostrada es lo que Rust pinta para el hash registrado: `<img src={urlDi
 - **Modo ráfaga**: `useRafaga(huella)` es verdadero mientras el hash cambia más a menudo que cada 250 ms; entonces la URL pide como máximo 488 px para seguir al cursor, y la resolución completa llega cuando acaba la ráfaga.
 - **Nunca en blanco**: `useImagenViva` sigue mostrando la última imagen cargada hasta que la siguiente ha terminado de cargar.
 - **Controles**: el selector de idioma (`SelectorIdioma` de `src/components/selector-idioma.tsx`: los 15 idiomas con su bandera y su nombre propio), selector de cara cuando el diseño tiene más de una («Cara n» para las caras impresas, «Parte n» para las partes de las maquetaciones split/adventure, usando `resumen.carasImpresas`) y un interruptor «Margen de seguridad» que dibuja un rectángulo discontinuo a 3 mm de cada borde (porcentajes `3/63`, `3/88`).
-- **Lista de avisos** bajo la carta: `textoAviso(a, t)` convierte cada variante de `Aviso` en texto traducido (los idiomas, por su nombre propio); `esGrave` (el texto no cabe, faltan símbolos, faltan letras) la pone en ámbar con un icono de advertencia. El aviso `faltanLetras` lleva un botón «Bajar las letras», que simplemente vuelve a elegir ese idioma, así que `completarIdioma` baja la letra.
+- **Franja de incidencias** bajo la carta (`incidencias.tsx` → `Incidencias`, siempre pintada con alto fijo para que la vista previa no salte cuando aparece o desaparece un aviso): un contador por nivel, incluso a 0 — errores, avisos e información — según `nivelAviso(a)` de `textos.ts` (`esGrave` = error: el texto no cabe, faltan símbolos o letras; `sinTextoOficial` y `reglasEditadas` = información; el resto, donde el marco o el texto se degradan, = aviso). Al pasar el ratón (o el foco) por un contador se abre un globo (`Popover` con `PopoverAnchor`, controlado, que se cierra 150 ms después de salir el puntero para poder entrar en él) con sus mensajes, o «no hay ningún error/aviso/información que mostrar» si está vacío. `textoAviso(a, t)` convierte cada variante de `Aviso` en texto traducido (los idiomas, por su nombre propio). El error `faltanLetras` lleva un botón «Bajar las letras», que simplemente vuelve a elegir ese idioma, así que `completarIdioma` baja la letra.
 
 ### Arrastre en vivo de la ilustración
 

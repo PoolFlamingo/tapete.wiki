@@ -64,6 +64,7 @@ Cada página describe el código tal como está ahora, con rutas y símbolos rea
 - [Internacionalización](Internacionalización): `t()`, diccionarios, los tres tipos de idioma.
 - [Temas y skins](Temas-y-skins): temas, skins, materiales, temas de tweakcn.
 - [Ajustes y shell](Ajustes-y-shell): el shell de la app y el diálogo de ajustes.
+- [Tutoriales](Tutoriales): el recorrido guiado de cada pantalla y el botón de ayuda.
 - [Panel de la lista del mazo](Panel-de-la-lista-del-mazo), [Añadir carta y variantes](Añadir-carta-y-variantes), [Explorador de sets](Explorador-de-sets): los paneles y diálogos para conseguir cartas.
 
 ## Idiomas del wiki

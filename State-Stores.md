@@ -10,7 +10,7 @@ All frontend state lives in [Zustand](https://github.com/pmndrs/zustand) stores.
 |---|---|---|---|
 | `useDeck` | `src/stores/deck-store.ts` | Rust (SQLite) via `deck_save`, debounced autosave | The open deck, undo/redo history, save state. |
 | `usePlan` | `src/stores/plan-store.ts` | none (derived) | The `PagePlan` computed by Rust for the open deck. |
-| `useUi` | `src/stores/ui-store.ts` | `localStorage` key `proxybuilder.preferencias` (preferences subset only) | View, zoom, selection, open dialog, last action, list preferences. |
+| `useUi` | `src/stores/ui-store.ts` | `localStorage` key `proxybuilder.preferencias` (preferences subset only) | View, zoom, selection, open dialog, open tutorial, last action, list preferences. |
 | `useTrabajo` | `src/stores/trabajo-store.ts` | none | The one long job in flight (resolve a list, export a PDF or complete a design language). |
 | `useActualizacion` | `src/stores/actualizacion-store.ts` | none | In-app update state machine. |
 | `useTemasInstalados` | `src/lib/temas-instalados.ts` | `localStorage` key `proxybuilder.temasInstalados` (mirror) | Installed tweakcn themes; see [Themes and Skins](Themes-and-Skins). |
@@ -108,6 +108,7 @@ Two groups of fields in one store.
 | `vista: "deck" \| "biblioteca" \| "disenar"` / `setVista` | Which main view `AppShell` shows. |
 | `disenando: string \| null` / `disenar(id)` | Card id being designed; `disenar(id)` also switches `vista` to `"disenar"`. |
 | `verReversos: boolean` / `setVerReversos` | Preview shows card backs. |
+| `tutorial: Vista \| null` / `abrirTutorial(v)` | The screen whose tutorial is open. `abrirTutorial(v)` also appends `v` to `tutorialesVistos` (once) and saves; `abrirTutorial(null)` closes. See [Tutorials](Tutorials). |
 | `seleccion: string[]`, `ancla: string \| null` / `seleccionar(ids, ancla?)` | Selected card ids and the last clicked card (anchor for Shift ranges). |
 | `dialogo: Dialogo \| null` / `abrir(d)` | The open global dialog, a discriminated union on `tipo`: `editar`, `variante`, `vincular` (each with `id`), `vincularLote` (`ids?`, `soloSeleccion?`), `anadir` (`en?` insert position), `moverA` (`ids`), `fichas`, `sets`, `estadisticas`, `colecciones`, `recursosDiseno`, `disenarDeck`, `exportarPng`. |
 | `ultimaAccion: string \| null` / `anunciar(texto)` | Footer message ("PDF saved (6 pages)"). |
@@ -124,10 +125,11 @@ Two groups of fields in one store.
 | `zoom` | `0.8` | Preview zoom, clamped to `[ZOOM_MIN 0.4, ZOOM_MAX 2.5]` and rounded to 0.01 in `setZoom`. |
 | `infoCarta` | `false` | Show per-card info badges in the preview. |
 | `actualizarSola` | `true` | Auto-check/download updates (see [Settings and Shell](Settings-and-Shell)). |
+| `tutorialesVistos` | `[]` | Screens (`Vista`) whose tutorial has already been shown; `useTutorialInicial` only opens a tour by itself for a screen not in the list. See [Tutorials](Tutorials). |
 
-Persistence: `leer()` merges the stored JSON over `PREDETERMINADAS`, so adding a new preference never breaks older stored objects; `guardar()` writes only the `Preferencias` keys (never `vista`, selection or dialog) and is called by `setZoom`, `setInfoCarta` and `setPreferencia(k, v)`. Both are wrapped in `try/catch` (private mode, blocked storage): the app then simply runs on defaults for the session. `setVerReversos` is deliberately not persisted.
+Persistence: `leer()` merges the stored JSON over `PREDETERMINADAS`, so adding a new preference never breaks older stored objects; `guardar()` writes only the `Preferencias` keys (never `vista`, selection or dialog) and is called by `setZoom`, `setInfoCarta`, `setPreferencia(k, v)` and `abrirTutorial`. Both are wrapped in `try/catch` (private mode, blocked storage): the app then simply runs on defaults for the session. `setVerReversos` is deliberately not persisted.
 
-Guard: `src/stores/__tests__/ui-store.test.ts` (defaults, merge over stored, broken JSON, blocked storage, zoom clamp).
+Guard: `src/stores/__tests__/ui-store.test.ts` (defaults, merge over stored, broken JSON, blocked storage, zoom clamp, the exact set of persisted keys, and a tutorial marked as seen once and remembered while the open one is not).
 
 ## `useTrabajo`: the running long job (`src/stores/trabajo-store.ts`)
 

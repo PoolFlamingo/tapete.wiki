@@ -120,11 +120,11 @@ flowchart LR
 | `pack.rs` | formato de pack de marcos, validación, definiciones de los packs integrado y Original | [Packs de marcos](Packs-de-marcos) |
 | `componer.rs` | partidas, secuela, flip, batalla, meld, cartas grandes | [Composición del diseñador](Composición-del-diseñador) |
 | `maquetacion.rs` | layout de Scryfall a `Maquetacion` / `Cuerpo` | [Composición del diseñador](Composición-del-diseñador) |
-| `estructura.rs` | convierte el texto de reglas en habilidades, capítulos, niveles (palabras de nivel y cabeceras en todos los idiomas impresos) | [Composición del diseñador](Composición-del-diseñador) |
+| `estructura.rs` | convierte el texto de reglas en habilidades, capítulos, niveles (palabras de nivel y cabeceras en todos los idiomas impresos), y el plano de las mazmorras | [Composición del diseñador](Composición-del-diseñador) |
 | `textos_motor.rs` | palabras fijas que pinta el motor por idioma de diseño (palabra de nivel, recordatorio de Fusionar, código de idioma del pie) | [Motor del diseñador](Motor-del-diseñador) |
 | `tipos_idiomas.rs` | líneas de tipo sin red en los idiomas que no son el español | [Motor del diseñador](Motor-del-diseñador) |
 | `emoji.rs` | pintado de emoji en color (Noto COLRv1) | [Motor del diseñador](Motor-del-diseñador) |
-| `cuerpos.rs` | cuerpos de secciones con insignias, columnas de aventura, mazmorra | [Composición del diseñador](Composición-del-diseñador) |
+| `cuerpos.rs` | cuerpos de secciones con insignias, columnas de aventura, plano de la mazmorra | [Composición del diseñador](Composición-del-diseñador) |
 
 Tipo de error público: `DisenoError` (`LetraNoValida`, `SimboloNoValido`, `Lienzo`). Constantes: `VERSION_DISENO` (1, formato de `CardDesign`), `VERSION_MOTOR` (versión del motor), `MM_POR_PT`.
 

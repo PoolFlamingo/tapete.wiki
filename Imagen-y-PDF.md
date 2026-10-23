@@ -75,9 +75,19 @@ Decisión: el valor de fábrica es «apagado» porque que las esquinas transpare
 `fit(img, rotation, crop, dst_w, dst_h)`: rota sin pérdida (`rotar`), calcula una caja de recorte (`caja`) y remuestrea con Lanczos3 (`fast_image_resize`, `use_alpha(false)`) directamente al tamaño exacto del corte.
 
 - `trim_px(card, target)` es la única función que calcula tamaños en píxeles: `mm_to_px` por eje para `Dpi`, `width x height/width` redondeado para `Width`. `px_por_mm(card, trim_w)` da los píxeles por mm para los radios de los retoques y el sangrado.
-- Decisión: la imagen se **estira** hasta el tamaño exacto de la celda, aunque se deforme un poco, y solo se recorta si su proporción difiere de la de la celda en más de `MAX_ESTIRADO` = 15 % (`se_estira`: `|src_aspect/dst_aspect - 1| <= 0.15`). Motivo: un escaneo de carta con una proporción ligeramente distinta perdería la línea del nombre o el pie con un recorte; un estiramiento de unos pocos puntos porcentuales es invisible, mientras que una foto apaisada estirada a vertical quedaría destrozada, así que por encima del 15 % se recorta para cubrir (la mayor caja con la proporción de la celda).
+- Decisión: la imagen se **estira** hasta el tamaño exacto de la celda, aunque se deforme un poco, y solo se recorta si su proporción difiere de la de la celda en más de `MAX_ESTIRADO` = 15 % (`se_estira`: `|src_aspect/dst_aspect - 1| <= 0.15`). Motivo: un escaneo de carta con una proporción ligeramente distinta perdería la línea del nombre o el pie con un recorte; un estiramiento de unos pocos puntos porcentuales es invisible, mientras que una foto apaisada estirada a vertical quedaría destrozada, así que por encima del 15 % se recorta para cubrir (la mayor caja con la proporción de la celda). El mismo estiramiento es lo que hace funcionar el tamaño de carta de 65 x 90 mm: una imagen de 63 x 88 lo llena con menos de un 1 % de deformación en vez de necesitar sangrado (véase [Exportación](Exportación)).
 - `Crop { zoom >= 1, offsetX, offsetY in [-1, 1] }`: el zoom divide la caja; el desplazamiento mueve la caja dentro del margen que deja el zoom, de modo que nunca quedan franjas vacías (`el_desplazamiento_no_deja_franjas_vacias`).
 - Tests en `frame.rs`: `una_proporcion_parecida_se_estira_entera`, `la_linea_del_nombre_no_se_pierde`, `una_imagen_ancha_se_recorta_por_los_lados`, `medidas_del_trim` (63 x 88 mm a 600 dpi = 1488 x 2079 px; con ancho 488 = 488 x 682).
+
+### Las dos ilustraciones de una carta de dos mitades (`mitades.rs`)
+
+Scryfall da un solo `art_crop` para las cartas con `layout: "split"` (partidas, Fusionar, Habitaciones y Secuelas), con las ilustraciones de **las dos** mitades una al lado de la otra, siempre de pie (la de la primera mitad a la izquierda), aunque en la carta vayan giradas. El diseñador quiere una ilustración por mitad, así que `imaging::mitades` (puro, sin red) corta esa imagen por la costura:
+
+- `costura(img, esperada) -> u32`: la columna donde empieza la segunda ilustración, buscada a ±3 % del ancho (`VENTANA`) alrededor de la fracción esperada. Para cada columna candidata toma, fila a fila, el salto de color con la de su izquierda (suma de las diferencias RGB) y se queda con la **mediana** de las filas; gana la columna de mayor mediana (en un empate, la más cercana a lo esperado). Por qué la mediana y no la suma: entre dos cuadros distintos salta casi cada fila, mientras que un borde fuerte dentro de un cuadro solo salta en unas pocas; con la suma, Commit // Memory se iba 12 px.
+- `mitad(img, esperada, cual)`: la mitad 0 (izquierda) o 1 (derecha), sin unos píxeles a cada lado de la costura (`max(w / 200, 2)`), porque el JPEG la emborrona. Si no hay sitio para cortar, devuelve la imagen entera.
+- Constantes: `COSTURA_PARTIDA = 0.5` (partidas, Fusionar, Habitaciones: dos mitades iguales) y `COSTURA_SECUELA = 0.612` (Secuelas: la de arriba es más ancha; medido en Dusk // Dawn, Cut // Ribbons, Never // Return y Commit // Memory).
+
+Lo llama `diseno::arte::desde_scryfall` de la app (véase [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador)). Tests: `la_costura_se_encuentra_aunque_no_este_justo_donde_se_espera`, `cada_mitad_lleva_solo_su_cuadro`, `una_imagen_minima_no_rompe`.
 
 ### Retoques (`adjust.rs`, `blur.rs`)
 
@@ -162,6 +172,7 @@ Errores (`PdfError`): `Geometry`, `Image(msg)`, `Write(msg)`, `Cancelled`. La ap
 |---|---|
 | tests de `imaging/pipeline.rs` | sensibilidad de la clave de caché, paso directo de JPEG, PNG con sangrado a 300 dpi da 768 x 1063, reglas de `edge_for` |
 | tests de `imaging/frame.rs` | estirar frente a recortar, línea del nombre conservada, límites de la caja de recorte, tamaños del corte |
+| `imaging/mitades.rs` | la costura se encuentra aunque no esté justo donde se espera, cada mitad lleva solo su cuadro, una imagen mínima no rompe |
 | `imaging/corners.rs`, `edges.rs`, `bleed.rs`, `encode.rs`, `decode.rs`, `probe.rs` | cada etapa |
 | tests de `pdf/compose.rs` | dos páginas A4 para 10 cartas, una sola imagen incrustada para copias idénticas (DCT), bytes deterministas, imágenes exactamente donde dice el plan, guías solo en los anversos |
 | `pdf/calibration.rs`, `pdf/estimate.rs` | hoja de calibración, estimación |

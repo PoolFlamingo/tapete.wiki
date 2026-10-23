@@ -12,6 +12,7 @@ Everything heavy (Scryfall lookups, downloads, image processing, PDF, statistics
 
 - [Installation](#installation)
 - [The main window](#the-main-window)
+- [Tutorials](#tutorials)
 - [From list to paper](#from-list-to-paper)
 - [Finding and changing cards](#finding-and-changing-cards)
 - [Your own images and linking proxies](#your-own-images-and-linking-proxies)
@@ -57,9 +58,16 @@ The top bar has three tabs and a few buttons:
 | Deck name | Editable in place (Enter confirms, Escape cancels). |
 | Save indicator | Decks **save automatically** while you work (`features/shell/save-indicator.tsx`). |
 | Update button | Appears only when a new version has been downloaded and is waiting for a restart. |
+| Help (question mark) | Opens the [tutorial](#tutorials) of the screen you are on. |
 | Settings (gear) | Opens the [Settings](#settings) dialog. A small dot on it shows an update downloading (amber) or ready (accent colour). |
 
 The layout is defined in `src/features/shell/app-shell.tsx` (`AppShell`). See [Settings and Shell](Settings-and-Shell) and [Frontend Architecture](Frontend-Architecture).
+
+## Tutorials
+
+Each screen (Deck, Design, Library) has a short guided tour. It opens by itself the first time you enter that screen (unless a dialog is open) and the **help button** (question mark, "Tutorial for this screen") next to Settings replays it at any time. Each step darkens everything except one area, outlines it, and explains it in a card beside it: the deck tour covers the tabs, the deck name, the list box and its options, the preview toolbar and sheets, export and its settings, Settings and the help button; the Design tour, the card list, the toolbar, the preview, the warnings, the editing tabs and the save footer; the Library tour, search and sort, the new/import/space actions, tags and favourites, and the decks.
+
+Move with **Next** / **Back** or the Left/Right arrow keys (Enter also presses Next); **Finish**, the X or Escape closes it. Which screens you have already seen is remembered. See [Tutorials](Tutorials).
 
 ## From list to paper
 
@@ -170,7 +178,7 @@ The right panel holds all print settings. The "Exportar PDF" button is split: th
 |---|---|
 | Quality | 300, 600 or 900 DPI; JPEG (adjustable quality) or PNG |
 | Paper | A3, A4, A5, Letter, Legal, Tabloid, photo paper (4x6, 5x7, 8x10, 8x12 in); portrait or landscape |
-| Card size | Standard Magic (63 x 88 mm) or poker (63.5 x 88.9 mm); margin and spacing |
+| Card size | Standard Magic (63 x 88 mm), poker (63.5 x 88.9 mm) or 65 x 90 mm, which fills a sleeve exactly (like 1 mm of bleed, but with the whole image scaled instead of a repeated edge; on US Letter it leaves two rows unless you lower the margin to 2.7 mm); margin and spacing |
 | Bleed | Repeats the border or mirrors it; also on backs |
 | Cut guides | Colour, thickness and length |
 | Darken edges | Fixes light borders of old scans (contrast, solid black or threshold); leaves white-border and full-art cards alone |
@@ -245,7 +253,7 @@ The **Design** tab (and "Diseñar proxy" in each card's menu) creates your own v
 - **Free fonts** downloadable from inside the app (classical/medieval/fantasy for titles, very legible ones for rules, plus a pixel font), and per-collection control of how much the title and type line are condensed.
 - **Downloadable frame packs**; the first is **Balatro** (pixel art, seven styles: Joker, Planeswalker, Spectral, Tarot, Planet, Voucher, Land) with ready-made backs, tokens and lands to add to the deck. See [Frame Packs](Frame-Packs).
 - **Collections** carry a set symbol and numbering so the whole deck looks like one edition.
-- Almost every Magic layout: planeswalkers, sagas, classes, cases, levels, adventures, split, flip, double-faced, battles, meld, dungeons, large cards.
+- Almost every Magic layout: planeswalkers, sagas, classes, cases, levels, adventures, split, aftermath, flip, double-faced, battles, meld, dungeons, large cards. **Dungeons** are drawn as a floor plan like the printed ones (no art and no type line; rooms side by side with walls and doors). Their text is English, because Scryfall has no dungeons in other languages, unless you write the rules yourself. The bottom half of an **aftermath** card is turned like on the printed ones (its title along the card's right edge) and has its own art: pick "Part 2" and set it in the Art tab. For split, Fuse, Room and aftermath cards, Scryfall's art ("Scryfall art", and "Design the deck") gives each half only its own illustration, cut out of Scryfall's single image that holds both.
 - **Design the whole deck** at once (one draft per card, to review) and **export PNGs** at 300/600/900 DPI in the languages you tick (the deck's design language by default), each into its own folder named by its code (`es/`, `en/`, `fr/`…). Languages the cards do not have yet are fetched first.
 
 ![The card editor](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/editor-de-cartas.jpg)
@@ -285,13 +293,14 @@ Decks are local and private. Moving a deck between computers: export `.pbdeck` f
 
 ## Keyboard shortcuts and mouse
 
-Found in the code (`features/preview/preview-pane.tsx`, `features/shell/use-deck-inicial.ts`, `features/library/library-screen.tsx`, `features/disenar/disenar-screen.tsx`):
+Found in the code (`features/preview/preview-pane.tsx`, `features/shell/use-deck-inicial.ts`, `features/library/library-screen.tsx`, `features/disenar/disenar-screen.tsx`, `features/tutorial/tutorial.tsx`):
 
 | Where | Keys |
 |---|---|
 | Deck sheets | Ctrl+Z undo, Ctrl+Shift+Z redo, Ctrl+A select all, Ctrl+D duplicate selection, Delete remove selection, Escape clear selection, Ctrl+wheel zoom |
 | Library | Ctrl+F focus search, Ctrl+A select all, Delete delete selection, Escape clear search or selection |
-| Design tab | Left/Right arrows move between cards |
+| Design tab | Alt+Left/Alt+Right move between cards |
+| Tutorial open | Left/Right arrows (and Enter) move between steps, Escape closes; those keys do not reach the screen underneath |
 | Deck name | Enter confirms, Escape reverts |
 
 On macOS the Command key acts as Ctrl (the code checks `metaKey`). Interface text is not selectable except in input fields and copy boxes.
@@ -307,7 +316,7 @@ On macOS the Command key acts as Ctrl (the code checks `metaKey`). Interface tex
 
 ## See also
 
-- [Documentation](Documentation), [Glossary](Glossary)
+- [Documentation](Documentation), [Glossary](Glossary), [Tutorials](Tutorials)
 - [Architecture](Architecture), [Frontend Architecture](Frontend-Architecture)
 - [Decklist Panel](Decklist-Panel), [Export](Export), [Statistics](Statistics), [Deck Library](Deck-Library)
 - [Designer Overview](Designer-Overview), [Frame Packs](Frame-Packs)

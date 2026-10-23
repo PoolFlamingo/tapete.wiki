@@ -112,7 +112,7 @@ No confundir con `src-tauri/src/diseno/borrador.rs` (el constructor de la app qu
 
 ## `render.rs`: pintar una cara
 
-`pintar_cara(motor, e, lang, rec, estilo, avisos, opciones) -> Pieza` pinta una cara en un `Lienzo` (un `tiny_skia::Pixmap` más los factores mm a px `kx`, `ky` y el tamaño del lienzo en mm). Todo se especifica en milímetros sobre una carta de 63 x 88 (o el `tamano` propio del estilo); el lienzo convierte. La misma función pinta una carta normal, la mitad de una carta partida, la tira de secuela, un plano apaisado… porque lo que dibujar lo dicen `Opciones` (`cara`, `cuerpo`, `transparente`, `ancho_px`, `alto_px`, `indicador`, `otra_cara`, `sin_pie`, `sin_arte`, `aventura`) y el `EstiloDef` que se le pasa.
+`pintar_cara(motor, e, lang, rec, estilo, avisos, opciones) -> Pieza` pinta una cara en un `Lienzo` (un `tiny_skia::Pixmap` más los factores mm a px `kx`, `ky` y el tamaño del lienzo en mm). Todo se especifica en milímetros sobre una carta de 63 x 88 (o el `tamano` propio del estilo); el lienzo convierte. Otro tamaño de carta del mazo (63,5 x 88,9 o 65 x 90 mm) solo cambia el lienzo en píxeles, así que la geometría de 63 x 88 se estira a él (`kx` y `ky` difieren en menos de un 1 %). La misma función pinta una carta normal, la mitad de una carta partida, la tira de secuela, un plano apaisado… porque lo que dibujar lo dicen `Opciones` (`cara`, `cuerpo`, `transparente`, `ancho_px`, `alto_px`, `indicador`, `otra_cara`, `sin_pie`, `sin_arte`, `aventura`) y el `EstiloDef` que se le pasa.
 
 ### Paso a paso
 

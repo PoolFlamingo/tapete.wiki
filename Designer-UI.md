@@ -220,7 +220,7 @@ There are no component tests for the form or the preview; the live behaviour is 
 - Do not compute card geometry in the screen. The only geometry here is artwork placement during a drag, and it deliberately mirrors the engine's own computation; a final Rust render always replaces it.
 - `design`/`original` comparison is `JSON.stringify`, so key order matters: always spread existing objects rather than rebuilding them.
 - `useBorrador`'s effects intentionally omit some dependencies (they key on card id/group key); adding them would reload the draft on every deck change.
-- Per-face state: `cara` resets to 0 when the selected group changes. In split/aftermath layouts the "faces" are parts of one printed face (`carasImpresas === 1`).
+- Per-face state: `cara` resets to 0 when the selected group changes. In split/aftermath layouts the "faces" are parts of one printed face (`carasImpresas === 1`, the selector says "Part N"); each part still has its own artwork, so the Art tab with "Part 2" selected sets the art of an aftermath card's bottom half, and its "Scryfall art" button fetches only the second half's illustration (`art_from_scryfall` with `cara = 1`, see [Designer-App-Layer](Designer-App-Layer)).
 - A `huella` from before the latest edit may arrive late; always check `alDia` before treating it as exact.
 - `WithTooltip` instead of native `title=` (checked by `pnpm check:title`); modals are fully opaque.
 

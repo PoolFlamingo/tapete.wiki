@@ -221,7 +221,7 @@ No hay tests de componente para el formulario ni para la vista previa; el compor
 - No calcules geometría de cartas en la pantalla. La única geometría aquí es la colocación de la ilustración durante un arrastre, y refleja a propósito el cálculo del propio motor; un renderizado final de Rust siempre la sustituye.
 - La comparación `design`/`original` es con `JSON.stringify`, así que el orden de las claves importa: usa siempre spread de los objetos existentes en lugar de reconstruirlos.
 - Los efectos de `useBorrador` omiten a propósito algunas dependencias (se basan en el id de la carta o la clave del grupo); añadirlas recargaría el borrador en cada cambio del mazo.
-- Estado por cara: `cara` vuelve a 0 cuando cambia el grupo seleccionado. En las maquetaciones split/aftermath las «caras» son partes de una sola cara impresa (`carasImpresas === 1`).
+- Estado por cara: `cara` vuelve a 0 cuando cambia el grupo seleccionado. En las maquetaciones split/aftermath las «caras» son partes de una sola cara impresa (`carasImpresas === 1`, el selector dice «Parte N»); cada parte sigue teniendo su ilustración, así que la pestaña Arte con «Parte 2» elegida pone la de la mitad de abajo de una Secuela, y su botón «Arte de Scryfall» trae solo la ilustración de la segunda mitad (`art_from_scryfall` con `cara = 1`, véase [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador)).
 - Una `huella` anterior a la última edición puede llegar tarde; comprueba siempre `alDia` antes de tratarla como exacta.
 - `WithTooltip` en lugar de `title=` nativo (lo vigila `pnpm check:title`); los modales son totalmente opacos.
 

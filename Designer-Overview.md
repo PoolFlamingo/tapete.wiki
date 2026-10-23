@@ -120,11 +120,11 @@ flowchart LR
 | `pack.rs` | frame pack format, validation, builtin/Original definitions | [Frame-Packs](Frame-Packs) |
 | `componer.rs` | split, aftermath, flip, battle, meld, big cards | [Designer-Composition](Designer-Composition) |
 | `maquetacion.rs` | Scryfall layout to `Maquetacion` / `Cuerpo` | [Designer-Composition](Designer-Composition) |
-| `estructura.rs` | parses rules text into abilities, chapters, levels (level words and headers in every printed language) | [Designer-Composition](Designer-Composition) |
+| `estructura.rs` | parses rules text into abilities, chapters, levels (level words and headers in every printed language), and the dungeon floor plan | [Designer-Composition](Designer-Composition) |
 | `textos_motor.rs` | fixed words the engine paints per design language (level word, Fuse reminder, footer language code) | [Designer-Engine](Designer-Engine) |
 | `tipos_idiomas.rs` | offline type lines in the languages other than Spanish | [Designer-Engine](Designer-Engine) |
 | `emoji.rs` | colour emoji (Noto COLRv1) painting | [Designer-Engine](Designer-Engine) |
-| `cuerpos.rs` | section bodies with badges, adventure columns, dungeon | [Designer-Composition](Designer-Composition) |
+| `cuerpos.rs` | section bodies with badges, adventure columns, dungeon map | [Designer-Composition](Designer-Composition) |
 
 Public error type: `DisenoError` (`LetraNoValida`, `SimboloNoValido`, `Lienzo`). Constants: `VERSION_DISENO` (1, format of `CardDesign`), `VERSION_MOTOR` (engine version), `MM_POR_PT`.
 

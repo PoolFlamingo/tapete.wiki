@@ -87,7 +87,7 @@ Both skins and the materials style components through `data-slot` attributes tha
 
 ### Modals are 100 % opaque
 
-Decision: dialogs are always opaque, whatever the material or skin. Why: with matte/glass material or the Hera skin the dialog showed what was behind it and was hard to read. The last rule of `src/index.css` sets `[data-slot="dialog-content"] { background-color: var(--card) !important; backdrop-filter: none !important }`; the grain and filigree images (drawn above the colour) still show, but nothing underneath leaks through. It is last in the file and uses `!important` to win over both `materials.css` and the skin rules. The confirm-exit sub-dialog (`ConfirmarSalida` in `dialog.tsx`) is also `data-slot="dialog-content"`, so it follows the same rule.
+Decision: dialogs are always opaque, whatever the material or skin. Why: with matte/glass material or the Hera skin the dialog showed what was behind it and was hard to read. The last rule of `src/index.css` sets `[data-slot="dialog-content"] { background-color: var(--card) !important; backdrop-filter: none !important }`; the grain and filigree images (drawn above the colour) still show, but nothing underneath leaks through. It is last in the file and uses `!important` to win over both `materials.css` and the skin rules. The confirm-exit sub-dialog (`ConfirmarSalida` in `dialog.tsx`) is also `data-slot="dialog-content"`, so it follows the same rule, and the same selector list includes the tutorial card (`[data-slot="tutorial-tarjeta"]`, see [Tutorials](Tutorials)), which floats over the dimmed screen and must stay readable for the same reason.
 
 ## The Settings controls (`appearance.tsx`)
 

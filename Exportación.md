@@ -105,7 +105,7 @@ Cada control escribe en `deck.settings` mediante `useDeck.setAjustes`, de modo q
 |---|---|---|
 | PDF | Calidad 300/600/900, formato de imagen JPEG/PNG, calidad JPEG (60-100), partir cada N hojas | `quality`, `encoding {format, jpegQuality}`, `splitEvery` |
 | Doble cara | Apagado / borde largo / borde corto, intercalar pares de DFC, reverso de las cartas grandes (solo cuando el plan tiene `bigGrid`), hoja de calibración | `duplex`, `interleaveDfc`, `bigCardsBack` |
-| Página | Papel, apaisado, tamaño de carta (63 x 88 o 63,5 x 88,9 mm), margen mínimo | `paper`, `landscape`, `cardSize`, `minMarginMm` |
+| Página | Papel, apaisado, tamaño de carta (63 x 88, 63,5 x 88,9 o 65 x 90 mm, con un texto de ayuda sobre el último), margen mínimo | `paper`, `landscape`, `cardSize`, `minMarginMm` |
 | Separación y sangrado | Separación, sangrado (0-5 mm), relleno del sangrado (repetir el borde / espejo), rellenar las esquinas, sangrado en los reversos | `gapMm`, `bleedMm`, `bleedMode`, `fillCorners`, `bleedOnBacks` |
 | Guías de corte | Dibujar guías, color, grosor (px), separación del borde, longitud | `cutGuides {enabled, color, widthPx, offsetMm, lengthMm}` |
 | Oscurecer bordes (plegada) | Modo, cantidad, ancho de la banda, detección automática, aplicar a Scryfall / imágenes propias / reversos | `edgeDarkening` |
@@ -119,7 +119,7 @@ Una nota al pie recuerda al usuario que imprima al 100 % (sin «ajustar a la pá
 | Ajuste | Valor por defecto | Justificación |
 |---|---|---|
 | paper / landscape | A4 / vertical | El caso común. |
-| cardSize | 63 x 88 mm | Tamaño oficial; la opción de 63,5 x 88,9 es el tamaño poker de 2,5 x 3,5 pulgadas. |
+| cardSize | 63 x 88 mm | Tamaño oficial; la opción de 63,5 x 88,9 es el tamaño poker de 2,5 x 3,5 pulgadas, y 65 x 90 llena una funda (abajo). |
 | minMarginMm | 5 | Borde no imprimible típico; el margen efectivo es `max(min, bleed)`. |
 | gapMm | 2 | Una separación en blanco, como en la herramienta de referencia: cada carta conserva su tamaño exacto (cabe en fundas) y el sangrado no cubre la separación. |
 | bleedMm | 0 | Separación en lugar de sangrado por defecto; el sangrado sigue disponible. |
@@ -132,6 +132,25 @@ Una nota al pie recuerda al usuario que imprima al 100 % (sin «ajustar a la pá
 | designLang | `En` (mazos guardados sin él: `Es`) | Idioma en que se pintan las cartas diseñadas (`DesignLang`). Cualquiera de los 15 idiomas; se cambia con el selector «Idioma de las cartas diseñadas» (`SelectorIdioma`, bandera y nombre propio) de la sección PDF del panel de exportar (y con el de la vista previa de Diseñar); un preset de impresión no lo lleva. El cambio pasa por `ponerIdiomaDiseno` (`src/features/disenar/renumerar.ts`): en un idioma que no sea el español ni el inglés lanza antes `completarIdioma` (trabajo `design_complete_lang`: baja la letra de japonés, coreano o chino si hace falta y la impresión de cada carta diseñada a la que le falte ese idioma) y luego rehace las miniaturas de las cartas diseñadas (`design_rerender`), porque la hoja enseña esas. Véase [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador). |
 
 El test `los_ajustes_por_defecto_son_los_de_fabricard` de `model.rs` fija varios de ellos.
+
+### Tamaños de carta
+
+El selector ofrece tres constantes `CardSize` de `src-tauri/crates/proxy-core/src/model.rs` (el mapa `TAMANOS` del panel, que se reconoce de vuelta por `widthMm`):
+
+| Opción | Constante | Uso |
+|---|---|---|
+| 63 x 88 mm | `CardSize::MTG` (por defecto) | El tamaño que publica Wizards. |
+| 63,5 x 88,9 mm | `CardSize::POKER` | 2,5 x 3,5 pulgadas. |
+| 65 x 90 mm | `CardSize::FUNDA` | Llena justa una funda estándar. |
+
+Por qué 65 x 90: ocupa lo mismo que 63 x 88 impreso con 1 mm de sangrado, pero con la imagen entera a ese tamaño en vez de con su borde repetido o en espejo, que es donde el sangrado enseña sus defectos (el borde repetido de un escaneo, una franja en espejo). Lo dice el texto de ayuda del selector («65 × 90 mm llena justa una funda: es como 1 mm de sangrado, pero con la imagen entera a ese tamaño en vez del borde repetido.»). La imagen se estira a la casilla como cualquier otra (`imaging::frame`, véase [Imagen y PDF](Imagen-y-PDF)): la proporción de 65 x 90 se aparta de la de 63 x 88 menos de un 1 %. Las cartas diseñadas se pintan a ese tamaño desde su diseño (la geometría del marco se estira lo mismo; véase [Motor del diseñador](Motor-del-diseñador)).
+
+Cuántas caben con la separación de 2 mm y el margen mínimo de 5 mm de fábrica ([Motor de maquetación](Motor-de-maquetación)):
+
+- A4 vertical: siguen siendo 3 x 3 (test `a4_vertical_a_la_medida_de_la_funda_siguen_siendo_3x3` de `layout/grid.rs`).
+- US Letter vertical: solo 3 x 2, porque tres filas piden `3 x 90 + 2 x separación + 2 x margen <= 279,4`, es decir, `margen + separación <= 4,7` mm. Bajar el margen mínimo a 2,7 mm (con la separación de 2 mm), o la separación a 0 con un margen de hasta 4,7 mm, vuelve a dar 3 x 3, si la impresora llega a imprimir tan cerca del borde.
+
+El test del PDF `la_carta_sale_en_el_pdf_con_su_tamano_en_milimetros` (`pdf/compose.rs`) comprueba los tres tamaños, a una cara y a doble cara.
 
 ### Alineación de filas y hoja de calibración (`alinear-filas.tsx`)
 

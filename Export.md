@@ -105,7 +105,7 @@ Every control writes to `deck.settings` through `useDeck.setAjustes`, so each ch
 |---|---|---|
 | PDF | Quality 300/600/900, image format JPEG/PNG, JPEG quality (60-100), split every N sheets | `quality`, `encoding {format, jpegQuality}`, `splitEvery` |
 | Double-sided | Off / long edge / short edge, interleave DFC pairs, big-card back (only when the plan has a `bigGrid`), calibration sheet | `duplex`, `interleaveDfc`, `bigCardsBack` |
-| Page | Paper, landscape, card size (63 x 88 or 63.5 x 88.9 mm), minimum margin | `paper`, `landscape`, `cardSize`, `minMarginMm` |
+| Page | Paper, landscape, card size (63 x 88, 63.5 x 88.9 or 65 x 90 mm, with a help text about the last one), minimum margin | `paper`, `landscape`, `cardSize`, `minMarginMm` |
 | Gap and bleed | Gap, bleed (0-5 mm), bleed fill (repeat edge / mirror), fill corners, bleed on backs | `gapMm`, `bleedMm`, `bleedMode`, `fillCorners`, `bleedOnBacks` |
 | Cut guides | Draw guides, colour, width (px), offset from edge, length | `cutGuides {enabled, color, widthPx, offsetMm, lengthMm}` |
 | Darken edges (collapsed) | Mode, amount, band width, auto-detect, apply to Scryfall / uploads / backs | `edgeDarkening` |
@@ -119,7 +119,7 @@ A footer note reminds the user to print at 100 % (no "fit to page") so the measu
 | Setting | Default | Rationale |
 |---|---|---|
 | paper / landscape | A4 / portrait | Common case. |
-| cardSize | 63 x 88 mm | Official size; the 63.5 x 88.9 option is the 2.5 x 3.5 in poker size. |
+| cardSize | 63 x 88 mm | Official size; the 63.5 x 88.9 option is the 2.5 x 3.5 in poker size, and 65 x 90 fills a sleeve (below). |
 | minMarginMm | 5 | Typical unprintable border; the effective margin is `max(min, bleed)`. |
 | gapMm | 2 | A white gap, as in the reference tool: each card keeps its exact size (fits sleeves) and bleed does not cover the gap. |
 | bleedMm | 0 | Gap instead of bleed by default; bleed stays available. |
@@ -132,6 +132,25 @@ A footer note reminds the user to print at 100 % (no "fit to page") so the measu
 | designLang | `En` (decks saved without it: `Es`) | Language designed cards are painted in (`DesignLang`). Any of the 15 languages; set from the "Language of designed cards" selector (`SelectorIdioma`, flag + native name) in the PDF section of the export panel (and the one in the Diseñar preview); a print preset never carries it. Changing it goes through `ponerIdiomaDiseno` (`src/features/disenar/renumerar.ts`): for a language other than Spanish and English it first runs `completarIdioma` (job `design_complete_lang`: downloads the Japanese/Korean/Chinese font if needed and the printing of every designed card missing that language), then re-renders the baked thumbnails of designed cards (`design_rerender`), since the sheet shows those. See [Designer App Layer](Designer-App-Layer). |
 
 Test `los_ajustes_por_defecto_son_los_de_fabricard` in `model.rs` pins several of these.
+
+### Card sizes
+
+The selector offers three `CardSize` constants of `src-tauri/crates/proxy-core/src/model.rs` (the panel's `TAMANOS` map, recognised back by `widthMm`):
+
+| Option | Constant | Use |
+|---|---|---|
+| 63 x 88 mm | `CardSize::MTG` (default) | The size Wizards publishes. |
+| 63.5 x 88.9 mm | `CardSize::POKER` | 2.5 x 3.5 in. |
+| 65 x 90 mm | `CardSize::FUNDA` | Fills a standard sleeve exactly. |
+
+Why 65 x 90: it is the same footprint as 63 x 88 printed with 1 mm of bleed, but the whole image is scaled to that size instead of having its edge repeated or mirrored, which is where bleed shows its artefacts (the repeated border of a scan, a mirrored stripe). The help text under the selector says so ("65 × 90 mm llena justa una funda: es como 1 mm de sangrado, pero con la imagen entera a ese tamaño en vez del borde repetido."). The image is stretched to the cell like any other (`imaging::frame`, see [Imaging-and-PDF](Imaging-and-PDF)): the aspect ratio of 65 x 90 differs from 63 x 88 by under 1 %. Designed cards are rendered at that size from their design (the frame geometry is stretched by the same amount; see [Designer-Engine](Designer-Engine)).
+
+How many fit, with the default 2 mm gap and 5 mm minimum margin ([Layout-Engine](Layout-Engine)):
+
+- A4 portrait: still 3 x 3 (test `a4_vertical_a_la_medida_de_la_funda_siguen_siendo_3x3` in `layout/grid.rs`).
+- US Letter portrait: only 3 x 2, because three rows need `3 x 90 + 2 x gap + 2 x margin <= 279.4`, that is `margin + gap <= 4.7` mm. Lowering the minimum margin to 2.7 mm (with the 2 mm gap), or the gap to 0 with a margin up to 4.7 mm, gives 3 x 3 again, if the printer can print that close to the edge.
+
+The PDF test `la_carta_sale_en_el_pdf_con_su_tamano_en_milimetros` (`pdf/compose.rs`) checks all three sizes, single- and double-sided.
 
 ### Row alignment and the calibration sheet (`alinear-filas.tsx`)
 

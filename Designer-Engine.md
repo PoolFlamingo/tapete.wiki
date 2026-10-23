@@ -112,7 +112,7 @@ Not to be confused with `src-tauri/src/diseno/borrador.rs` (the app-side Scryfal
 
 ## `render.rs`: painting one face
 
-`pintar_cara(motor, e, lang, rec, estilo, avisos, opciones) -> Pieza` paints a face on a `Lienzo` (a `tiny_skia::Pixmap` plus the mm-to-px factors `kx`, `ky` and the canvas size in mm). Everything is specified in millimetres on a 63 x 88 card (or the style's own `tamano`); the canvas converts. The same function paints a normal card, half of a split card, the aftermath strip, a landscape plane… because `Opciones` (`cara`, `cuerpo`, `transparente`, `ancho_px`, `alto_px`, `indicador`, `otra_cara`, `sin_pie`, `sin_arte`, `aventura`) and the `EstiloDef` passed in say what to draw.
+`pintar_cara(motor, e, lang, rec, estilo, avisos, opciones) -> Pieza` paints a face on a `Lienzo` (a `tiny_skia::Pixmap` plus the mm-to-px factors `kx`, `ky` and the canvas size in mm). Everything is specified in millimetres on a 63 x 88 card (or the style's own `tamano`); the canvas converts. Another deck card size (63.5 x 88.9 or 65 x 90 mm) only changes the canvas in pixels, so the 63 x 88 geometry is stretched to it (`kx` and `ky` differ by less than 1 %). The same function paints a normal card, half of a split card, the aftermath strip, a landscape plane… because `Opciones` (`cara`, `cuerpo`, `transparente`, `ancho_px`, `alto_px`, `indicador`, `otra_cara`, `sin_pie`, `sin_arte`, `aventura`) and the `EstiloDef` passed in say what to draw.
 
 ### Step by step
 

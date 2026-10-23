@@ -48,6 +48,7 @@
 - [Internationalization](Internationalization) · [Internacionalización](Internacionalización)
 - [Themes-and-Skins](Themes-and-Skins) · [Temas y skins](Temas-y-skins)
 - [Settings-and-Shell](Settings-and-Shell) · [Ajustes y shell](Ajustes-y-shell)
+- [Tutorials](Tutorials) · [Tutoriales](Tutoriales)
 - [Decklist-Panel](Decklist-Panel) · [Panel de la lista del mazo](Panel-de-la-lista-del-mazo)
 - [Add-Card-and-Variants](Add-Card-and-Variants) · [Añadir carta y variantes](Añadir-carta-y-variantes)
 - [Set-Browser](Set-Browser) · [Explorador de sets](Explorador-de-sets)

@@ -78,7 +78,7 @@ Helpers on `Maquetacion`: `caras_impresas()` (2 for transform-likes, 1 otherwise
 | `Capitulos` | `Saga` | chapters with numerals |
 | `Niveles` | `Class` | class levels |
 | `Caso` | `Case` | "To solve / Solved" |
-| `Mazmorra` | `Dungeon` | rooms joined by arrows |
+| `Mazmorra` | `Dungeon` | a floor plan of the rooms, like the printed dungeons (see [Dungeon floor plan](#dungeon-floor-plan)) |
 | `Leveler` | layout `leveler` | level ranges with P/T |
 | `Prototipo` | layout `prototype` | prototype box |
 | `Estacion` | face 0 of a Station card | thresholds `8+ | ...` |
@@ -90,7 +90,7 @@ The type-line match is by whole word (`tiene_palabra`), case-sensitive, on the E
 
 ## `componer.rs`: assembling cards
 
-Entry points: `render(motor, e, cara, lang, rec, card, ancho_px, salida)`, `render_capa(...)` and `medida(e, card)`. Everything is built with `render::pintar_cara` on canvases of the right shape and pasted rotated (`pegar` with `Giro::{Nada, Izquierda, Media}`; rotation by 90 degrees to the left or by 180 degrees; a 1:1 pixel paste of a rotated piece uses nearest-neighbour so text is not blurred). "One engine for everything" is the stated design.
+Entry points: `render(motor, e, cara, lang, rec, card, ancho_px, salida)`, `render_capa(...)` and `medida(e, card)`. Everything is built with `render::pintar_cara` on canvases of the right shape and pasted rotated (`pegar` with `Giro::{Nada, Izquierda, Derecha, Media}`; rotation by 90 degrees to the left, 90 degrees to the right or 180 degrees; a 1:1 pixel paste of a rotated piece uses nearest-neighbour so text is not blurred). "One engine for everything" is the stated design.
 
 `render` computes `medida` first: `medida_grande()` = 88.9 x 127 mm only when the card is a big layout **and** `CardData.oversized` is true, otherwise the deck's card size. Then it dispatches:
 
@@ -98,11 +98,13 @@ Entry points: `render(motor, e, cara, lang, rec, card, ancho_px, salida)`, `rend
 |---|---|---|
 | Normal, tokens, transform/MDFC/battle back, reversible, saga, class, planeswalker, adventure… | `cara_simple` | One `pintar_cara` call. Chooses the pack layout with `layout_de_cara` (below). Adds a face indicator for `Transformable`/`Batalla`/`Meld` (sun = face 0, moon = face 1) and `Mdfc` (front/back triangles plus the other-face strip with its type line and cost). For `Aventura` passes `aventura = Some(1)` so face 1 (the adventure) is drawn as a book column inside face 0's rules box. |
 | Split, Fuse, Room | `partida` | Two mini cards rendered with the normal style and rotated 90 degrees left into the two halves of the card (first half at the bottom, second at the top, so turning the card right reads left to right). Fuse reserves a 6 mm strip (`franja_fusionar`, pack layout `fusionar`, 88 x 6) on the right and removes the Fuse line from the halves by writing a temporary `rules_override` that is not reported as "hand-edited". The Fuse line is recognised in any design language (`textos_motor::es_linea_fusionar`); the strip shows the first half's Fuse line, or `textos_motor::recordatorio_fusionar(lang)` if it has none. |
-| Aftermath | `secuela` | Top half normal with pack layout `secuelaArriba` (63 x 51 mm, no footer); bottom half with `secuelaAbajo` (33 x 63 mm, no artwork) rotated left; the footer comes from `pie_suelto`. |
+| Aftermath | `secuela` | Top half normal with pack layout `secuelaArriba` (63 x 51 mm, no footer); bottom half with `secuelaAbajo` (33 x 63 mm) rotated **right** (`Giro::Derecha`), as on the printed Amonkhet cards: its title runs down the card's right edge, then its artwork, type line and rules towards the left (split halves turn the other way, as Fire // Ice shows). It has **its own artwork**: design face 1's `art` ("Part 2" in the Art tab); the footer comes from `pie_suelto`. A pack whose `secuelaAbajo` still has a 0 x 0 `arte` simply paints no artwork there (the painter skips an empty art window), so older packs keep working. |
 | Flip | `flip` | Face 0 on the whole card with layout `flip`; face 1 on a transparent canvas without artwork, rotated 180 degrees; footer from `pie_suelto`. The pack's `flip` layout only draws the *top half*. |
 | Battle front, Plane | `apaisada` | Painted landscape (canvas swapped: width = card height) with layout `batalla` (88 x 63) or `plano` (127 x 88.9), then rotated left onto the portrait card. |
 | Scheme, Vanguard | direct | `pintar_cara` with layouts `plan` / `vanguard` (88.9 x 127), no rotation. |
 | Meld back | `meld_dorso` | Paints the melded card (design face 1) on a vertical canvas twice as tall as wide (`fw = card height`, `fh = 2 x card width`), keeps the top or bottom half according to `CardData.meld_arriba`, rotates it left. |
+
+Artwork per piece follows the printed cards: the two halves of split, Fuse and Room cards and of aftermath cards each show their own design face's artwork (from Scryfall, each half is cut out of the card's single double `art_crop`, see [Designer-App-Layer](Designer-App-Layer) and [Imaging-and-PDF](Imaging-and-PDF)); flip, adventure and Preparar cards share one artwork (face 0's); transform, MDFC, battle and meld faces each have theirs. Only the Fuse strip and the loose footer are painted without artwork.
 
 `pie_suelto` paints only the footer by cloning the design with empty rules and flavour and the pack's `pie` layout (63 x 88). If the pack has no `pie` (or `fusionar`) layout the piece is simply skipped. (Both exist in the builtin pack.)
 
@@ -136,7 +138,35 @@ All patterns accept the English Oracle text and the Spanish printing; class leve
 | `estacion` | `8+ | text`; text that looks like `P/T` becomes the threshold's `fr` | `Vec<Tramo>` |
 | `prototipo` | `Prototype {1}{B}{B} — 3/3 (...)` or the Spanish layout (cost line, `Prototipo. (...)`, loose P/T) | `Prototipo { coste, fr, recordatorio, resto }` |
 | `mazmorra` | `Room name — text (Leads to: A, B)` / `(Lleva a: ...)` | `Vec<Sala { nombre, texto, lleva_a }>` |
-| `filas_de_mazmorra` | relaxation: each room goes in the row of its **longest** path from the first (official dungeons are acyclic) | `Vec<Vec<usize>>` rows of room indices |
+| `nota_de_mazmorra` | every non-empty line that is not a room (Undercity's "You can't enter this dungeon unless…") | `Vec<String>`, drawn above the map |
+| `plano_de_mazmorra` | the floor plan of the rooms (below) | `Plano { filas, sitios: Vec<SitioSala { fila0, fila1, x0, x1 }>, puertas: Vec<Puerta { fila, x }> }`; `x0`, `x1`, `x` are fractions of the width (0 to 1), `fila0..=fila1` the rows a room spans, a door sits in the wall under row `fila` |
+| `tramos_libres` | the spans of `[0, 1]` not covered by the given ones | `Vec<(f32, f32)>`; shared by the plan and the painter (rock, walls) |
+
+### Dungeon floor plan
+
+Printed dungeons are not flowcharts: the rooms are blocks that touch, separated by walls, and you go from one to the next through a door. `plano_de_mazmorra(&[Sala]) -> Plano` rebuilds that layout from nothing but the room list and each room's "Leads to":
+
+1. Destinations are matched by room name (a room leading to itself is ignored). If **no** room leads anywhere (Baldur's Gate Wilderness, whose rooms are all entered from outside), `rejilla` returns a grid without doors: three rooms per row (two with 3–4 rooms, one with 1–2), the last row sharing the full width.
+2. **Row** of a room = its longest path from the first room (repeated relaxation, at most `n` passes: official dungeons are acyclic, the cap only guards against a hand-written cycle).
+3. **Rows spanned**: a room extends down to the row above its nearest destination; a room with no destination (the final room) extends to the bottom. Why: on the printed Tomb of Annihilation, Oubliette leads straight to the final room and spans the height of Veils of Fear plus Sandfall Cell beside it; without this the plan would have a hole.
+4. **Horizontal placement**, row by row: the rooms that start in a row share equally the free spans left by the rooms coming down from above (`tramos_libres`). Each new room goes into the free span nearest to the mean centre of the rooms that lead to it, and inside a span the rooms are ordered by that centre, so a room sits under the room it comes from. If the rooms from above leave no free span at all, they are cut to end in the previous row and the new row gets the full width.
+5. **Doors**: one per step from a room to a room that starts right below its last row, in the middle of the span they share or, if they do not overlap, at the edge of the upper room nearest to the destination (kept slightly inside it). Two doors at the same spot are merged.
+
+Tomb of Annihilation comes out as on the card (`▼` = door; the gaps in the top and bottom walls are the entrance and the exit):
+
+```
+┌──────────────   ──────────────┐
+│         Trapped Entry         │
+├──────▼────────┬────────▼──────┤
+│ Veils of Fear │               │
+├──────▼────────┤   Oubliette   │
+│ Sandfall Cell │               │
+├──────▼────────┴────────▼──────┤
+│    Cradle of the Death God    │
+└──────────────   ──────────────┘
+```
+
+Tests in `estructura.rs`: `la_mazmorra_del_mago_loco_por_filas` (Dungeon of the Mad Mage: 7 rows, the two middle rooms in halves, door positions), `la_oubliette_ocupa_dos_filas_como_en_la_carta`, `las_salas_de_phandelver_se_abren_donde_se_tocan` (doors in the middle of shared spans), `undercity_con_su_nota_y_sin_ella_en_las_salas` (the note is not a room) and `sin_conexiones_las_salas_van_en_rejilla`.
 
 ## `cuerpos.rs`: sections with badges
 
@@ -171,7 +201,18 @@ Builds the `Contenido`; anything not matching returns plain `Texto`.
 - Badges (`Carta::insignia`): loyalty is a pentagon-ish shield (arrow up for `+`, down for the minus sign, flat for 0); chapters are small hexagons stacked per numeral; levels are a pointed tag with the label above the value; prototype is a rounded rectangle with the cost symbols and a small P/T box. Colours come from the pack's `insignias` (`fondo`, `borde`, `texto`), defaulting to near-black with the frame colour border and white text; `pngLealtad` replaces the loyalty shape with an image.
 - Section P/T boxes (`caja_fr_tramo`) sit at the right edge.
 - The adventure book is a translucent page with a border, with the adventure's name/cost/type above its rules.
-- `pintar_mazmorra`: rooms placed per `filas_de_mazmorra` (rows at 1.9 mm gaps, max 72 % box width), arrows drawn first (line plus arrowhead from the bottom of a room to the top of its target), room rectangles at 10 % ink fill, name in bold centred, rules fitted per room (floor 60 % of size). Overflow raises `Aviso::TextoNoCabe`.
+- `pintar_mazmorra`: the dungeon map, below.
+
+### Painting a dungeon (`pintar_mazmorra`)
+
+`render::pintar_cara` calls `Carta::pintar_mazmorra(nota, salas, caja, est, tinta)` when the body is `Mazmorra` and the rules text yields rooms, with the `reglas` hueco in mm (the `mazmorra` pack layouts make it the whole area from under the title to above the footer: no artwork and no type line, like the printed dungeons), the hueco's text style and the box ink (`tintaCaja`). The normal rules content is then empty, so nothing else is drawn in the box.
+
+- **Note**: the `nota_de_mazmorra` lines go in italics at 90 % of the size, centred, across the top; the map takes the remaining height.
+- **One font size for every room**, the largest at which everything fits. A row is as tall as its single-row rooms need (bold name at 1.12x the size, then the rules, plus wall and `MARGEN_SALA` on each side, a shared wall counting half), at least one line tall; a room spanning several rows that still lacks height spreads the shortfall over them. Attempts, in order: the style's size with the name above the text; the same size with **inline rooms** (a room whose text is one paragraph that fits beside its name is drawn as "Name  text" on one line with aligned baselines, as the printed Dungeon of the Mad Mage shows "Dungeon Level  Scry 1."), because shrinking every room is worse than joining a few short ones; then a binary search of the size in 0.1 pt steps down to 55 %; if it still does not fit, the minimum size and `Aviso::TextoNoCabe { hueco: "reglas" }` with the overflow in mm.
+- **Spare height** is shared out in proportion to each row's need, so one-line rows stay corridors and big rooms stay big.
+- **Drawing** (one SVG through `forma`): a tiled floor (`LOSA`, 2.2 mm squares in ink at 10 % opacity) over the layout's own box background; **rock** in the wall colour wherever no room is in a row; walls (`PARED`, 1.05 mm) between rows (open where a room continues down and at doors), between rooms of one row, and around the map. The outer wall is open at the entrance (top of the first room) and at the exits (bottom of the rooms without "Leads to"), only when the dungeon has doors; a grid dungeon is closed. Doors are `PUERTA` (3 mm) gaps holding a small white triangle pointing down, towards the next room.
+- **Wall colour**: the palette variable `oscuro` on a light floor, `medio` on a dark one (fallback `#2c2c2c`). Light or dark is read from the ink (`render::luminancia(tinta) < 0.5` means dark text, so a light floor), which keeps the walls contrasting with whatever box colour the user picked.
+- Texts are centred in each room's inner box.
 
 ## Card layout coverage
 
@@ -205,7 +246,7 @@ Every layout is covered by a golden image and by real card data in `src-tauri/cr
 | `plan` | All in Good Time | scheme | Borderless |
 | `vanguard` | Ashnod | vanguard | Borderless |
 
-Also tested: `las_cartas_grandes_salen_a_su_medida` renders plane, scheme and Vanguard at 889 px wide and asserts 889 x 1270 (88.9 x 127 mm), and checks that Fire // Ice classifies as `Partida`. The base (non-layout) cases are in `tests/dorados.rs`, see [Designer-Engine](Designer-Engine#golden-tests). Unit tests in `maquetacion.rs` (`la_tabla_de_layouts` walks the classification table row by row), `componer.rs`, `cuerpos.rs` and `estructura.rs` cover the rest.
+Also tested: `las_cartas_grandes_salen_a_su_medida` renders plane, scheme and Vanguard at 889 px wide and asserts 889 x 1270 (88.9 x 127 mm), and checks that Fire // Ice classifies as `Partida`. The base (non-layout) cases are in `tests/dorados.rs`, see [Designer-Engine](Designer-Engine#golden-tests). Unit tests in `maquetacion.rs` (`la_tabla_de_layouts` walks the classification table row by row), `componer.rs` (including the rotations, e.g. `girar_a_la_derecha_deja_lo_de_arriba_a_la_derecha`), `cuerpos.rs` and `estructura.rs` cover the rest.
 
 An ignored matrix test, `balatro_matriz` in `tests/layouts.rs`, renders every layout above with every own style and variant of the downloadable Balatro pack, in Spanish and English, and fails on any `PackSinLayout`, `LayoutDesconocido` or `EstiloNoEnElPack` (text that does not fit is only counted). It needs `PB_BALATRO=<pack folder>`.
 
@@ -219,6 +260,7 @@ Planes, schemes and Vanguard have a physical size of 88.9 x 127 mm (3.5 x 5 in).
 - Because composed cards call `pintar_cara` several times with a cloned design, warnings are de-duplicated in `render` and temporary `rules_override` edits must not leak a `ReglasEditadas` warning (see the Fuse handling in `partida`).
 - `cuerpo()` is per face but `maquetacion()` is per card; a transform card can have two different bodies.
 - Structure parsing depends on printed keywords. Class levels, case headers and leveler ranges know every printed language; prototype (`Prototipo`) and dungeon rooms (`Lleva a`) only know English and Spanish. Printings with other wording fall back to plain text.
+- Scryfall has no printing of any dungeon in a language other than English, so a dungeon's rooms are always read from the English text unless the user writes the rules by hand (in English or with the Spanish `(Lleva a: …)`).
 
 ## See also
 

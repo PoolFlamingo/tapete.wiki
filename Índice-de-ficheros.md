@@ -45,7 +45,7 @@ Dónde vive cada área del repositorio y qué página de la wiki la documenta. L
 | `src-tauri/crates/proxy-core/src/model.rs` | Modelo del mazo y regla `cuentan` | [Modelo del mazo](Modelo-del-mazo) |
 | `src-tauri/crates/proxy-core/src/paper.rs`, `src-tauri/crates/proxy-core/src/units.rs` | Tamaños de papel y conversiones de unidades | [Motor de maquetación](Motor-de-maquetación) |
 | `src-tauri/crates/proxy-core/src/layout/` (`plan`, `grid`, `arrange`) | `PagePlan` | [Motor de maquetación](Motor-de-maquetación) |
-| `src-tauri/crates/proxy-core/src/imaging/` (`frame`, `bleed`, `corners`, `edges`, `adjust`, `blur`, `decode`, `encode`, `probe`, `pipeline`) | Procesado de imagen | [Imagen y PDF](Imagen-y-PDF) |
+| `src-tauri/crates/proxy-core/src/imaging/` (`frame`, `bleed`, `corners`, `edges`, `adjust`, `blur`, `decode`, `encode`, `probe`, `pipeline`, `mitades`) | Procesado de imagen | [Imagen y PDF](Imagen-y-PDF) |
 | `src-tauri/crates/proxy-core/src/pdf/` (`compose`, `estimate`, `calibration`) | Generación del PDF | [Imagen y PDF](Imagen-y-PDF), [Exportación](Exportación) |
 | `src-tauri/crates/proxy-core/src/decklist/` (`mod`, `exportar`) | Parser y exportador de listas | [Parseo de la lista del mazo](Parseo-de-la-lista-del-mazo) |
 | `src-tauri/crates/proxy-core/src/stats/` (`mod`, `funciones`, `mana`, `prob`) | Estadísticas | [Estadísticas](Estadísticas) |
@@ -75,6 +75,7 @@ Dónde vive cada área del repositorio y qué página de la wiki la documenta. L
 | `features/card-editor/` | «Editar carta» | [Diálogo Editar carta](Diálogo-Editar-carta) |
 | `features/disenar/` | Vista «Diseñar» | [Interfaz del diseñador](Interfaz-del-diseñador) |
 | `features/settings/`, `features/shell/` | Diálogo de Ajustes, shell, interfaz de actualizaciones | [Ajustes y shell](Ajustes-y-shell), [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas) |
+| `features/tutorial/` (`pasos.ts`, `tutorial.tsx`) | Recorrido guiado de cada pantalla, lo que abre el botón de ayuda | [Tutoriales](Tutoriales) |
 
 ## Véase también
 

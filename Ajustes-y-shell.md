@@ -2,7 +2,7 @@
 
 [English](Settings-and-Shell) · **Español**
 
-El **shell** es el marco de la app: la barra superior (selector de vista, nombre del mazo, indicador de guardado, botón de actualización, botón de Ajustes), los tres paneles redimensionables de la vista de mazo y los hooks de arranque que abren el último mazo y arrancan el autoguardado. El **diálogo de Ajustes** contiene el idioma de la interfaz, las actualizaciones dentro de la app, el índice opcional de nombres multilingües y todo el sistema de apariencia. Esta página documenta ambos, qué hace cada ajuste y dónde se persiste.
+El **shell** es el marco de la app: la barra superior (selector de vista, nombre del mazo, indicador de guardado, botón de actualización, botón de ayuda, botón de Ajustes), los tres paneles redimensionables de la vista de mazo y los hooks de arranque que abren el último mazo y arrancan el autoguardado. El **diálogo de Ajustes** contiene el idioma de la interfaz, las actualizaciones dentro de la app, el índice opcional de nombres multilingües y todo el sistema de apariencia. Esta página documenta ambos, qué hace cada ajuste y dónde se persiste.
 
 Código: `src/features/shell/` y `src/features/settings/`.
 
@@ -10,7 +10,7 @@ Código: `src/features/shell/` y `src/features/settings/`.
 
 | Fichero | Responsabilidad |
 |---|---|
-| `app-shell.tsx` | `AppShell`: cabecera + área principal; `NombreDeck` (input en línea del nombre del mazo). |
+| `app-shell.tsx` | `AppShell`: cabecera + área principal; `NombreDeck` (input en línea del nombre del mazo); monta `<Tutorial />` y llama a `useTutorialInicial()` ([Tutoriales](Tutoriales)). |
 | `use-deck-inicial.ts` | `useDeckInicial()`: arranque del mazo, el autoguardado, el plan y las teclas de deshacer/rehacer. |
 | `save-indicator.tsx` | `SaveIndicator`: «Guardado / Guardando… / Sin guardar / Error al guardar». |
 | `actualizacion-automatica.tsx` | Bucle de actualización automática, toasts de actualización, `BotonActualizar`, `PuntoActualizacion`, `useAvisoAjustes`. |
@@ -22,7 +22,9 @@ De izquierda a derecha:
 1. Logo y título («Proxy Builder», subtítulo «Scryfall · listo para imprimir»).
 2. Un `ToggleGroup` de selección única ligado a `useUi().vista`: **Deck**, **Diseñar**, **Biblioteca**. `onValueChange` solo acepta estos tres valores (pulsar el elemento activo devuelve un valor vacío que se ignora, así que siempre hay uno seleccionado).
 3. `NombreDeck` (oculto en la vista Biblioteca): un `Input` que edita `deck.name`. Confirma al perder el foco o con Enter, Escape revierte; un valor vacío revierte; los cambios pasan por `useDeck.setSinHistorial({ name })` (se guarda, no se puede deshacer).
-4. A la derecha: `SaveIndicator`, `BotonActualizar` y el botón de **Ajustes**.
+4. A la derecha: `SaveIndicator`, `BotonActualizar`, el botón de **ayuda** (botón de icono `CircleHelp`, con tooltip y `aria-label` «Tutorial de esta pantalla»; llama a `useUi().abrirTutorial(vista)` con la pantalla actual, véase [Tutoriales](Tutoriales)) y el botón de **Ajustes**.
+
+Varios de estos elementos llevan un atributo `data-tutorial` (`pestanas`, `nombre-deck`, `ayuda`, `ajustes`): son las anclas que rodea el recorrido del deck.
 
 `SaveIndicator` lee `useDeck().guardado` / `errorGuardado`; no renderiza nada hasta que hay un mazo abierto y, si hay error, envuelve la etiqueta en un tooltip con `mensaje(error)`.
 
@@ -100,6 +102,7 @@ Los textos de los toasts leen el idioma actual a través de una ref (`textos.cur
 | Tema, modo, skin, fondo, material, desenfoque, grano, sombra, escala, flags, scroll suave | Ajustes > Apariencia | `localStorage` `proxybuilder.theme` / `.mode` / `.skin` / `.bg` / `.material` / `.blur` / `.noise` / `.shadow` / `.scale` / `.fxSidebar` / `.heraFiligree` / `.smoothScroll` |
 | Temas de tweakcn instalados | Ajustes > Más temas | Ficheros de Rust en la carpeta de datos de la app `temas/`, con espejo en `proxybuilder.temasInstalados` |
 | Actualización automática | Ajustes > Actualizaciones | `useUi().actualizarSola` (`proxybuilder.preferencias`) |
+| Pantallas cuyo tutorial ya salió | automático (primera visita) | `useUi().tutorialesVistos` (`proxybuilder.preferencias`) |
 | Índice de nombres de MTGJSON | Ajustes | Rust (fichero descargado, índice SQLite) |
 | Idioma de las cartas, política de imagen, añadir fichas, calidad de la vista previa, preguntar antes de sustituir | Panel de la lista > Opciones | `useUi()` (`proxybuilder.preferencias`) |
 | Zoom de la vista previa, superposición de info de carta | Barra de herramientas de la vista previa | `useUi()` (`proxybuilder.preferencias`); «Ver reversos» no se persiste |
@@ -153,6 +156,6 @@ Motivo: las imágenes de los mazos viven en el almacén de blobs (son datos), la
 
 ## Véase también
 
-- [Arquitectura del frontend](Arquitectura-del-frontend), [Stores de estado](Stores-de-estado), [Temas y skins](Temas-y-skins), [Internacionalización](Internacionalización)
+- [Arquitectura del frontend](Arquitectura-del-frontend), [Stores de estado](Stores-de-estado), [Temas y skins](Temas-y-skins), [Internacionalización](Internacionalización), [Tutoriales](Tutoriales)
 - [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas), [Almacenamiento y blobs](Almacenamiento-y-blobs), [Fuentes externas](Fuentes-externas)
 - [Guía de usuario](Guía-de-usuario), [Exportación](Exportación)

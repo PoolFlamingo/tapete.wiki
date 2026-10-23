@@ -25,7 +25,7 @@ The pure rendering engine (models, effective design, layout, text, painting) is 
 | `diseno/recursos.rs` | `Recursos`: symbols, fonts, packs on disk; per-thread `Motor`; the decoded-image cache |
 | `diseno/pintar.rs` | Effective design, render hash (`huella_de`), `pintar`/`pintar_capa`, `DisenosDelDeck` for the PDF |
 | `diseno/vista.rs` | Live preview registry, `design_save`/rerender/renumber logic, overlay layer, reduced art |
-| `diseno/arte.rs` | The four sources of artwork (upload/blob, clipboard, Scryfall `art_crop`, crop of a finished card) |
+| `diseno/arte.rs` | The four sources of artwork (upload/blob, clipboard, Scryfall `art_crop`, crop of a finished card); for two-half cards, the requested half of Scryfall's double `art_crop` (`costura_de`) |
 | `diseno/lote.rs` | "Design the whole deck": drafts in bulk as a cancellable job |
 | `diseno/png.rs` | Export designed cards as PNG files |
 | `diseno/traduccion.rs` | Experimental "suggested translation" into any printed language by matching identical official phrases |
@@ -77,7 +77,7 @@ All are registered in `src-tauri/src/lib.rs` and typed in `src/lib/ipc.ts`. Erro
 |---|---|
 | `art_from_blob(blob)` | `Upload`: a file already imported with `blob_import_files` (the screen imports the picked file first). |
 | `art_from_clipboard` | `Upload`: image from the system clipboard, read by Rust because WebKitGTK refuses `navigator.clipboard.read()`; `None` if the clipboard has no image. |
-| `art_from_scryfall(scryfallId, cara)` | `ScryfallArtCrop { url }`: the face's `art_crop`, falling back to the card-level one, then face 0; `NotFound { motivo: "sin_arte" }` if none. |
+| `art_from_scryfall(scryfallId, cara)` | `ScryfallArtCrop { url }`: the face's `art_crop`, falling back to the card-level one, then face 0; `NotFound { motivo: "sin_arte" }` if none. For a two-half card (Scryfall `layout: "split"`: split, Fuse, Room, aftermath) whose face has no `art_crop` of its own, the card-level image holds both illustrations side by side, so `diseno::arte::desde_scryfall` cuts out the requested half (`cara` 0 or 1) with `imaging::mitades::mitad` and stores it as a PNG blob; the source is still `ScryfallArtCrop { url }`. `costura_de` picks the seam: `COSTURA_SECUELA` for aftermath (keyword `Aftermath`, or a face whose Oracle text starts with "Aftermath"), `COSTURA_PARTIDA` otherwise; see [Imaging-and-PDF](Imaging-and-PDF). Flip, adventure and Preparar cards are not `split`, so every face gets the whole image. Ignored live test `mitades_en_vivo` (Fire // Ice, Dusk // Dawn, Akki Lavarunner). |
 | `art_from_card(blob, x, y, w, h)` | `CardCrop { blob }`: crops a fraction rectangle out of a finished card image; crops smaller than 8 px on a side fail with `InvalidInput { motivo: "recorte_vacio" }`. |
 
 Every `ArtRef` starts with `ArtFraming::default()` (zoom 1, offsets 0, rotation 0). The fresh image goes to the blob store with `ImageOrigin::Upload`.
@@ -225,7 +225,7 @@ The deck itself is not written: the screen swaps the card in with one `setCartas
 `design_drafts_for_deck(cards, usados, collection, lang)` allocates a job (`state.jobs.alta()` → `(job_id, cancelado)`), spawns an async task holding the `state.trabajo()` guard (marks a long job running, which blocks e.g. `blob_gc` with `Busy`), and returns the `job_id`. `lote::borradores` then, in deck order:
 
 - Stops with `Cancelled` if the flag is set (`job_cancel`).
-- For each card with no design and a Scryfall id: builds the draft with `borrador_de` (same pipeline as `design_draft` plus Scryfall `art_crop` artwork for each printed face; for melds the second face has no art of its own), applies it with `vista::aplicar` in `spawn_blocking`, and emits `design://progress` (`DesignProgressEvent { jobId, done, total, card?, failed }`).
+- For each card with no design and a Scryfall id: builds the draft with `borrador_de` (same pipeline as `design_draft` plus Scryfall `art_crop` artwork asked for each face index: halves of split, Fuse, Room and aftermath cards each get their own piece, while flip and adventure faces get the same image because Scryfall has a single one; for melds the second face has no art of its own), applies it with `vista::aplicar` in `spawn_blocking`, and emits `design://progress` (`DesignProgressEvent { jobId, done, total, card?, failed }`).
 - Copies of the same Scryfall card reuse the first draft (`hechos` map) so they share the design and number; `usados` grows with each new number.
 - `Network` and `RateLimited` errors abort the whole job; other per-card errors are logged, reported as `failed: true`, and the job continues.
 - At the end `design://done` (`DesignDoneEvent { jobId, error? }`) is emitted.
@@ -341,7 +341,7 @@ Details and invariants:
 - `src-tauri/src/diseno/idioma.rs`: `falta_mientras_no_tenga_datos_ni_textos_del_idioma`; `src-tauri/src/diseno/letras_cjk.rs`: `el_catalogo_trae_los_cuatro_idiomas_de_asia`.
 - `src-tauri/src/diseno/vista.rs`: `vista_previa_guardar_y_quitar`, `capa_para_mover_la_ilustracion`, `numeros_de_un_deck_y_renumerar`.
 - `src-tauri/src/diseno/pintar.rs`: slot-to-face mapping, effective design lookup, hash sensitivity (`la_huella_cambia_con_la_cara_y_el_idioma`), `DisenosDelDeck`, `pintar_una_cara_da_una_imagen_del_ancho_pedido`.
-- `src-tauri/src/diseno/png.rs`, `arte.rs` (`pegar_y_recortar`), `recursos.rs` (`letras_y_packs_importados`), `traduccion.rs`.
+- `src-tauri/src/diseno/png.rs`, `arte.rs` (`pegar_y_recortar`; ignored `mitades_en_vivo`), `recursos.rs` (`letras_y_packs_importados`), `traduccion.rs`.
 - `src-tauri/src/protocol.rs`: `la_ruta_buena_se_entiende`, `las_rutas_raras_se_rechazan`, and others.
 - `src-tauri/src/commands/export.rs` tests that designed cards get a `DisenoRef` per face in the export plan.
 - `src-tauri/src/store/colecciones.rs`: rename keeps id, empty name or missing emblem are rejected.

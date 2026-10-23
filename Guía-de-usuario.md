@@ -12,6 +12,7 @@ Todo lo pesado (consultas a Scryfall, descargas, procesado de imagen, PDF, estad
 
 - [Instalación](#instalación)
 - [La ventana principal](#la-ventana-principal)
+- [Tutoriales](#tutoriales)
 - [De la lista al papel](#de-la-lista-al-papel)
 - [Buscar y cambiar cartas](#buscar-y-cambiar-cartas)
 - [Tus propias imágenes y vincular proxies](#tus-propias-imágenes-y-vincular-proxies)
@@ -57,9 +58,16 @@ La barra superior tiene tres pestañas y unos cuantos botones:
 | Nombre del mazo | Editable en el sitio (Intro confirma, Escape cancela). |
 | Indicador de guardado | Los mazos **se guardan solos** mientras trabajas (`features/shell/save-indicator.tsx`). |
 | Botón de actualización | Aparece solo cuando se ha descargado una versión nueva y espera a que reinicies. |
+| Ayuda (signo de interrogación) | Abre el [tutorial](#tutoriales) de la pantalla en la que estás. |
 | Ajustes (engranaje) | Abre el diálogo de [Ajustes](#ajustes). Un puntito en él indica una actualización descargándose (ámbar) o lista (color de acento). |
 
 La estructura está definida en `src/features/shell/app-shell.tsx` (`AppShell`). Véanse [Ajustes y shell](Ajustes-y-shell) y [Arquitectura del frontend](Arquitectura-del-frontend).
+
+## Tutoriales
+
+Cada pantalla (Deck, Diseñar, Biblioteca) tiene un recorrido guiado corto. Se abre solo la primera vez que entras en esa pantalla (salvo que haya un diálogo abierto) y el **botón de ayuda** (signo de interrogación, «Tutorial de esta pantalla») al lado de Ajustes lo repite cuando quieras. Cada paso oscurece todo menos una zona, la rodea y la explica en una tarjeta a su lado: el recorrido del deck cuenta las pestañas, el nombre del deck, el cuadro de la lista y sus opciones, la barra y las hojas de la vista previa, exportar y sus ajustes, Ajustes y el botón de ayuda; el de Diseñar, la lista de cartas, la barra de herramientas, la vista previa, los avisos, las pestañas para editar y el pie para guardar; el de la Biblioteca, buscar y ordenar, las acciones de nuevo/importar/espacio, las etiquetas y favoritos, y los decks.
+
+Se avanza con **Siguiente** / **Anterior** o con las flechas izquierda/derecha (Intro también pulsa Siguiente); **Terminar**, la X o Escape lo cierran. Se recuerda qué pantallas ya has visto. Véase [Tutoriales](Tutoriales).
 
 ## De la lista al papel
 
@@ -170,7 +178,7 @@ El panel derecho reúne todos los ajustes de impresión. El botón «Exportar PD
 |---|---|
 | Calidad | 300, 600 o 900 PPP; JPEG (calidad ajustable) o PNG |
 | Papel | A3, A4, A5, Letter, Legal, Tabloid, papel fotográfico (4x6, 5x7, 8x10, 8x12 in); vertical u horizontal |
-| Tamaño de carta | Magic estándar (63 x 88 mm) o póker (63,5 x 88,9 mm); margen y separación |
+| Tamaño de carta | Magic estándar (63 x 88 mm), póker (63,5 x 88,9 mm) o 65 x 90 mm, que llena justa una funda (como 1 mm de sangrado, pero con la imagen entera a ese tamaño en vez del borde repetido; en US Letter deja dos filas salvo que bajes el margen a 2,7 mm); margen y separación |
 | Sangrado | Repite el borde o lo refleja; también en los reversos |
 | Guías de corte | Color, grosor y longitud |
 | Oscurecer bordes | Corrige los bordes claros de escaneos antiguos (contraste, negro sólido o umbral); deja en paz las cartas de borde blanco y de arte completo |
@@ -245,7 +253,7 @@ La pestaña **Diseñar** (y «Diseñar proxy» en el menú de cada carta) crea t
 - **Letras libres** descargables desde dentro de la app (clásicas/medievales/de fantasía para títulos, muy legibles para reglas, y una letra pixelada), y control por colección de cuánto se condensan el título y la línea de tipo.
 - **Packs de marcos descargables**; el primero es **Balatro** (pixel art, siete estilos: Joker, Planeswalker, Spectral, Tarot, Planet, Voucher, Land) con reversos, fichas y tierras ya hechos para añadir al mazo. Véase [Packs de marcos](Packs-de-marcos).
 - Las **colecciones** llevan un símbolo de set y una numeración para que todo el mazo parezca de una misma edición.
-- Casi todas las maquetaciones de Magic: planeswalkers, sagas, clases, cases, niveles, aventuras, partidas, flip, doble cara, batallas, meld, mazmorras, cartas grandes.
+- Casi todas las maquetaciones de Magic: planeswalkers, sagas, clases, cases, niveles, aventuras, partidas, Secuelas, flip, doble cara, batallas, meld, mazmorras, cartas grandes. Las **mazmorras** se pintan como un plano, igual que las impresas (sin ilustración ni línea de tipo; salas pegadas con paredes y puertas). Su texto va en inglés, porque Scryfall no tiene mazmorras en otros idiomas, salvo que escribas tú las reglas. La mitad de abajo de una **Secuela** va girada como en las impresas (su título a lo largo del borde derecho de la carta) y lleva su propia ilustración: elige «Parte 2» y ponla en la pestaña Arte. En las partidas, Fusionar, Habitaciones y Secuelas, el arte de Scryfall («Arte de Scryfall», y «Diseñar el deck») da a cada mitad solo su ilustración, recortada de la única imagen de Scryfall que trae las dos.
 - **Diseñar todo el mazo** de una vez (un borrador por carta, para revisar) y **exportar PNG** a 300/600/900 PPP en los idiomas que marques (de fábrica, el idioma de diseño del deck), cada uno en su carpeta con su código (`es/`, `en/`, `fr/`…). Los idiomas que las cartas aún no tienen se bajan antes.
 
 ![El editor de cartas](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/editor-de-cartas.jpg)
@@ -285,13 +293,14 @@ Los mazos son locales y privados. Para llevar un mazo de un ordenador a otro: ex
 
 ## Atajos de teclado y ratón
 
-Sacados del código (`features/preview/preview-pane.tsx`, `features/shell/use-deck-inicial.ts`, `features/library/library-screen.tsx`, `features/disenar/disenar-screen.tsx`):
+Sacados del código (`features/preview/preview-pane.tsx`, `features/shell/use-deck-inicial.ts`, `features/library/library-screen.tsx`, `features/disenar/disenar-screen.tsx`, `features/tutorial/tutorial.tsx`):
 
 | Dónde | Teclas |
 |---|---|
 | Hojas del mazo | Ctrl+Z deshacer, Ctrl+Mayús+Z rehacer, Ctrl+A seleccionar todo, Ctrl+D duplicar la selección, Supr eliminar la selección, Escape limpiar la selección, Ctrl+rueda zoom |
 | Biblioteca | Ctrl+F enfocar la búsqueda, Ctrl+A seleccionar todo, Supr borrar la selección, Escape limpiar la búsqueda o la selección |
-| Pestaña Diseñar | Flechas izquierda/derecha para moverse entre cartas |
+| Pestaña Diseñar | Alt+flecha izquierda/derecha para moverse entre cartas |
+| Tutorial abierto | Flechas izquierda/derecha (e Intro) para pasar de paso, Escape lo cierra; esas teclas no llegan a la pantalla de debajo |
 | Nombre del mazo | Intro confirma, Escape revierte |
 
 En macOS la tecla Comando hace de Ctrl (el código comprueba `metaKey`). El texto de la interfaz no se puede seleccionar, salvo en los campos de entrada y en los cuadros de copiar.
@@ -307,7 +316,7 @@ En macOS la tecla Comando hace de Ctrl (el código comprueba `metaKey`). El text
 
 ## Véase también
 
-- [Documentación](Documentación), [Glosario](Glosario)
+- [Documentación](Documentación), [Glosario](Glosario), [Tutoriales](Tutoriales)
 - [Arquitectura](Arquitectura), [Arquitectura del frontend](Arquitectura-del-frontend)
 - [Panel de la lista del mazo](Panel-de-la-lista-del-mazo), [Exportación](Exportación), [Estadísticas](Estadísticas), [Biblioteca de mazos](Biblioteca-de-mazos)
 - [Visión general del diseñador](Visión-general-del-diseñador), [Packs de marcos](Packs-de-marcos)

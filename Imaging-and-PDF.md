@@ -75,9 +75,19 @@ Decision: factory default is "off" because transparent corners coming out as pap
 `fit(img, rotation, crop, dst_w, dst_h)`: rotate losslessly (`rotar`), compute a crop box (`caja`), resample with Lanczos3 (`fast_image_resize`, `use_alpha(false)`) straight to the exact trim size.
 
 - `trim_px(card, target)` is the only function that computes pixel sizes: `mm_to_px` per axis for `Dpi`, `width x height/width` rounded for `Width`. `px_por_mm(card, trim_w)` gives pixels per mm for retouch radii and bleed.
-- Decision: the image is **stretched** to the exact cell size, even if that distorts it slightly, and only cropped if its aspect ratio differs from the cell's by more than `MAX_ESTIRADO` = 15 % (`se_estira`: `|src_aspect/dst_aspect - 1| <= 0.15`). Why: a card scan with a slightly different ratio would otherwise lose the name line or the footer to a crop; a stretch of a few percent is invisible, while a landscape photo stretched into portrait would be destroyed, so beyond 15 % it is cropped to cover (largest box with the cell's aspect ratio).
+- Decision: the image is **stretched** to the exact cell size, even if that distorts it slightly, and only cropped if its aspect ratio differs from the cell's by more than `MAX_ESTIRADO` = 15 % (`se_estira`: `|src_aspect/dst_aspect - 1| <= 0.15`). Why: a card scan with a slightly different ratio would otherwise lose the name line or the footer to a crop; a stretch of a few percent is invisible, while a landscape photo stretched into portrait would be destroyed, so beyond 15 % it is cropped to cover (largest box with the cell's aspect ratio). The same stretch is what makes the 65 x 90 mm card size work: a 63 x 88 image fills it with less than 1 % of distortion instead of needing bleed (see [Export](Export#card-sizes)).
 - `Crop { zoom >= 1, offsetX, offsetY in [-1, 1] }`: zoom divides the box; the offset moves the box inside the margin the zoom leaves, so it never leaves empty strips (`el_desplazamiento_no_deja_franjas_vacias`).
 - Tests in `frame.rs`: `una_proporcion_parecida_se_estira_entera`, `la_linea_del_nombre_no_se_pierde`, `una_imagen_ancha_se_recorta_por_los_lados`, `medidas_del_trim` (63 x 88 mm at 600 dpi = 1488 x 2079 px; at width 488 = 488 x 682).
+
+### The two artworks of a two-half card (`mitades.rs`)
+
+Scryfall gives a single `art_crop` for cards with `layout: "split"` (split, Fuse, Room and aftermath cards), with **both** halves' illustrations side by side, always upright (the first half on the left), even though on the card they are rotated. The designer wants one artwork per half, so `imaging::mitades` (pure, no network) cuts that image at the seam:
+
+- `costura(img, esperada) -> u32`: the column where the second illustration starts, searched within ±3 % of the width (`VENTANA`) around the expected fraction. For each candidate column it takes, row by row, the colour jump against its left neighbour (sum of the RGB differences) and keeps the **median** over the rows; the column with the largest median wins (ties go to the one nearest the expected place). Why the median and not the sum: between two different pictures almost every row jumps, while a strong edge inside one picture only jumps on a few rows; with the sum, Commit // Memory missed the seam by 12 px.
+- `mitad(img, esperada, cual)`: half 0 (left) or 1 (right), leaving out a few pixels on each side of the seam (`max(w / 200, 2)`), because JPEG blurs it. With no room to cut, the whole image is returned.
+- Constants: `COSTURA_PARTIDA = 0.5` (split, Fuse, Room: two equal halves) and `COSTURA_SECUELA = 0.612` (aftermath: the top half is wider; measured on Dusk // Dawn, Cut // Ribbons, Never // Return and Commit // Memory).
+
+The caller is the app's `diseno::arte::desde_scryfall` (see [Designer-App-Layer](Designer-App-Layer)). Tests: `la_costura_se_encuentra_aunque_no_este_justo_donde_se_espera`, `cada_mitad_lleva_solo_su_cuadro`, `una_imagen_minima_no_rompe`.
 
 ### Retouches (`adjust.rs`, `blur.rs`)
 
@@ -162,6 +172,7 @@ Errors (`PdfError`): `Geometry`, `Image(msg)`, `Write(msg)`, `Cancelled`. The ap
 |---|---|
 | `imaging/pipeline.rs` tests | cache key sensitivity, JPEG passthrough, PNG with bleed at 300 dpi gives 768 x 1063, `edge_for` rules |
 | `imaging/frame.rs` tests | stretch vs crop, name line preserved, crop box bounds, trim sizes |
+| `imaging/mitades.rs` tests | seam found off the expected place, each half keeps only its picture, tiny images do not break |
 | `imaging/corners.rs`, `edges.rs`, `bleed.rs`, `encode.rs`, `decode.rs`, `probe.rs` | each stage |
 | `pdf/compose.rs` tests | two A4 pages for 10 cards, one embedded image for identical copies (DCT), deterministic bytes, images exactly where the plan says, guides only on fronts |
 | `pdf/calibration.rs`, `pdf/estimate.rs` | calibration sheet, estimate |

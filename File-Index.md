@@ -45,7 +45,7 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `src-tauri/crates/proxy-core/src/model.rs` | Deck model and `cuentan` rule | [Deck-Model](Deck-Model) |
 | `src-tauri/crates/proxy-core/src/paper.rs`, `src-tauri/crates/proxy-core/src/units.rs` | Paper sizes and unit conversions | [Layout-Engine](Layout-Engine) |
 | `src-tauri/crates/proxy-core/src/layout/` (`plan`, `grid`, `arrange`) | `PagePlan` | [Layout-Engine](Layout-Engine) |
-| `src-tauri/crates/proxy-core/src/imaging/` (`frame`, `bleed`, `corners`, `edges`, `adjust`, `blur`, `decode`, `encode`, `probe`, `pipeline`) | Image processing | [Imaging-and-PDF](Imaging-and-PDF) |
+| `src-tauri/crates/proxy-core/src/imaging/` (`frame`, `bleed`, `corners`, `edges`, `adjust`, `blur`, `decode`, `encode`, `probe`, `pipeline`, `mitades`) | Image processing | [Imaging-and-PDF](Imaging-and-PDF) |
 | `src-tauri/crates/proxy-core/src/pdf/` (`compose`, `estimate`, `calibration`) | PDF generation | [Imaging-and-PDF](Imaging-and-PDF), [Export](Export) |
 | `src-tauri/crates/proxy-core/src/decklist/` (`mod`, `exportar`) | List parser and exporter | [Decklist-Parsing](Decklist-Parsing) |
 | `src-tauri/crates/proxy-core/src/stats/` (`mod`, `funciones`, `mana`, `prob`) | Statistics | [Statistics](Statistics) |
@@ -75,6 +75,7 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `features/card-editor/` | «Editar carta» | [Card-Editor-Dialog](Card-Editor-Dialog) |
 | `features/disenar/` | «Diseñar» view | [Designer-UI](Designer-UI) |
 | `features/settings/`, `features/shell/` | Settings dialog, shell, updates UI | [Settings-and-Shell](Settings-and-Shell), [Releases-and-Auto-Updates](Releases-and-Auto-Updates) |
+| `features/tutorial/` (`pasos.ts`, `tutorial.tsx`) | Guided tour of each screen, help button target | [Tutorials](Tutorials) |
 
 ## See also
 

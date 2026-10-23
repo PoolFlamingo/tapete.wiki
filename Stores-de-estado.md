@@ -10,7 +10,7 @@ Todo el estado del frontend vive en stores de [Zustand](https://github.com/pmndr
 |---|---|---|---|
 | `useDeck` | `src/stores/deck-store.ts` | Rust (SQLite) mediante `deck_save`, autoguardado con debounce | El mazo abierto, el historial de deshacer/rehacer, el estado de guardado. |
 | `usePlan` | `src/stores/plan-store.ts` | ninguna (derivado) | El `PagePlan` que calcula Rust para el mazo abierto. |
-| `useUi` | `src/stores/ui-store.ts` | clave de `localStorage` `proxybuilder.preferencias` (solo el subconjunto de preferencias) | Vista, zoom, selección, diálogo abierto, última acción, preferencias de la lista. |
+| `useUi` | `src/stores/ui-store.ts` | clave de `localStorage` `proxybuilder.preferencias` (solo el subconjunto de preferencias) | Vista, zoom, selección, diálogo abierto, tutorial abierto, última acción, preferencias de la lista. |
 | `useTrabajo` | `src/stores/trabajo-store.ts` | ninguna | El único trabajo largo en curso (resolver una lista, exportar un PDF o completar un idioma de diseño). |
 | `useActualizacion` | `src/stores/actualizacion-store.ts` | ninguna | Máquina de estados de la actualización dentro de la app. |
 | `useTemasInstalados` | `src/lib/temas-instalados.ts` | clave de `localStorage` `proxybuilder.temasInstalados` (espejo) | Temas de tweakcn instalados; véase [Temas y skins](Temas-y-skins). |
@@ -108,6 +108,7 @@ Dos grupos de campos en un mismo store.
 | `vista: "deck" \| "biblioteca" \| "disenar"` / `setVista` | Qué vista principal muestra `AppShell`. |
 | `disenando: string \| null` / `disenar(id)` | Id de la carta que se está diseñando; `disenar(id)` también cambia `vista` a `"disenar"`. |
 | `verReversos: boolean` / `setVerReversos` | La vista previa muestra los reversos de las cartas. |
+| `tutorial: Vista \| null` / `abrirTutorial(v)` | La pantalla cuyo tutorial está abierto. `abrirTutorial(v)` además añade `v` a `tutorialesVistos` (una vez) y guarda; `abrirTutorial(null)` lo cierra. Véase [Tutoriales](Tutoriales). |
 | `seleccion: string[]`, `ancla: string \| null` / `seleccionar(ids, ancla?)` | Ids de las cartas seleccionadas y la última carta pulsada (ancla para los rangos con Shift). |
 | `dialogo: Dialogo \| null` / `abrir(d)` | El diálogo global abierto, una unión discriminada por `tipo`: `editar`, `variante`, `vincular` (cada uno con `id`), `vincularLote` (`ids?`, `soloSeleccion?`), `anadir` (`en?` posición de inserción), `moverA` (`ids`), `fichas`, `sets`, `estadisticas`, `colecciones`, `recursosDiseno`, `disenarDeck`, `exportarPng`. |
 | `ultimaAccion: string \| null` / `anunciar(texto)` | Mensaje del pie («PDF guardado ({n} páginas)»). |
@@ -124,10 +125,11 @@ Dos grupos de campos en un mismo store.
 | `zoom` | `0.8` | Zoom de la vista previa, limitado a `[ZOOM_MIN 0.4, ZOOM_MAX 2.5]` y redondeado a 0.01 en `setZoom`. |
 | `infoCarta` | `false` | Muestra insignias de información por carta en la vista previa. |
 | `actualizarSola` | `true` | Comprueba/descarga actualizaciones automáticamente (véase [Ajustes y shell](Ajustes-y-shell)). |
+| `tutorialesVistos` | `[]` | Pantallas (`Vista`) cuyo tutorial ya ha salido; `useTutorialInicial` solo abre solo el recorrido de una pantalla que no esté en la lista. Véase [Tutoriales](Tutoriales). |
 
-Persistencia: `leer()` mezcla el JSON guardado sobre `PREDETERMINADAS`, así que añadir una preferencia nueva nunca rompe objetos guardados antiguos; `guardar()` escribe solo las claves de `Preferencias` (nunca `vista`, la selección ni el diálogo) y lo llaman `setZoom`, `setInfoCarta` y `setPreferencia(k, v)`. Ambas están envueltas en `try/catch` (modo privado, almacenamiento bloqueado): la app simplemente funciona con los valores por defecto durante la sesión. `setVerReversos` deliberadamente no se persiste.
+Persistencia: `leer()` mezcla el JSON guardado sobre `PREDETERMINADAS`, así que añadir una preferencia nueva nunca rompe objetos guardados antiguos; `guardar()` escribe solo las claves de `Preferencias` (nunca `vista`, la selección ni el diálogo) y lo llaman `setZoom`, `setInfoCarta`, `setPreferencia(k, v)` y `abrirTutorial`. Ambas están envueltas en `try/catch` (modo privado, almacenamiento bloqueado): la app simplemente funciona con los valores por defecto durante la sesión. `setVerReversos` deliberadamente no se persiste.
 
-Protección: `src/stores/__tests__/ui-store.test.ts` (valores por defecto, mezcla sobre lo guardado, JSON roto, almacenamiento bloqueado, límites del zoom).
+Protección: `src/stores/__tests__/ui-store.test.ts` (valores por defecto, mezcla sobre lo guardado, JSON roto, almacenamiento bloqueado, límites del zoom, el conjunto exacto de claves guardadas, y un tutorial que se apunta como visto una vez y se recuerda mientras que el abierto no).
 
 ## `useTrabajo`: el trabajo largo en marcha (`src/stores/trabajo-store.ts`)
 

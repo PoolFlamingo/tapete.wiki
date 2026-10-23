@@ -62,7 +62,7 @@ Decision: the factory interface language is **English**; another one is chosen i
 
 ## Dictionaries and lazy loading
 
-Each language has `src/i18n/<code>/` with one **JSON** file per area (the same 12 areas as English). Spanish is the source, so `es/` is laid out the same way but maps every string to itself: `pnpm idiomas` checks that each requested string has an entry there too, and the app never loads it. Each file is a flat object `{ "Spanish source": "translation", ... }`, formatted by Biome with tab indentation. The dictionaries are data, not code: no TypeScript to get wrong, and the check script reads them without transpiling. There is no `index.ts` any more: `cargar.ts` merges every area file of a language, so a new area only needs its own file. Keys are always quoted, as JSON requires. Two things the TypeScript build used to reject now fall to `pnpm idiomas`: a key repeated inside one file (`JSON.parse` would silently keep the last one) and a key present in two areas.
+Each language has `src/i18n/<code>/` with one **JSON** file per area (the same 13 areas as English). Spanish is the source, so `es/` is laid out the same way but maps every string to itself: `pnpm idiomas` checks that each requested string has an entry there too, and the app never loads it. Each file is a flat object `{ "Spanish source": "translation", ... }`, formatted by Biome with tab indentation. The dictionaries are data, not code: no TypeScript to get wrong, and the check script reads them without transpiling. There is no `index.ts` any more: `cargar.ts` merges every area file of a language, so a new area only needs its own file. Keys are always quoted, as JSON requires. Two things the TypeScript build used to reject now fall to `pnpm idiomas`: a key repeated inside one file (`JSON.parse` would silently keep the last one) and a key present in two areas.
 
 | File | Area |
 |---|---|
@@ -78,6 +78,7 @@ Each language has `src/i18n/<code>/` with one **JSON** file per area (the same 1
 | `vincular.json` | Link custom cards to Scryfall; wheel zoom; UI scale. |
 | `estadisticas.json` | Statistics dialog. |
 | `disenar.json` | The designer view (largest file). |
+| `tutorial.json` | The screen tutorials: help button, step counter and every step's title and text ([Tutorials](Tutorials)). |
 
 An optional `src/i18n/<code>/identicas.json` lists Spanish source keys whose translation is legitimately identical to English in that language (e.g. "Deck" in German); see the check script.
 
@@ -170,7 +171,7 @@ Flags are drawn by `<Bandera pais>` from `src/components/emoji.tsx` with Noto Co
 
 ## Where to start when extending
 
-- **Add a UI language:** add it to `LANGS` and `IDIOMAS` in `src/lib/idiomas.ts`; create `src/i18n/<code>/` with one JSON file per area (the 12 English files, translated); add its terms and form of address to `src/i18n/GLOSARIO.md`; run `node scripts/emoji-noto.mjs` to copy its flag; run `pnpm idiomas`. If it should also be a design language, `DesignLang` in Rust must gain the same code at the same position (see [Designer Engine](Designer-Engine)). Inferred: nothing else needs to change on the screen, because every consumer iterates the table.
+- **Add a UI language:** add it to `LANGS` and `IDIOMAS` in `src/lib/idiomas.ts`; create `src/i18n/<code>/` with one JSON file per area (the 13 English files, translated); add its terms and form of address to `src/i18n/GLOSARIO.md`; run `node scripts/emoji-noto.mjs` to copy its flag; run `pnpm idiomas`. If it should also be a design language, `DesignLang` in Rust must gain the same code at the same position (see [Designer Engine](Designer-Engine)). Inferred: nothing else needs to change on the screen, because every consumer iterates the table.
 - Translating a new feature: see "Adding or changing a string" above.
 
 ## See also
@@ -178,4 +179,4 @@ Flags are drawn by `<Bandera pais>` from `src/components/emoji.tsx` with Noto Co
 - [Frontend Architecture](Frontend-Architecture), [Settings and Shell](Settings-and-Shell)
 - [IPC and Error Handling](IPC-and-Error-Handling), [Conventions](Conventions)
 - [State Stores](State-Stores) (card language preference)
-- [Designer Overview](Designer-Overview) (design languages), [Testing and CI](Testing-and-CI)
+- [Designer Overview](Designer-Overview) (design languages), [Testing and CI](Testing-and-CI), [Tutorials](Tutorials)

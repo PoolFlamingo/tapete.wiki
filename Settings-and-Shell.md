@@ -2,7 +2,7 @@
 
 **English** · [Español](Ajustes-y-shell)
 
-The **shell** is the frame of the app: the top bar (view switcher, deck name, save indicator, update button, Settings button), the three resizable panels of the deck view, and the boot hooks that open the last deck and start autosave. The **Settings dialog** holds interface language, in-app updates, the optional multilingual-names index and the whole appearance system. This page documents both, what each setting does and where it is persisted.
+The **shell** is the frame of the app: the top bar (view switcher, deck name, save indicator, update button, help button, Settings button), the three resizable panels of the deck view, and the boot hooks that open the last deck and start autosave. The **Settings dialog** holds interface language, in-app updates, the optional multilingual-names index and the whole appearance system. This page documents both, what each setting does and where it is persisted.
 
 Code: `src/features/shell/` and `src/features/settings/`.
 
@@ -10,7 +10,7 @@ Code: `src/features/shell/` and `src/features/settings/`.
 
 | File | Responsibility |
 |---|---|
-| `app-shell.tsx` | `AppShell`: header + main area; `NombreDeck` (inline deck-name input). |
+| `app-shell.tsx` | `AppShell`: header + main area; `NombreDeck` (inline deck-name input); mounts `<Tutorial />` and calls `useTutorialInicial()` ([Tutorials](Tutorials)). |
 | `use-deck-inicial.ts` | `useDeckInicial()`: boot of deck, autosave, plan, undo/redo keys. |
 | `save-indicator.tsx` | `SaveIndicator`: "Saved / Saving... / Unsaved / Couldn't save". |
 | `actualizacion-automatica.tsx` | Auto-update loop, update toasts, `BotonActualizar`, `PuntoActualizacion`, `useAvisoAjustes`. |
@@ -22,7 +22,9 @@ Left to right:
 1. Logo and title ("Proxy Builder", subtitle "Scryfall . print-ready").
 2. A single-select `ToggleGroup` bound to `useUi().vista`: **Deck**, **Design** ("Diseñar"), **Library** ("Biblioteca"). Only these three values are accepted by `onValueChange` (clicking the active item returns an empty value that is ignored, so one is always selected).
 3. `NombreDeck` (hidden in Library view): an `Input` that edits `deck.name`. Commit on blur or Enter, Escape reverts; an empty value reverts; changes go through `useDeck.setSinHistorial({ name })` (saved, not undoable).
-4. Right side: `SaveIndicator`, `BotonActualizar`, the **Settings** button.
+4. Right side: `SaveIndicator`, `BotonActualizar`, the **help** button (ghost icon button with `CircleHelp`, tooltip and `aria-label` "Tutorial for this screen"; it calls `useUi().abrirTutorial(vista)` for the current screen, see [Tutorials](Tutorials)) and the **Settings** button.
+
+Several of these elements carry a `data-tutorial` attribute (`pestanas`, `nombre-deck`, `ayuda`, `ajustes`): they are the anchors the deck tour outlines.
 
 `SaveIndicator` reads `useDeck().guardado` / `errorGuardado`; it renders nothing until a deck is open, and on error wraps the label in a tooltip with `mensaje(error)`.
 
@@ -100,6 +102,7 @@ The toast strings read the current language through a ref (`textos.current = lan
 | Theme, mode, skin, background, material, blur, noise, shadow, scale, flags, smooth scroll | Settings > Appearance | `localStorage` `proxybuilder.theme` / `.mode` / `.skin` / `.bg` / `.material` / `.blur` / `.noise` / `.shadow` / `.scale` / `.fxSidebar` / `.heraFiligree` / `.smoothScroll` |
 | Installed tweakcn themes | Settings > More themes | Rust files under the app data folder `temas/`, mirrored in `proxybuilder.temasInstalados` |
 | Auto-update | Settings > Updates | `useUi().actualizarSola` (`proxybuilder.preferencias`) |
+| Screens whose tutorial was already shown | automatic (first visit) | `useUi().tutorialesVistos` (`proxybuilder.preferencias`) |
 | MTGJSON names index | Settings | Rust (downloaded file, SQLite index) |
 | Card language, image policy, add tokens, preview quality, ask before replacing | Decklist panel > Options | `useUi()` (`proxybuilder.preferencias`) |
 | Preview zoom, card info overlay | Preview toolbar | `useUi()` (`proxybuilder.preferencias`); "Show backs" is not persisted |
@@ -153,6 +156,6 @@ Rationale: deck images live in the blob store (they are data), the cache only ho
 
 ## See also
 
-- [Frontend Architecture](Frontend-Architecture), [State Stores](State-Stores), [Themes and Skins](Themes-and-Skins), [Internationalization](Internationalization)
+- [Frontend Architecture](Frontend-Architecture), [State Stores](State-Stores), [Themes and Skins](Themes-and-Skins), [Internationalization](Internationalization), [Tutorials](Tutorials)
 - [Releases and Auto Updates](Releases-and-Auto-Updates), [Storage and Blobs](Storage-and-Blobs), [External Sources](External-Sources)
 - [User Guide](User-Guide), [Export](Export)

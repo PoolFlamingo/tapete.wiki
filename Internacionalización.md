@@ -62,7 +62,7 @@ Decisión: el idioma de fábrica de la interfaz es el **inglés**; cualquier otr
 
 ## Diccionarios y carga perezosa
 
-Cada idioma tiene `src/i18n/<código>/` con un **JSON** por área (las mismas 12 áreas que el inglés). El español es la fuente, así que `es/` tiene la misma organización pero cada cadena vale lo mismo que su clave: `pnpm idiomas` comprueba que cada cadena pedida tenga entrada también ahí, y la app nunca lo carga. Cada fichero es un objeto plano `{ "Cadena fuente en español": "traducción", ... }`, con la indentación de tabuladores de Biome. Son datos, no código: no hay TypeScript que escribir mal, y el script de comprobación los lee sin transpilar. Ya no hay `index.ts`: `cargar.ts` funde todos los ficheros de área de un idioma, así que una área nueva solo necesita su fichero. Las claves van siempre entrecomilladas, como exige JSON. Lo que antes rechazaba el compilador de TypeScript lo rechaza ahora `pnpm idiomas`: una clave repetida dentro de un mismo fichero (`JSON.parse` se quedaría con la última en silencio) y una clave en dos áreas.
+Cada idioma tiene `src/i18n/<código>/` con un **JSON** por área (las mismas 13 áreas que el inglés). El español es la fuente, así que `es/` tiene la misma organización pero cada cadena vale lo mismo que su clave: `pnpm idiomas` comprueba que cada cadena pedida tenga entrada también ahí, y la app nunca lo carga. Cada fichero es un objeto plano `{ "Cadena fuente en español": "traducción", ... }`, con la indentación de tabuladores de Biome. Son datos, no código: no hay TypeScript que escribir mal, y el script de comprobación los lee sin transpilar. Ya no hay `index.ts`: `cargar.ts` funde todos los ficheros de área de un idioma, así que una área nueva solo necesita su fichero. Las claves van siempre entrecomilladas, como exige JSON. Lo que antes rechazaba el compilador de TypeScript lo rechaza ahora `pnpm idiomas`: una clave repetida dentro de un mismo fichero (`JSON.parse` se quedaría con la última en silencio) y una clave en dos áreas.
 
 | Fichero | Área |
 |---|---|
@@ -78,6 +78,7 @@ Cada idioma tiene `src/i18n/<código>/` con un **JSON** por área (las mismas 12
 | `vincular.json` | Vincular cartas propias con Scryfall; zoom con la rueda; escala de la UI. |
 | `estadisticas.json` | Diálogo de estadísticas. |
 | `disenar.json` | La vista del diseñador (el fichero más grande). |
+| `tutorial.json` | Los tutoriales de las pantallas: el botón de ayuda, el contador de pasos y el título y el texto de cada paso ([Tutoriales](Tutoriales)). |
 
 Un `src/i18n/<código>/identicas.json` opcional lista las claves en español cuya traducción es, con razón, idéntica a la inglesa en ese idioma (p. ej. «Deck» en alemán); véase el script de comprobación.
 
@@ -170,7 +171,7 @@ Las banderas las pinta `<Bandera pais>` de `src/components/emoji.tsx` con imáge
 
 ## Por dónde empezar para ampliarlo
 
-- **Añadir un idioma de interfaz:** añádelo a `LANGS` y a `IDIOMAS` en `src/lib/idiomas.ts`; crea `src/i18n/<código>/` con un JSON por área (los 12 del inglés, traducidos); añade sus términos y su tratamiento a `src/i18n/GLOSARIO.md`; ejecuta `node scripts/emoji-noto.mjs` para copiar su bandera; ejecuta `pnpm idiomas`. Si además tiene que ser idioma de diseño, `DesignLang` en Rust necesita el mismo código en la misma posición (véase [Motor del diseñador](Motor-del-diseñador)). Deducido: en la pantalla no hace falta cambiar nada más, porque todo lo que usa idiomas recorre la tabla.
+- **Añadir un idioma de interfaz:** añádelo a `LANGS` y a `IDIOMAS` en `src/lib/idiomas.ts`; crea `src/i18n/<código>/` con un JSON por área (los 13 del inglés, traducidos); añade sus términos y su tratamiento a `src/i18n/GLOSARIO.md`; ejecuta `node scripts/emoji-noto.mjs` para copiar su bandera; ejecuta `pnpm idiomas`. Si además tiene que ser idioma de diseño, `DesignLang` en Rust necesita el mismo código en la misma posición (véase [Motor del diseñador](Motor-del-diseñador)). Deducido: en la pantalla no hace falta cambiar nada más, porque todo lo que usa idiomas recorre la tabla.
 - Traducir una feature nueva: véase «Añadir o cambiar una cadena» más arriba.
 
 ## Véase también
@@ -178,4 +179,4 @@ Las banderas las pinta `<Bandera pais>` de `src/components/emoji.tsx` con imáge
 - [Arquitectura del frontend](Arquitectura-del-frontend), [Ajustes y shell](Ajustes-y-shell)
 - [IPC y manejo de errores](IPC-y-manejo-de-errores), [Convenciones](Convenciones)
 - [Stores de estado](Stores-de-estado) (preferencia del idioma de las cartas)
-- [Visión general del diseñador](Visión-general-del-diseñador) (idiomas de diseño), [Tests y CI](Tests-y-CI)
+- [Visión general del diseñador](Visión-general-del-diseñador) (idiomas de diseño), [Tests y CI](Tests-y-CI), [Tutoriales](Tutoriales)

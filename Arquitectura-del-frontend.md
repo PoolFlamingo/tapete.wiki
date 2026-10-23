@@ -27,7 +27,7 @@ El frontend es una interfaz de una sola página en React 19 + TypeScript servida
 | `src/components/ui/` | Primitivas al estilo shadcn sobre `radix-ui` (véase la tabla de abajo). |
 | `src/lib/` | Helpers puros y la capa de IPC (`ipc.ts`, `image-url.ts`, `deck-ops.ts`, `cartas.ts`, `trabajos.ts`, `dialogos.ts`, `imagen-viva.ts`, `errores.ts`, `idiomas.ts`, `por-idioma.ts`, `themes.ts`, `tema-inicial.ts`, `temas-instalados.ts`, `SmoothScroll.ts`, `utils.ts`). |
 | `src/stores/` | Stores de Zustand, véase [Stores de estado](Stores-de-estado). |
-| `src/features/<área>/` | Pantallas por área: `decklist`, `preview`, `export`, `variants`, `card-editor`, `library`, `stats`, `set-browser`, `shell`, `settings`, `disenar`. |
+| `src/features/<área>/` | Pantallas por área: `decklist`, `preview`, `export`, `variants`, `card-editor`, `library`, `stats`, `set-browser`, `shell`, `settings`, `disenar`, `tutorial` (los recorridos guiados, véase [Tutoriales](Tutoriales)). |
 | `src/i18n/` | Diccionarios de la interfaz, una carpeta por idioma (`<código>/`, un JSON por área, que funde el cargador), el traductor puro `traducir.ts`, el cargador perezoso `cargar.ts`, los tipos `tipos.ts` y el glosario de los traductores `GLOSARIO.md`. Véase [Internacionalización](Internacionalización). |
 | `src/assets/emoji/` | Las imágenes de Noto Color Emoji que usa la interfaz (las banderas del selector de idioma), con `fuentes.json` y `LICENSE.md`. Véase «Emoji y banderas» más abajo. |
 | `src/bindings/` | Tipos TS generados desde Rust (no se editan). |
@@ -230,5 +230,5 @@ Véase [Tests y CI](Tests-y-CI) para saber cómo se ejecutan en CI, y [Preparaci
 ## Véase también
 
 - [Arquitectura](Arquitectura), [IPC y manejo de errores](IPC-y-manejo-de-errores)
-- [Stores de estado](Stores-de-estado), [Internacionalización](Internacionalización), [Temas y skins](Temas-y-skins), [Ajustes y shell](Ajustes-y-shell)
+- [Stores de estado](Stores-de-estado), [Internacionalización](Internacionalización), [Temas y skins](Temas-y-skins), [Ajustes y shell](Ajustes-y-shell), [Tutoriales](Tutoriales)
 - [Vista previa en vivo](Vista-previa-en-vivo), [Convenciones](Convenciones), [Tests y CI](Tests-y-CI)

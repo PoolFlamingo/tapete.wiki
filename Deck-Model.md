@@ -176,7 +176,7 @@ Resolving a list line with quantity N creates N `DeckCard`s with fresh uuids (`r
 |---|---|---|
 | `paper` | `PaperFormat`, `A4` | `A3 A4 A5 Letter Legal Tabloid Photo4x6 Photo5x7 Photo8x10 Photo8x12` (`paper.rs`). |
 | `landscape` | `false` | |
-| `card_size` | `CardSize::MTG` 63x88 mm | Alternative `CardSize::POKER` 63.5x88.9 mm (2.5x3.5 in). |
+| `card_size` | `CardSize::MTG` 63x88 mm | Alternatives `CardSize::POKER` 63.5x88.9 mm (2.5x3.5 in) and `CardSize::FUNDA` 65x90 mm, which fills a sleeve exactly (see [Export](Export#card-sizes)). |
 | `min_margin_mm` | 5.0 | |
 | `gap_mm` | 2.0 | White gap between cards, as fabricard; each card keeps its exact 63x88 size and bleed does not cover the gap. |
 | `bleed_mm` | 0.0 | Bleed is available but off by default. |

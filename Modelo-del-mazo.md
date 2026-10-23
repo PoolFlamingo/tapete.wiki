@@ -176,7 +176,7 @@ Resolver una línea de la lista con cantidad N crea N `DeckCard` con uuids nuevo
 |---|---|---|
 | `paper` | `PaperFormat`, `A4` | `A3 A4 A5 Letter Legal Tabloid Photo4x6 Photo5x7 Photo8x10 Photo8x12` (`paper.rs`). |
 | `landscape` | `false` | |
-| `card_size` | `CardSize::MTG` 63x88 mm | Alternativa `CardSize::POKER` 63,5x88,9 mm (2,5x3,5 in). |
+| `card_size` | `CardSize::MTG` 63x88 mm | Alternativas `CardSize::POKER` 63,5x88,9 mm (2,5x3,5 in) y `CardSize::FUNDA` 65x90 mm, que llena justa una funda (véase [Exportación](Exportación)). |
 | `min_margin_mm` | 5.0 | |
 | `gap_mm` | 2.0 | Separación en blanco entre cartas, como en fabricard; cada carta conserva su tamaño exacto de 63x88 y el sangrado no cubre la separación. |
 | `bleed_mm` | 0.0 | El sangrado está disponible pero apagado de fábrica. |

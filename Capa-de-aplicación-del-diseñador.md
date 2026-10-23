@@ -25,7 +25,7 @@ El motor de renderizado puro (modelos, diseño efectivo, maquetación, texto, pi
 | `diseno/recursos.rs` | `Recursos`: símbolos, letras y packs en disco; un `Motor` por hilo; la caché de imágenes decodificadas |
 | `diseno/pintar.rs` | Diseño efectivo, hash de renderizado (`huella_de`), `pintar`/`pintar_capa`, `DisenosDelDeck` para el PDF |
 | `diseno/vista.rs` | Registro de la vista previa en vivo, lógica de `design_save`/rerender/renumber, capa superpuesta, ilustración reducida |
-| `diseno/arte.rs` | Las cuatro fuentes de ilustración (subida/blob, portapapeles, `art_crop` de Scryfall, recorte de una carta terminada) |
+| `diseno/arte.rs` | Las cuatro fuentes de ilustración (subida/blob, portapapeles, `art_crop` de Scryfall, recorte de una carta terminada); en las cartas de dos mitades, la mitad pedida del `art_crop` doble de Scryfall (`costura_de`) |
 | `diseno/lote.rs` | «Diseñar todo el mazo»: borradores en bloque como trabajo cancelable |
 | `diseno/png.rs` | Exportar las cartas diseñadas como ficheros PNG |
 | `diseno/traduccion.rs` | «Traducción sugerida» experimental a cualquier idioma con cartas impresas, buscando frases oficiales idénticas |
@@ -77,7 +77,7 @@ Todos están registrados en `src-tauri/src/lib.rs` y tipados en `src/lib/ipc.ts`
 |---|---|
 | `art_from_blob(blob)` | `Upload`: un fichero ya importado con `blob_import_files` (la pantalla importa primero el fichero elegido). |
 | `art_from_clipboard` | `Upload`: imagen del portapapeles del sistema, leída por Rust porque WebKitGTK rechaza `navigator.clipboard.read()`; `None` si el portapapeles no tiene imagen. |
-| `art_from_scryfall(scryfallId, cara)` | `ScryfallArtCrop { url }`: el `art_crop` de la cara, con la de la carta entera como alternativa y después la cara 0; `NotFound { motivo: "sin_arte" }` si no hay ninguna. |
+| `art_from_scryfall(scryfallId, cara)` | `ScryfallArtCrop { url }`: el `art_crop` de la cara, con la de la carta entera como alternativa y después la cara 0; `NotFound { motivo: "sin_arte" }` si no hay ninguna. En una carta de dos mitades (`layout: "split"` de Scryfall: partidas, Fusionar, Habitaciones, Secuelas) cuya cara no tiene `art_crop` propio, la imagen de la carta trae las dos ilustraciones una al lado de la otra, así que `diseno::arte::desde_scryfall` recorta la mitad pedida (`cara` 0 o 1) con `imaging::mitades::mitad` y la guarda como blob PNG; el origen sigue siendo `ScryfallArtCrop { url }`. `costura_de` elige la costura: `COSTURA_SECUELA` en las Secuelas (palabra clave `Aftermath`, o una cara cuyo texto Oracle empieza por «Aftermath»), `COSTURA_PARTIDA` en las demás; véase [Imagen y PDF](Imagen-y-PDF). Las flip, las aventuras y Preparar no son `split`, así que cada cara recibe la imagen entera. Test en vivo ignorado `mitades_en_vivo` (Fire // Ice, Dusk // Dawn, Akki Lavarunner). |
 | `art_from_card(blob, x, y, w, h)` | `CardCrop { blob }`: recorta un rectángulo en fracciones de una imagen de carta terminada; los recortes de menos de 8 px por lado fallan con `InvalidInput { motivo: "recorte_vacio" }`. |
 
 Toda `ArtRef` empieza con `ArtFraming::default()` (zoom 1, desplazamientos 0, rotación 0). La imagen nueva va al almacén de blobs con `ImageOrigin::Upload`.
@@ -225,7 +225,7 @@ El mazo en sí no se escribe: la pantalla cambia la carta con un único `setCart
 `design_drafts_for_deck(cards, usados, collection, lang)` reserva un trabajo (`state.jobs.alta()` → `(job_id, cancelado)`), lanza una tarea asíncrona que mantiene el guard `state.trabajo()` (marca que hay un trabajo largo en marcha, lo que bloquea p. ej. `blob_gc` con `Busy`) y devuelve el `job_id`. Después `lote::borradores`, en el orden del mazo:
 
 - Se detiene con `Cancelled` si la bandera está activa (`job_cancel`).
-- Para cada carta sin diseño y con id de Scryfall: construye el borrador con `borrador_de` (la misma tubería que `design_draft` más la ilustración `art_crop` de Scryfall para cada cara impresa; en los meld, la segunda cara no tiene ilustración propia), lo aplica con `vista::aplicar` en `spawn_blocking` y emite `design://progress` (`DesignProgressEvent { jobId, done, total, card?, failed }`).
+- Para cada carta sin diseño y con id de Scryfall: construye el borrador con `borrador_de` (la misma tubería que `design_draft` más la ilustración `art_crop` de Scryfall pedida para cada índice de cara: las mitades de partidas, Fusionar, Habitaciones y Secuelas se quedan cada una con su trozo, y las caras de flip y aventura reciben la misma imagen porque Scryfall solo tiene una; en los meld, la segunda cara no tiene ilustración propia), lo aplica con `vista::aplicar` en `spawn_blocking` y emite `design://progress` (`DesignProgressEvent { jobId, done, total, card?, failed }`).
 - Las copias de la misma carta de Scryfall reutilizan el primer borrador (mapa `hechos`) para compartir diseño y número; `usados` crece con cada número nuevo.
 - Los errores `Network` y `RateLimited` abortan todo el trabajo; los demás errores por carta se registran, se notifican como `failed: true` y el trabajo continúa.
 - Al final se emite `design://done` (`DesignDoneEvent { jobId, error? }`).
@@ -341,7 +341,7 @@ Detalles e invariantes:
 - `src-tauri/src/diseno/idioma.rs`: `falta_mientras_no_tenga_datos_ni_textos_del_idioma`; `src-tauri/src/diseno/letras_cjk.rs`: `el_catalogo_trae_los_cuatro_idiomas_de_asia`.
 - `src-tauri/src/diseno/vista.rs`: `vista_previa_guardar_y_quitar`, `capa_para_mover_la_ilustracion`, `numeros_de_un_deck_y_renumerar`.
 - `src-tauri/src/diseno/pintar.rs`: correspondencia casilla-cara, búsqueda del diseño efectivo, sensibilidad del hash (`la_huella_cambia_con_la_cara_y_el_idioma`), `DisenosDelDeck`, `pintar_una_cara_da_una_imagen_del_ancho_pedido`.
-- `src-tauri/src/diseno/png.rs`, `arte.rs` (`pegar_y_recortar`), `recursos.rs` (`letras_y_packs_importados`), `traduccion.rs`.
+- `src-tauri/src/diseno/png.rs`, `arte.rs` (`pegar_y_recortar`; ignorado `mitades_en_vivo`), `recursos.rs` (`letras_y_packs_importados`), `traduccion.rs`.
 - `src-tauri/src/protocol.rs`: `la_ruta_buena_se_entiende`, `las_rutas_raras_se_rechazan` y otros.
 - Los tests de `src-tauri/src/commands/export.rs` comprueban que las cartas diseñadas reciben un `DisenoRef` por cara en el plan de exportación.
 - `src-tauri/src/store/colecciones.rs`: renombrar conserva el id, y se rechazan el nombre vacío o el emblema inexistente.

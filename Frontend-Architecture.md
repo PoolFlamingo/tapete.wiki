@@ -27,7 +27,7 @@ The frontend is a React 19 + TypeScript single-page UI served inside the Tauri 2
 | `src/components/ui/` | shadcn-style primitives on top of `radix-ui` (see table below). |
 | `src/lib/` | Pure helpers and the IPC layer (`ipc.ts`, `image-url.ts`, `deck-ops.ts`, `cartas.ts`, `trabajos.ts`, `dialogos.ts`, `imagen-viva.ts`, `errores.ts`, `idiomas.ts`, `por-idioma.ts`, `themes.ts`, `tema-inicial.ts`, `temas-instalados.ts`, `SmoothScroll.ts`, `utils.ts`). |
 | `src/stores/` | Zustand stores, see [State Stores](State-Stores). |
-| `src/features/<area>/` | Screens per area: `decklist`, `preview`, `export`, `variants`, `card-editor`, `library`, `stats`, `set-browser`, `shell`, `settings`, `disenar`. |
+| `src/features/<area>/` | Screens per area: `decklist`, `preview`, `export`, `variants`, `card-editor`, `library`, `stats`, `set-browser`, `shell`, `settings`, `disenar`, `tutorial` (the guided tours, see [Tutorials](Tutorials)). |
 | `src/i18n/` | Interface dictionaries, one folder per language (`<code>/`, one JSON file per area, merged by the loader), the pure translator `traducir.ts`, the lazy loader `cargar.ts`, the types `tipos.ts` and the translators' glossary `GLOSARIO.md`. See [Internationalization](Internationalization). |
 | `src/assets/emoji/` | The Noto Color Emoji images the UI uses (flags of the language picker), with `fuentes.json` and `LICENSE.md`. See "Emoji and flags" below. |
 | `src/bindings/` | Generated TS types from Rust (do not edit). |
@@ -230,5 +230,5 @@ See [Testing and CI](Testing-and-CI) for how these run in CI, and [Development S
 ## See also
 
 - [Architecture](Architecture), [IPC and Error Handling](IPC-and-Error-Handling)
-- [State Stores](State-Stores), [Internationalization](Internationalization), [Themes and Skins](Themes-and-Skins), [Settings and Shell](Settings-and-Shell)
+- [State Stores](State-Stores), [Internationalization](Internationalization), [Themes and Skins](Themes-and-Skins), [Settings and Shell](Settings-and-Shell), [Tutorials](Tutorials)
 - [Live Preview](Live-Preview), [Conventions](Conventions), [Testing and CI](Testing-and-CI)

@@ -78,7 +78,7 @@ Ayudas de `Maquetacion`: `caras_impresas()` (2 para las que se transforman, 1 pa
 | `Capitulos` | `Saga` | capítulos con numerales |
 | `Niveles` | `Class` | niveles de clase |
 | `Caso` | `Case` | «To solve / Solved» |
-| `Mazmorra` | `Dungeon` | salas unidas por flechas |
+| `Mazmorra` | `Dungeon` | un plano de las salas, como en las mazmorras impresas (véase «Plano de la mazmorra» más abajo) |
 | `Leveler` | layout `leveler` | rangos de nivel con F/R |
 | `Prototipo` | layout `prototype` | caja de prototipo |
 | `Estacion` | cara 0 de una carta Station | umbrales `8+ | ...` |
@@ -90,7 +90,7 @@ La coincidencia con la línea de tipo es por palabra entera (`tiene_palabra`), d
 
 ## `componer.rs`: montar cartas
 
-Puntos de entrada: `render(motor, e, cara, lang, rec, card, ancho_px, salida)`, `render_capa(...)` y `medida(e, card)`. Todo se construye con `render::pintar_cara` sobre lienzos de la forma adecuada y se pega rotado (`pegar` con `Giro::{Nada, Izquierda, Media}`; rotación de 90 grados a la izquierda o de 180 grados; un pegado píxel a píxel de una pieza rotada usa el vecino más próximo para no difuminar el texto). «Un motor para todo» es el diseño declarado.
+Puntos de entrada: `render(motor, e, cara, lang, rec, card, ancho_px, salida)`, `render_capa(...)` y `medida(e, card)`. Todo se construye con `render::pintar_cara` sobre lienzos de la forma adecuada y se pega rotado (`pegar` con `Giro::{Nada, Izquierda, Derecha, Media}`; rotación de 90 grados a la izquierda, de 90 grados a la derecha o de 180 grados; un pegado píxel a píxel de una pieza rotada usa el vecino más próximo para no difuminar el texto). «Un motor para todo» es el diseño declarado.
 
 `render` calcula primero `medida`: `medida_grande()` = 88,9 x 127 mm solo cuando la carta es de layout grande **y** `CardData.oversized` es verdadero; en otro caso, el tamaño de carta del mazo. Luego despacha:
 
@@ -98,11 +98,13 @@ Puntos de entrada: `render(motor, e, cara, lang, rec, card, ancho_px, salida)`, 
 |---|---|---|
 | Normal, fichas, dorso de transform/MDFC/batalla, reversible, saga, clase, planeswalker, aventura… | `cara_simple` | Una sola llamada a `pintar_cara`. Elige el layout del pack con `layout_de_cara` (abajo). Añade un indicador de cara para `Transformable`/`Batalla`/`Meld` (sol = cara 0, luna = cara 1) y `Mdfc` (triángulos de anverso/reverso más la tira de la otra cara con su línea de tipo y su coste). Para `Aventura` pasa `aventura = Some(1)` de modo que la cara 1 (la aventura) se dibuja como una columna de libro dentro de la caja de reglas de la cara 0. |
 | Split, Fuse, Room | `partida` | Dos minicartas renderizadas con el estilo normal y rotadas 90 grados a la izquierda en las dos mitades de la carta (la primera mitad abajo, la segunda arriba, de modo que al girar la carta a la derecha se lee de izquierda a derecha). Fuse reserva una tira de 6 mm (`franja_fusionar`, layout del pack `fusionar`, 88 x 6) a la derecha y quita la línea Fuse de las mitades escribiendo un `rules_override` temporal que no se informa como «editado a mano». La línea de Fusionar se reconoce en cualquier idioma de diseño (`textos_motor::es_linea_fusionar`); la franja enseña la línea de Fusionar de la primera mitad o, si no la tiene, `textos_motor::recordatorio_fusionar(lang)`. |
-| Aftermath | `secuela` | Mitad superior normal con el layout del pack `secuelaArriba` (63 x 51 mm, sin pie); mitad inferior con `secuelaAbajo` (33 x 63 mm, sin ilustración) rotada a la izquierda; el pie sale de `pie_suelto`. |
+| Aftermath | `secuela` | Mitad superior normal con el layout del pack `secuelaArriba` (63 x 51 mm, sin pie); mitad inferior con `secuelaAbajo` (33 x 63 mm) rotada a la **derecha** (`Giro::Derecha`), como en las cartas impresas de Amonkhet: su título baja por el borde derecho de la carta y luego van su ilustración, la línea de tipo y las reglas hacia la izquierda (las mitades de las partidas giran al revés, como enseña Fire // Ice). Lleva **su propia ilustración**: el `art` de la cara 1 del diseño («Parte 2» en la pestaña Arte); el pie sale de `pie_suelto`. Un pack cuyo `secuelaAbajo` siga con el `arte` a 0 x 0 simplemente no pinta ilustración ahí (el pintor se salta una ventana de arte vacía), así que los packs anteriores siguen funcionando. |
 | Flip | `flip` | La cara 0 en toda la carta con el layout `flip`; la cara 1 en un lienzo transparente sin ilustración, rotada 180 grados; el pie sale de `pie_suelto`. El layout `flip` del pack solo dibuja la *mitad superior*. |
 | Anverso de batalla, plano | `apaisada` | Se pinta apaisada (lienzo intercambiado: ancho = alto de la carta) con el layout `batalla` (88 x 63) o `plano` (127 x 88,9) y luego se rota a la izquierda sobre la carta vertical. |
 | Scheme, Vanguard | directo | `pintar_cara` con los layouts `plan` / `vanguard` (88,9 x 127), sin rotación. |
 | Dorso de meld | `meld_dorso` | Pinta la carta fusionada (cara 1 del diseño) en un lienzo vertical del doble de alto que de ancho (`fw` = alto de la carta, `fh` = 2 x ancho de la carta), se queda con la mitad superior o inferior según `CardData.meld_arriba` y la rota a la izquierda. |
+
+La ilustración de cada pieza sigue a las cartas impresas: las dos mitades de las partidas, Fusionar y Habitación, y las de las Secuelas, llevan cada una la ilustración de su cara del diseño (de Scryfall, cada mitad se recorta del único `art_crop` doble de la carta; véanse [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador) e [Imagen y PDF](Imagen-y-PDF)); las flip, las aventuras y Preparar comparten una sola (la de la cara 0); las caras de transform, MDFC, batalla y meld llevan cada una la suya. Solo la franja de Fusionar y el pie suelto se pintan sin ilustración.
 
 `pie_suelto` pinta solo el pie clonando el diseño con reglas y ambientación vacías y el layout `pie` del pack (63 x 88). Si el pack no tiene layout `pie` (o `fusionar`), la pieza simplemente se omite. (Ambos existen en el pack integrado.)
 
@@ -136,7 +138,35 @@ Todos los patrones aceptan el texto Oracle en inglés y la impresión en españo
 | `estacion` | `8+ | texto`; el texto con aspecto de `F/R` pasa a ser el `fr` del umbral | `Vec<Tramo>` |
 | `prototipo` | `Prototype {1}{B}{B} — 3/3 (...)` o la disposición en español (línea de coste, `Prototipo. (...)`, F/R suelta) | `Prototipo { coste, fr, recordatorio, resto }` |
 | `mazmorra` | `Nombre de la sala — texto (Leads to: A, B)` / `(Lleva a: ...)` | `Vec<Sala { nombre, texto, lleva_a }>` |
-| `filas_de_mazmorra` | relajación: cada sala va en la fila de su camino **más largo** desde la primera (las mazmorras oficiales son acíclicas) | `Vec<Vec<usize>>` filas de índices de sala |
+| `nota_de_mazmorra` | cada línea no vacía que no es una sala (la de Undercity: «You can't enter this dungeon unless…») | `Vec<String>`, se pinta encima del plano |
+| `plano_de_mazmorra` | el plano de las salas (abajo) | `Plano { filas, sitios: Vec<SitioSala { fila0, fila1, x0, x1 }>, puertas: Vec<Puerta { fila, x }> }`; `x0`, `x1`, `x` son fracciones del ancho (de 0 a 1), `fila0..=fila1` las filas que ocupa una sala, y una puerta está en la pared de debajo de la fila `fila` |
+| `tramos_libres` | los tramos de `[0, 1]` que no tapan los dados | `Vec<(f32, f32)>`; lo usan el plano y el pintor (roca, paredes) |
+
+### Plano de la mazmorra
+
+Las mazmorras impresas no son diagramas de flujo: las salas son bloques pegados, separados por paredes, y se pasa de una a otra por una puerta. `plano_de_mazmorra(&[Sala]) -> Plano` reconstruye esa disposición solo con la lista de salas y el «Leads to» de cada una:
+
+1. Los destinos se buscan por el nombre de la sala (una sala que lleva a sí misma se ignora). Si **ninguna** sala lleva a otra (Baldur's Gate Wilderness, cuyas salas se entran todas desde fuera), `rejilla` devuelve una rejilla sin puertas: tres salas por fila (dos con 3–4 salas, una con 1–2), y la última fila se reparte el ancho entero.
+2. **Fila** de una sala = su camino más largo desde la primera (relajación repetida, como mucho `n` vueltas: las mazmorras oficiales son acíclicas, el tope solo protege de un ciclo escrito a mano).
+3. **Filas que ocupa**: una sala baja hasta la fila de encima de su destino más cercano; una sala sin destino (la última) llega hasta abajo. Motivo: en la Tomb of Annihilation impresa, Oubliette lleva directamente a la sala final y ocupa la altura de Veils of Fear más Sandfall Cell, a su lado; sin esto el plano tendría un agujero.
+4. **Colocación horizontal**, fila a fila: las salas que empiezan en una fila se reparten a partes iguales los tramos libres que dejan las salas que vienen de arriba (`tramos_libres`). Cada sala nueva va al tramo libre más cercano al centro medio de las salas que llevan a ella, y dentro de un tramo se ordenan por ese centro, así que una sala queda debajo de la sala de la que viene. Si las de arriba no dejan ningún tramo libre, se cortan para acabar en la fila anterior y la nueva fila se queda con todo el ancho.
+5. **Puertas**: una por cada paso de una sala a otra que empieza justo debajo de su última fila, en medio del tramo que comparten o, si no se solapan, en el borde de la sala de arriba más cercano al destino (un poco hacia dentro). Dos puertas en el mismo sitio se funden.
+
+Tomb of Annihilation sale como en la carta (`▼` = puerta; los huecos de las paredes de arriba y de abajo son la entrada y la salida):
+
+```
+┌──────────────   ──────────────┐
+│         Trapped Entry         │
+├──────▼────────┬────────▼──────┤
+│ Veils of Fear │               │
+├──────▼────────┤   Oubliette   │
+│ Sandfall Cell │               │
+├──────▼────────┴────────▼──────┤
+│    Cradle of the Death God    │
+└──────────────   ──────────────┘
+```
+
+Tests en `estructura.rs`: `la_mazmorra_del_mago_loco_por_filas` (Dungeon of the Mad Mage: 7 filas, las dos salas de en medio en mitades, posiciones de las puertas), `la_oubliette_ocupa_dos_filas_como_en_la_carta`, `las_salas_de_phandelver_se_abren_donde_se_tocan` (puertas en medio de los tramos compartidos), `undercity_con_su_nota_y_sin_ella_en_las_salas` (la nota no es una sala) y `sin_conexiones_las_salas_van_en_rejilla`.
 
 ## `cuerpos.rs`: secciones con insignias
 
@@ -171,7 +201,18 @@ Construye el `Contenido`; lo que no encaja devuelve `Texto` plano.
 - Insignias (`Carta::insignia`): la lealtad es un escudo casi pentagonal (flecha hacia arriba para `+`, hacia abajo para el signo menos, plana para 0); los capítulos son pequeños hexágonos apilados por numeral; los niveles son una etiqueta en punta con la etiqueta encima del valor; el prototipo es un rectángulo redondeado con los símbolos del coste y una pequeña caja de F/R. Los colores salen de las `insignias` del pack (`fondo`, `borde`, `texto`), por defecto casi negro con el borde del color del marco y texto blanco; `pngLealtad` sustituye la forma de la lealtad por una imagen.
 - Las cajas de F/R de sección (`caja_fr_tramo`) van en el borde derecho.
 - El libro de aventura es una página translúcida con borde, con el nombre/coste/tipo de la aventura encima de sus reglas.
-- `pintar_mazmorra`: las salas se colocan según `filas_de_mazmorra` (filas con huecos de 1,9 mm, máximo el 72 % del ancho de la caja), primero se dibujan las flechas (línea más punta desde la parte inferior de una sala hasta la superior de su destino), luego los rectángulos de las salas con relleno de tinta al 10 %, nombre en negrita centrado y reglas ajustadas por sala (suelo del 60 % del tamaño). El desbordamiento lanza `Aviso::TextoNoCabe`.
+- `pintar_mazmorra`: el plano de la mazmorra, abajo.
+
+### Pintar una mazmorra (`pintar_mazmorra`)
+
+`render::pintar_cara` llama a `Carta::pintar_mazmorra(nota, salas, caja, est, tinta)` cuando el cuerpo es `Mazmorra` y el texto de reglas da salas, con el hueco `reglas` en mm (los layouts de pack `mazmorra` lo hacen ocupar todo, de debajo del título a encima del pie: sin ilustración ni línea de tipo, como las mazmorras impresas), el estilo de texto del hueco y la tinta de la caja (`tintaCaja`). El contenido de reglas normal queda vacío, así que en la caja no se pinta nada más.
+
+- **Nota**: las líneas de `nota_de_mazmorra` van en cursiva al 90 % del tamaño, centradas, arriba del todo; el plano se queda con el resto del alto.
+- **Un solo tamaño de letra para todas las salas**, el mayor con el que cabe todo. Una fila mide lo que piden sus salas de una sola fila (el nombre en negrita a 1,12 veces el tamaño, luego las reglas, más la pared y `MARGEN_SALA` a cada lado; una pared compartida cuenta la mitad), y como mínimo un renglón; una sala de varias filas a la que aún le falte alto reparte lo que falta entre ellas. Intentos, por orden: el tamaño del estilo con el nombre encima del texto; el mismo tamaño con **salas en un renglón** (una sala cuyo texto es un solo párrafo que cabe al lado de su nombre se pinta como «Nombre  texto» en una línea, con las líneas base alineadas, como enseña «Dungeon Level  Scry 1.» la Dungeon of the Mad Mage impresa), porque encoger todas las salas es peor que juntar unas pocas cortas; luego una búsqueda binaria del tamaño de 0,1 pt en 0,1 pt hasta el 55 %; si aún no cabe, el tamaño mínimo y `Aviso::TextoNoCabe { hueco: "reglas" }` con lo que sobra en mm.
+- **El alto que sobra** se reparte en proporción a lo que pide cada fila, así que las filas de un renglón siguen siendo pasillos y las salas grandes, grandes.
+- **Dibujo** (un solo SVG por `forma`): un suelo de losas (`LOSA`, cuadrados de 2,2 mm en tinta al 10 % de opacidad) sobre el fondo de la caja del propio layout; **roca** del color de la pared donde ninguna sala ocupa una fila; paredes (`PARED`, 1,05 mm) entre filas (abiertas donde una sala sigue hacia abajo y en las puertas), entre las salas de una misma fila y alrededor del plano. La pared de fuera queda abierta en la entrada (arriba de la primera sala) y en las salidas (abajo de las salas sin «Leads to»), solo si la mazmorra tiene puertas; una mazmorra en rejilla queda cerrada. Las puertas son huecos de `PUERTA` (3 mm) con un pequeño triángulo blanco que apunta hacia abajo, hacia la sala siguiente.
+- **Color de la pared**: la variable de paleta `oscuro` sobre un suelo claro, `medio` sobre uno oscuro (si falta, `#2c2c2c`). Claro u oscuro se deduce de la tinta (`render::luminancia(tinta) < 0.5` es texto oscuro, luego suelo claro), y así las paredes contrastan con cualquier color de caja que elija el usuario.
+- Los textos van centrados en el interior de cada sala.
 
 ## Cobertura de layouts de carta
 
@@ -205,7 +246,7 @@ Cada layout está cubierto por una imagen dorada y por datos de cartas reales en
 | `plan` | All in Good Time | scheme | Borderless |
 | `vanguard` | Ashnod | vanguard | Borderless |
 
-También se prueba: `las_cartas_grandes_salen_a_su_medida` renderiza plano, plan y Vanguard a 889 px de ancho y comprueba 889 x 1270 (88,9 x 127 mm), y comprueba que Fire // Ice se clasifica como `Partida`. Los casos base (sin layout) están en `tests/dorados.rs`, véase [Motor del diseñador](Motor-del-diseñador). Los tests unitarios de `maquetacion.rs` (`la_tabla_de_layouts` recorre la tabla de clasificación fila a fila), `componer.rs`, `cuerpos.rs` y `estructura.rs` cubren el resto.
+También se prueba: `las_cartas_grandes_salen_a_su_medida` renderiza plano, plan y Vanguard a 889 px de ancho y comprueba 889 x 1270 (88,9 x 127 mm), y comprueba que Fire // Ice se clasifica como `Partida`. Los casos base (sin layout) están en `tests/dorados.rs`, véase [Motor del diseñador](Motor-del-diseñador). Los tests unitarios de `maquetacion.rs` (`la_tabla_de_layouts` recorre la tabla de clasificación fila a fila), `componer.rs` (también los giros, p. ej. `girar_a_la_derecha_deja_lo_de_arriba_a_la_derecha`), `cuerpos.rs` y `estructura.rs` cubren el resto.
 
 Un test matricial ignorado, `balatro_matriz` en `tests/layouts.rs`, renderiza todos los layouts anteriores con todos los estilos propios y variantes del pack descargable Balatro, en español e inglés, y falla ante cualquier `PackSinLayout`, `LayoutDesconocido` o `EstiloNoEnElPack` (el texto que no cabe solo se cuenta). Necesita `PB_BALATRO=<carpeta del pack>`.
 
@@ -219,6 +260,7 @@ Los planos, planes y Vanguard tienen un tamaño físico de 88,9 x 127 mm (3,5 x 
 - Como las cartas compuestas llaman a `pintar_cara` varias veces con un diseño clonado, los avisos se deduplican en `render` y las ediciones temporales de `rules_override` no deben filtrar un aviso `ReglasEditadas` (véase el tratamiento de Fuse en `partida`).
 - `cuerpo()` es por cara pero `maquetacion()` es por carta; una carta transform puede tener dos cuerpos distintos.
 - El análisis de la estructura depende de las palabras clave impresas. Los niveles de clase, las cabeceras de caso y los rangos de leveler conocen todos los idiomas impresos; el prototipo (`Prototipo`) y las salas de mazmorra (`Lleva a`) solo el inglés y el español. Las impresiones con otra redacción recurren a texto plano.
+- Scryfall no tiene ninguna impresión de una mazmorra en otro idioma que el inglés, así que las salas de una mazmorra siempre se leen del texto inglés salvo que el usuario escriba las reglas a mano (en inglés o con el español `(Lleva a: …)`).
 
 ## Véase también
 

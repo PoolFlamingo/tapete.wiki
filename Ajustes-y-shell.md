@@ -10,7 +10,8 @@ Código: `src/features/shell/` y `src/features/settings/`.
 
 | Fichero | Responsabilidad |
 |---|---|
-| `app-shell.tsx` | `AppShell`: cabecera + área principal; `NombreDeck` (input en línea del nombre del mazo); monta `<Tutorial />` y llama a `useTutorialInicial()` ([Tutoriales](Tutoriales)). |
+| `app-shell.tsx` | `AppShell`: cabecera + área principal; `NombreDeck` (input en línea del nombre del mazo); monta `<Tutorial />` y llama a `useTutorialInicial()` ([Tutoriales](Tutoriales)); monta `<ConfirmarCierre />`; `cambiarVista` pregunta antes de salir de Diseñar con la carta sin guardar (más abajo). |
+| `confirmar-cierre.tsx` | `ConfirmarCierre`: la guarda que pregunta antes de cerrar la ventana cuando se perdería algo (más abajo). |
 | `use-deck-inicial.ts` | `useDeckInicial()`: arranque del mazo, el autoguardado, el plan y las teclas de deshacer/rehacer. |
 | `save-indicator.tsx` | `SaveIndicator`: «Guardado / Guardando… / Sin guardar / Error al guardar». |
 | `actualizacion-automatica.tsx` | Bucle de actualización automática, toasts de actualización, `BotonActualizar`, `PuntoActualizacion`, `useAvisoAjustes`. |
@@ -31,6 +32,57 @@ Varios de estos elementos llevan un atributo `data-tutorial` (`pestanas`, `nombr
 ### Área principal
 
 `vista === "deck"`: `ResizablePanelGroup` horizontal con `izquierda` (lista, 22 % por defecto, mín. 260 px), `centro` (vista previa, mín. 360 px), `derecha` (exportar, 22 % por defecto, mín. 260 px) y dos asas con agarraderas. Los tamaños se persisten en `localStorage["proxybuilder.paneles"]` mediante `useDefaultLayout`. `disenar` y `biblioteca` renderizan su pantalla directamente. La ventana tiene un mínimo de 960 x 640 y un tamaño por defecto de 1440 x 900 (`src-tauri/tauri.conf.json`).
+
+### Salir de «Diseñar» con la carta sin guardar
+
+`AppShell` pasa el cambio de pestaña por `cambiarVista(v)`. Si la vista actual es `disenar` y `useEdicion.getState().pendiente` está puesto (la carta que se diseña tiene cambios sin guardar), el movimiento se aparca en `salirDeDisenar` y un segundo `Confirmar` («¿Descartar los cambios?» / «Hay cambios sin guardar en esta carta.») pregunta con tres salidas: Cancelar, **Descartar** (destructiva, ejecuta el movimiento aparcado) y **Guardar y continuar** (guarda con `pendiente.guardar()` y solo se mueve si devolvió `true`). Por qué existe: `DisenarScreen` se desmonta al mostrar otra vista, así que antes de esta guarda el borrador se perdía en silencio. Por qué el shell no sabe cómo se guarda una carta: `DisenarScreen` registra un callback `guardar` en `useEdicion` mientras tiene cambios ([Stores de estado](Stores-de-estado), [Interfaz del diseñador](Interfaz-del-diseñador)) y el shell solo lo llama.
+
+### Cerrar la app (`confirmar-cierre.tsx`)
+
+`ConfirmarCierre` registra una sola vez `getCurrentWindow().onCloseRequested(...)`. Flujo de una petición de cierre:
+
+```mermaid
+flowchart TD
+    A["Petición de cierre"] --> B{"¿Diálogo ya abierto?"}
+    B -->|"sí"| C["preventDefault, nada más"]
+    B -->|"no"| D["guardarAhora(): vuelca el mazo"]
+    D --> E["pendientes(deckSinGuardar) en lib/cierre.ts"]
+    E --> F{"¿hayPendientes?"}
+    F -->|"no"| G["return sin preventDefault: el envoltorio de Tauri llama a destroy(), la ventana se cierra"]
+    F -->|"sí"| H["preventDefault + Confirmar: ¿Cerrar Proxy Builder?"]
+    H --> I["Cancelar: se queda, vuelve a preguntar en el siguiente intento"]
+    H --> J["Cerrar igualmente: cancelarTrabajo si hay uno, guarda el mazo, destroy()"]
+    H --> K["Guardar y cerrar (solo con la carta sin guardar): useEdicion.pendiente.guardar() y cierra; si guardar falla, el diálogo y la ventana se quedan"]
+```
+
+Decisiones e invariantes:
+
+- **Primero se vuelca el mazo.** El autoguardado espera 800 ms tras el último cambio ([Stores de estado](Stores-de-estado)), así que un cambio hecho justo antes de cerrar se perdía. `guardarAhora()` corre en cada petición de cierre; si lanza, «No se ha podido guardar el deck: se perderán sus últimos cambios.» pasa a ser una razón más para preguntar (`pendientes(true)`).
+- **Razones** (`src/lib/cierre.ts`, `pendientes()` / `hayPendientes()`; cada una es un campo de `Pendientes` y el diálogo lista solo las que se cumplen): un trabajo largo (`useTrabajo.actual`, con el texto de su fase: resolver, exportar, idioma), una actualización bajando o instalando (`useActualizacion.paso` es `bajando` o `instalando`; una actualización solo disponible o ya lista no cuenta), un diálogo abierto con un proceso en marcha o texto sin guardar (`lib/dialogos-abiertos.ts`, más abajo), la carta que se diseña con cambios sin guardar (`useEdicion.pendiente`) y el mazo que no se pudo guardar.
+- **Sin ninguna razón no sale diálogo.** El manejador vuelve sin `preventDefault()` y la ventana se cierra como siempre.
+- **«Cerrar igualmente»** es destructiva: cancela el trabajo en marcha con `cancelarTrabajo()` (`export_cancel` o `job_cancel`), intenta guardar el mazo una vez más y llama a `destroy()`. Las exportaciones escriben de forma atómica, así que cerrar a mitad de una exportación nunca deja un PDF a medias con su nombre final. Si `destroy()` falla, un toast dice «No se ha podido cerrar la ventana.».
+- **Un segundo intento de cierre con el diálogo abierto se ignora** (ref `abierto`): se le hace `preventDefault` y no se apila otro diálogo.
+- **Fuera de Tauri** (la vista abierta en un navegador durante el desarrollo) `getCurrentWindow()` lanza y se captura: no hay ventana que guardar.
+- 🛑 **`destroy()` necesita un permiso.** Con un escuchante de JavaScript en `onCloseRequested`, Tauri ya no cierra la ventana por su cuenta; lo hace `destroy()` (el envoltorio o el manejador). Ese comando es `core:window:allow-destroy`, que **no** forma parte de `core:default` ni de `core:window:default`, así que `src-tauri/capabilities/default.json` lo lista expresamente (véase [Capa de aplicación Rust](Capa-de-aplicación-Rust)). Sin él la ventana no se podría cerrar; la compilación valida el identificador.
+- **Esta guarda no bloquea al actualizador.** «Reiniciar y actualizar» guarda el mazo por su cuenta (`guardarAhora()`) y reinicia desde Rust (`request_restart`), que no pasa por la petición de cierre de la ventana. Deducido: del comportamiento de Tauri; no se ha probado de extremo a extremo.
+- **No cubierto.** Deducido: en macOS, Cmd+Q o «Salir» desde el Dock puede que no emitan una petición de cierre de ventana, y entonces la guarda no correría.
+
+### Diálogos que declaran su estado (`src/lib/dialogos-abiertos.ts`)
+
+Algunos diálogos tienen un proceso largo o un estado sin guardar propio. Se lo dicen a la guarda de cierre con `useEstadoParaCerrar({ enCurso, sinGuardar })`, llamado con los mismos valores que el componente ya pasa a `DialogContent` como `ocupado` / `cambiosSinGuardar`. El hook guarda los últimos valores en un ref y registra un lector en un `Set` del módulo (`registrarDialogo`, que devuelve la función que lo quita); `estadoDeLosDialogos()` junta con OR todos los lectores. Como quien registra es el `Contenido` del diálogo, que solo existe mientras está abierto, el registro vive justo lo que el diálogo.
+
+Por qué un hook por diálogo y no dentro de `DialogContent`: `src/components/ui/` es de solo lectura (heredado del sistema de diseño en que se basa la app), así que `dialog.tsx` no se toca.
+
+| Diálogo | Fichero | `enCurso` | `sinGuardar` |
+|---|---|---|---|
+| Diseñar el deck | `src/features/disenar/lote-dialog.tsx` | en marcha | no |
+| Exportar imágenes | `src/features/disenar/png-dialog.tsx` | en marcha | no |
+| Vincular en bloque | `src/features/variants/vincular-lote.tsx` | trabajando | revisando filas (`fase === "revisar"` con filas) |
+| Colecciones | `src/features/disenar/colecciones-dialog.tsx` | no | `cambiada` |
+
+A los diálogos sin el hook no se les pregunta. Deducido: solo tienen la regla del texto escrito de `DialogContent` para cerrarse ellos, no para cerrar la app.
+
+Tests: `src/lib/__tests__/cierre.test.ts` ([Tests y CI](Tests-y-CI)).
 
 ### Arranque (`useDeckInicial`, llamado desde `App`)
 
@@ -147,6 +199,9 @@ Motivo: las imágenes de los mazos viven en el almacén de blobs (son datos), la
 | Falla la comprobación de actualización (sin conexión, sin release, sin paquete para este instalador) | Silencioso en segundo plano; el «Buscar ahora» manual muestra el error traducido (`Network`, `NotFound`...). |
 | Falla la instalación (p. ej. se cancela la petición de contraseña) | El estado vuelve a `lista`, toast de error; se puede reintentar sin volver a descargar. |
 | Actualizar mientras se exporta un PDF | Rust devuelve `Busy`. |
+| Cerrar la ventana con un trabajo, una descarga, una carta sin guardar, un diálogo ocupado o el mazo sin poder guardarse | `ConfirmarCierre` pregunta; «Cerrar igualmente» cancela el trabajo y cierra. |
+| Cerrar la ventana sin nada pendiente | Se vuelca el mazo y la ventana se cierra sin diálogo. |
+| `destroy()` falla | Toast «No se ha podido cerrar la ventana.». |
 | El tema instalado seleccionado ya no existe | `SincronizarTemas` restablece Amber Minimal. |
 
 ## Por dónde empezar para ampliarlo
@@ -158,4 +213,5 @@ Motivo: las imágenes de los mazos viven en el almacén de blobs (son datos), la
 
 - [Arquitectura del frontend](Arquitectura-del-frontend), [Stores de estado](Stores-de-estado), [Temas y skins](Temas-y-skins), [Internacionalización](Internacionalización), [Tutoriales](Tutoriales)
 - [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas), [Almacenamiento y blobs](Almacenamiento-y-blobs), [Fuentes externas](Fuentes-externas)
+- [Interfaz del diseñador](Interfaz-del-diseñador), [Capa de aplicación Rust](Capa-de-aplicación-Rust), [Tests y CI](Tests-y-CI)
 - [Guía de usuario](Guía-de-usuario), [Exportación](Exportación)

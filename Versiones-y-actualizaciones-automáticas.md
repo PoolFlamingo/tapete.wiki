@@ -167,6 +167,10 @@ Estado: `soportada: boolean | null`, `actual`, `paso` (`"inactiva" | "buscando" 
 | `PuntoActualizacion()` | Puntito en el botón de Ajustes: ámbar y pulsante mientras descarga, color de acento cuando está lista |
 | `useAvisoAjustes()` | Texto del tooltip del botón de Ajustes |
 
+### Interacción con el cierre de la ventana
+
+Cerrar la ventana mientras una actualización está `bajando` o `instalando` pide confirmación (`ConfirmarCierre`, razón «Se está descargando o instalando una actualización.»; una actualización solo disponible o ya `lista` no cuenta). En sentido contrario, la guarda de cierre no bloquea actualizar: «Reiniciar y actualizar» guarda el mazo por su cuenta y reinicia desde Rust con `request_restart`, que no pasa por la petición de cierre de la ventana. Deducido: del comportamiento de Tauri; no se ha probado de extremo a extremo. Véase [Ajustes y shell](Ajustes-y-shell).
+
 ### `src/features/settings/actualizaciones.tsx`
 
 `Actualizaciones` (tarjeta del diálogo de Ajustes): «Buscar ahora» (comprobación manual; si `actualizarSola` está activada también descarga), el interruptor de actualización automática, una línea de estado, «Descargar la X» cuando está `disponible`, «Reiniciar y actualizar» cuando está `lista`, una barra de progreso, el error traducido y las notas de la versión en un `ScrollArea`. Si `soportada === false` explica que las actualizaciones solo existen en la app instalada. `ReiniciarParaActualizar` repite el botón de reinicio en la cabecera del diálogo. Probado por `src/stores/__tests__/actualizacion-store.test.ts`.

@@ -10,7 +10,8 @@ Code: `src/features/shell/` and `src/features/settings/`.
 
 | File | Responsibility |
 |---|---|
-| `app-shell.tsx` | `AppShell`: header + main area; `NombreDeck` (inline deck-name input); mounts `<Tutorial />` and calls `useTutorialInicial()` ([Tutorials](Tutorials)). |
+| `app-shell.tsx` | `AppShell`: header + main area; `NombreDeck` (inline deck-name input); mounts `<Tutorial />` and calls `useTutorialInicial()` ([Tutorials](Tutorials)); mounts `<ConfirmarCierre />`; `cambiarVista` asks before leaving Design with an unsaved card (below). |
+| `confirmar-cierre.tsx` | `ConfirmarCierre`: the guard that asks before the window closes when something would be lost (below). |
 | `use-deck-inicial.ts` | `useDeckInicial()`: boot of deck, autosave, plan, undo/redo keys. |
 | `save-indicator.tsx` | `SaveIndicator`: "Saved / Saving... / Unsaved / Couldn't save". |
 | `actualizacion-automatica.tsx` | Auto-update loop, update toasts, `BotonActualizar`, `PuntoActualizacion`, `useAvisoAjustes`. |
@@ -31,6 +32,57 @@ Several of these elements carry a `data-tutorial` attribute (`pestanas`, `nombre
 ### Main area
 
 `vista === "deck"`: `ResizablePanelGroup` horizontal with `izquierda` (decklist, default 22 %, min 260 px), `centro` (preview, min 360 px), `derecha` (export, default 22 %, min 260 px) and two handles with grips. Sizes persist in `localStorage["proxybuilder.paneles"]` through `useDefaultLayout`. `disenar` and `biblioteca` render their screen directly. The window minimum is 960 x 640 and the default 1440 x 900 (`src-tauri/tauri.conf.json`).
+
+### Leaving "Design" with an unsaved card
+
+`AppShell` routes the tab switch through `cambiarVista(v)`. If the current view is `disenar` and `useEdicion.getState().pendiente` is set (the card being designed has unsaved changes), the move is parked in `salirDeDisenar` and a second `Confirmar` ("Discard the changes?" / "This card has unsaved changes.") asks with three outcomes: Cancel, **Discard** (destructive, runs the parked move) and **Save and continue** (saves through `pendiente.guardar()` and moves only if it returned `true`). Why it exists: `DisenarScreen` unmounts when another view is shown, so before this guard the draft was dropped silently. Why the shell does not know how a card is saved: `DisenarScreen` registers a `guardar` callback in `useEdicion` while it has changes ([State Stores](State-Stores), [Designer UI](Designer-UI)), and the shell only calls it.
+
+### Closing the app (`confirmar-cierre.tsx`)
+
+`ConfirmarCierre` registers `getCurrentWindow().onCloseRequested(...)` once. Flow of one close request:
+
+```mermaid
+flowchart TD
+    A["Close requested"] --> B{"Dialog already open?"}
+    B -->|"yes"| C["preventDefault, nothing else"]
+    B -->|"no"| D["guardarAhora(): flush the deck"]
+    D --> E["pendientes(deckSinGuardar) in lib/cierre.ts"]
+    E --> F{"hayPendientes?"}
+    F -->|"no"| G["return without preventDefault: Tauri's wrapper calls destroy(), window closes"]
+    F -->|"yes"| H["preventDefault + Confirmar: Close Proxy Builder?"]
+    H --> I["Cancel: stay, ask again at the next attempt"]
+    H --> J["Close anyway: cancelarTrabajo if a job runs, save deck, destroy()"]
+    H --> K["Save and close (only with an unsaved card): useEdicion.pendiente.guardar(), then close; if saving fails the dialog and the window stay"]
+```
+
+Decisions and invariants:
+
+- **The deck is flushed first.** Autosave waits 800 ms after the last change ([State Stores](State-Stores)), so a change made right before closing used to be lost. `guardarAhora()` runs on every close request; if it throws, "the deck could not be saved" becomes one more reason to ask (`pendientes(true)`).
+- **Reasons** (`src/lib/cierre.ts`, `pendientes()` / `hayPendientes()`; each is a field of `Pendientes`, and the dialog lists only those that apply): a long job (`useTrabajo.actual`, with its phase text: resolve, export, design language), an update downloading or installing (`useActualizacion.paso` is `bajando` or `instalando`; an update that is merely available or ready does not count), an open dialog with a running process or unsaved typing (`lib/dialogos-abiertos.ts`, below), the card being designed with unsaved changes (`useEdicion.pendiente`), and the deck failing to save.
+- **With no reason the dialog never appears.** The handler returns without `preventDefault()` and the window closes as usual.
+- **"Close anyway"** is destructive: it cancels the running job through `cancelarTrabajo()` (`export_cancel` or `job_cancel`), tries to save the deck once more and calls `destroy()`. Exports write atomically, so closing in the middle of an export never leaves a half-written PDF under its final name. If `destroy()` fails, a toast says the window could not be closed.
+- **A second close attempt while the dialog is open is ignored** (`abierto` ref): it is `preventDefault`ed and no second dialog stacks up.
+- **Outside Tauri** (the view opened in a plain browser during development) `getCurrentWindow()` throws and is caught: there is no window to guard.
+- 🛑 **`destroy()` needs a permission.** With a JavaScript `onCloseRequested` listener Tauri no longer closes the window by itself; the wrapper (or the handler) calls `destroy()`. That command is `core:window:allow-destroy`, which is **not** part of `core:default` / `core:window:default`, so `src-tauri/capabilities/default.json` lists it explicitly (see [Rust App Layer](Rust-App-Layer)). Without it the window could not be closed at all; the build validates the identifier.
+- **The updater is not blocked by this guard.** "Restart and update" saves the deck itself (`guardarAhora()`) and restarts from Rust (`request_restart`), which does not go through the window close request. Inferred: from Tauri's behaviour; not exercised end to end.
+- **Not covered.** Inferred: on macOS, Cmd+Q or "Quit" from the Dock may not emit a window close request, so the guard may not run there.
+
+### Dialogs that declare their state (`src/lib/dialogos-abiertos.ts`)
+
+Some dialogs own a long process or unsaved state of their own. They tell the close guard through `useEstadoParaCerrar({ enCurso, sinGuardar })`, called with the same values the component already passes to `DialogContent` as `ocupado` / `cambiosSinGuardar`. The hook keeps the latest values in a ref and registers a reader in a module-level `Set` (`registrarDialogo`, which returns the function that removes it); `estadoDeLosDialogos()` ORs all registered readers. Because the registering component is the dialog's `Contenido`, which only exists while the dialog is open, the registration lives exactly as long as the dialog is open.
+
+Why a hook per dialog and not inside `DialogContent`: `src/components/ui/` is read-only (inherited from the design system the app is based on), so `dialog.tsx` is not touched.
+
+| Dialog | File | `enCurso` | `sinGuardar` |
+|---|---|---|---|
+| Design the deck | `src/features/disenar/lote-dialog.tsx` | running | no |
+| Export images | `src/features/disenar/png-dialog.tsx` | running | no |
+| Link in bulk | `src/features/variants/vincular-lote.tsx` | working | reviewing rows (`fase === "revisar"` with rows) |
+| Collections | `src/features/disenar/colecciones-dialog.tsx` | no | `cambiada` |
+
+Dialogs without the hook are not asked. Inferred: they only get the typed-text rule of `DialogContent` for closing themselves, not for closing the app.
+
+Tests: `src/lib/__tests__/cierre.test.ts` ([Testing and CI](Testing-and-CI)).
 
 ### Boot (`useDeckInicial`, called from `App`)
 
@@ -147,6 +199,9 @@ Rationale: deck images live in the blob store (they are data), the cache only ho
 | Update check fails (offline, no release, no package for this installer) | Silent in the background; manual "Check now" shows the mapped error (`Network`, `NotFound`...). |
 | Install fails (e.g. password prompt cancelled) | State returns to `lista`, error toast; can retry without re-downloading. |
 | Update while a PDF export runs | Rust returns `Busy`. |
+| Closing the window with a job, a download, an unsaved card, a busy dialog or a failed deck save | `ConfirmarCierre` asks; "Close anyway" cancels the job and closes. |
+| Closing the window with nothing pending | The deck is flushed and the window closes without a dialog. |
+| `destroy()` fails | Toast "The window could not be closed." |
 | Selected installed theme no longer exists | `SincronizarTemas` resets to Amber Minimal. |
 
 ## Where to start when extending
@@ -158,4 +213,5 @@ Rationale: deck images live in the blob store (they are data), the cache only ho
 
 - [Frontend Architecture](Frontend-Architecture), [State Stores](State-Stores), [Themes and Skins](Themes-and-Skins), [Internationalization](Internationalization), [Tutorials](Tutorials)
 - [Releases and Auto Updates](Releases-and-Auto-Updates), [Storage and Blobs](Storage-and-Blobs), [External Sources](External-Sources)
+- [Designer UI](Designer-UI), [Rust App Layer](Rust-App-Layer), [Testing and CI](Testing-and-CI)
 - [User Guide](User-Guide), [Export](Export)

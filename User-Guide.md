@@ -61,6 +61,8 @@ The top bar has three tabs and a few buttons:
 | Help (question mark) | Opens the [tutorial](#tutorials) of the screen you are on. |
 | Settings (gear) | Opens the [Settings](#settings) dialog. A small dot on it shows an update downloading (amber) or ready (accent colour). |
 
+**Closing the app.** Your deck is saved the moment you close, so a change made a split second before is not lost. If nothing is at risk the window just closes. If something would be lost or interrupted, a "Close Proxy Builder?" dialog lists what: a long job running (with its phase), an update downloading or installing, a window with a running process or unsaved changes (designing the whole deck, exporting images, linking in bulk, editing collections), unsaved changes in the card you are designing, or a deck that could not be saved. **Cancel** stays in the app; **Close anyway** cancels the running job and closes; when the card you are designing is unsaved there is also **Save and close**, which saves it first (if saving fails the window stays open). The same happens if you leave the Design tab for another tab with the card unsaved: you can discard or "Save and continue".
+
 The layout is defined in `src/features/shell/app-shell.tsx` (`AppShell`). See [Settings and Shell](Settings-and-Shell) and [Frontend Architecture](Frontend-Architecture).
 
 ## Tutorials
@@ -245,6 +247,7 @@ The **Design** tab (and "Diseñar proxy" in each card's menu) creates your own v
 
 - **Text** from the real card in the deck's **design language**: any of the same 15 languages, chosen in the export panel ("Language of designed cards") or above the card preview. Name, type line and rules come from the official printing in that language; Romanian, Polish, Dutch and Ukrainian have no printed cards, so their rules stay in the English Oracle (with a warning) while the fixed words of the frame are translated. Switching to a new language fetches it for the cards already designed (a themed name you typed is kept). For cards with no printing in that language there is a suggested translation built from official phrases.
 - **Several copies of one card** can each carry their own design. The **"Copy:"** buttons in the footer pick the copy; with **"Only this copy (there are N)"** ticked the design is saved for that copy alone, otherwise it applies to every copy. "Also step through copies with the arrows" makes the arrow keys go copy by copy. **"Create variant"** (next to the copy buttons, always visible) adds another copy of the card with a copy of the current design, marked as a *design variant* (it prints but does not count towards the deck) and jumps to it so you can change its art, frame or texts; what you had in progress is saved first.
+- **Unsaved changes** are never dropped silently: moving to another card (list, arrows or `Alt+←/→`) or leaving the tab asks "Discard the changes?" with a third button, **Save and continue**, that saves the card and then makes the move.
 - **Warnings under the card** are sorted in three levels, each with its own counter: errors (something does not fit or a font or symbol is missing), warnings (the frame or text is degraded) and information (no official text in that language, or rules edited by hand). Open a level to see its list.
 - **Type line** can be edited for each language. An empty field goes back to the English line.
 - **Japanese, Korean and Chinese** need extra fonts (Noto Sans, about 10–18 MB each). They are downloaded the first time you pick one of those design languages; until then the card shows the warning "The {idioma} fonts are missing…" with a "Download the fonts" button.
@@ -310,6 +313,7 @@ On macOS the Command key acts as Ctrl (the code checks `metaKey`). Interface tex
 - **A card says "not found"**: check the name; try the card search ("Añadir carta") or a different language setting. The slot keeps a warning until fixed.
 - **Update says it is unsupported**: you are running a build that did not come from an installer (dev build), or from a bare binary.
 - **Update asks for a password on Linux**: expected for `.deb`/`.rpm` (installed with `pkexec`).
+- **"Close Proxy Builder?" appears when closing**: something would be lost or interrupted (a running job, an update downloading, unsaved changes in the card or in a window). Read the list: cancel to go back and finish or save, or "Close anyway".
 - **"Hay un trabajo en marcha" (a job is running)**: installing an update or freeing space is refused while a long job (export, resolving, OCR) runs; wait or cancel it.
 - **Dialog animations invisible in a VM or on a GPU-less screen**: run with `WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1` (see [Development Setup](Development-Setup)).
 - **Log file**: `proxy-builder.log` in the app log dir lists what the app did and each request it made.

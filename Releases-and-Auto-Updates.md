@@ -167,6 +167,10 @@ State: `soportada: boolean | null`, `actual`, `paso` (`"inactiva" | "buscando" |
 | `PuntoActualizacion()` | Dot on the Settings button: amber and pulsing while downloading, accent colour when ready |
 | `useAvisoAjustes()` | Tooltip text for the Settings button |
 
+### Interaction with closing the window
+
+Closing the window while an update is `bajando` or `instalando` asks for confirmation (`ConfirmarCierre`, reason "An update is being downloaded or installed."; an update that is only available or already `lista` does not count). In the other direction, the close guard does not block updating: "Restart and update" saves the deck itself and restarts from Rust with `request_restart`, which does not go through the window close request. Inferred: from Tauri's behaviour; not exercised end to end. See [Settings and Shell](Settings-and-Shell).
+
 ### `src/features/settings/actualizaciones.tsx`
 
 `Actualizaciones` (card in the Settings dialog): "Buscar ahora" (manual check; if `actualizarSola` is on it also downloads), the auto-update switch, a status line, "Descargar la X" when `disponible`, "Reiniciar y actualizar" when `lista`, a progress bar, the translated error, and the release notes in a `ScrollArea`. If `soportada === false` it explains that updates exist only in the installed app. `ReiniciarParaActualizar` repeats the restart button in the dialog header. Tested by `src/stores/__tests__/actualizacion-store.test.ts`.

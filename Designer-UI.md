@@ -90,7 +90,8 @@ flowchart TD
 Key behaviours (all in `use-borrador.ts`):
 
 - **Turn counter** (`turno` ref): responses from a previous card never overwrite the current one.
-- **Unsaved draft vs original**: `cambiado = JSON.stringify(design) !== JSON.stringify(original)`. A fresh draft counts as unchanged ("Discard" returns to it). Choosing another card while `cambiado` asks a `Confirmar` dialog ("Discard the changes?").
+- **Unsaved draft vs original**: `cambiado = JSON.stringify(design) !== JSON.stringify(original)`. A fresh draft counts as unchanged ("Discard" returns to it). Choosing another card (list, arrows, `Alt+←/→`) while `cambiado` asks a `Confirmar` dialog ("Discard the changes?") with a third, focused button **"Save and continue"** (`accionAlternativa` of `Confirmar`): it saves through `guardarCarta()` and then runs the pending move, so there is no cancel, save, repeat dance. If saving fails the dialog stays open (the error was already shown). "Discard" stays in the middle and Cancel on the left; while saving, all three buttons are disabled and the dialog cannot be dismissed.
+- **Registration for other screens** (`stores/edicion-store.ts`, `useEdicion`): while `cambiado` is true, `DisenarScreen` calls `useEdicion.poner({ guardar })` (an effect that clears it with `poner(null)` on cleanup, so it vanishes when the changes are saved or discarded or the screen unmounts). `guardar` goes through a ref to the latest `guardarCarta`, so the registered callback never goes stale. The shell uses it to offer the same "Save and continue" when leaving the Design tab and when closing the app, without knowing how a card is saved ([Settings and Shell](Settings-and-Shell)).
 - **External changes**: if the deck's design for this card changes from outside (bulk drafts, undo, renumber, re-thumbnailing) and nothing is unsaved here, the new design is adopted.
 - **Real-time registration**: every change calls `design_register` as soon as the previous call finishes; if several arrive meanwhile only the last runs (`registro.enVuelo/pendiente`). No timer: the preview follows typing and sliders. The response is stored as `{ h, de: design }`; `alDia = huella.de === design` tells the preview whether the hash belongs to the design as of now.
 - **Resources signal**: `useBorrador(..., recursos)` takes an opaque `recursos` value (`{ colecciones, packs, simbolos }`); when it changes (collections edited, packs downloaded, symbols fetched) the design is re-registered and warnings recomputed even though the design is identical.
@@ -102,8 +103,8 @@ Key behaviours (all in `use-borrador.ts`):
 `DisenarScreen` extras:
 
 - Auto-selects the first designable card when entering with none selected.
-- `Alt+←` / `Alt+→` (window `keydown`) move to the previous/next designable group (wrap-around); also the chevron buttons. With the preference `ui-store.disenarCopias` (box "Recorrer también las copias con las flechas", off by default, remembered), the arrows and "Guardar y siguiente" go copy by copy instead (`vecina` in `grupos.ts` computes the target), and saving applies to the current copy only ("Solo esta copia" is ticked on entering each copy), so every copy of a card can carry its own design.
-- "Save and next" saves then `pasar(1)`.
+- `Alt+←` / `Alt+→` (window `keydown`) move to the previous/next designable group (wrap-around); also the chevron buttons. Both go through `pasarConAviso`, which asks the discard dialog above when the draft has unsaved changes (they used to call `pasar` directly and dropped the changes silently). With the preference `ui-store.disenarCopias` (box "Recorrer también las copias con las flechas", off by default, remembered), the arrows and "Guardar y siguiente" go copy by copy instead (`vecina` in `grupos.ts` computes the target), and saving applies to the current copy only ("Solo esta copia" is ticked on entering each copy), so every copy of a card can carry its own design.
+- "Save and next" saves then `pasar(1)`. `pasar` is the unguarded move on purpose: it only runs after a successful save, so there is nothing left to ask about.
 - On entering, `symbols_status({ refresh: false })` is called once: the first time it downloads Scryfall mana symbols (needs a connection), then bumps `simbolos` so the preview repaints; with 0 loaded it shows a warning toast.
 - Collections and packs lists are re-read when a dialog opens/closes or when a download finishes (`versionOriginales`, `versionDescargables`).
 
@@ -236,4 +237,4 @@ There are no component tests for the form or the preview; the live behaviour is 
 
 - [Designer Overview](Designer-Overview), [Designer Engine](Designer-Engine), [Designer Composition](Designer-Composition), [Frame Packs](Frame-Packs)
 - [Designer App Layer](Designer-App-Layer), [Card Editor Dialog](Card-Editor-Dialog)
-- [Frontend Architecture](Frontend-Architecture), [State Stores](State-Stores), [IPC and Error Handling](IPC-and-Error-Handling), [Internationalization](Internationalization), [Live Preview](Live-Preview)
+- [Settings and Shell](Settings-and-Shell), [Frontend Architecture](Frontend-Architecture), [State Stores](State-Stores), [IPC and Error Handling](IPC-and-Error-Handling), [Internationalization](Internationalization), [Live Preview](Live-Preview)

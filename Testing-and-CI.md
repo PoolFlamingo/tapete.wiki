@@ -51,7 +51,7 @@ Philosophy: React components are not rendered in tests. The tested code is the l
 | Folder | Tests (files) |
 |---|---|
 | `src/stores/__tests__/` | `deck-store`, `deck-store-abrir`, `ui-store`, `plan-store`, `trabajo-store`, `actualizacion-store` |
-| `src/lib/__tests__/` | `cartas`, `deck-ops`, `dialogos`, `errores`, `idiomas` (the language table), `image-url`, `imagen-viva`, `tema-inicial`, `temas-instalados`, `trabajos` (the listen-before-launch job helper) |
+| `src/lib/__tests__/` | `cartas`, `deck-ops`, `dialogos`, `errores`, `idiomas` (the language table), `image-url`, `imagen-viva`, `tema-inicial`, `temas-instalados`, `trabajos` (the listen-before-launch job helper), `cierre` (the close guard: `pendientes` / `hayPendientes` with each reason, adding and removing dialogs from the registry, several dialogs at once, a deck that failed to save) |
 | `src/i18n/__tests__/` | `traducir` (fallback language, English, Spanish; Russian plural forms by `n`; non-number `n` uses `other`; numbers formatted in the UI language; `cargarDiccionario`) |
 | `src/components/__tests__/` | `emoji` (every language's flag has an image; rendered to a string with `react-dom/server`, no DOM) |
 | `src/features/decklist/__tests__/` | `acciones` |

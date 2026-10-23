@@ -51,7 +51,7 @@ Filosofía: los componentes de React no se renderizan en los tests. El código p
 | Carpeta | Tests (ficheros) |
 |---|---|
 | `src/stores/__tests__/` | `deck-store`, `deck-store-abrir`, `ui-store`, `plan-store`, `trabajo-store`, `actualizacion-store` |
-| `src/lib/__tests__/` | `cartas`, `deck-ops`, `dialogos`, `errores`, `idiomas` (la tabla de idiomas), `image-url`, `imagen-viva`, `tema-inicial`, `temas-instalados`, `trabajos` (el ayudante de trabajos que escucha antes de lanzar) |
+| `src/lib/__tests__/` | `cartas`, `deck-ops`, `dialogos`, `errores`, `idiomas` (la tabla de idiomas), `image-url`, `imagen-viva`, `tema-inicial`, `temas-instalados`, `trabajos` (el ayudante de trabajos que escucha antes de lanzar), `cierre` (la guarda de cierre: `pendientes` / `hayPendientes` con cada razón, altas y bajas de diálogos en el registro, varios diálogos a la vez, un mazo que no se pudo guardar) |
 | `src/i18n/__tests__/` | `traducir` (respaldo idioma, inglés, español; formas del plural ruso por `n`; un `n` que no es número usa `other`; números con el formato del idioma de la interfaz; `cargarDiccionario`) |
 | `src/components/__tests__/` | `emoji` (la bandera de cada idioma tiene imagen; pintado a texto con `react-dom/server`, sin DOM) |
 | `src/features/decklist/__tests__/` | `acciones` |

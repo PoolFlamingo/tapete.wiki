@@ -18,7 +18,7 @@ Los dos crates de Rust son miembros de un mismo workspace de Cargo declarado en 
 flowchart TB
     subgraph WV["WebView (React 19, sin red)"]
         UI["features/* (decklist, preview, export, variants, library, disenar, ...)"]
-        ST["stores/* (deck-store, plan-store, ui-store, trabajo-store)"]
+        ST["stores/* (deck-store, plan-store, ui-store, trabajo-store, actualizacion-store, edicion-store)"]
         IPC["lib/ipc.ts: call() y on()"]
         IMG["lib/image-url.ts: URLs pbimg://"]
         UI --> ST

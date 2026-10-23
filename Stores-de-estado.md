@@ -2,7 +2,7 @@
 
 [English](State-Stores) · **Español**
 
-Todo el estado del frontend vive en stores de [Zustand](https://github.com/pmndrs/zustand). Cinco stores globales en `src/stores/` cubren el mazo abierto, el plan de páginas, el estado de pantalla y las preferencias, el trabajo largo en marcha y la máquina de estados de la actualización de la app; unos cuantos stores de área viven junto a su feature. Los stores nunca calculan maquetación ni hacen trabajo pesado: guardan lo que devolvió Rust, llaman a Rust mediante `call()` y exponen acciones a los componentes.
+Todo el estado del frontend vive en stores de [Zustand](https://github.com/pmndrs/zustand). Seis stores globales en `src/stores/` cubren el mazo abierto, el plan de páginas, el estado de pantalla y las preferencias, el trabajo largo en marcha, la máquina de estados de la actualización de la app y la carta que se diseña con cambios sin guardar; unos cuantos stores de área viven junto a su feature. Los stores nunca calculan maquetación ni hacen trabajo pesado: guardan lo que devolvió Rust, llaman a Rust mediante `call()` y exponen acciones a los componentes.
 
 ## Visión general
 
@@ -13,6 +13,7 @@ Todo el estado del frontend vive en stores de [Zustand](https://github.com/pmndr
 | `useUi` | `src/stores/ui-store.ts` | clave de `localStorage` `proxybuilder.preferencias` (solo el subconjunto de preferencias) | Vista, zoom, selección, diálogo abierto, tutorial abierto, última acción, preferencias de la lista. |
 | `useTrabajo` | `src/stores/trabajo-store.ts` | ninguna | El único trabajo largo en curso (resolver una lista, exportar un PDF o completar un idioma de diseño). |
 | `useActualizacion` | `src/stores/actualizacion-store.ts` | ninguna | Máquina de estados de la actualización dentro de la app. |
+| `useEdicion` | `src/stores/edicion-store.ts` | ninguna | La carta que se diseña, cuando tiene cambios sin guardar, y cómo guardarla. |
 | `useTemasInstalados` | `src/lib/temas-instalados.ts` | clave de `localStorage` `proxybuilder.temasInstalados` (espejo) | Temas de tweakcn instalados; véase [Temas y skins](Temas-y-skins). |
 | `useBiblioteca`, `usePrefsBiblioteca`, `useFiltrosBiblioteca` | `src/features/library/store.ts`, `preferencias.ts` | Rust para los datos; `proxybuilder.biblioteca` para las preferencias de vista; los filtros no se persisten | Datos y vista de la biblioteca; véase [Biblioteca de mazos](Biblioteca-de-mazos). |
 | `useMarcosOriginales`, `usePacksDescargables` | `src/features/disenar/marcos-originales.ts`, `packs-descargables.ts` | ninguna | Estado y progreso de descarga de los packs de marcos descargables; véase [Packs de marcos](Packs-de-marcos). |
@@ -37,6 +38,12 @@ flowchart LR
     LT --> TS
     UPD["useActualizacion"] -->|"call update_check / update_download / update_install"| R
     UPD -->|"guardarAhora antes de instalar"| DS
+    DSG["DisenarScreen"] -->|"poner({ guardar }) mientras hay cambios sin guardar"| ED["useEdicion"]
+    ED -->|"pendiente.guardar()"| DSG
+    CC["ConfirmarCierre / AppShell"] -->|"pendientes() lee trabajo, paso, edicion"| TS
+    CC --> UPD
+    CC --> ED
+    CC -->|"guardarAhora al cerrar"| DS
 ```
 
 Hay dos bucles derivados que se arrancan una sola vez, desde `useDeckInicial()` (`src/features/shell/use-deck-inicial.ts`): `iniciarAutoguardado()` e `iniciarPlan()`. Ambos se suscriben a `useDeck` fuera de React y devuelven una función de parada que se usa al desmontar.
@@ -80,7 +87,7 @@ Helpers relacionados en el mismo fichero:
 | Función | Uso |
 |---|---|
 | `abrirDeckInicial(nombreNuevo)` | Arranque: lee el ajuste de la app `last_deck_id` (`app_setting_get`), intenta `deck_open`, recurre a `deck_create`, escribe `last_deck_id` y luego `cargar`. Un id obsoleto (mazo borrado) recurre en silencio a un mazo nuevo. |
-| `guardarAhora()` | Vuelca al instante los cambios pendientes (`deck_save`, y luego `"saved"` si la versión no se movió). Se usa antes de cambiar de mazo (`abrirDeck`), antes de cargar la biblioteca (`useBiblioteca.cargar`) y antes de instalar una actualización. |
+| `guardarAhora()` | Vuelca al instante los cambios pendientes (`deck_save`, y luego `"saved"` si la versión no se movió). Se usa antes de cambiar de mazo (`abrirDeck`), antes de cargar la biblioteca (`useBiblioteca.cargar`), antes de instalar una actualización y en cada petición de cierre de la ventana (`ConfirmarCierre`, para que no se pierda un cambio hecho dentro de los 800 ms de espera del autoguardado; si falla, pasa a ser una razón para preguntar, véase [Ajustes y shell](Ajustes-y-shell)). |
 | `abrirDeck(id)` | `guardarAhora()` y luego `deck_open`, recuerda `last_deck_id`, `cargar`. |
 
 Los atajos de deshacer (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`) se registran en `useDeckInicial` y se saltan los inputs/textareas/contenteditable con foco para que los campos de texto conserven su propio deshacer.
@@ -167,6 +174,12 @@ stateDiagram-v2
 
 El lado de Rust (`src-tauri/src/actualizar.rs`, `src-tauri/src/commands/actualizar.rs`) y el pipeline de releases están documentados en [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas); los consumidores de la UI (toasts, botón de la barra, puntito, sección de Ajustes) están en [Ajustes y shell](Ajustes-y-shell).
 
+## `useEdicion`: la carta con cambios sin guardar (`src/stores/edicion-store.ts`)
+
+Estado: `pendiente: { guardar: () => Promise<boolean> } | null` y la acción `poner(p)`. Es una ranura de registro diminuta, no una copia del borrador: `DisenarScreen` (la vista Diseñar) pone en ella un callback `guardar` mientras su borrador tiene cambios sin guardar y lo quita cuando se guardan, se descartan o la pantalla se desmonta (véase [Interfaz del diseñador](Interfaz-del-diseñador)). `guardar` devuelve `false` cuando guardar falló; el fallo ya se mostró al usuario, así que quien llama simplemente no continúa.
+
+Por qué un store: lo que puede interrumpir Diseñar (cambiar de vista en `AppShell`, cerrar la ventana en `ConfirmarCierre`) vive en otro sitio y debe poder decir «Guardar y continuar» sin saber cómo se guarda una carta (`design_save`, aplicarlo a las otras copias, anunciar «Diseño guardado»). `pendiente !== null` es además la señal de que hay algo que perder: `lib/cierre.ts` lo lee como la razón `edicion`. Sin persistencia ni historial.
+
 ## Stores de área que conviene conocer
 
 - `useBiblioteca` (`src/features/library/store.ts`): `decks`, `detalles` (detalles calculados por mazo), `etiquetas`; cada acción llama a Rust (`deck_tags_set`, `deck_pin`, `deck_lang_set`, `deck_notes_set`, `deck_cover_set`, CRUD de etiquetas) y después vuelve a leer (`refrescar`). `cargar()` empieza con `guardarAhora()` para que la biblioteca nunca muestre datos obsoletos del mazo abierto. Detalles en [Biblioteca de mazos](Biblioteca-de-mazos).
@@ -192,7 +205,7 @@ Regla práctica: lo que dependa de un mazo va en el mazo (Rust); lo que sea una 
 
 ## Tests que protegen los stores
 
-`src/stores/__tests__/`: `deck-store.test.ts` (cinco cambios rápidos provocan un solo guardado; deshacer tres veces y rehacer restauran el estado exacto; un guardado fallido deja `error` y reintenta con el siguiente cambio; los cambios sin historial se guardan pero no se pueden deshacer), `deck-store-abrir.test.ts`, `plan-store.test.ts` (primera petición inmediata, debounce, gana la última petición con `call` simulado), `ui-store.test.ts`, `trabajo-store.test.ts`, `actualizacion-store.test.ts`. Usan temporizadores falsos y simulan `@/lib/ipc`; `localStorage` se simula porque Vitest corre en el entorno `node`.
+`src/stores/__tests__/`: `deck-store.test.ts` (cinco cambios rápidos provocan un solo guardado; deshacer tres veces y rehacer restauran el estado exacto; un guardado fallido deja `error` y reintenta con el siguiente cambio; los cambios sin historial se guardan pero no se pueden deshacer), `deck-store-abrir.test.ts`, `plan-store.test.ts` (primera petición inmediata, debounce, gana la última petición con `call` simulado), `ui-store.test.ts`, `trabajo-store.test.ts`, `actualizacion-store.test.ts`. La guarda de cierre, que lee `useTrabajo`, `useActualizacion` y `useEdicion`, se prueba en `src/lib/__tests__/cierre.test.ts` (véase [Tests y CI](Tests-y-CI)). Usan temporizadores falsos y simulan `@/lib/ipc`; `localStorage` se simula porque Vitest corre en el entorno `node`.
 
 ## Por dónde empezar para ampliarlo
 
@@ -206,3 +219,4 @@ Regla práctica: lo que dependa de un mazo va en el mazo (Rust); lo que sea una 
 - [Arquitectura del frontend](Arquitectura-del-frontend), [Ajustes y shell](Ajustes-y-shell)
 - [Modelo del mazo](Modelo-del-mazo), [Almacenamiento y blobs](Almacenamiento-y-blobs), [Motor de maquetación](Motor-de-maquetación)
 - [IPC y manejo de errores](IPC-y-manejo-de-errores), [Vista previa en vivo](Vista-previa-en-vivo), [Exportación](Exportación)
+- [Interfaz del diseñador](Interfaz-del-diseñador), [Tests y CI](Tests-y-CI)

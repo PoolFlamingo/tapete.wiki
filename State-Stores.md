@@ -2,7 +2,7 @@
 
 **English** · [Español](Stores-de-estado)
 
-All frontend state lives in [Zustand](https://github.com/pmndrs/zustand) stores. Five global stores in `src/stores/` cover the open deck, the page plan, screen state and preferences, the running long job and the app-update state machine; a handful of area stores live beside their feature. The stores never compute layout or do heavy work: they hold what Rust returned, call Rust through `call()`, and expose actions to the components.
+All frontend state lives in [Zustand](https://github.com/pmndrs/zustand) stores. Six global stores in `src/stores/` cover the open deck, the page plan, screen state and preferences, the running long job, the app-update state machine and the card being designed with unsaved changes; a handful of area stores live beside their feature. The stores never compute layout or do heavy work: they hold what Rust returned, call Rust through `call()`, and expose actions to the components.
 
 ## Overview
 
@@ -13,6 +13,7 @@ All frontend state lives in [Zustand](https://github.com/pmndrs/zustand) stores.
 | `useUi` | `src/stores/ui-store.ts` | `localStorage` key `proxybuilder.preferencias` (preferences subset only) | View, zoom, selection, open dialog, open tutorial, last action, list preferences. |
 | `useTrabajo` | `src/stores/trabajo-store.ts` | none | The one long job in flight (resolve a list, export a PDF or complete a design language). |
 | `useActualizacion` | `src/stores/actualizacion-store.ts` | none | In-app update state machine. |
+| `useEdicion` | `src/stores/edicion-store.ts` | none | The card being designed, when it has unsaved changes, and how to save it. |
 | `useTemasInstalados` | `src/lib/temas-instalados.ts` | `localStorage` key `proxybuilder.temasInstalados` (mirror) | Installed tweakcn themes; see [Themes and Skins](Themes-and-Skins). |
 | `useBiblioteca`, `usePrefsBiblioteca`, `useFiltrosBiblioteca` | `src/features/library/store.ts`, `preferencias.ts` | Rust for data; `proxybuilder.biblioteca` for view prefs; filters not persisted | Library data and view; see [Deck Library](Deck-Library). |
 | `useMarcosOriginales`, `usePacksDescargables` | `src/features/disenar/marcos-originales.ts`, `packs-descargables.ts` | none | Download status/progress of downloadable frame packs; see [Frame Packs](Frame-Packs). |
@@ -37,6 +38,12 @@ flowchart LR
     LT --> TS
     UPD["useActualizacion"] -->|"call update_check / update_download / update_install"| R
     UPD -->|"guardarAhora before install"| DS
+    DSG["DisenarScreen"] -->|"poner({ guardar }) while there are unsaved changes"| ED["useEdicion"]
+    ED -->|"pendiente.guardar()"| DSG
+    CC["ConfirmarCierre / AppShell"] -->|"pendientes() reads trabajo, paso, edicion"| TS
+    CC --> UPD
+    CC --> ED
+    CC -->|"guardarAhora on close"| DS
 ```
 
 Two derived loops are started once, from `useDeckInicial()` (`src/features/shell/use-deck-inicial.ts`): `iniciarAutoguardado()` and `iniciarPlan()`. Both subscribe to `useDeck` outside React and return a stop function used on unmount.
@@ -80,7 +87,7 @@ Related helpers in the same file:
 | Function | Use |
 |---|---|
 | `abrirDeckInicial(nombreNuevo)` | Boot: reads app setting `last_deck_id` (`app_setting_get`), tries `deck_open`, falls back to `deck_create`, writes `last_deck_id`, then `cargar`. A stale id (deleted deck) silently falls back to a new deck. |
-| `guardarAhora()` | Flushes pending changes immediately (`deck_save`, then `"saved"` if the version did not move). Used before switching deck (`abrirDeck`), before loading the library (`useBiblioteca.cargar`) and before installing an update. |
+| `guardarAhora()` | Flushes pending changes immediately (`deck_save`, then `"saved"` if the version did not move). Used before switching deck (`abrirDeck`), before loading the library (`useBiblioteca.cargar`), before installing an update and on every close request of the window (`ConfirmarCierre`, so a change made inside the 800 ms autosave wait is not lost; a failure there becomes a reason to ask, see [Settings and Shell](Settings-and-Shell)). |
 | `abrirDeck(id)` | `guardarAhora()` then `deck_open`, remember `last_deck_id`, `cargar`. |
 
 Undo shortcuts (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`) are registered in `useDeckInicial` and skip focused inputs/textareas/contenteditable so text fields keep their own undo.
@@ -167,6 +174,12 @@ stateDiagram-v2
 
 The Rust side (`src-tauri/src/actualizar.rs`, `src-tauri/src/commands/actualizar.rs`) and the release pipeline are documented in [Releases and Auto Updates](Releases-and-Auto-Updates); the UI consumers (toasts, bar button, dot, Settings section) are in [Settings and Shell](Settings-and-Shell).
 
+## `useEdicion`: the card with unsaved changes (`src/stores/edicion-store.ts`)
+
+State: `pendiente: { guardar: () => Promise<boolean> } | null` and the action `poner(p)`. It is a tiny registration slot, not a copy of the draft: `DisenarScreen` (the Design view) puts a `guardar` callback in it while its draft has unsaved changes and clears it when they are saved, discarded or the screen unmounts (see [Designer UI](Designer-UI)). `guardar` returns `false` when saving failed; the failure was already shown to the user, so callers just do not continue.
+
+Why a store: the things that can interrupt Design (changing view in `AppShell`, closing the window in `ConfirmarCierre`) live elsewhere and must be able to say "Save and continue" without knowing how a card is saved (`design_save`, applying to the other copies, announcing "Diseño guardado"). `pendiente !== null` is also the signal that there is something to lose: `lib/cierre.ts` reads it as the `edicion` reason. No persistence, no history.
+
 ## Area stores worth knowing
 
 - `useBiblioteca` (`src/features/library/store.ts`): `decks`, `detalles` (per-deck computed details), `etiquetas`; every action calls Rust (`deck_tags_set`, `deck_pin`, `deck_lang_set`, `deck_notes_set`, `deck_cover_set`, tag CRUD) and then re-reads (`refrescar`). `cargar()` begins with `guardarAhora()` so the library never shows stale data for the open deck. Details in [Deck Library](Deck-Library).
@@ -192,7 +205,7 @@ Rule of thumb: anything a deck depends on goes in the deck (Rust); anything that
 
 ## Tests that guard the stores
 
-`src/stores/__tests__/`: `deck-store.test.ts` (five rapid changes cause one save; undo three times and redo restore exact state; a failed save leaves `error` and retries on the next change; non-history changes are saved but not undoable), `deck-store-abrir.test.ts`, `plan-store.test.ts` (immediate first request, debounce, last-request-wins with mocked `call`), `ui-store.test.ts`, `trabajo-store.test.ts`, `actualizacion-store.test.ts`. They use fake timers and mock `@/lib/ipc`; `localStorage` is stubbed because Vitest runs in the `node` environment.
+`src/stores/__tests__/`: `deck-store.test.ts` (five rapid changes cause one save; undo three times and redo restore exact state; a failed save leaves `error` and retries on the next change; non-history changes are saved but not undoable), `deck-store-abrir.test.ts`, `plan-store.test.ts` (immediate first request, debounce, last-request-wins with mocked `call`), `ui-store.test.ts`, `trabajo-store.test.ts`, `actualizacion-store.test.ts`. The close guard that reads `useTrabajo`, `useActualizacion` and `useEdicion` is tested in `src/lib/__tests__/cierre.test.ts` (see [Testing and CI](Testing-and-CI)). They use fake timers and mock `@/lib/ipc`; `localStorage` is stubbed because Vitest runs in the `node` environment.
 
 ## Where to start when extending
 
@@ -206,3 +219,4 @@ Rule of thumb: anything a deck depends on goes in the deck (Rust); anything that
 - [Frontend Architecture](Frontend-Architecture), [Settings and Shell](Settings-and-Shell)
 - [Deck Model](Deck-Model), [Storage and Blobs](Storage-and-Blobs), [Layout Engine](Layout-Engine)
 - [IPC and Error Handling](IPC-and-Error-Handling), [Live Preview](Live-Preview), [Export](Export)
+- [Designer UI](Designer-UI), [Testing and CI](Testing-and-CI)

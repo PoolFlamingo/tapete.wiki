@@ -50,6 +50,7 @@ El sistema de temas, las skins (Hera, Zeus), los materiales, `src/themes.css` (t
 | El texto **no se puede seleccionar** (regla en `src/index.css`); solo los campos y los cuadros de copiar llevan `select-text` | Es una app de escritorio, no un documento; WebKit se niega a seleccionar dentro de un input si algún ancestro tiene `user-select: none`, así que se restaura de forma explícita |
 | **Los modales son 100 % opacos** con cualquier material o skin (regla al final de `src/index.css`) | Con materiales de cristal o mate y la skin Hera, un diálogo dejaba ver el contenido de detrás y costaba leerlo; la regla del final de `src/index.css` fuerza el color de la tarjeta y quita el desenfoque de fondo de `[data-slot="dialog-content"]` |
 | `theme-provider.tsx` es de solo lectura; solo acepta temas presentes en `THEMES`; los temas de tweakcn instalados se añaden al arrancar con `src/lib/temas-instalados.ts` | Mantiene intacto el fichero heredado para poder resincronizarlo |
+| Un diálogo con un proceso largo o un estado sin guardar propio lo declara con `useEstadoParaCerrar({ enCurso, sinGuardar })` (`src/lib/dialogos-abiertos.ts`), con los mismos valores que pasa a `DialogContent` como `ocupado` / `cambiosSinGuardar` | Cerrar toda la app pregunta por esos diálogos ([Ajustes y shell](Ajustes-y-shell)). Es un hook por diálogo porque `DialogContent` no puede informarlo: **los ficheros de `src/components/ui/` son de solo lectura** (heredados), así que no se editan |
 | La ventana arranca oculta con fondo oscuro; se muestra cuando la página ha terminado de cargar (`on_page_load` en `src-tauri/src/lib.rs`) y `main.tsx` también llama a `show()` sobre la ventana | Evita un destello blanco |
 
 Véanse [Temas y skins](Temas-y-skins) y [Arquitectura del frontend](Arquitectura-del-frontend).
@@ -131,6 +132,7 @@ Ejemplo trabajado: el actualizador. `src-tauri/src/actualizar.rs` (lógica y env
 - [ ] Cada cadena en `t()`, entrada añadida en todos los idiomas, sin claves duplicadas entre áreas, `pnpm idiomas` limpio.
 - [ ] Sin `title=`, sin `overflow-auto`, sin `invoke` suelto, las listas con anillos llevan `p-1`.
 - [ ] Todo lo que bloquee por un trabajo largo comprueba `ocupado()` / gestiona `Busy`.
+- [ ] Un diálogo nuevo con un proceso largo o estado sin guardar llama a `useEstadoParaCerrar`; una API nueva de ventana de Tauri usada desde el WebView lleva su permiso en `capabilities/default.json`.
 - [ ] El uso de red pasa por `Scryfall` o `fuentes::Externo`.
 - [ ] Los dos README actualizados si cambió el comportamiento de cara al usuario.
 - [ ] Dejado sin commit y sin push cuando se trabaja como colaborador automático.

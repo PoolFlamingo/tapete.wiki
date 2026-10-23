@@ -50,6 +50,7 @@ The theme system, skins (Hera, Zeus), materials, `src/themes.css` (tweakcn), `sr
 | Text is **not selectable** (rule in `src/index.css`); only fields and copy boxes carry `select-text` | It is a desktop app, not a document; WebKit refuses to select inside an input if an ancestor has `user-select: none`, so it is restored explicitly |
 | **Modals are 100 % opaque** with any material or skin (rule at the end of `src/index.css`) | With glass or matte materials and the Hera skin a dialog let the content behind show through and was hard to read; the rule at the end of `src/index.css` forces the card colour and removes backdrop blur for `[data-slot="dialog-content"]` |
 | `theme-provider.tsx` is read-only; it only accepts themes present in `THEMES`; installed tweakcn themes are appended at startup by `src/lib/temas-instalados.ts` | Keeps the inherited file untouched so it can be re-synced |
+| A dialog with a long process or unsaved state of its own declares it with `useEstadoParaCerrar({ enCurso, sinGuardar })` (`src/lib/dialogos-abiertos.ts`), using the same values it passes to `DialogContent` as `ocupado` / `cambiosSinGuardar` | Closing the whole app asks about those dialogs ([Settings and Shell](Settings-and-Shell)). It is a hook per dialog because `DialogContent` cannot report it: **files under `src/components/ui/` are read-only** (inherited), so they are not edited |
 | Window starts hidden with a dark background; it is shown when the page has finished loading (`on_page_load` in `src-tauri/src/lib.rs`) and `main.tsx` also calls `show()` on the window | Avoids a white flash |
 
 See [Themes and Skins](Themes-and-Skins) and [Frontend Architecture](Frontend-Architecture).
@@ -131,6 +132,7 @@ Worked example: the updater. `src-tauri/src/actualizar.rs` (logic and plugin wra
 - [ ] Every string in `t()`, entry added in every language, no duplicate key across areas, `pnpm idiomas` clean.
 - [ ] No `title=`, no `overflow-auto`, no bare `invoke`, lists with rings have `p-1`.
 - [ ] Anything that blocks on a long job checks `ocupado()` / handles `Busy`.
+- [ ] A new dialog with a long process or unsaved state calls `useEstadoParaCerrar`; a new Tauri window API used from the WebView has its permission in `capabilities/default.json`.
 - [ ] Network use goes through `Scryfall` or `fuentes::Externo`.
 - [ ] Both READMEs updated if user-facing behaviour changed.
 - [ ] Left uncommitted and unpushed when working as an automated contributor.

@@ -81,7 +81,7 @@ There is **no router**. `AppShell` (`src/features/shell/app-shell.tsx`) switches
 
 Dialogs (`AddCardDialog`, `VariantDialog`, `VincularDialog`, `VincularLoteDialog`, `CardEditorDialog`, `MoverADialog`, `FichasDialog`, `StatsDialog`, `SetBrowserDialog`, `ColeccionesDialog`, `RecursosDialog`, `LoteDialog`, `PngDialog`) are mounted once in `App` and driven by `useUi().dialogo` (a discriminated union `Dialogo` with `tipo`), opened with `useUi.getState().abrir({ tipo: ... })`. `SincronizarTemas` is also mounted here (loads installed themes from Rust). The Settings dialog is local state in `AppShell`.
 
-Because stores and boot hooks live in `App`/`AppShell`-independent modules, switching view does not reset the deck, the plan or the autosave.
+Because stores and boot hooks live in `App`/`AppShell`-independent modules, switching view does not reset the deck, the plan or the autosave. The one exception to "switching is free" is the Design view: leaving it with the card unsaved asks first, because `DisenarScreen` unmounts and its draft would be lost (`cambiarVista` in `AppShell`, [Settings and Shell](Settings-and-Shell)). `AppShell` also mounts `ConfirmarCierre`, the guard that asks before the window closes.
 
 ## Panel layout
 
@@ -117,7 +117,7 @@ Non-`ui` shared components:
 | Component | Purpose |
 |---|---|
 | `src/components/campos.tsx` | Compact panel controls in house density: `Seccion` (collapsible, remembers open state in `proxybuilder.seccion.<id>`), `Fila`, `CampoNumero` (free typing, commit on blur/Enter, clamp + step rounding, arrow keys, Shift = x10), `FilaInterruptor`, `Selector`, `FilaDeslizador` (`onSoltar` fires on commit for expensive re-renders). |
-| `src/components/confirmar.tsx` | `Confirmar`: short confirmation dialog (`destructiva` variant, closes itself before calling `onConfirmar`). |
+| `src/components/confirmar.tsx` | `Confirmar`: short confirmation dialog (`destructiva` variant, closes itself before calling `onConfirmar`). Optional `accionAlternativa: { texto, onClick }` adds a third, safe button on the right ("Save and continue"): it is the focused one, variant default, and the main action stays in the middle (outline unless `destructiva`). `onClick` returns `Promise<boolean> | boolean`, "did it work": on `true` the dialog closes, on `false` it stays open (whoever failed already showed the error). While it runs every button is disabled (spinner on the alternative) and the dialog cannot be dismissed, so a second click or Esc cannot interrupt a save. Used by the Design view and the shell ([Designer UI](Designer-UI), [Settings and Shell](Settings-and-Shell)). |
 | `src/components/limite-error.tsx` | Class error boundary with "Back" / "Reload window". Tells the user decks are safe in the local library. |
 | `src/components/tooltips-nativos.tsx` | Runtime net for native `title` (below). |
 | `src/components/smooth-scroll-client.tsx` | Mounts `SmoothScroll` according to the "Smooth scroll" setting. |
@@ -134,6 +134,8 @@ Non-`ui` shared components:
 
 Closing because a job *finished* (the action calls `onCerrar`) is parent state, not a user exit, so it never prompts.
 
+The exit protocol only covers closing **one dialog**. Closing the **whole app** is a separate guard (`ConfirmarCierre`, [Settings and Shell](Settings-and-Shell)) that needs to know which open dialogs have a running process or unsaved typing. `DialogContent` cannot report that itself: `src/components/ui/` files are read-only (inherited, not edited), so each dialog that cares declares it with `useEstadoParaCerrar({ enCurso, sinGuardar })` from `src/lib/dialogos-abiertos.ts`, passing the same values it gives `DialogContent` as `ocupado` / `cambiosSinGuardar`. Convention for a new dialog with a long process or its own unsaved state: pass both to `DialogContent` and call the hook in the component that renders it.
+
 ## `src/lib` reference
 
 | File | Exports and role |
@@ -144,6 +146,8 @@ Closing because a job *finished* (the action calls `onCerrar`) is parent state, 
 | `deck-ops.ts` | Pure list operations on `DeckCard[]`: `nuevoId`, `mover`, `moverGrupo`, `duplicar`, `quitar`, `insertar`, `actualizar`, `huecos` (blank cards for "Add page"). No React/Tauri so they are unit-tested directly. |
 | `cartas.ts` | Card helpers: `imagenDorso`, `cartaPropia`, `nombreDeFichero` (strips folder, extension, numbering like `0001 - `, copy marks like `(1)`/`~2`), `MARCAS` (labels of `DeckCard.marca`), `insignias(card)` (CUSTOM, `↩ EN`, LOWRES, PLACEHOLDER, MISSING, PROXY/BORRADOR design badges), `listaParaReaplicar` / `aplicarReaplicado` ("Reapply language"). |
 | `trabajos.ts` | `lanzarTrabajo(progressEvent, doneEvent, launch, onProgress)`: starts a long Rust job and wires its events (see below). |
+| `cierre.ts` | `pendientes(deckSinGuardar)` / `hayPendientes(p)`: what would be lost or interrupted by closing the window (running job, update in progress, busy or unsaved dialog, unsaved card, deck that failed to save). Reads the stores; used by `ConfirmarCierre`. See [Settings and Shell](Settings-and-Shell). |
+| `dialogos-abiertos.ts` | Registry of open dialogs' own state for the close guard: `registrarDialogo`, `estadoDeLosDialogos`, hook `useEstadoParaCerrar({ enCurso, sinGuardar })`. |
 | `dialogos.ts` | File dialogs that remember folders: `abrirParaImportar`, `guardarParaExportar`, `elegirCarpetaParaExportar`, `recordar`. Only entry point for file dialogs. See [Settings and Shell](Settings-and-Shell). |
 | `imagen-viva.ts` | Real-time preview helpers: `CargaUltima` (load one image at a time, only the last requested survives), `useImagenViva`, `useRafaga` (is a value changing faster than every 250 ms?), `useAlRitmo` (throttle with trailing value). See [Live Preview](Live-Preview). |
 | `themes.ts`, `tema-inicial.ts`, `temas-instalados.ts` | Theme catalogue and boot-time theme helpers; see [Themes and Skins](Themes-and-Skins). |

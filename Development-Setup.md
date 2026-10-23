@@ -95,7 +95,7 @@ flowchart LR
 | Path | Responsibility |
 |---|---|
 | `src/features/<area>/` | One folder per UI area: `decklist`, `preview`, `export`, `variants`, `card-editor`, `library`, `stats`, `set-browser`, `settings`, `shell`, `disenar` (see [Frontend Architecture](Frontend-Architecture)) |
-| `src/stores/` | Zustand stores: `deck-store`, `plan-store`, `ui-store`, `trabajo-store`, `actualizacion-store` (see [State Stores](State-Stores)) |
+| `src/stores/` | Zustand stores: `deck-store`, `plan-store`, `ui-store`, `trabajo-store`, `actualizacion-store`, `edicion-store` (see [State Stores](State-Stores)) |
 | `src/lib/` | `ipc.ts` (the only door to Rust), `trabajos.ts`, `image-url.ts`, `dialogos.ts`, `errores.ts`, themes helpers |
 | `src/components/` | Shared components and the `ui/` primitives (shadcn-style, Radix) |
 | `src/i18n/` | Interface dictionaries, one folder per language code with one file per area, plus the translator and the lazy loader (see [Internationalization](Internationalization)) |
@@ -104,7 +104,7 @@ flowchart LR
 | `src-tauri/src/` | App crate: `lib.rs` (bootstrap + command registration only), `commands/<area>.rs`, `store/`, `scryfall/`, `fuentes/`, `diseno/`, `ocr.rs`, `actualizar.rs`, `temas.rs`, `error.rs`, `state.rs`, `jobs.rs`, `protocol.rs`, `registro.rs` (see [Rust App Layer](Rust-App-Layer)) |
 | `src-tauri/crates/proxy-core/` | Pure core: `decklist`, `layout`, `imaging`, `pdf`, `stats`, `diseno`, `model.rs`, `paper.rs`, `units.rs`. No Tauri, no network, no database. Has the golden tests in `tests/` |
 | `src-tauri/assets/` | Bundled assets and manifests, e.g. `letras-libres.json`, `packs-descargables.json`, `letras-cjk.json` |
-| `src-tauri/capabilities/default.json` | Tauri permissions of the main window; no `fs` permission, all disk access goes through Rust commands |
+| `src-tauri/capabilities/default.json` | Tauri permissions of the main window (including `core:window:allow-destroy`, needed by the close guard); no `fs` permission, all disk access goes through Rust commands |
 | `scripts/` | `idiomas.mjs`, `sin-title-nativo.mjs`, `release.mjs`, `release-notas.mjs`, `tipos-impresos.mjs` (regenerates `crates/proxy-core/assets/tipos-impresos.json` from Scryfall, the printed type lines per language; run by hand when a set adds types, needs network and takes about ten minutes per language because of Scryfall's rate limit), `emoji-noto.mjs` (copies the Noto Color Emoji images the UI uses into `src/assets/emoji/`; run by hand, needs network or `--desde <clone>`, and `inkscape` on the `PATH` only when an SVG is over 64 KB and must be converted to PNG), `__tests__/`, `icono.py` and `reverso.py` (generate the app icon and the generic card back with Pillow; run by hand) |
 | `docs/` | `packs-de-marcos.md` (frame-pack format) and `presentacion/` (README screenshots; `en/` for the English ones) |
 | `.github/workflows/` | `ci.yml`, `release.yml` |

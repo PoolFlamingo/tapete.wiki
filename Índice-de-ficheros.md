@@ -59,8 +59,8 @@ Dónde vive cada área del repositorio y qué página de la wiki la documenta. L
 |---|---|---|
 | `main.tsx`, `App.tsx` | Entrada, proveedores, mostrar la ventana | [Arquitectura del frontend](Arquitectura-del-frontend), [Ajustes y shell](Ajustes-y-shell) |
 | `bindings/` | Tipos de TypeScript generados (no editar) | [IPC y manejo de errores](IPC-y-manejo-de-errores) |
-| `lib/` (`ipc`, `errores`, `trabajos`, `dialogos`, `image-url`, `imagen-viva`, `deck-ops`, `cartas`, `idiomas`, `por-idioma`, `themes`, `tema-inicial`, `temas-instalados`, `SmoothScroll`, `utils`) | Ayudantes compartidos (`idiomas`: la tabla de los 15 idiomas; `por-idioma`: `ByLang` más allá de `es`/`en`) | [Arquitectura del frontend](Arquitectura-del-frontend), [IPC y manejo de errores](IPC-y-manejo-de-errores) |
-| `stores/` (`deck-store`, `plan-store`, `ui-store`, `trabajo-store`, `actualizacion-store`) | Estado de la pantalla | [Stores de estado](Stores-de-estado) |
+| `lib/` (`ipc`, `errores`, `trabajos`, `dialogos`, `dialogos-abiertos`, `cierre`, `image-url`, `imagen-viva`, `deck-ops`, `cartas`, `idiomas`, `por-idioma`, `themes`, `tema-inicial`, `temas-instalados`, `SmoothScroll`, `utils`) | Ayudantes compartidos (`idiomas`: la tabla de los 15 idiomas; `por-idioma`: `ByLang` más allá de `es`/`en`; `cierre` y `dialogos-abiertos`: lo que impide cerrar la app) | [Arquitectura del frontend](Arquitectura-del-frontend), [IPC y manejo de errores](IPC-y-manejo-de-errores) |
+| `stores/` (`deck-store`, `plan-store`, `ui-store`, `trabajo-store`, `actualizacion-store`, `edicion-store`) | Estado de la pantalla | [Stores de estado](Stores-de-estado) |
 | `components/`, `components/ui/` | Componentes compartidos y base (entre ellos `selector-idioma.tsx` y `emoji.tsx`) | [Arquitectura del frontend](Arquitectura-del-frontend), [Ajustes y shell](Ajustes-y-shell) |
 | `assets/emoji/` | Imágenes de Noto Color Emoji para la interfaz, `fuentes.json`, `LICENSE.md` | [Arquitectura del frontend](Arquitectura-del-frontend) |
 | `i18n/` (`<código>/` por idioma, `cargar.ts`, `traducir.ts`, `tipos.ts`, `GLOSARIO.md`) | Diccionarios de la interfaz por idioma y área, carga perezosa, traducción con plurales, glosario de los traductores | [Internacionalización](Internacionalización) |
@@ -74,7 +74,7 @@ Dónde vive cada área del repositorio y qué página de la wiki la documenta. L
 | `features/library/` | Pantalla de la biblioteca de mazos | [Biblioteca de mazos](Biblioteca-de-mazos) |
 | `features/card-editor/` | «Editar carta» | [Diálogo Editar carta](Diálogo-Editar-carta) |
 | `features/disenar/` | Vista «Diseñar» | [Interfaz del diseñador](Interfaz-del-diseñador) |
-| `features/settings/`, `features/shell/` | Diálogo de Ajustes, shell, interfaz de actualizaciones | [Ajustes y shell](Ajustes-y-shell), [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas) |
+| `features/settings/`, `features/shell/` (`app-shell`, `confirmar-cierre`, `save-indicator`, `use-deck-inicial`, `actualizacion-automatica`) | Diálogo de Ajustes, shell, guarda de cierre, interfaz de actualizaciones | [Ajustes y shell](Ajustes-y-shell), [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas) |
 | `features/tutorial/` (`pasos.ts`, `tutorial.tsx`) | Recorrido guiado de cada pantalla, lo que abre el botón de ayuda | [Tutoriales](Tutoriales) |
 
 ## Véase también

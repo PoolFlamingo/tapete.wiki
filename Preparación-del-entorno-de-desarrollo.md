@@ -95,7 +95,7 @@ flowchart LR
 | Ruta | Responsabilidad |
 |---|---|
 | `src/features/<área>/` | Una carpeta por área de la interfaz: `decklist`, `preview`, `export`, `variants`, `card-editor`, `library`, `stats`, `set-browser`, `settings`, `shell`, `disenar` (véase [Arquitectura del frontend](Arquitectura-del-frontend)) |
-| `src/stores/` | Stores de Zustand: `deck-store`, `plan-store`, `ui-store`, `trabajo-store`, `actualizacion-store` (véase [Stores de estado](Stores-de-estado)) |
+| `src/stores/` | Stores de Zustand: `deck-store`, `plan-store`, `ui-store`, `trabajo-store`, `actualizacion-store`, `edicion-store` (véase [Stores de estado](Stores-de-estado)) |
 | `src/lib/` | `ipc.ts` (la única puerta hacia Rust), `trabajos.ts`, `image-url.ts`, `dialogos.ts`, `errores.ts`, utilidades de temas |
 | `src/components/` | Componentes compartidos y las primitivas de `ui/` (estilo shadcn, Radix) |
 | `src/i18n/` | Diccionarios de la interfaz, una carpeta por código de idioma con un fichero por área, más el traductor y el cargador perezoso (véase [Internacionalización](Internacionalización)) |
@@ -104,7 +104,7 @@ flowchart LR
 | `src-tauri/src/` | Crate de la app: `lib.rs` (solo arranque y registro de comandos), `commands/<área>.rs`, `store/`, `scryfall/`, `fuentes/`, `diseno/`, `ocr.rs`, `actualizar.rs`, `temas.rs`, `error.rs`, `state.rs`, `jobs.rs`, `protocol.rs`, `registro.rs` (véase [Capa de aplicación Rust](Capa-de-aplicación-Rust)) |
 | `src-tauri/crates/proxy-core/` | Núcleo puro: `decklist`, `layout`, `imaging`, `pdf`, `stats`, `diseno`, `model.rs`, `paper.rs`, `units.rs`. Sin Tauri, sin red, sin base de datos. Tiene los tests dorados en `tests/` |
 | `src-tauri/assets/` | Recursos incluidos y manifiestos, p. ej. `letras-libres.json`, `packs-descargables.json`, `letras-cjk.json` |
-| `src-tauri/capabilities/default.json` | Permisos de Tauri de la ventana principal; sin permiso `fs`, todo el acceso a disco pasa por comandos de Rust |
+| `src-tauri/capabilities/default.json` | Permisos de Tauri de la ventana principal (incluido `core:window:allow-destroy`, que necesita la guarda de cierre); sin permiso `fs`, todo el acceso a disco pasa por comandos de Rust |
 | `scripts/` | `idiomas.mjs`, `sin-title-nativo.mjs`, `release.mjs`, `release-notas.mjs`, `tipos-impresos.mjs` (regenera `crates/proxy-core/assets/tipos-impresos.json` desde Scryfall, las líneas de tipo impresas por idioma; se ejecuta a mano cuando un set añade tipos, necesita red y tarda unos diez minutos por idioma por el límite de ritmo de Scryfall), `emoji-noto.mjs` (copia a `src/assets/emoji/` las imágenes de Noto Color Emoji que usa la interfaz; se ejecuta a mano, con red o con `--desde <clon>`, y pide `inkscape` en el `PATH` solo cuando un SVG pasa de 64 KB y hay que pasarlo a PNG), `__tests__/`, `icono.py` y `reverso.py` (generan el icono de la app y el reverso genérico de carta con Pillow; se ejecutan a mano) |
 | `docs/` | `packs-de-marcos.md` (formato de los packs de marcos) y `presentacion/` (capturas del README; `en/` para las inglesas) |
 | `.github/workflows/` | `ci.yml`, `release.yml` |

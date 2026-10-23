@@ -81,7 +81,7 @@ Por qué este orden:
 
 Los diálogos (`AddCardDialog`, `VariantDialog`, `VincularDialog`, `VincularLoteDialog`, `CardEditorDialog`, `MoverADialog`, `FichasDialog`, `StatsDialog`, `SetBrowserDialog`, `ColeccionesDialog`, `RecursosDialog`, `LoteDialog`, `PngDialog`) se montan una sola vez en `App` y los gobierna `useUi().dialogo` (una unión discriminada `Dialogo` con `tipo`), que se abre con `useUi.getState().abrir({ tipo: ... })`. `SincronizarTemas` también se monta aquí (carga los temas instalados desde Rust). El diálogo de Ajustes es estado local de `AppShell`.
 
-Como los stores y los hooks de inicio viven en módulos independientes de `App`/`AppShell`, cambiar de vista no reinicia el mazo, el plan ni el autoguardado.
+Como los stores y los hooks de inicio viven en módulos independientes de `App`/`AppShell`, cambiar de vista no reinicia el mazo, el plan ni el autoguardado. La única excepción a «cambiar sale gratis» es la vista Diseñar: salir de ella con la carta sin guardar pregunta antes, porque `DisenarScreen` se desmonta y perdería su borrador (`cambiarVista` en `AppShell`, [Ajustes y shell](Ajustes-y-shell)). `AppShell` monta además `ConfirmarCierre`, la guarda que pregunta antes de cerrar la ventana.
 
 ## Disposición de los paneles
 
@@ -117,7 +117,7 @@ Componentes compartidos que no son de `ui`:
 | Componente | Propósito |
 |---|---|
 | `src/components/campos.tsx` | Controles compactos de panel con la densidad de la casa: `Seccion` (plegable, recuerda si está abierta en `proxybuilder.seccion.<id>`), `Fila`, `CampoNumero` (escritura libre, confirma al perder el foco/Enter, limita y redondea al paso, flechas del teclado, Shift = x10), `FilaInterruptor`, `Selector`, `FilaDeslizador` (`onSoltar` se dispara al confirmar, para repintados costosos). |
-| `src/components/confirmar.tsx` | `Confirmar`: diálogo corto de confirmación (variante `destructiva`, se cierra solo antes de llamar a `onConfirmar`). |
+| `src/components/confirmar.tsx` | `Confirmar`: diálogo corto de confirmación (variante `destructiva`, se cierra solo antes de llamar a `onConfirmar`). El opcional `accionAlternativa: { texto, onClick }` añade un tercer botón seguro a la derecha («Guardar y continuar»): es el que tiene el foco, variante por defecto, y la acción principal se queda en medio (contorno salvo que sea `destructiva`). `onClick` devuelve `Promise<boolean> | boolean`, «si salió bien»: con `true` el diálogo se cierra, con `false` sigue abierto (quien falló ya avisó). Mientras corre, todos los botones están desactivados (con un spinner en la alternativa) y el diálogo no se puede cerrar, así que un segundo clic o Esc no pueden interrumpir un guardado. Lo usan la vista Diseñar y el shell ([Interfaz del diseñador](Interfaz-del-diseñador), [Ajustes y shell](Ajustes-y-shell)). |
 | `src/components/limite-error.tsx` | Límite de errores como clase, con «Volver» / «Recargar la ventana». Avisa al usuario de que los mazos están a salvo en la biblioteca local. |
 | `src/components/tooltips-nativos.tsx` | Red de seguridad en ejecución para el `title` nativo (abajo). |
 | `src/components/smooth-scroll-client.tsx` | Monta `SmoothScroll` según el ajuste «Scroll suave». |
@@ -134,6 +134,8 @@ Componentes compartidos que no son de `ui`:
 
 Cerrar porque un trabajo *ha terminado* (la acción llama a `onCerrar`) es estado del padre, no una salida del usuario, así que nunca pregunta.
 
+El protocolo de salida solo cubre cerrar **un diálogo**. Cerrar **toda la app** es otra guarda (`ConfirmarCierre`, [Ajustes y shell](Ajustes-y-shell)) que necesita saber qué diálogos abiertos tienen un proceso en marcha o texto sin guardar. `DialogContent` no puede informarlo él mismo: los ficheros de `src/components/ui/` son de solo lectura (heredados, no se editan), así que cada diálogo que lo necesita lo declara con `useEstadoParaCerrar({ enCurso, sinGuardar })` de `src/lib/dialogos-abiertos.ts`, pasando los mismos valores que da a `DialogContent` como `ocupado` / `cambiosSinGuardar`. Convención para un diálogo nuevo con un proceso largo o estado propio sin guardar: pasar ambos a `DialogContent` y llamar al hook en el componente que lo pinta.
+
 ## Referencia de `src/lib`
 
 | Fichero | Exports y papel |
@@ -144,6 +146,8 @@ Cerrar porque un trabajo *ha terminado* (la acción llama a `onCerrar`) es estad
 | `deck-ops.ts` | Operaciones puras de lista sobre `DeckCard[]`: `nuevoId`, `mover`, `moverGrupo`, `duplicar`, `quitar`, `insertar`, `actualizar`, `huecos` (cartas en blanco para «Añadir página»). Sin React/Tauri, así que se prueban directamente con tests unitarios. |
 | `cartas.ts` | Helpers de carta: `imagenDorso`, `cartaPropia`, `nombreDeFichero` (quita carpeta, extensión, numeración como `0001 - `, marcas de copia como `(1)`/`~2`), `MARCAS` (etiquetas de `DeckCard.marca`), `insignias(card)` (insignias CUSTOM, `↩ EN`, LOWRES, PLACEHOLDER, MISSING, PROXY/BORRADOR del diseño), `listaParaReaplicar` / `aplicarReaplicado` («Reaplicar idioma»). |
 | `trabajos.ts` | `lanzarTrabajo(progressEvent, doneEvent, launch, onProgress)`: lanza un trabajo largo de Rust y conecta sus eventos (véase abajo). |
+| `cierre.ts` | `pendientes(deckSinGuardar)` / `hayPendientes(p)`: qué se perdería o interrumpiría al cerrar la ventana (trabajo en marcha, actualización en curso, diálogo ocupado o sin guardar, carta sin guardar, mazo que no se pudo guardar). Lee los stores; lo usa `ConfirmarCierre`. Véase [Ajustes y shell](Ajustes-y-shell). |
+| `dialogos-abiertos.ts` | Registro del estado propio de los diálogos abiertos para la guarda de cierre: `registrarDialogo`, `estadoDeLosDialogos`, hook `useEstadoParaCerrar({ enCurso, sinGuardar })`. |
 | `dialogos.ts` | Diálogos de ficheros que recuerdan carpetas: `abrirParaImportar`, `guardarParaExportar`, `elegirCarpetaParaExportar`, `recordar`. Único punto de entrada para los diálogos de ficheros. Véase [Ajustes y shell](Ajustes-y-shell). |
 | `imagen-viva.ts` | Helpers de vista previa en tiempo real: `CargaUltima` (carga una imagen cada vez, solo sobrevive la última pedida), `useImagenViva`, `useRafaga` (¿un valor cambia más rápido que cada 250 ms?), `useAlRitmo` (throttle con valor final). Véase [Vista previa en vivo](Vista-previa-en-vivo). |
 | `themes.ts`, `tema-inicial.ts`, `temas-instalados.ts` | Catálogo de temas y helpers de tema para el arranque; véase [Temas y skins](Temas-y-skins). |

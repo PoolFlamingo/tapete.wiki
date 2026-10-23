@@ -128,7 +128,7 @@ sequenceDiagram
   participant R as Rust
   U->>VP: pointerenter / down / wheel
   VP->>R: design_overlay(design, cara, lang, ancho)
-  R-->>VP: CapaInfo { huella, arte[x,y,w,h], radio, cara }
+  R-->>VP: CapaInfo { huella, arte[x,y,w,h], radio, cara, giro }
   VP->>VP: ArteEnVivo mounts: art img (/b/blob/1000|2000) + overlay img (/c/huella/ancho)
   U->>VP: move (dx, dy) / wheel (zoom)
   VP->>VP: moverEncuadre -> vivo (CSS, instant)
@@ -140,12 +140,13 @@ sequenceDiagram
 How it fits together:
 
 - `claveCapa(design, cara, lang)` (`encuadre.ts`) is the JSON of the design with every artwork's `framing` nulled. While the key is unchanged the overlay layer stays valid; on a change of anything else (text, frame, language) a new layer is requested lazily. `pedida` ref (`"<clave>|<ancho>"`) prevents duplicate requests and discards stale answers. A change of `recursos` clears the layer.
-- The layer is requested on `pointerenter`, `pointerdown`, `wheel`, and when the framing changes through the form's sliders (`framingClave` effect).
+- The layer is requested ahead of time, 500 ms after the card stops changing (`CAPA_ANTES_MS`), and also on `pointerenter`, `pointerdown`, `wheel` and when the framing changes through the form's sliders (`framingClave` effect). Why ahead of time: before, the first drag waited for the layer, and its first steps went through whole-card renders (noticeable on sagas, whose render is heavier).
 - `ArteEnVivo` (`arte-en-vivo.tsx`) is always mounted while a valid layer exists, so both images are already loaded when needed; `visible` toggles it. Structure: black rounded container (`borderRadius` from `capa.radio` as percentages) → the artwork `<img>` inside a box positioned at `capa.arte` (percentages of the card) with `width/height/transform: translate(...) rotate(...)` computed by `geometriaArte` → the overlay `<img>` on top. It reports `onLista(true)` when both images are loaded.
+- In a rotated piece (`capa.giro` = ±90: aftermath bottom half, split halves) the artwork goes in an unrotated box the size of the hole as the artwork sees it (`huecoSinGirar`: the hole's sides swapped), centred in the hole and turned with CSS `rotate(giro)`; the fade extension is not used there. A drag is turned into the piece's frame (`arrastreEnLaPieza`) before `moverEncuadre`, so the artwork still follows the pointer. A harness check against the Rust render of an aftermath bottom half with zoom, offsets and rotation matched pixel for pixel apart from resampling.
 - `moverEncuadre(framing, change, hole)` (in mm: hole = `capa.arte` × 63×88 mm, or `HUECO_TIPICO` = `[0.08, 0.12, 0.84, 0.45]` if no layer yet) returns the new framing: zoom clamped to 1–3, offsets in [-1, 1] scaled by the slack on each axis so that the artwork follows the pointer 1:1 until it reaches an edge, regardless of zoom or rotation. `geometriaArte` re-implements the artwork placement used by the engine's `pintar_arte` (same cover-the-hole maths with rotated bounding box); the unit tests in `__tests__/encuadre.test.ts` pin the geometry in TypeScript only (no cross-language parity test).
 - While dragging: `vivo` (local framing) is applied instantly; `onEncuadre` pushes it to the design at most every `EMPUJE_MS = 100`; on release (or `FIN_RUEDA_MS = 200` ms after the last wheel tick) `acabar()` flushes the final value. During the drag the displayed URL is frozen (`congelada` ref) so intermediate Rust renders are not shown; `componer = enVivo && (vivo !== null || mostrada !== exacta)` keeps the overlay visible until the exact render (`urlDiseno(huella, ancho)` of the up-to-date hash) is on screen.
 - Plain wheel zooms by ±0.04 per tick (Ctrl+wheel is ignored). Dragging is disabled when the face has no artwork.
-- Composite layouts, big cards or faces without artwork: Rust returns `null` and the old path is used (each change repaints through `/d/`).
+- The artwork that moves is that of `caraArte`: the selected part, or part 1 when the selected part has no artwork of its own (`resumen.artePropio === false`: part 2 of a flip or adventure shows part 1's). Faces without artwork, and the meld back, get `null` and use the old path (each change repaints through `/d/`).
 
 ### `src/lib/imagen-viva.ts`
 
@@ -168,6 +169,7 @@ Six tabs in a `Tabs` component; `cambiar(d => d')` is the only way to edit the d
 | Carta (Card) | Read-only original data (name, cost, type, P/T, rarity, set/number, detected layout via `MAQUETACIONES`), `Partes` (how the text splits), style selector, variant selector (pack styles with `variantes`), collection selector + "Manage collections…", "Ready to print" switch (`status`) |
 | Textos (Texts) | Two blocks: the deck's design language and, below it, English (the original); with English as design language, English and Spanish. Each has themed name, the type line (every language except English; edits `typeLine` of the card data for that language, an empty field goes back to the English line on blur; the placeholder is the English line), flavour text, rules (official text shown read-only; "Write by hand" sets `rulesOverride`; "Restore the official" clears it); `TraduccionSugerida`. Texts are read and written with `textosDe`/`conIdioma` from `src/lib/por-idioma.ts`, because the generated `ByLang` type only declares `es` and `en` (see [Frontend Architecture](Frontend-Architecture)); a language other than Spanish or English shows empty fields rather than the English texts, matching `FaceDesign::textos` in Rust. "Show flavour text" switch (`options.showFlavor`); any text may contain emoji, painted in colour by the engine (see [Designer-Engine](Designer-Engine)) |
 | Arte (Art) | Upload image / Paste / Scryfall art / Crop from a card; source and size; warning under 900 px width; sliders for zoom (1–3), horizontal/vertical offset (-1..1), rotation (-180..180); "Initial framing" |
+| (Texts and Art) | Both tabs start with the part selector (`SelectorParte`) when the design has more than one face: «Cara n» / «Parte n» plus the face's name, the same state as the preview's selector, so the second artwork of an aftermath or split card is set right where the artwork is edited. In Art, a part without artwork of its own (`resumen.artePropio === false`) shows «Esta parte no lleva ilustración propia…» and an «Ir a la parte 1» button instead of the controls. |
 | Marco (Frame) | "Own frame for this card" switch (`design.frame`), `EditorMarco`, emblem (collection's / none / own), custom title squeeze |
 | Pie (Footer) | Collection number (typing sets `numberManual`), rarity letter, set code, artist, credit, universe, year, "original name" placement; empty means "from the collection" (placeholder shows the inherited value) |
 | Ajustes finos (Fine tuning) | Own fine-tuning for this card, or the collection's; "Use these settings for the whole collection" |
@@ -206,7 +208,7 @@ Rules from the project: all text through `t("Spanish source string")`; each lang
 
 | File | Covers |
 |---|---|
-| `src/features/disenar/__tests__/encuadre.test.ts` | `moverEncuadre` (1:1 following, bounds, zoom 1–3), `claveCapa` (ignores framing only), `geometriaArte` (centered, edges, aspect-only, 90° rotation) |
+| `src/features/disenar/__tests__/encuadre.test.ts` | `moverEncuadre` (1:1 following, bounds, zoom 1–3), `claveCapa` (ignores framing only), `geometriaArte` (centered, edges, aspect-only, 90° rotation), `huecoSinGirar` and `arrastreEnLaPieza` (rotated pieces) |
 | `.../estilos.test.ts` | built-in + pack styles in one selector; `elegirEstilo` |
 | `.../grupos.test.ts` | `scryfallDe`, `agrupar`, `estadoDe`, `antesDe`, `numerosUsados`, `aplicarAlDeck`, `quitarDiseno` |
 | `.../renumerar.test.ts` | `aplicarCambiadas`, `renumerar`, `rehacerMiniaturas` (errors, concurrent edits) |

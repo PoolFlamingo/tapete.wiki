@@ -70,7 +70,7 @@ Decision: the deck sent is the in-memory snapshot, not what is in the database. 
 
 ### Rust side (`exportar`)
 
-`export_pdf` registers a job (`state.jobs.alta()` -> `(job_id, Arc<AtomicBool>)`), marks the app busy with `state.trabajo()` (so e.g. the auto-updater will not restart mid-export, see [Releases and Auto Updates](Releases-and-Auto-Updates)), runs `exportar(...)` in `tauri::async_runtime::spawn_blocking`, always removes the job (`jobs.baja`) and emits `export://done` with either the result or the `AppError`.
+`export_pdf` registers a job (`state.jobs.alta()` -> `(job_id, Arc<AtomicBool>)`), marks the app busy with `state.trabajo()` (so e.g. the auto-updater will not restart mid-export, see [Releases and Auto Updates](Releases-and-Auto-Updates)), runs `exportar(...)` in `tauri::async_runtime::spawn_blocking` inside `catch_unwind`, always removes the job (`jobs.baja`) and emits `export://done` with either the result or the `AppError` (a panic becomes `Internal { detalle: "pánico" }`). Reason: without `export://done` the screen keeps showing the last progress forever and "Cancel" has nothing to stop.
 
 `exportar(state, deck, destino, cancelado, progreso)` does:
 

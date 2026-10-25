@@ -70,7 +70,7 @@ Decisión: el mazo que se envía es la instantánea en memoria, no lo que hay en
 
 ### Lado de Rust (`exportar`)
 
-`export_pdf` registra un trabajo (`state.jobs.alta()` -> `(job_id, Arc<AtomicBool>)`), marca la app como ocupada con `state.trabajo()` (así, por ejemplo, el actualizador automático no reiniciará a mitad de una exportación, véase [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)), ejecuta `exportar(...)` en `tauri::async_runtime::spawn_blocking`, siempre elimina el trabajo (`jobs.baja`) y emite `export://done` con el resultado o con el `AppError`.
+`export_pdf` registra un trabajo (`state.jobs.alta()` -> `(job_id, Arc<AtomicBool>)`), marca la app como ocupada con `state.trabajo()` (así, por ejemplo, el actualizador automático no reiniciará a mitad de una exportación, véase [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)), ejecuta `exportar(...)` en `tauri::async_runtime::spawn_blocking` dentro de `catch_unwind`, siempre elimina el trabajo (`jobs.baja`) y emite `export://done` con el resultado o con el `AppError` (un pánico pasa a `Internal { detalle: "pánico" }`). Motivo: sin `export://done` la pantalla se queda para siempre con el último progreso y «Cancelar» no tiene nada que parar.
 
 `exportar(state, deck, destino, cancelado, progreso)` hace:
 

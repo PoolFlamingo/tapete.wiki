@@ -26,7 +26,7 @@ Consequences:
 
 - The screen only multiplies millimetres by a scale (`escala = zoom * PX_POR_MM`, in `src/features/preview/preview-pane.tsx`). There is no layout code in TypeScript.
 - The PDF converts millimetres to PDF points with `units::mm_to_pt` (1 pt = 1/72 inch); `units.rs` is the only place that converts units.
-- A test in `compose.rs` (`cada_imagen_cae_donde_dice_el_plan`) re-reads the written PDF content stream and checks that each image lands where the plan says, for simplex, long-edge, short-edge and landscape duplex.
+- A test in `compose.rs` (`cada_imagen_cae_donde_dice_el_plan`) re-reads the written PDF content stream and checks that each image lands where the plan says, for simplex, duplex and landscape duplex.
 
 ## Units and paper
 
@@ -43,7 +43,7 @@ All types derive `TS` and are exported to `src/bindings/` (see [IPC and Error Ha
 |---|---|---|
 | `RectMm` (`grid.rs`) | `x, y, w, h` | Rectangle in mm, origin top-left. |
 | `Grid` (`grid.rs`) | `cols, rows, originX, originY, marginMm` | Cards per page and the top-left corner of the first card. `marginMm` is the effective margin used to count cards. `capacity()` = cols x rows. |
-| `Slot` | `index, row, col, cardId, face, image, applyEdits, trim, bleed, bleedFullMm, rotate180` | One occupied cell on one page. |
+| `Slot` | `index, row, col, cardId, face, image, applyEdits, trim, bleed, bleedFullMm` | One occupied cell on one page. |
 | `SlotFace` | `front`, `dfcFace`, `back` | Which face of the card the cell shows: the front, the second face of a double-faced card placed as its own card, or the back on a back sheet. |
 | `Page` | `index, sheet, side, widthMm, heightMm, slots, guides, big` | One PDF page. `index` is the PDF page number, `sheet` the physical sheet (front and back of one sheet share it). `side` is `SheetSide::Front` or `Back`. |
 | `LineMm` | `x1, y1, x2, y2` | A cut-guide segment. |
@@ -56,7 +56,6 @@ Slot field details:
 - `image` is `None` for a blank slot, a pending image, or a missing back.
 - `trim` is the cut rectangle. `bleed` is how far the image is actually painted (trim plus the clipped bleed). `bleedFullMm` is the full bleed the rendered image carries on each side (the image is always rendered with the full bleed on all four sides; the plan only says how much of it survives, see [Imaging and PDF](Imaging-and-PDF)).
 - `applyEdits` is true only for front faces. The "other face" of a double-faced card and backs never receive the card's retouches (`edits`).
-- `rotate180` is true on back sheets when the flip axis is the vertical one (see duplex below).
 
 `PagePlan.cells` holds the un-offset trims of every front cell. The preview uses it to draw the empty cells of the last page. `bigGrid`/`bigCells` are the same for the large-card sheets.
 
@@ -89,16 +88,9 @@ Back resolution: `BackSpec::Custom` wins, otherwise the deck's `defaultBack`. In
 
 ### Duplex mirroring
 
-After each front sheet comes its back sheet. The back cell is the front cell mirrored about the flip axis:
+After each front sheet comes its back sheet. The back cell is always the front cell mirrored horizontally (`x' = W - x - w`, same row), in portrait and in landscape, and the back image is **never rotated**: every back comes out upright in the PDF, as if the front were seen through the paper. There is no short-edge mode (an earlier one rotated the back page 180 degrees, which left every back upside down in the PDF); `Duplex` is `Off` or `LongEdge`, and the saved value `shortEdge` of old decks and `.pbdeck` files is read as `LongEdge`. In the printer dialog, flip on the edge that mirrors left to right (long edge for portrait sheets).
 
-| orientation | flip edge | back transform |
-|---|---|---|
-| portrait | long | horizontal mirror: `x' = W - x - w` |
-| portrait | short | vertical mirror: `y' = H - y - h`, plus 180 degree rotation |
-| landscape | long | vertical mirror plus 180 degree rotation |
-| landscape | short | horizontal mirror |
-
-Implemented by `espejo_horizontal(duplex, landscape)`; `rotate_180` on the back `Slot` is true for the vertical-mirror cases. The test `el_espejo_aplicado_dos_veces_vuelve_al_sitio` checks involution.
+The tests `el_dorso_nunca_se_gira_ni_en_vertical_ni_en_apaisado`, `borde_corto_de_un_deck_antiguo_se_lee_como_borde_largo` and `el_espejo_aplicado_dos_veces_vuelve_al_sitio` cover it.
 
 ### Row offsets (printer alignment)
 

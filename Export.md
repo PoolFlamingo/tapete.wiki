@@ -104,7 +104,7 @@ Every control writes to `deck.settings` through `useDeck.setAjustes`, so each ch
 | Section | Controls | Setting fields |
 |---|---|---|
 | PDF | Quality 300/600/900, image format JPEG/PNG, JPEG quality (60-100), split every N sheets | `quality`, `encoding {format, jpegQuality}`, `splitEvery` |
-| Double-sided | Off / long edge / short edge, interleave DFC pairs, big-card back (only when the plan has a `bigGrid`), calibration sheet | `duplex`, `interleaveDfc`, `bigCardsBack` |
+| Double-sided | Off / duplex, interleave DFC pairs, big-card back (only when the plan has a `bigGrid`), calibration sheet | `duplex`, `interleaveDfc`, `bigCardsBack` |
 | Page | Paper, landscape, card size (63 x 88, 63.5 x 88.9 or 65 x 90 mm, with a help text about the last one), minimum margin | `paper`, `landscape`, `cardSize`, `minMarginMm` |
 | Gap and bleed | Gap, bleed (0-5 mm), bleed fill (repeat edge / mirror), fill corners, bleed on backs | `gapMm`, `bleedMm`, `bleedMode`, `fillCorners`, `bleedOnBacks` |
 | Cut guides | Draw guides, colour, width (px), offset from edge, length | `cutGuides {enabled, color, widthPx, offsetMm, lengthMm}` |

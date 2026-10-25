@@ -147,9 +147,8 @@ For each `Page` in the plan: start a krilla page of `widthMm x heightMm` (conver
 `dibujar_casilla(surface, slot, image)`:
 
 1. Push a clip path: the slot's `bleed` rectangle (so neighbouring bleeds never overlap).
-2. If `rotate_180`, push a rotation of 180 degrees about the centre of the trim.
-3. Translate to `(trim.x - bleedFullMm, trim.y - bleedFullMm)` and draw the image at `(trim.w + 2*bleedFullMm) x (trim.h + 2*bleedFullMm)`: the image has the full bleed on all sides; the clip keeps only what the plan allows.
-4. Pop the three states.
+2. Translate to `(trim.x - bleedFullMm, trim.y - bleedFullMm)` and draw the image at `(trim.w + 2*bleedFullMm) x (trim.h + 2*bleedFullMm)`: the image has the full bleed on all sides; the clip keeps only what the plan allows.
+3. Pop the two states.
 
 `dibujar_lineas`: all guide segments of a page as a single path stroked with `LineCap::Butt`; colour from `color_hex` (`#rrggbb`; anything unparsable is black); stroke width `css_px_to_pt(widthPx)` with a floor of 0.05 pt.
 

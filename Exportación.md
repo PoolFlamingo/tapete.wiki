@@ -104,7 +104,7 @@ Cada control escribe en `deck.settings` mediante `useDeck.setAjustes`, de modo q
 | Sección | Controles | Campos de ajustes |
 |---|---|---|
 | PDF | Calidad 300/600/900, formato de imagen JPEG/PNG, calidad JPEG (60-100), partir cada N hojas | `quality`, `encoding {format, jpegQuality}`, `splitEvery` |
-| Doble cara | Apagado / borde largo / borde corto, intercalar pares de DFC, reverso de las cartas grandes (solo cuando el plan tiene `bigGrid`), hoja de calibración | `duplex`, `interleaveDfc`, `bigCardsBack` |
+| Doble cara | Apagado / dúplex, intercalar pares de DFC, reverso de las cartas grandes (solo cuando el plan tiene `bigGrid`), hoja de calibración | `duplex`, `interleaveDfc`, `bigCardsBack` |
 | Página | Papel, apaisado, tamaño de carta (63 x 88, 63,5 x 88,9 o 65 x 90 mm, con un texto de ayuda sobre el último), margen mínimo | `paper`, `landscape`, `cardSize`, `minMarginMm` |
 | Separación y sangrado | Separación, sangrado (0-5 mm), relleno del sangrado (repetir el borde / espejo), rellenar las esquinas, sangrado en los reversos | `gapMm`, `bleedMm`, `bleedMode`, `fillCorners`, `bleedOnBacks` |
 | Guías de corte | Dibujar guías, color, grosor (px), separación del borde, longitud | `cutGuides {enabled, color, widthPx, offsetMm, lengthMm}` |

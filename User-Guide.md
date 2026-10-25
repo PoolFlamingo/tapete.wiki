@@ -184,7 +184,7 @@ The right panel holds all print settings. The "Exportar PDF" button is split: th
 | Bleed | Repeats the border or mirrors it; also on backs |
 | Cut guides | Colour, thickness and length |
 | Darken edges | Fixes light borders of old scans (contrast, solid black or threshold); leaves white-border and full-art cards alone |
-| Double-sided | One side, duplex on the long edge or on the short edge |
+| Double-sided | One side or duplex (backs always come out upright, mirrored left to right) |
 | Split PDF | Every N sheets; the app warns first when the file would be huge and suggests lowering quality |
 | Presets | Save all print settings under a name (for example a printer model) and reuse them in any deck |
 

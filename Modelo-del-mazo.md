@@ -185,7 +185,7 @@ Resolver una línea de la lista con cantidad N crea N `DeckCard` con uuids nuevo
 | `fill_corners` | `false` (`#[serde(default)]`) | Pinta las esquinas redondeadas transparentes o claras con el color del borde; apagado significa que las esquinas transparentes salen del color del papel. |
 | `cut_guides` | `CutGuides`, desactivadas | `enabled`, `color` (`#00c853`), `width_px` 0.5, `offset_mm` 0, `length_mm` 5. |
 | `edge_darkening` | `EdgeDarkening`, desactivado | `mode` (`ContrastEdges`/`SolidBlack`/`Threshold`), `amount` 80, `width_pct` 8, `auto_detect`, `apply_scryfall/uploads/backs`. |
-| `duplex` | `Off` | `Off`, `LongEdge`, `ShortEdge`. |
+| `duplex` | `Off` | `Off`, `LongEdge` (el reverso se refleja de izquierda a derecha y nunca se gira; un `shortEdge` guardado se lee como `LongEdge`). |
 | `interleave_dfc` | `false` | |
 | `dfc_filter` | `All` | `HideDfc` quita las cartas de doble cara del plan y del PDF. |
 | `quality` | `Dpi600` | `Dpi300/600/900`; `dpi()` da el número. |

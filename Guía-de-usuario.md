@@ -184,7 +184,7 @@ El panel derecho reúne todos los ajustes de impresión. El botón «Exportar PD
 | Sangrado | Repite el borde o lo refleja; también en los reversos |
 | Guías de corte | Color, grosor y longitud |
 | Oscurecer bordes | Corrige los bordes claros de escaneos antiguos (contraste, negro sólido o umbral); deja en paz las cartas de borde blanco y de arte completo |
-| Doble cara | Una cara, dúplex por el lado largo o por el lado corto |
+| Doble cara | Una cara o dúplex (los reversos salen siempre derechos, reflejados de izquierda a derecha) |
 | Dividir el PDF | Cada N hojas; la app avisa antes si el fichero va a ser enorme y sugiere bajar la calidad |
 | Presets | Guarda todos los ajustes de impresión con un nombre (por ejemplo, un modelo de impresora) y reutilízalos en cualquier mazo |
 

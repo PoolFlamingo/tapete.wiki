@@ -185,7 +185,7 @@ Resolving a list line with quantity N creates N `DeckCard`s with fresh uuids (`r
 | `fill_corners` | `false` (`#[serde(default)]`) | Paint transparent/light rounded corners with the edge colour; off means transparent corners come out as paper colour. |
 | `cut_guides` | `CutGuides`, disabled | `enabled`, `color` (`#00c853`), `width_px` 0.5, `offset_mm` 0, `length_mm` 5. |
 | `edge_darkening` | `EdgeDarkening`, disabled | `mode` (`ContrastEdges`/`SolidBlack`/`Threshold`), `amount` 80, `width_pct` 8, `auto_detect`, `apply_scryfall/uploads/backs`. |
-| `duplex` | `Off` | `Off`, `LongEdge`, `ShortEdge`. |
+| `duplex` | `Off` | `Off`, `LongEdge` (the back is mirrored left to right and never rotated; a saved `shortEdge` is read as `LongEdge`). |
 | `interleave_dfc` | `false` | |
 | `dfc_filter` | `All` | `HideDfc` removes double-faced cards from the plan and the PDF. |
 | `quality` | `Dpi600` | `Dpi300/600/900`; `dpi()` gives the number. |

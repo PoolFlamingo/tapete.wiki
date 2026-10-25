@@ -26,7 +26,7 @@ Consecuencias:
 
 - La pantalla solo multiplica milímetros por una escala (`escala = zoom * PX_POR_MM`, en `src/features/preview/preview-pane.tsx`). No hay código de maquetación en TypeScript.
 - El PDF convierte milímetros a puntos PDF con `units::mm_to_pt` (1 pt = 1/72 de pulgada); `units.rs` es el único sitio que convierte unidades.
-- Un test de `compose.rs` (`cada_imagen_cae_donde_dice_el_plan`) vuelve a leer el flujo de contenido del PDF escrito y comprueba que cada imagen cae donde dice el plan, en simplex y en duplex por el borde largo, por el corto y en horizontal.
+- Un test de `compose.rs` (`cada_imagen_cae_donde_dice_el_plan`) vuelve a leer el flujo de contenido del PDF escrito y comprueba que cada imagen cae donde dice el plan, en simplex, en duplex y en duplex en horizontal.
 
 ## Unidades y papel
 
@@ -43,7 +43,7 @@ Todos los tipos derivan `TS` y se exportan a `src/bindings/` (véase [IPC y mane
 |---|---|---|
 | `RectMm` (`grid.rs`) | `x, y, w, h` | Rectángulo en mm, con origen arriba a la izquierda. |
 | `Grid` (`grid.rs`) | `cols, rows, originX, originY, marginMm` | Cartas por página y esquina superior izquierda de la primera carta. `marginMm` es el margen efectivo usado para contar las cartas. `capacity()` = cols x rows. |
-| `Slot` | `index, row, col, cardId, face, image, applyEdits, trim, bleed, bleedFullMm, rotate180` | Una celda ocupada en una página. |
+| `Slot` | `index, row, col, cardId, face, image, applyEdits, trim, bleed, bleedFullMm` | Una celda ocupada en una página. |
 | `SlotFace` | `front`, `dfcFace`, `back` | Qué cara de la carta muestra la celda: el anverso, la segunda cara de una carta de doble cara colocada como carta propia, o el reverso en una hoja de reversos. |
 | `Page` | `index, sheet, side, widthMm, heightMm, slots, guides, big` | Una página del PDF. `index` es el número de página del PDF, `sheet` la hoja física (el anverso y el reverso de una hoja la comparten). `side` es `SheetSide::Front` o `Back`. |
 | `LineMm` | `x1, y1, x2, y2` | Un segmento de guía de corte. |
@@ -56,7 +56,6 @@ Detalles de los campos de `Slot`:
 - `image` es `None` para una casilla en blanco, una imagen pendiente o un reverso que falta.
 - `trim` es el rectángulo de corte. `bleed` es hasta dónde se pinta realmente la imagen (el corte más el sangrado recortado). `bleedFullMm` es el sangrado completo que lleva la imagen renderizada en cada lado (la imagen siempre se renderiza con el sangrado completo en los cuatro lados; el plan solo dice cuánto sobrevive, véase [Imagen y PDF](Imagen-y-PDF)).
 - `applyEdits` es verdadero solo en las caras de anverso. La «otra cara» de una carta de doble cara y los reversos nunca reciben los retoques de la carta (`edits`).
-- `rotate180` es verdadero en las hojas de reversos cuando el eje de giro es el vertical (véase duplex más abajo).
 
 `PagePlan.cells` guarda los cortes sin desplazar de todas las celdas de anverso. La vista previa lo usa para dibujar las celdas vacías de la última página. `bigGrid`/`bigCells` es lo mismo para las hojas de cartas grandes.
 
@@ -89,16 +88,9 @@ Resolución del reverso: gana `BackSpec::Custom`; si no, el `defaultBack` del ma
 
 ### Espejo en duplex
 
-Tras cada hoja de anverso viene su hoja de reverso. La celda del reverso es la celda del anverso reflejada respecto al eje de giro:
+Tras cada hoja de anverso viene su hoja de reverso. La celda del reverso es siempre la celda del anverso reflejada en horizontal (`x' = W - x - w`, misma fila), en vertical y en horizontal, y la imagen del reverso **no se gira nunca**: todos los reversos salen derechos en el PDF, como si se viera el anverso a través del papel. No hay modo «borde corto» (uno anterior giraba la página de reversos 180 grados, y todos los reversos salían boca abajo en el PDF); `Duplex` es `Off` o `LongEdge`, y el valor guardado `shortEdge` de los decks y `.pbdeck` antiguos se lee como `LongEdge`. En el diálogo de la impresora, voltear por el borde que refleja de izquierda a derecha (el largo en hojas verticales).
 
-| orientación | borde de giro | transformación del reverso |
-|---|---|---|
-| vertical | largo | espejo horizontal: `x' = W - x - w` |
-| vertical | corto | espejo vertical: `y' = H - y - h`, más giro de 180 grados |
-| horizontal | largo | espejo vertical más giro de 180 grados |
-| horizontal | corto | espejo horizontal |
-
-Lo implementa `espejo_horizontal(duplex, landscape)`; `rotate_180` en la `Slot` del reverso es verdadero en los casos de espejo vertical. El test `el_espejo_aplicado_dos_veces_vuelve_al_sitio` comprueba que es una involución.
+Lo cubren los tests `el_dorso_nunca_se_gira_ni_en_vertical_ni_en_apaisado`, `borde_corto_de_un_deck_antiguo_se_lee_como_borde_largo` y `el_espejo_aplicado_dos_veces_vuelve_al_sitio`.
 
 ### Desplazamientos de fila (alineación de la impresora)
 

@@ -147,9 +147,8 @@ Para cada `Page` del plan: inicia una página krilla de `widthMm x heightMm` (co
 `dibujar_casilla(surface, slot, image)`:
 
 1. Apila un trazado de recorte: el rectángulo `bleed` de la casilla (así los sangrados vecinos nunca se solapan).
-2. Si `rotate_180`, apila una rotación de 180 grados alrededor del centro del corte.
-3. Traslada a `(trim.x - bleedFullMm, trim.y - bleedFullMm)` y dibuja la imagen a `(trim.w + 2*bleedFullMm) x (trim.h + 2*bleedFullMm)`: la imagen lleva el sangrado completo en todos los lados; el recorte conserva solo lo que permite el plan.
-4. Desapila los tres estados.
+2. Traslada a `(trim.x - bleedFullMm, trim.y - bleedFullMm)` y dibuja la imagen a `(trim.w + 2*bleedFullMm) x (trim.h + 2*bleedFullMm)`: la imagen lleva el sangrado completo en todos los lados; el recorte conserva solo lo que permite el plan.
+3. Desapila los dos estados.
 
 `dibujar_lineas`: todos los segmentos de guía de una página como un único trazado con `LineCap::Butt`; el color sale de `color_hex` (`#rrggbb`; lo que no se pueda interpretar es negro); el grosor del trazo es `css_px_to_pt(widthPx)` con un mínimo de 0,05 pt.
 

@@ -163,7 +163,7 @@ Applied inside `Carta::hueco`, `escala_texto`, `estilo_texto`, `pintar_cara` and
 |---|---|
 | `title`, `cost`, `type_line`, `emblem`, `pt`, `footer` (mm) | Added to the hueco `y` (`Carta::hueco`). |
 | `rules` (mm) | Added when the rules content is painted (the hueco also measures the box, so it is not moved in `hueco`). |
-| `title_size`, `type_size`, `rules_size`, `pt_size`, `footer_size` | Multiply the font size of that role (`escala_texto`; the ribbon follows `title_size`). With `rules_size` set the comfortable-height shrink is skipped: the box grows as needed and the font only drops if even the maximum box is too small. |
+| `title_size`, `cost_size`, `type_size`, `rules_size`, `pt_size`, `footer_size` | Multiply the font size of that role (`escala_texto`; the ribbon follows `title_size`). `cost_size` scales the side of the mana symbols in `Carta::coste`: they stay right-aligned and centred on the slot's height, and the title gets the room they free (`fin_coste`). With `rules_size` set the comfortable-height shrink is skipped: the box grows as needed and the font only drops if even the maximum box is too small. |
 | `rules_line_spacing`, `footer_line_spacing` | Multiply the line height / footer row pitch. |
 | `rules_box_opacity` | See step 3. |
 | `art_radius`, `card_radius` | Corner radii (mm), see steps 8 and the corner mask. |

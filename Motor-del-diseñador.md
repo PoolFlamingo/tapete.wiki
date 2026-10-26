@@ -163,7 +163,7 @@ Se aplican dentro de `Carta::hueco`, `escala_texto`, `estilo_texto`, `pintar_car
 |---|---|
 | `title`, `cost`, `type_line`, `emblem`, `pt`, `footer` (mm) | Se suman a la `y` del hueco (`Carta::hueco`). |
 | `rules` (mm) | Se suma cuando se pinta el contenido de reglas (el hueco también mide la caja, así que no se mueve en `hueco`). |
-| `title_size`, `type_size`, `rules_size`, `pt_size`, `footer_size` | Multiplican el tamaño de letra de ese rol (`escala_texto`; la cinta sigue a `title_size`). Con `rules_size` fijado se omite la reducción de altura cómoda: la caja crece lo que haga falta y la letra solo baja si ni la caja máxima basta. |
+| `title_size`, `cost_size`, `type_size`, `rules_size`, `pt_size`, `footer_size` | Multiplican el tamaño de letra de ese rol (`escala_texto`; la cinta sigue a `title_size`). `cost_size` escala el lado de los símbolos de maná en `Carta::coste`: siguen pegados a la derecha y centrados en la altura del hueco, y el título gana el sitio que liberan (`fin_coste`). Con `rules_size` fijado se omite la reducción de altura cómoda: la caja crece lo que haga falta y la letra solo baja si ni la caja máxima basta. |
 | `rules_line_spacing`, `footer_line_spacing` | Multiplican la altura de línea / el paso de fila del pie. |
 | `rules_box_opacity` | Véase el paso 3. |
 | `art_radius`, `card_radius` | Radios de esquina (mm), véanse el paso 8 y la máscara de esquinas. |

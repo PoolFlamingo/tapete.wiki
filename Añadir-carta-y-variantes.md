@@ -21,7 +21,7 @@ Capturas: ![Añadir carta](https://raw.githubusercontent.com/PoolFlamingo/proxy-
 | `src/features/variants/ampliar-cartas.tsx` | `AmpliarCartas`: comparación lado a lado de la imagen propia y la carta de Scryfall propuesta |
 | `src/features/variants/__tests__/vincular.test.ts` | Vitest de `vincular.ts` |
 
-Todos los diálogos se montan una sola vez en `src/App.tsx` y se abren a través del campo `dialogo` de `useUi` (`src/stores/ui-store.ts`): `{ tipo: "anadir"; en?: number; hueco?: string }`, `{ tipo: "variante"; id }`, `{ tipo: "vincular"; id }`, `{ tipo: "vincularLote"; ids?; soloSeleccion? }`. Cada componente de diálogo solo renderiza su contenido mientras está abierto, así que su estado local (consulta, resultados, selección) se reinicia cada vez.
+Todos los diálogos se montan una sola vez en `src/App.tsx` y se abren a través del campo `dialogo` de `useUi` (`src/stores/ui-store.ts`): `{ tipo: "anadir"; en?: number; hueco?: string; cambiar?: string }`, `{ tipo: "variante"; id }`, `{ tipo: "vincular"; id }`, `{ tipo: "vincularLote"; ids?; soloSeleccion? }`. Cada componente de diálogo solo renderiza su contenido mientras está abierto, así que su estado local (consulta, resultados, selección) se reinicia cada vez.
 
 ## Comandos de Rust usados
 
@@ -68,6 +68,9 @@ Comportamiento (`add-card-dialog.tsx`):
 - Pie: la impresión seleccionada, un número de «Copias» (1-99) y «Añadir». `anadir` llama a `traerCarta(c)` una sola vez; las copias posteriores a la primera son clones con un `nuevoId()` nuevo (mismas imágenes, sin descarga extra). Se insertan con `useDeck.getState().setCartas((cs) => insertar(hueco ? quitar(cs, [hueco]) : cs, copias, en))` (un solo paso de deshacer) y anuncian «N × carta añadida».
 - El diálogo se niega a cerrarse mientras añade (`ocupado={anadiendo}`).
 
+### Modo «Cambiar carta»
+
+El mismo diálogo abierto con `cambiar` (el id de una carta del mazo) es «Cambiar carta»: el elemento «Cambiar carta…» del menú contextual (`slot-menu.tsx`, solo para una única carta seleccionada con `source.kind` `scryfall` o `token`, como «Cambiar variante»). Sustituye una carta por *otra distinta*, mientras que «Cambiar variante» solo cambia la impresión de la misma carta. Cambian el título y la descripción, desaparece el campo «Copias» y el pie lleva «Cambiar» (esta copia; es lo que hace también el doble clic) y, cuando el mazo tiene más copias de la misma carta (`scryfallDe` igual), «Cambiar todas las copias». `sustituir` llama a `traerCarta(c)` y conserva de cada copia sustituida su `id`, `locked`, `marca` y un reverso propio (`back.kind === "custom"`); todo lo demás (retoques, diseño) era de la carta anterior y sale de la nueva. Una sola llamada a `setCartas`, así que un solo Ctrl+Z lo revierte. Anuncia «Cambiada por {carta}».
 ## Diálogo de variantes («Variante»)
 
 Se abre desde el menú contextual de la carta (`src/features/preview/slot-menu.tsx`), habilitado solo para una única carta seleccionada cuyo `source.kind` sea `scryfall` o `token`. Las imágenes propias y las cartas diseñadas no pueden cambiar de variante.

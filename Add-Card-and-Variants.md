@@ -21,7 +21,7 @@ Screenshots: ![Add card](https://raw.githubusercontent.com/PoolFlamingo/proxy-bu
 | `src/features/variants/ampliar-cartas.tsx` | `AmpliarCartas`: side-by-side comparison of the own image and the proposed Scryfall card |
 | `src/features/variants/__tests__/vincular.test.ts` | Vitest for `vincular.ts` |
 
-All dialogs are mounted once in `src/App.tsx` and opened through the `dialogo` field of `useUi` (`src/stores/ui-store.ts`): `{ tipo: "anadir"; en?: number; hueco?: string }`, `{ tipo: "variante"; id }`, `{ tipo: "vincular"; id }`, `{ tipo: "vincularLote"; ids?; soloSeleccion? }`. Each dialog component renders its content only while open, so its local state (query, results, selection) resets every time.
+All dialogs are mounted once in `src/App.tsx` and opened through the `dialogo` field of `useUi` (`src/stores/ui-store.ts`): `{ tipo: "anadir"; en?: number; hueco?: string; cambiar?: string }`, `{ tipo: "variante"; id }`, `{ tipo: "vincular"; id }`, `{ tipo: "vincularLote"; ids?; soloSeleccion? }`. Each dialog component renders its content only while open, so its local state (query, results, selection) resets every time.
 
 ## Rust commands used
 
@@ -68,6 +68,9 @@ Behavior (`add-card-dialog.tsx`):
 - Footer: the selected printing, a "Copies" number (1-99) and "Add". `anadir` calls `traerCarta(c)` once; copies after the first are clones with a fresh `nuevoId()` (same images, no extra download). They are inserted with `useDeck.getState().setCartas((cs) => insertar(hueco ? quitar(cs, [hueco]) : cs, copias, en))` (one undo step) and announce "N x card added".
 - The dialog refuses to close while adding (`ocupado={anadiendo}`).
 
+### "Change card" mode
+
+The same dialog opened with `cambiar` (the id of a deck card) is "Change card": the context-menu item "Change card…" (`slot-menu.tsx`, only for a single selected card with `source.kind` `scryfall` or `token`, like "Change variant"). It replaces a card with a *different* one, where "Change variant" only swaps the printing of the same card. The title and description change, the "Copies" field disappears, and the footer has "Change" (this copy; also what a double click does) and, when the deck has more copies of the same card (`scryfallDe` equal), "Change all copies". `sustituir` calls `traerCarta(c)` and keeps for each replaced copy its `id`, `locked`, `marca` and a custom back (`back.kind === "custom"`); everything else (edits, design) belonged to the old card and comes from the new one. One `setCartas` call, so a single undo reverts it. It announces "Changed to {card}".
 ## Variant dialog ("Change variant")
 
 Opened from the card context menu (`src/features/preview/slot-menu.tsx`), enabled only for a single selected card whose `source.kind` is `scryfall` or `token`. Custom images and designed cards cannot change variant.

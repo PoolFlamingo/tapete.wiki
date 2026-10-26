@@ -247,6 +247,8 @@ Everything below is relative to the platform's `app_data_dir` or `app_cache_dir`
 | `marcos/<id>/` | Frame packs: `original` (Card Conjurer frames, downloaded), downloadable packs such as Balatro, and packs imported by the user | `diseno/original.rs`, `diseno/descargables.rs`, `diseno/recursos.rs` | Downloaded ones: yes (re-downloaded and SHA-256 checked). User-imported packs: no backup elsewhere. |
 | `packs-extras/<id>/` | Extra content of downloadable packs (backs, tokens, ready-made cards), kept apart from the pack | `diseno/descargables.rs` | Yes (re-downloaded). |
 | `partidas/actual.json.gz` | The game in progress on the table: the engine log (initial game + events), the config and the prepared decks, gzip JSON written atomically; deleted when the game is ended | `mesa/guardada.rs` | Yes, but the game in progress is lost. |
+| `identidad/clave` | The installation's iroh key (32 bytes, ed25519, mode 0600, written atomically): the player's identity online and on the room server | `red/identidad.rs` | Only if you accept being a new player (playgroups would need a new invitation). |
+| `perfiles/<name>/` | A whole separate data directory for a debug instance (`PB_PERFIL`; never in release) | `red/perfil.rs` | Yes. |
 | `letras-cjk/<code>.ttf`, `letras-cjk/Noto-CJK-OFL.txt` | Noto Sans JP/KR/SC/TC for designed cards in Japanese, Korean and Chinese (`ja`, `ko`, `zhs`, `zht`; about 10–18 MB each) and their OFL licence, downloaded the first time a deck uses one of those design languages | `diseno/letras_cjk.rs`, `diseno/recursos.rs` (`guardar_cjk`, `leer_cjk`) | Yes (re-downloaded and SHA-256 checked when the language is chosen again; meanwhile those cards show the missing-fonts warning). |
 
 ### `app_cache_dir`
@@ -255,6 +257,7 @@ Everything below is relative to the platform's `app_data_dir` or `app_cache_dir`
 |---|---|---|---|
 | `renders/` (+ `t/`, `d/`, `c/`, `b/`, `m/`) | Derived thumbnails, designer previews and reduced game table images | `render.rs`, `protocol.rs`, `diseno/vista.rs`, `mesa/imagenes.rs` | Yes (button in the decklist panel). |
 | `mesa/` (`<xx>/<sha256>.jpg`, `s/<id>-<face>.jpg`, `i/<key>.json`) | Game table card faces prepared at 745 px (JPEG 85), Scryfall prints, mats, and the index from preparation key to image | `mesa/imagenes.rs`, `mesa/preparar.rs`, `mesa/tapete.rs` | Yes (prepared again when a game starts or is resumed). |
+| `mesa/r/<xx>/<sha256>.jpg` | In an online game, the bytes of other players' own images as received (the ones whose SHA-256 matches, to pass on); the sanitised copy shown on screen goes to `mesa/<xx>/` | `red/imagenes.rs` | Yes (asked for again when shown). |
 | `scryfall-card-names.json`, `scryfall-set-codes.json` | Catalogue of Scryfall card names and set codes for local OCR matching, renewed weekly | `scryfall/nombres.rs` | Yes (re-downloaded when needed; needs network). |
 | `cockatrice-tokens.xml` | Cockatrice token database (only the tokens Scryfall lacks are used), renewed weekly | `fuentes/cockatrice.rs` | Yes. |
 | `mtgjson/nombres.sqlite` | Optional offline card names in other languages, built from MTGJSON | `fuentes/mtgjson.rs` | Yes (a Settings action also removes it). |
@@ -264,6 +267,11 @@ Everything below is relative to the platform's `app_data_dir` or `app_cache_dir`
 - Log file `proxy-builder.log` in Tauri's `app_log_dir` (`registro.rs`): every network request is logged there so you can check that opening a saved deck downloads nothing.
 - Window geometry is kept by `tauri-plugin-window-state` (registered in `lib.rs`, with the visibility flag excluded). **Inferred:** it writes into the app config directory; not read in this repo.
 - The updater's downloaded package and signature handling are described in [Releases-and-Auto-Updates](Releases-and-Auto-Updates).
+
+## Online play
+
+- `app_settings`: `red.apodo` (nickname) and `red.avatar` (a blob hash, protected by a `blob_refs` row of kind `red`/`avatar`). The look of the dice is `mesa.dados` (its image, `mesa`/`dados`).
+- The room server keeps its own SQLite (players, playgroups, invitations) on the server; rooms live in its memory. The app stores nothing of them locally: after a restart it re-registers its room. See [Online Play](Online-Play).
 
 ## Failure modes
 
@@ -296,3 +304,4 @@ Error codes are defined in `src-tauri/src/error.rs`; see [IPC-and-Error-Handling
 - [Designer-App-Layer](Designer-App-Layer)
 - [Themes-and-Skins](Themes-and-Skins)
 - [Game-Table](Game-Table)
+- [Online Play](Online-Play)

@@ -77,6 +77,8 @@ El registro se inicializa en `setup` con `registro::iniciar(&app_log_dir)`: aña
 | `detalles` | `biblioteca::CacheDetalles` | Detalles de la biblioteca por mazo, en memoria con clave `updated_at`. |
 | `renders` | `tokio::sync::Semaphore` | Limita los renders de miniaturas simultáneos a `available_parallelism()` (4 si falla). |
 | `mesa` | `Mutex<Option<mesa::sesion::Sesion>>` | La sesión de la mesa de juego, si hay una partida abierta ([Mesa de juego](Mesa-de-juego)). |
+| `red` | `red::Red` | La red: la clave de la instalación, el nodo de iroh (se levanta al hacer falta), el papel P2P (`Sala`), el cliente del servidor de salas y su sala (`Salon`) ([Juego en línea](Juego-en-línea)). |
+| `mirada` | `Mutex<Option<red::mirada::Mirada>>` | Lo que ve un espectador (sin sesión, solo la vista y sus parches). |
 | `trabajos` (privado) | `AtomicUsize` | Número de trabajos largos en marcha; véanse `trabajo()` / `ocupado()`. `ocupado()` es verdadero mientras corre un trabajo **o** hay una partida abierta (`hay_partida()`), así no corren ni la limpieza de blobs ni una actualización (que reinicia la app). |
 
 `AppState::open(paths)` crea ambos directorios, abre `library.db`, ejecuta una vez `store::decks::rellenar_refs` (rellena `blob_refs` para que la GC proteja las imágenes diseñadas), construye el almacén de blobs y los recursos del diseñador, y los dos clientes HTTP. Los tests construyen un `AppState` sobre directorios de `tempfile` (véanse los ayudantes `estado()` en `render.rs`, `commands/cards.rs`, `diseno/*.rs`).
@@ -217,6 +219,7 @@ Otras dependencias de plataforma: `gtk` en Linux y `arboard` en el resto, ambas 
 | `temas.rs` | Temas y letras de tweakcn | [Temas y skins](Temas-y-skins) |
 | `actualizar.rs` | Envoltorio del actualizador | [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas) |
 | `mesa/` (`sesion`, `preparar`, `imagenes`, `guardada`, `tapete`, `ejemplo`) | La sesión de la mesa de juego alrededor del crate `mesa`, la preparación de decks e imágenes, la partida guardada y el tapete | [Mesa de juego](Mesa-de-juego) |
+| `red/` (`perfil`, `identidad`, `nodo`, `protocolo`, `codigo`, `anfitrion`, `invitado`, `mirada`, `imagenes`, `mesa`, `colores`, `servidor/`) y `commands/{red,salas}.rs` | El juego en red: perfiles de debug, identidad, nodo de iroh, protocolo de la partida, código directo, host e invitado, espectadores, imágenes por la red, el cliente del servidor de salas y la sala en la app | [Juego en línea](Juego-en-línea) |
 
 ## Invariantes y trampas conocidas
 
@@ -256,5 +259,6 @@ Otras dependencias de plataforma: `gtk` en Linux y `arboard` en el resto, ambas 
 - [Imagen y PDF](Imagen-y-PDF)
 - [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador)
 - [Mesa de juego](Mesa-de-juego)
+- [Juego en línea](Juego-en-línea)
 - [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)
 - [Preparación del entorno de desarrollo](Preparación-del-entorno-de-desarrollo)

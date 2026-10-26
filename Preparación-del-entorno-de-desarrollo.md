@@ -134,6 +134,18 @@ flowchart LR
 - La ventana arranca oculta con fondo oscuro (`tauri.conf.json`: `visible: false`, `backgroundColor`); la app la muestra cuando la página ha cargado (`on_page_load` en `src-tauri/src/lib.rs`). El plugin window-state no persiste la visibilidad (`StateFlags::all() & !StateFlags::VISIBLE`).
 - Las actualizaciones solo funcionan en una compilación instalada: `soportada()` en `src-tauri/src/actualizar.rs` es false bajo `debug_assertions` (así que nunca en `pnpm tauri dev`).
 
+## Varias instancias y juego en línea
+
+Las compilaciones de debug leen tres variables (release no las mira):
+
+| Variable | Qué hace |
+|---|---|
+| `PB_PERFIL=<nombre>` | Otra instancia: sus propios datos (`app_data_dir/perfiles/<nombre>`), caché, datos de la vista web (así, su propio `localStorage`) e identidad de iroh, sin window-state y con el perfil en el título. Copia `library.db*` y `blobs/` al perfil para tener decks ahí. |
+| `PB_RELAY` | `none` (sin relés: red local y pruebas) o la URL de un relé; sin ella, los relés públicos de n0. |
+| `PB_SERVIDOR` | El servidor de salas, p. ej. `ws://127.0.0.1:8787/v1/ws`. |
+
+El servidor de salas es un repositorio aparte clonado en `server/` (ignorado por la app): `cd server && pnpm install && pnpm dev`. Una prueba típica: la instancia principal con `pnpm tauri dev` y las variables, más `PB_PERFIL=b` y `PB_PERFIL=c` lanzando `src-tauri/target/debug/proxy-builder` con las mismas variables, todas en la misma pantalla de `Xvfb`. Ver [Juego en línea](Juego-en-línea).
+
 ## Git hooks y arreglos automáticos
 
 `pnpm install` ejecuta `husky` (script `prepare`), que engancha `.husky/pre-commit`:
@@ -186,3 +198,4 @@ El mantenedor revisa los cambios en su propio árbol de trabajo: las sesiones au
 - [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)
 - [Arquitectura](Arquitectura), [Capa de aplicación Rust](Capa-de-aplicación-Rust), [Arquitectura del frontend](Arquitectura-del-frontend)
 - [IPC y manejo de errores](IPC-y-manejo-de-errores), [Índice de ficheros](Índice-de-ficheros)
+- [Juego en línea](Juego-en-línea)

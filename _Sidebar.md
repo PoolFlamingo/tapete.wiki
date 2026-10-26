@@ -45,6 +45,7 @@
 **Game table** · *Mesa de juego*
 - [Game-Engine](Game-Engine) · [Motor de la mesa](Motor-de-la-mesa)
 - [Game-Table](Game-Table) · [Mesa de juego](Mesa-de-juego)
+- [Online-Play](Online-Play) · [Juego en línea](Juego-en-línea)
 
 **Frontend** · *Frontend*
 - [Frontend-Architecture](Frontend-Architecture) · [Arquitectura del frontend](Arquitectura-del-frontend)

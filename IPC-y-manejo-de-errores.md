@@ -235,7 +235,7 @@ Deriva `Serialize` y `TS`, así que un `invoke` fallido se rechaza con el objeto
 | `Busy` | Un trabajo, o una partida abierta en la mesa, impide esto ahora (`update_install` añade `motivo: partida` por la partida) | `blob_gc`, `update_install` y las guardas del lado de JS |
 | `Internal` | Inesperado (error de programación, pool de hilos fallido, lock envenenado) | varios `map_err` |
 | `Rejected` | La mesa de juego no acepta esa acción; `params.motivo` es el `Rechazo` del motor (`NoExiste`, `SinPermiso`, `ZonaVacia`, `FueraDeTurno`, `Limite`, `NoSePuede`) | `mesa/sesion.rs` (`impl From<Rechazo> for AppError`), `mesa_info_carta` |
-| `Server` | El servidor de salas en línea ha dicho que no (`params.code`); reservado, nada lo emite todavía | ninguno aún |
+| `Server` | El servidor de salas ha dicho que no; `params.code` es el código del protocolo (`version`, `firma`, `limite`, `no_existe`, `caducada`, `llena`, `sin_permiso`, `ya_empezada`, `mensaje`), con los `params` del servidor | `red/servidor/cliente.rs::pedir` |
 
 Claves de parámetros usadas en toda la app (contadas con grep): `detalle` (detalle técnico libre, la más común), `motivo` (motivo para máquinas como `card_does_not_fit`, `invalid_settings`, `too_large`, `corrupt`), `estado` (estado HTTP), `blob`, `url`, `fichero`, `deck`, `carta`, `ficha`, además de las claves de la carga de packs (`estilo`, `hueco`, `falta`, `color`, `version`). **Trampa conocida:** las frases en español de `src/lib/errores.ts` no contienen `{placeholders}`, así que estos parámetros hoy no se muestran al usuario; son para registros, tests y textos futuros.
 
@@ -272,6 +272,10 @@ Lo vigilan `src/lib/__tests__/errores.test.ts` y el test de Rust `el_error_viaja
 ### Errores dentro de los trabajos
 
 Un comando de trabajo nunca se rechaza por fallos del trabajo; su evento `done` lleva `error: AppError | null` junto a `result`. El frontend comprueba `d.error` y trata `Cancelled` como un resultado silencioso (`src/features/decklist/acciones.ts` → `resolver` devuelve `null`; `src/features/export/acciones.ts` → `exportarA` anuncia «Exportación cancelada»).
+
+### Motivos del juego en línea
+
+Los textos de `src/lib/errores.ts::MOTIVOS` cubren también el juego en red: `Network` con `motivo` `sin_servidor`, `sin_respuesta` o `desconectado`; `NotFound` `sin_sala`; `InvalidInput` `codigo` (un código directo que no se entiende) y `deck`; `Rejected` del host (`codigo`, `version`, `llena`, `empezada`, `sin_deck`, `ritmo`, `espectador`, `sin_partida`, además de los motivos del motor, que a un invitado le llegan como `MensajeMesa::Rechazo`); y todos los códigos de `Server`. Los avisos de la red van como eventos (`red://aviso`, `salas://…`), no como errores. Ver [Juego en línea](Juego-en-línea).
 
 ## Bindings de ts-rs
 
@@ -386,3 +390,4 @@ Las rutas vuelven a la pantalla como cadenas simples y van a los comandos de Rus
 - [Integración con Scryfall](Integración-con-Scryfall)
 - [Tests y CI](Tests-y-CI)
 - [Mesa de juego](Mesa-de-juego)
+- [Juego en línea](Juego-en-línea)

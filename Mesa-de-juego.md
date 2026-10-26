@@ -9,7 +9,7 @@ Código: `src/features/mesa/` (pantalla, con `listas/` para las listas para juga
 ## Qué es (y qué no)
 
 - **Sin motor de reglas.** Como en el motor, nada comprueba maná, fases ni legalidad. Quien juega mueve cartas, gira, cuenta vidas y contadores, tira dados; la mesa lo apunta y deja deshacer. Las ayudas (robar y enderezar al empezar el turno, impuesto del comandante, contadores al entrar, avisos de vida) se pueden apagar.
-- **De momento, solo solitario.** `mesa_accion` recibe `como: IdJugador | null` (actuar como otro jugador de una sesión local) y existe `ErrorCode::Server` para las salas en línea, pero la pantalla siempre manda `como: null`, empieza con un jugador y el tablero pinta un solo lado. El módulo de disposición (`disposicion.ts`) lo dice: «hoy hay uno».
+- **Solitario o en red.** Las partidas en red (host, invitados, espectadores, salas) están en [Juego en línea](Juego-en-línea); la pantalla es la misma y, con varios jugadores, los jugadores de la esquina cambian el tablero que se ve (`mesa-store.mirando`, `tableroDe`; la mano de un rival sale como reversos). `mesa_accion` también recibe `como: IdJugador | null` (actuar como otro jugador de una sesión local), pero la pantalla siempre manda `como: null`. Un tablero a la vez: lo dice el módulo de disposición (`disposicion.ts`).
 - **La pantalla no decide nada.** Las posiciones del campo son la `Pos` del motor (0–10.000 por eje); `disposicion.ts` solo las pasa a píxeles. Qué es una carta, si se ve, a dónde va tras una acción: todo sale de Rust.
 
 ## Cómo fluye una acción
@@ -303,6 +303,7 @@ Cada jugador elige cómo son sus dados y su moneda (Ajustes > «Mesa de juego» 
 ## Véase también
 
 - [Motor de la mesa](Motor-de-la-mesa)
+- [Juego en línea](Juego-en-línea)
 - [Guía de usuario](Guía-de-usuario)
 - [Stores de estado](Stores-de-estado)
 - [IPC y manejo de errores](IPC-y-manejo-de-errores)

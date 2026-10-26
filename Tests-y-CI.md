@@ -153,6 +153,13 @@ Ubicación: `src-tauri/crates/mesa/tests/`, con `cargo test -p mesa` (también e
 
 La capa de la app y la pantalla de la mesa de juego tienen sus propios tests (`src-tauri/src/mesa/`, `protocol.rs::las_rutas_de_la_mesa`, `src/features/mesa/__tests__/`): véase [Mesa de juego](Mesa-de-juego).
 
+## Tests del juego en línea
+
+- `src-tauri/src/red/pruebas.rs`: partidas en el mismo proceso sobre iroh sin relés (direcciones locales): tres jugadores y 200 jugadas al azar acaban con la misma huella; un invitado que se corta vuelve con la misma partida; un secreto malo o una partida empezada se rechazan; otro jugador sigue de host (`Anfitrion::desde`, epoch 2); los espectadores nunca ven la identidad de lo oculto; las imágenes propias llegan a un invitado por el host y una huella cambiada se tira.
+- `red/protocolo.rs`: topes de las tramas, el `Hola` primero, cada mensaje de ida y vuelta, JSON y decks rotos, y los ejemplos para otros clientes (`PB_FIXTURES=1` los reescribe).
+- Contrato con el servidor de salas: `red/servidor/mensajes.rs` comprueba los mensajes de la app contra `fixtures/al-servidor.json` y, si `server/` está clonado, que la app entiende los ejemplos del servidor; `red/servidor/cliente.rs` arranca el servidor de verdad (`server/node_modules/.bin/tsx`; sin él se salta) y crea un playgroup, invita y entra. Una prueba ignorada comprueba un despliegue (`PB_PRUEBA_SERVIDOR`, `PB_PRUEBA_RELE`): `wss://` a través de nginx, y el callout del relé solo deja entrar a una clave conectada.
+- El servidor tiene su propio `pnpm check` (tsc, vitest, biome) fuera del CI de la app: identidad, playgroups e invitaciones (reloj falso), salas por sockets (sala, sala llena, reinicio que guarda el epoch, callout del relé), elección y migración del host (reloj falso) y `contrato.test.ts` contra los ejemplos de la app.
+
 ## Los scripts de comprobación
 
 ### `scripts/idiomas.mjs` (`pnpm idiomas`)
@@ -226,3 +233,4 @@ Cada entrada de la matriz: checkout, bibliotecas de Linux (solo en Linux), pnpm,
 - [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)
 - [Motor del diseñador](Motor-del-diseñador), [Packs de marcos](Packs-de-marcos), [Internacionalización](Internacionalización)
 - [IPC y manejo de errores](IPC-y-manejo-de-errores)
+- [Juego en línea](Juego-en-línea)

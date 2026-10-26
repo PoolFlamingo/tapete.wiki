@@ -235,7 +235,7 @@ It derives `Serialize` and `TS`, so a failed `invoke` rejects with the JSON obje
 | `Busy` | A job, or a game open on the table, prevents this now (`update_install` adds `motivo: partida` for the game) | `blob_gc`, `update_install`, and JS-side guards |
 | `Internal` | Unexpected (programming error, failed thread pool, poisoned lock) | various `map_err` |
 | `Rejected` | The game table refuses that action; `params.motivo` is the engine's `Rechazo` (`NoExiste`, `SinPermiso`, `ZonaVacia`, `FueraDeTurno`, `Limite`, `NoSePuede`) | `mesa/sesion.rs` (`impl From<Rechazo> for AppError`), `mesa_info_carta` |
-| `Server` | The online rooms server said no (`params.code`); reserved, nothing emits it yet | none yet |
+| `Server` | The room server said no; `params.code` is the protocol code (`version`, `firma`, `limite`, `no_existe`, `caducada`, `llena`, `sin_permiso`, `ya_empezada`, `mensaje`), with the server's `params` | `red/servidor/cliente.rs::pedir` |
 
 Parameter keys used across the app (counted by grep): `detalle` (free-form technical detail, most common), `motivo` (machine reason such as `card_does_not_fit`, `invalid_settings`, `too_large`, `corrupt`), `estado` (HTTP status), `blob`, `url`, `fichero`, `deck`, `carta`, `ficha`, plus pack-loading keys (`estilo`, `hueco`, `falta`, `color`, `version`). **Gotcha:** the Spanish sentences in `src/lib/errores.ts` contain no `{placeholders}`, so these params are currently not shown to the user; they are for logs, tests and future texts.
 
@@ -272,6 +272,10 @@ Guarded by `src/lib/__tests__/errores.test.ts` and the Rust test `el_error_viaja
 ### Errors inside jobs
 
 A job command never rejects for work failures; its `done` event carries `error: AppError | null` next to `result`. The front end checks `d.error` and treats `Cancelled` as a quiet outcome (`src/features/decklist/acciones.ts` → `resolver` returns `null`; `src/features/export/acciones.ts` → `exportarA` announces "Exportación cancelada").
+
+### Online play reasons
+
+The texts of `src/lib/errores.ts::MOTIVOS` also cover online play: `Network` with `motivo` `sin_servidor`, `sin_respuesta` or `desconectado`; `NotFound` `sin_sala`; `InvalidInput` `codigo` (a direct code that does not parse) and `deck`; `Rejected` from the host (`codigo`, `version`, `llena`, `empezada`, `sin_deck`, `ritmo`, `espectador`, `sin_partida`, besides the engine's reasons, which reach a guest as `MensajeMesa::Rechazo`); and every `Server` code. Network notices go as events (`red://aviso`, `salas://…`), not errors. See [Online Play](Online-Play).
 
 ## ts-rs bindings
 
@@ -386,3 +390,4 @@ Paths come back to the screen as plain strings and go to Rust commands (`export_
 - [Scryfall Integration](Scryfall-Integration)
 - [Testing and CI](Testing-and-CI)
 - [Game Table](Game-Table)
+- [Online Play](Online-Play)

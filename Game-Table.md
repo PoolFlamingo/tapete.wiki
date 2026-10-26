@@ -9,7 +9,7 @@ Source: `src/features/mesa/` (screen, with `listas/` for game lists), `src/store
 ## What it is (and is not)
 
 - **No rules engine.** As in the engine, nothing checks mana, phases or legality. The player moves cards, taps, counts life and counters, rolls dice; the table records it and lets the player undo. Helpers (draw and untap at the start of the turn, commander tax, counters on entering, life warnings) can be turned off.
-- **Solitaire only for now.** `mesa_accion` takes `como: IdJugador | null` (act as another player of a local session) and `ErrorCode::Server` exists for online rooms, but the screen always sends `como: null`, starts one player and the board paints one side. The disposition module (`disposicion.ts`) says so: «today there is one board».
+- **Solitaire or online.** Online games (host, guests, spectators, rooms) are in [Online Play](Online-Play); the screen is the same, and with several players the player chips switch which board is shown (`mesa-store.mirando`, `tableroDe`; a rival's hand shows as backs). `mesa_accion` also takes `como: IdJugador | null` (act as another player of a local session), but the screen always sends `como: null`. One board at a time: the disposition module (`disposicion.ts`) says so.
 - **The screen decides nothing.** Positions on the battlefield are the engine's `Pos` (0–10,000 per axis); `disposicion.ts` only converts them to pixels. What a card is, whether it is seen, where it goes after an action: all from Rust.
 
 ## How an action flows
@@ -303,6 +303,7 @@ Each player chooses how their dice and coin look (Settings > «Mesa de juego» >
 ## See also
 
 - [Game Engine](Game-Engine)
+- [Online Play](Online-Play)
 - [User Guide](User-Guide)
 - [State Stores](State-Stores)
 - [IPC and Error Handling](IPC-and-Error-Handling)

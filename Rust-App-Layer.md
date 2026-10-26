@@ -77,6 +77,8 @@ Logging is initialised in `setup` by `registro::iniciar(&app_log_dir)`: appends 
 | `detalles` | `biblioteca::CacheDetalles` | Library details per deck, in memory keyed by `updated_at`. |
 | `renders` | `tokio::sync::Semaphore` | Bounds concurrent thumbnail renders to `available_parallelism()` (fallback 4). |
 | `mesa` | `Mutex<Option<mesa::sesion::Sesion>>` | The game table session, if a game is open ([Game Table](Game-Table)). |
+| `red` | `red::Red` | The network: the installation key, the iroh node (started when needed), the P2P role (`Sala`), the room-server client and its room (`Salon`) ([Online Play](Online-Play)). |
+| `mirada` | `Mutex<Option<red::mirada::Mirada>>` | What a spectator sees (no session, only the view and its patches). |
 | `trabajos` (private) | `AtomicUsize` | Count of running long jobs; see `trabajo()` / `ocupado()`. `ocupado()` is true while a job runs **or** a game is open (`hay_partida()`), so neither blob GC nor an update (which restarts the app) runs then. |
 
 `AppState::open(paths)` creates both directories, opens `library.db`, runs `store::decks::rellenar_refs` once (backfills `blob_refs` so designed images are protected from GC), builds the blob store and the designer resources, and the two HTTP clients. Tests build an `AppState` over `tempfile` directories (see the `estado()` helpers in `render.rs`, `commands/cards.rs`, `diseno/*.rs`).
@@ -217,6 +219,7 @@ Other platform dependencies: `gtk` on Linux and `arboard` elsewhere, both for re
 | `temas.rs` | tweakcn themes and fonts | [Themes and Skins](Themes-and-Skins) |
 | `actualizar.rs` | Updater wrapper | [Releases and Auto Updates](Releases-and-Auto-Updates) |
 | `mesa/` (`sesion`, `preparar`, `imagenes`, `guardada`, `tapete`, `ejemplo`) | The game table session around the `mesa` crate, deck and image preparation, the saved game, the mat | [Game Table](Game-Table) |
+| `red/` (`perfil`, `identidad`, `nodo`, `protocolo`, `codigo`, `anfitrion`, `invitado`, `mirada`, `imagenes`, `mesa`, `colores`, `servidor/`) and `commands/{red,salas}.rs` | Online play: debug profiles, identity, iroh node, game protocol, direct code, host and guest, spectators, images over the network, the room-server client and the room in the app | [Online Play](Online-Play) |
 
 ## Invariants and gotchas
 
@@ -256,5 +259,6 @@ Other platform dependencies: `gtk` on Linux and `arboard` elsewhere, both for re
 - [Imaging and PDF](Imaging-and-PDF)
 - [Designer App Layer](Designer-App-Layer)
 - [Game Table](Game-Table)
+- [Online Play](Online-Play)
 - [Releases and Auto Updates](Releases-and-Auto-Updates)
 - [Development Setup](Development-Setup)

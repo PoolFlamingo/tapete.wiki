@@ -134,6 +134,18 @@ flowchart LR
 - The window starts hidden with a dark background (`tauri.conf.json`: `visible: false`, `backgroundColor`); the app shows it when the page has loaded (`on_page_load` in `src-tauri/src/lib.rs`). The window-state plugin does not persist visibility (`StateFlags::all() & !StateFlags::VISIBLE`).
 - Updates only work in an installed build: `soportada()` in `src-tauri/src/actualizar.rs` is false under `debug_assertions` (so never in `pnpm tauri dev`).
 
+## Several instances and online play
+
+Debug builds read three variables (release ignores them):
+
+| Variable | Effect |
+|---|---|
+| `PB_PERFIL=<name>` | A separate instance: its own data (`app_data_dir/perfiles/<name>`), cache, webview data (so its own `localStorage`) and iroh identity, no window-state, and the profile in the window title. Copy `library.db*` and `blobs/` into the profile to have decks there. |
+| `PB_RELAY` | `none` (no relays: LAN and tests) or a relay URL; without it, n0's public relays. |
+| `PB_SERVIDOR` | The room server, e.g. `ws://127.0.0.1:8787/v1/ws`. |
+
+The room server is a separate repository cloned at `server/` (ignored by the app): `cd server && pnpm install && pnpm dev`. A typical test: the main instance with `pnpm tauri dev` and the variables, plus `PB_PERFIL=b` and `PB_PERFIL=c` running `src-tauri/target/debug/proxy-builder` with the same variables, all on the same `Xvfb` display. See [Online Play](Online-Play).
+
 ## Git hooks and automatic fixes
 
 `pnpm install` runs `husky` (`prepare` script) which wires `.husky/pre-commit`:
@@ -186,3 +198,4 @@ The maintainer reviews changes in their own working tree: automated sessions lea
 - [Releases and Auto-Updates](Releases-and-Auto-Updates)
 - [Architecture](Architecture), [Rust App Layer](Rust-App-Layer), [Frontend Architecture](Frontend-Architecture)
 - [IPC and Error Handling](IPC-and-Error-Handling), [File Index](File-Index)
+- [Online Play](Online-Play)

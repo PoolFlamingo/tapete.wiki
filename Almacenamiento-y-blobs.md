@@ -247,6 +247,8 @@ Todo lo que sigue es relativo al `app_data_dir` o `app_cache_dir` de la platafor
 | `marcos/<id>/` | Packs de marcos: `original` (marcos de Card Conjurer, descargado), packs descargables como Balatro y packs importados por el usuario | `diseno/original.rs`, `diseno/descargables.rs`, `diseno/recursos.rs` | Los descargados: sí (se vuelven a descargar y se comprueba su SHA-256). Los packs importados por el usuario: no hay copia en ningún otro sitio. |
 | `packs-extras/<id>/` | Contenido extra de los packs descargables (reversos, fichas, cartas hechas), guardado aparte del pack | `diseno/descargables.rs` | Sí (se vuelve a descargar). |
 | `partidas/actual.json.gz` | La partida en curso de la mesa: el registro del motor (partida inicial + eventos), la configuración y los decks preparados, JSON en gzip escrito de forma atómica; se borra al terminar la partida | `mesa/guardada.rs` | Sí, pero se pierde la partida en curso. |
+| `identidad/clave` | La clave de iroh de la instalación (32 bytes, ed25519, permisos 0600, escrita de forma atómica): la identidad del jugador en red y en el servidor de salas | `red/identidad.rs` | Solo si aceptas ser un jugador nuevo (los playgroups pedirían otra invitación). |
+| `perfiles/<nombre>/` | Otra carpeta de datos entera para una instancia de debug (`PB_PERFIL`; nunca en release) | `red/perfil.rs` | Sí. |
 | `letras-cjk/<código>.ttf`, `letras-cjk/Noto-CJK-OFL.txt` | Noto Sans JP/KR/SC/TC para las cartas diseñadas en japonés, coreano y chino (`ja`, `ko`, `zhs`, `zht`; unos 10–18 MB cada una) y su licencia OFL, bajadas la primera vez que un deck usa uno de esos idiomas de diseño | `diseno/letras_cjk.rs`, `diseno/recursos.rs` (`guardar_cjk`, `leer_cjk`) | Sí (se vuelven a bajar y se comprueba su SHA-256 al elegir otra vez el idioma; mientras, esas cartas enseñan el aviso de que faltan letras). |
 
 ### `app_cache_dir`
@@ -255,6 +257,7 @@ Todo lo que sigue es relativo al `app_data_dir` o `app_cache_dir` de la platafor
 |---|---|---|---|
 | `renders/` (+ `t/`, `d/`, `c/`, `b/`, `m/`) | Miniaturas derivadas, vistas previas del diseñador e imágenes reducidas de la mesa de juego | `render.rs`, `protocol.rs`, `diseno/vista.rs`, `mesa/imagenes.rs` | Sí (botón en el panel de la lista). |
 | `mesa/` (`<xx>/<sha256>.jpg`, `s/<id>-<cara>.jpg`, `i/<clave>.json`) | Caras de las cartas de la mesa de juego preparadas a 745 px (JPEG 85), impresiones de Scryfall, tapetes y el índice de clave de preparación a imagen | `mesa/imagenes.rs`, `mesa/preparar.rs`, `mesa/tapete.rs` | Sí (se vuelven a preparar al empezar o seguir una partida). |
+| `mesa/r/<xx>/<sha256>.jpg` | En una partida en red, los bytes de las imágenes propias de los demás tal como llegaron (los que dan la SHA-256, para pasárselos a otro); la copia saneada que se ve va a `mesa/<xx>/` | `red/imagenes.rs` | Sí (se vuelven a pedir al enseñarlas). |
 | `scryfall-card-names.json`, `scryfall-set-codes.json` | Catálogo de nombres de cartas y códigos de sets de Scryfall para el reconocimiento local del OCR, renovado cada semana | `scryfall/nombres.rs` | Sí (se vuelve a descargar cuando hace falta; requiere red). |
 | `cockatrice-tokens.xml` | Base de datos de fichas de Cockatrice (solo se usan las fichas que Scryfall no tiene), renovada cada semana | `fuentes/cockatrice.rs` | Sí. |
 | `mtgjson/nombres.sqlite` | Nombres de cartas sin conexión en otros idiomas (opcional), construidos a partir de MTGJSON | `fuentes/mtgjson.rs` | Sí (una acción de Ajustes también lo elimina). |
@@ -264,6 +267,11 @@ Todo lo que sigue es relativo al `app_data_dir` o `app_cache_dir` de la platafor
 - Fichero de registro `proxy-builder.log` en el `app_log_dir` de Tauri (`registro.rs`): ahí se registra cada petición de red, para poder comprobar que abrir un mazo guardado no descarga nada.
 - La geometría de la ventana la guarda `tauri-plugin-window-state` (registrado en `lib.rs`, con el indicador de visibilidad excluido). **Deducido:** escribe en el directorio de configuración de la app; no se lee en este repo.
 - La gestión del paquete descargado por el actualizador y de su firma se describe en [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas).
+
+## Juego en línea
+
+- `app_settings`: `red.apodo` (apodo) y `red.avatar` (la huella de un blob, protegida con una fila de `blob_refs` de tipo `red`/`avatar`). El aspecto de los dados es `mesa.dados` (su imagen, `mesa`/`dados`).
+- El servidor de salas guarda su propio SQLite (jugadores, playgroups, invitaciones) en el servidor; las salas viven en su memoria. La app no guarda nada de ellas: tras un reinicio vuelve a registrar su sala. Ver [Juego en línea](Juego-en-línea).
 
 ## Modos de fallo
 
@@ -296,3 +304,4 @@ Los códigos de error se definen en `src-tauri/src/error.rs`; véase [IPC y mane
 - [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador)
 - [Temas y skins](Temas-y-skins)
 - [Mesa de juego](Mesa-de-juego)
+- [Juego en línea](Juego-en-línea)

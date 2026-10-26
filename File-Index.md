@@ -15,6 +15,7 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `scripts/` | `idiomas.mjs`, `sin-title-nativo.mjs`, `release.mjs`, `release-notas.mjs`, `emoji-noto.mjs`, icon/back-image helpers, `__tests__/` (`idiomas.test.mjs`, `release-notas.test.mjs`) | [Testing-and-CI](Testing-and-CI), [Releases-and-Auto-Updates](Releases-and-Auto-Updates), [Frontend-Architecture](Frontend-Architecture) |
 | `README.md`, `README.es.md`, `docs/presentacion/` | User-facing presentation and screenshots | [User-Guide](User-Guide) |
 | `docs/packs-de-marcos.md` | Original pack-format document | [Frame-Packs](Frame-Packs) |
+| `server/` (separate repository `proxy-builder-server`, ignored) | The room server: `src/` (protocol, identity, playgroups, invitations, rooms, election, HTTP/WebSocket), `migraciones/`, `test/` (with `ejemplos/` for the contract), `docs/` (`protocolo.md`, `despliegue.md`), `deploy/` (systemd, nginx, iroh-relay) | [Online-Play](Online-Play) |
 | `CLAUDE.md` | Project instructions for the AI assistant | [Conventions](Conventions) |
 
 ## Rust: `src-tauri/` (application crate)
@@ -36,6 +37,8 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `src-tauri/src/temas.rs` | tweakcn theme install | [Themes-and-Skins](Themes-and-Skins) |
 | `src-tauri/src/actualizar.rs` | In-app updater | [Releases-and-Auto-Updates](Releases-and-Auto-Updates) |
 | `src-tauri/src/mesa/` (`sesion`, `preparar`, `imagenes`, `guardada`, `tapete`, `dados`, `ejemplo`) and `src-tauri/src/commands/mesa.rs` | Game table session around the `mesa` crate, deck and image preparation, saved game, mat, look of the dice, `mesa_*` commands | [Game-Table](Game-Table) |
+| `src-tauri/src/red/` (`perfil`, `identidad`, `nodo`, `protocolo`, `codigo`, `colores`, `anfitrion`, `invitado`, `mirada`, `imagenes`, `mesa`, `pruebas`, `fixtures/`) and `src-tauri/src/commands/red.rs` | Online play: debug profiles, identity, iroh node, game protocol, direct code, host, guest, spectator, images over the network, `red_*` commands | [Online-Play](Online-Play) |
+| `src-tauri/src/red/servidor/` (`mensajes`, `cliente`, `sala`, `fixtures/`) and `src-tauri/src/commands/salas.rs` | Room-server protocol, WebSocket client, the room in the app (mesh, host, migration), `salas_*` commands | [Online-Play](Online-Play) |
 | `src-tauri/tauri.conf.json`, `src-tauri/capabilities/`, `src-tauri/build.rs` | Tauri configuration | [Rust-App-Layer](Rust-App-Layer) |
 | `src-tauri/assets/` (`letras-libres.json`, `packs-descargables.json`, `letras-cjk.json`, `reverso-generico.png`) | Pinned catalogues (free fonts, downloadable packs, Noto Sans JP/KR/SC/TC) and the generic card back | [Frame-Packs](Frame-Packs), [Designer-App-Layer](Designer-App-Layer) |
 
@@ -76,7 +79,7 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `main.tsx`, `App.tsx` | Entry, providers, window reveal | [Frontend-Architecture](Frontend-Architecture), [Settings-and-Shell](Settings-and-Shell) |
 | `bindings/` | Generated TypeScript types (do not edit) | [IPC-and-Error-Handling](IPC-and-Error-Handling) |
 | `lib/` (`ipc`, `errores`, `trabajos`, `dialogos`, `dialogos-abiertos`, `cierre`, `image-url`, `imagen-viva`, `deck-ops`, `cartas`, `idiomas`, `por-idioma`, `themes`, `tema-inicial`, `temas-instalados`, `SmoothScroll`, `utils`) | Shared helpers (`idiomas`: the table of the 15 languages; `por-idioma`: `ByLang` beyond `es`/`en`; `cierre` and `dialogos-abiertos`: what blocks closing the app) | [Frontend-Architecture](Frontend-Architecture), [IPC-and-Error-Handling](IPC-and-Error-Handling) |
-| `stores/` (`deck-store`, `plan-store`, `ui-store`, `trabajo-store`, `actualizacion-store`, `edicion-store`, `mesa-store`; `__tests__/fixtures/mesa-parches.json`) | Screen state | [State-Stores](State-Stores) |
+| `stores/` (`deck-store`, `plan-store`, `ui-store`, `trabajo-store`, `actualizacion-store`, `edicion-store`, `mesa-store`, `red-store`, `salas-store`; `__tests__/fixtures/mesa-parches.json`) | Screen state | [State-Stores](State-Stores) |
 | `components/`, `components/ui/` | Shared and base components (including `selector-idioma.tsx`, `emoji.tsx` and `contenido-contextual.tsx`) | [Frontend-Architecture](Frontend-Architecture), [Settings-and-Shell](Settings-and-Shell) |
 | `assets/emoji/` | Noto Color Emoji images for the UI, `fuentes.json`, `LICENSE.md` | [Frontend-Architecture](Frontend-Architecture) |
 | `i18n/` (`<code>/` per language, `cargar.ts`, `traducir.ts`, `tipos.ts`, `GLOSARIO.md`) | Interface dictionaries by language and area, lazy loading, translation with plurals, translators' glossary | [Internationalization](Internationalization) |
@@ -93,6 +96,8 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `features/mesa/` (`listas/` with `eleccion` and `lista-dialog`, `mesa-screen`, `entrada`, `tablero`, `disposicion`, `arrastre`, `carta-mesa`, `insignias`, `pt`, `imagen-carta`, `vista-grande`, `mulligan`, `vida-jugador`, `ayudas-turno`, `barra-mesa`, `menus/`, `dialogos/`, `acciones`, `operaciones`, `atajos`, `textos-eventos`, `conexion`, `pantalla`, `fps`, `tapete-dialog`, `colores`, `flip`) | The «Jugar» tab: entrance, board, menus, dialogs, shortcuts, game log | [Game-Table](Game-Table) |
 | `features/mesa/dados/` (`geometria`, `azar`, `fisica`, `escena3d`, `css3d`, `plano`, `piezas`, `simbolos`, `cola`, `capa`, `aspecto`, `texturas`, `sonidos`) | Dice and coins on the table: the solids, the Rapier physics, the three.js scene, the CSS 3D and 2D levels, the roll queue and its layer, the look of the dice (styles and face backgrounds) and their synthesised sound | [Game-Table](Game-Table) |
 | `features/mesa/sparring/` (`boton`, `reaccion`, `como-funciona`, `carta-fantasma`, `textos`) | The sparring on screen: the bar button and panel, the reaction prompt, the explanation and the texts | [Game-Table](Game-Table) |
+| `features/mesa/red/` (`red-dialog`, `conexion-red`, `estado-red`) | Online by direct code: the «Jugar en red» dialog and lobby, network notices, player chips and the reconnecting notice on the table | [Online-Play](Online-Play) |
+| `features/salas/` (`salas-dialog`, `playgroup-panel`, `sala-espera`, `conexion-salas`) | «Jugar con amigos»: playgroups, invitations, rooms and the lobby with the room server | [Online-Play](Online-Play) |
 | `features/settings/` (including `mesa.tsx`, Settings > «Mesa de juego»), `features/shell/` (`app-shell`, `confirmar-cierre`, `save-indicator`, `scroll-por-vista`, `use-deck-inicial`, `actualizacion-automatica`) | Settings dialog, shell, close guard, updates UI | [Settings-and-Shell](Settings-and-Shell), [Releases-and-Auto-Updates](Releases-and-Auto-Updates) |
 | `features/tutorial/` (`pasos.ts`, `tutorial.tsx`) | Guided tour of each screen, help button target | [Tutorials](Tutorials) |
 
@@ -101,3 +106,4 @@ Where each area of the repository lives and which wiki page documents it. File l
 - [Architecture](Architecture)
 - [Glossary](Glossary)
 - [Documentation](Documentation)
+- [Online-Play](Online-Play)

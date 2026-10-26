@@ -153,6 +153,13 @@ Location: `src-tauri/crates/mesa/tests/`, run with `cargo test -p mesa` (also pa
 
 The game table app layer and screen have their own tests (`src-tauri/src/mesa/`, `protocol.rs::las_rutas_de_la_mesa`, `src/features/mesa/__tests__/`): see [Game Table](Game-Table).
 
+## Online play tests
+
+- `src-tauri/src/red/pruebas.rs`: in-process games over iroh without relays (local addresses): three players and 200 random plays end with the same hash; a cut guest comes back with the same game; a wrong secret or a started game is refused; another player carries on as host (`Anfitrion::desde`, epoch 2); spectators never see hidden identities; own images reach a guest through the host and a wrong hash is dropped.
+- `red/protocolo.rs`: frame limits, the `Hola` first, every message round-trips, broken JSON and decks, and the fixtures for other clients (`PB_FIXTURES=1` rewrites them).
+- Contract with the room server: `red/servidor/mensajes.rs` checks the app's messages against `fixtures/al-servidor.json` and, if `server/` is cloned, that the app understands the server's examples; `red/servidor/cliente.rs` runs the real server (`server/node_modules/.bin/tsx`, skipped without it) and creates a playgroup, invites and joins. An ignored test checks a deployment (`PB_PRUEBA_SERVIDOR`, `PB_PRUEBA_RELE`): `wss://` through nginx, and the relay callout lets only a connected key in.
+- The server has its own `pnpm check` (tsc, vitest, biome) outside the app's CI: identity, playgroups and invitations (fake clock), rooms over sockets (lobby, full room, restart keeping the epoch, relay callout), host election and migration (fake clock), and `contrato.test.ts` against the app's fixtures.
+
 ## The check scripts
 
 ### `scripts/idiomas.mjs` (`pnpm idiomas`)
@@ -226,3 +233,4 @@ Each leg: checkout, Linux libs (Linux only), pnpm, Node 22, Rust stable (with bo
 - [Releases and Auto-Updates](Releases-and-Auto-Updates)
 - [Designer Engine](Designer-Engine), [Frame Packs](Frame-Packs), [Internationalization](Internationalization)
 - [IPC and Error Handling](IPC-and-Error-Handling)
+- [Online Play](Online-Play)

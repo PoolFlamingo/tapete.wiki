@@ -91,6 +91,7 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `features/card-editor/` | «Editar carta» | [Card-Editor-Dialog](Card-Editor-Dialog) |
 | `features/disenar/` | «Diseñar» view | [Designer-UI](Designer-UI) |
 | `features/mesa/` (`listas/` with `eleccion` and `lista-dialog`, `mesa-screen`, `entrada`, `tablero`, `disposicion`, `arrastre`, `carta-mesa`, `insignias`, `pt`, `imagen-carta`, `vista-grande`, `mulligan`, `vida-jugador`, `ayudas-turno`, `barra-mesa`, `menus/`, `dialogos/`, `acciones`, `operaciones`, `atajos`, `textos-eventos`, `conexion`, `pantalla`, `fps`, `tapete-dialog`, `colores`, `flip`) | The «Jugar» tab: entrance, board, menus, dialogs, shortcuts, game log | [Game-Table](Game-Table) |
+| `features/mesa/dados/` (`geometria`, `azar`, `fisica`, `escena3d`, `css3d`, `plano`, `piezas`, `simbolos`, `cola`, `capa`) | Dice and coins on the table: the solids, the Rapier physics, the three.js scene, the CSS 3D and 2D levels, the roll queue and its layer | [Game-Table](Game-Table) |
 | `features/settings/` (including `mesa.tsx`, Settings > «Mesa de juego»), `features/shell/` (`app-shell`, `confirmar-cierre`, `save-indicator`, `scroll-por-vista`, `use-deck-inicial`, `actualizacion-automatica`) | Settings dialog, shell, close guard, updates UI | [Settings-and-Shell](Settings-and-Shell), [Releases-and-Auto-Updates](Releases-and-Auto-Updates) |
 | `features/tutorial/` (`pasos.ts`, `tutorial.tsx`) | Guided tour of each screen, help button target | [Tutorials](Tutorials) |
 

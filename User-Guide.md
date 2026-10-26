@@ -281,7 +281,7 @@ Almost everything has a key: T taps, G graveyard, H hand, E exile, C counter; ov
 
 **Your game is kept.** Switching to another tab leaves the game open; leaving the table asks whether to end it or keep it for later; closing the app saves it. Next time, the Play tab offers «Seguir la partida». While a game is open the app does not install updates (it would restart in the middle of the game).
 
-Settings › «Mesa de juego» adjusts card size, the large view, image quality, animations, shadows, a frame counter and a performance mode (if the table runs slowly for two minutes, the app offers it). See [Game Table](Game-Table).
+Settings › «Mesa de juego» adjusts card size, the large view, image quality, how dice and coins are drawn (3D with physics, a light 3D, 2D or automatic; the result is always the one the app decided, the animation only shows it), animations, shadows, a frame counter and a performance mode (if the table runs slowly for two minutes, the app offers it). See [Game Table](Game-Table).
 
 ## Settings
 
@@ -293,7 +293,7 @@ The gear opens a dialog (`src/features/settings/settings-dialog.tsx`, `SettingsD
 | Updates | `settings/actualizaciones.tsx` (`Actualizaciones`) | "Buscar ahora" (check now); a switch to look for and download new versions automatically (on by default; `ui-store` preference `actualizarSola`); shows notes, progress, and "Reiniciar y actualizar". On a copy that did not come from an installer (for example `pnpm tauri dev`) it says updates are only available in the installed app. See [Releases and Auto-Updates](Releases-and-Auto-Updates). |
 | Names in other languages | `settings/nombres-idiomas.tsx` (`NombresIdiomas`) | Downloads (the size is shown on the button) an MTGJSON-derived index of card names in every language into a local SQLite database, so foreign-language names resolve offline. Can be updated or removed. |
 | Appearance | `settings/appearance.tsx` (`Appearance`) | Light/dark/system; interface size; smooth scrolling; surface style (Flat, Zeus embossed 3D, Hera floating glass) with optional filigree; background (plain or gradient) for the Flat style; card material (solid, glass, matte with grain); effects (blur, grain, shadow strength, whether side panels are included); colour theme (more than forty built in). |
-| Game table | `settings/mesa.tsx` (`AjustesMesa`) | Play: offer the bonus of auras and equipment when attaching, show the phantom's life, hold the button to open the card menu. Board: size of battlefield cards, size of the large view, status panel. Performance: image quality, reduce animations, shadows, frame counter, «Modo rendimiento». See [Game Table](Game-Table). |
+| Game table | `settings/mesa.tsx` (`AjustesMesa`) | Play: offer the bonus of auras and equipment when attaching, show the phantom's life, hold the button to open the card menu. Board: size of battlefield cards, size of the large view, status panel. Performance: image quality, dice and coins, reduce animations, shadows, frame counter, «Modo rendimiento». See [Game Table](Game-Table). |
 
 **"Más temas…" (More themes…)** in Appearance opens `settings/temas-tweakcn.tsx`: paste a link from the tweakcn community (`tweakcn.com/r/themes/<id>` or a theme id) and Rust (`src-tauri/src/temas.rs`) downloads it, converts it to CSS, and downloads its Google Fonts to the app data folder. Installed themes are appended to the theme list at startup. See [Themes and Skins](Themes-and-Skins).
 

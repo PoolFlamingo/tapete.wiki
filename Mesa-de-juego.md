@@ -201,6 +201,30 @@ La mesa usa sus propios eventos de puntero en vez de una librería de arrastrar 
 
 Los eventos llegan a la pantalla como datos y `textoDeEvento` escribe cada uno con `t()` en el idioma de la interfaz; Rust nunca escribe prosa. Lo oculto se escribe según quien mira («roba 2 cartas», nunca cuáles). El store guarda los últimos 500 eventos (`MAX_REGISTRO`). Los parches añaden su evento; una `Vista` entera por el canal trae `registro`, los últimos 500 (`REGISTRO_EN_VISTA`) de `Registro::vigentes()` (los eventos que siguen contando: sin lo deshecho, sin lo de antes de reiniciar y sin los propios `Restaurar`), y `recibirVista(v, registro)` sustituye la lista por él. Así, al deshacer desaparecen las líneas deshechas, tras «Otra partida» se va el registro de la anterior y al seguir una partida guardada se ve su registro. `mesa_vista` (que se pide tras saltarse un parche) no trae registro y se queda el que había. En solitario cada línea tiene «Deshacer hasta aquí» (`Deshacer { hasta: seq }`).
 
+## Dados y monedas (`dados/`)
+
+Rust decide cada resultado (`Cambio::Dados`, `Monedas`, `DadoPlanar`, cada uno con una `semilla_animacion` sacada de la semilla del evento); la pantalla solo lo enseña. `conexion.ts` pasa cada evento de los parches a `useDados.encolar` (`cola.ts`) y `tiradaDe` convierte el cambio en piezas: un dado por dado tirado (un d100 son dos d10, decenas y unidades, `dadosDeTirada`), la última tanda de monedas (con «hasta perder», la que perdió) o el dado planar; se pintan como mucho `MAX_PIEZAS` = 20 y el resultado sale entero igualmente. La cola deja la tirada que se ve y como mucho dos en espera: si se tira muy deprisa, las de en medio sobran. `azar.tsx` se cierra al tirar, para que la tirada se vea sobre la mesa.
+
+`capa.tsx` (`CapaDados`, en `mesa-screen.tsx`) va entre la barra de arriba y la mano (`top-[11%] bottom-[26%]`), no capta el ratón y tras cada tirada enseña `ResultadoAzar` (el mismo bloque que el diálogo) durante `RESULTADO_MS` = 2,2 s; un clic lo quita. Tres niveles, elegidos en Ajustes (`mesa.dados`):
+
+| Nivel | Ficheros | Cómo |
+|---|---|---|
+| 3D con física (`3d`) | `escena3d.ts`, `fisica.ts` | three.js a pelo (sin envoltorio de React) con cámara ortográfica inclinada, luz ambiente y direccional con sombras sobre un suelo `ShadowMaterial`. `fisica.ts::simular` hace la tirada entera con Rapier (`@dimforge/rapier3d-deterministic-compat`) **antes** de enseñarla, graba cada cuadro y la escena reproduce la grabación. |
+| 3D ligero (`css`) | `css3d.tsx` | Low poly y color plano, sin WebGL ni física: cada cara es un elemento recortado con `clip-path` y colocado con `matrix3d`; la tirada es una animación de la Web Animations API (tres giros al azar y la pose final, con botes y una sombra difuminada). Luz plana: cada cara se oscurece según su normal en la pose final. |
+| 2D (`2d`) | `plano.tsx` | Siluetas SVG; los números cambian cada 70 ms y se quedan quietos a los 900 ms. |
+
+`auto` (de fábrica) usa el 3D si hay WebGL2 y si no el CSS 3D; si la escena 3D falla (sin WebGL o sin WebAssembly), pasa al CSS 3D el resto de la sesión. Con las animaciones reducidas (el ajuste o `prefers-reduced-motion`) sale solo el resultado.
+
+Cómo la cara que se ve coincide con la del motor:
+
+- `geometria.ts` construye los cinco sólidos: d4, d6 y d8 por sus vértices; d12 y d20 como duales (`dual()` prueba las seis permutaciones de ejes para que las caras miren hacia fuera); el d10 como trapezoedro pentagonal. Las caras opuestas suman n + 1 (en el d10, del 0 al 9, suman 9). `planoCara` da a cada cara su centro, su normal y sus ejes en el plano con `w = cruz(u, n)`, así ninguna sale en espejo (un test mira el área con signo).
+- La física solo dice **qué cara** quedó arriba (`caraLeida`, la de normal más cercana a la vertical; el d4 se lee por la cara de abajo y sus números van en las esquinas, `esquinasD4`). Después `conResultado` intercambia etiquetas para que esa cara lleve el valor del motor. El nivel CSS hace lo contrario: calcula la pose final que deja la cara del resultado hacia quien mira (`giroFinal`).
+- La mesa de la física es fija (`ANCHO` 14 × `FONDO` 9, gravedad −40, `HZ` 60, como mucho 4 s) y no la del tablero, así la misma semilla da la misma animación en todos los equipos; la escena la escala al tablero. Una pieza se da por parada tras 12 cuadros quietos; si queda de canto (`plana` < 0,94) recibe un empujoncito, hasta tres veces. 300 tiradas al azar se paran en 1,7 s de media (2,2 s como mucho; 20 dados, 3,4 s).
+- `azar.ts`: `generador` (mulberry32) y `giroAlAzar` (un giro al azar uniforme sin trigonometría), para que el CSS y el 2D también sean deterministas.
+- Monedas: un cilindro (3D) o dos discos con `rotateX` (CSS); la cara es una corona y la cruz una cruz (`simbolos.ts`, trazados SVG en una caja de 100 × 100, que sirven en el lienzo con `Path2D` y en `<svg>`). El dado planar es un d6 con el planeswalk en el 1, el caos en el 6 y caras en blanco (`piezas.ts::VALOR_PLANAR`).
+
+Carga: three (unos 526 KB) y Rapier (unos 4,3 MB, WebAssembly) se cargan con `import()` la primera vez que alguien tira en 3D, en trozos aparte. Rapier necesita `'wasm-unsafe-eval'` en el `script-src` de la CSP (compila WebAssembly; no permite `eval` de JavaScript). En desarrollo `vite.config.ts` los pone en `optimizeDeps.include`; si no, Vite los descubre en la primera tirada, los optimiza y recarga la página. `optimizeDeps.entries` es `index.html` para que el escaneo de dependencias no lea otros `.html` sueltos.
+
 ## Ajustes (Ajustes > «Mesa de juego»)
 
 `src/features/settings/mesa.tsx` edita `useUi().mesa` (`PreferenciasMesa`), que se guarda en `localStorage` con las demás preferencias (`proxybuilder.preferencias`, clave `mesa`) y al leerse se funde sobre `MESA_DE_FABRICA`, así un ajuste nuevo sale con su valor de fábrica.
@@ -214,6 +238,7 @@ Los eventos llegan a la pantalla como datos y `textoDeEvento` escribe cada uno c
 | Tamaño de la vista grande | `vistaGrande` | 320 px (200–500) |
 | Panel de estado junto a la vista grande | `panelEstado` | encendido |
 | Calidad de las imágenes del campo | `calidad` | 244 (146 baja, 488 alta) |
+| Dados y monedas (Automático, 3D con física, 3D ligero, 2D) | `dados` | `auto` |
 | Reducir animaciones | `reducirAnimaciones` | apagado |
 | Sombras | `sombras` | encendido |
 | Contador de fotogramas | `fps` | apagado |
@@ -240,12 +265,14 @@ Los eventos llegan a la pantalla como datos y `textoDeEvento` escribe cada uno c
 - Rust: `mesa::sesion::tests` (50 acciones al azar dan la misma vista por parches que entera, un rechazo llega con su motivo, reiniciar reparte otra vez con la misma lista, una partida abierta deja la app ocupada), `mesa::guardada::tests`, `mesa::preparar::tests` (tres cartas dan tres imágenes y la segunda vez ninguna), `protocol::tests::las_rutas_de_la_mesa`.
 - Datos del motor: `src-tauri/crates/mesa/tests/fixtures.rs` escribe `src/stores/__tests__/fixtures/mesa-parches.json` (una primera vista, 60 parches y la vista final; se rehace con `PB_FIXTURES=1 cargo test -p mesa --test fixtures`). `src/stores/__tests__/mesa-store.test.ts` los aplica y tiene que llegar a la vista final; también comprueba los saltos de versión, la identidad de los objetos, la limpieza de la selección y que una vista con registro lo sustituye y una sin él lo conserva. `tests/registro.rs` del motor comprueba `vigentes()`. La carpeta de datos queda fuera de Biome.
 - Listas: los tests de `mesa::lista`, `tests/preparar.rs::con_una_lista_solo_va_lo_elegido`, `store/listas.rs` (guardar, leer, sustituir, borrar, se van con el deck), `mesa/preparar.rs::una_disenada_sabe_si_puede_ser_comandante`, `package.rs::las_listas_para_jugar_viajan_con_los_ids_nuevos`, `src/features/mesa/listas/__tests__/eleccion.test.ts`.
+- Dados: `src/features/mesa/dados/__tests__/geometria.test.ts` (caras, opuestas que suman, lectura, cambio de etiquetas, las esquinas del d4, el d100, ninguna cara en espejo) y `fisica.test.ts` (la misma semilla da la misma grabación; 300 tiradas se paran a tiempo, no salen de la mesa y la cara leída es la del motor).
 - Pantalla: `src/features/mesa/__tests__/` (`arrastre.test.ts` geometría y destinos al soltar, `atajos.test.ts`, `buscar.test.ts`, `pt.test.ts`), `src/lib/__tests__/errores.test.ts` (motivos de rechazo), `src/lib/__tests__/cierre.test.ts`, `src/stores/__tests__/ui-store.test.ts` (ajustes de la mesa fundidos con los de fábrica).
 
 ## Por dónde empezar al ampliar
 
 - Una acción nueva en la pantalla: primero en el motor ([Motor de la mesa](Motor-de-la-mesa)), `pnpm bindings`, su operación en `operaciones.ts`, su opción de menú y, si la tiene, su tecla en `ATAJOS`, y su frase en `textos-eventos.ts::FRASES` (el tipo `Record<Accion["que"], string>` hace que falte una y no compile).
 - Un motivo de rechazo nuevo: su texto en `errores.ts::MOTIVOS.Rejected`.
+- Un dado o pieza nuevos: su sólido en `geometria.ts` (con los tests de caras y orientación), su pieza en `cola.ts`/`piezas.ts` y su silueta en `plano.tsx::SILUETA`.
 - Un ajuste nuevo: `PreferenciasMesa` y `MESA_DE_FABRICA` en `ui-store.ts`, y después `features/settings/mesa.tsx`.
 - Texto nuevo: por `t()` con la fuente en español en el área `mesa` de los 15 diccionarios (`src/i18n/<código>/mesa.json`), con los términos de juego de la tabla «Términos de la mesa de juego» de `src/i18n/GLOSARIO.md` ([Internacionalización](Internacionalización)).
 

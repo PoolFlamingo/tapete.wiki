@@ -201,6 +201,30 @@ The table uses its own pointer events instead of a drag-and-drop library: the ba
 
 Events reach the screen as data and `textoDeEvento` writes each one with `t()` in the interface language; Rust never writes prose. Hidden information is written from the viewer's side («draws 2 cards», never which). The store keeps the last 500 events (`MAX_REGISTRO`). Patches append their event; a full `Vista` from the channel brings `registro`, the last 500 (`REGISTRO_EN_VISTA`) of `Registro::vigentes()` (the events that still count: without what was undone, without what came before a restart and without the `Restaurar` events themselves), and `recibirVista(v, registro)` replaces the list with it. So after undo the undone lines disappear, after «Otra partida» the old game's log is gone, and resuming a saved game shows its log. `mesa_vista` (asked after a skipped patch) brings no log and the current one stays. In solitaire each line has «Deshacer hasta aquí» (`Deshacer { hasta: seq }`).
 
+## Dice and coins (`dados/`)
+
+Rust decides every result (`Cambio::Dados`, `Monedas`, `DadoPlanar`, each with a `semilla_animacion` drawn from the event's seed); the screen only shows it. `conexion.ts` hands every patch event to `useDados.encolar` (`cola.ts`), and `tiradaDe` turns the change into pieces: one die per die rolled (a d100 is two d10, tens and units, `dadosDeTirada`), the last batch of coins (with «until losing», the one that lost) or the planar die; at most `MAX_PIEZAS` = 20 are drawn, the full result is shown anyway. The queue keeps the roll on screen and at most two waiting: rolling very fast drops the ones in between. `azar.tsx` closes on rolling, so the roll is seen on the table.
+
+`capa.tsx` (`CapaDados`, in `mesa-screen.tsx`) sits between the top bar and the hand (`top-[11%] bottom-[26%]`), does not take the pointer, and after each roll shows `ResultadoAzar` (the same block as the dialog) for `RESULTADO_MS` = 2.2 s; a click dismisses it. Three levels, chosen in settings (`mesa.dados`):
+
+| Level | Files | How |
+|---|---|---|
+| 3D with physics (`3d`) | `escena3d.ts`, `fisica.ts` | three.js (bare, no React wrapper) with a tilted orthographic camera, ambient + directional light with shadows on a `ShadowMaterial` floor. `fisica.ts::simular` runs the whole roll with Rapier (`@dimforge/rapier3d-deterministic-compat`) **before** showing it, records every frame, and the scene replays the recording. |
+| Light 3D (`css`) | `css3d.tsx` | Low poly, flat colour, no WebGL or physics: each face is an element cut with `clip-path` and placed with `matrix3d`; the roll is a Web Animations API animation (three random turns and the final pose, with bounces and a blurred shadow). Flat light: each face is darkened by its normal in the final pose. |
+| 2D (`2d`) | `plano.tsx` | SVG silhouettes; the numbers flicker every 70 ms and settle in 900 ms. |
+
+`auto` (default) uses 3D when there is WebGL2 and falls back to CSS 3D; if the 3D scene fails (no WebGL, no WebAssembly) it switches to CSS 3D for the rest of the session. With reduced animations (the setting or `prefers-reduced-motion`) only the result is shown.
+
+How the shown face matches the engine:
+
+- `geometria.ts` builds the five solids: d4, d6, d8 from vertices; d12 and d20 as duals (`dual()` tries the six axis permutations so the faces point outwards); the d10 as a pentagonal trapezohedron. Opposite faces add up to n + 1 (on the d10, 0–9 adding up to 9). `planoCara` gives each face its centre, normal and in-plane axes with `w = cross(u, n)`, so faces are never mirrored (a test checks the signed area).
+- The physics only says **which face** ended up on top (`caraLeida`, the face whose normal is closest to up; the d4 is read by the face underneath and its numbers sit in the corners, `esquinasD4`). Then `conResultado` swaps labels so that face carries the engine's value. The CSS level does the opposite: it computes the final pose that puts the result's face towards the viewer (`giroFinal`).
+- The physics table is fixed (`ANCHO` 14 × `FONDO` 9, gravity −40, `HZ` 60, at most 4 s) and not the board's size, so the same seed gives the same animation on every machine; the scene scales it to the board. A piece is stopped after 12 still frames; one left on an edge (`plana` < 0.94) gets a small push, up to three times. 300 random rolls stop in 1.7 s on average (2.2 s at most; 20 dice, 3.4 s).
+- `azar.ts`: `generador` (mulberry32) and `giroAlAzar` (a uniform random rotation without trigonometry), so CSS and 2D are deterministic too.
+- Coins: a cylinder (3D) or two discs with `rotateX` (CSS); heads is a crown and tails a cross (`simbolos.ts`, SVG paths in a 100 × 100 box, used both on the canvas through `Path2D` and in `<svg>`). The planar die is a d6 with planeswalk on 1, chaos on 6 and blank faces (`piezas.ts::VALOR_PLANAR`).
+
+Loading: three (about 526 KB) and Rapier (about 4.3 MB, WebAssembly) are loaded with `import()` the first time someone rolls in 3D, in their own chunks. Rapier needs `'wasm-unsafe-eval'` in the CSP's `script-src` (it compiles WebAssembly; it does not allow `eval` of JavaScript). In development `vite.config.ts` lists both in `optimizeDeps.include`, otherwise Vite discovers them on the first roll, optimises them and reloads the page; `optimizeDeps.entries` is `index.html` so the dependency scan does not read stray `.html` files.
+
 ## Settings (Settings > «Mesa de juego»)
 
 `src/features/settings/mesa.tsx` edits `useUi().mesa` (`PreferenciasMesa`), saved in `localStorage` with the other preferences (`proxybuilder.preferencias`, key `mesa`) and merged over `MESA_DE_FABRICA` on read, so a new setting gets its default.
@@ -214,6 +238,7 @@ Events reach the screen as data and `textoDeEvento` writes each one with `t()` i
 | Size of the large view | `vistaGrande` | 320 px (200–500) |
 | Status panel next to the large view | `panelEstado` | on |
 | Quality of battlefield images | `calidad` | 244 (146 low, 488 high) |
+| Dice and coins (Automatic, 3D with physics, Light 3D, 2D) | `dados` | `auto` |
 | Reduce animations | `reducirAnimaciones` | off |
 | Shadows | `sombras` | on |
 | Frame counter | `fps` | off |
@@ -240,12 +265,14 @@ Events reach the screen as data and `textoDeEvento` writes each one with `t()` i
 - Rust: `mesa::sesion::tests` (50 random actions give the same view by patches as in full, a rejection arrives with its reason, restart deals again with the same list, an open game makes the app busy), `mesa::guardada::tests`, `mesa::preparar::tests` (three cards give three images and the second time none), `protocol::tests::las_rutas_de_la_mesa`.
 - Engine fixture: `src-tauri/crates/mesa/tests/fixtures.rs` writes `src/stores/__tests__/fixtures/mesa-parches.json` (a first view, 60 patches and the final view; rewritten with `PB_FIXTURES=1 cargo test -p mesa --test fixtures`). `src/stores/__tests__/mesa-store.test.ts` applies them and must reach the final view; it also checks version jumps, object identity, selection cleanup and that a view with a log replaces it while one without keeps it. `tests/registro.rs` of the engine checks `vigentes()`. The fixtures folder is excluded from Biome.
 - Lists: `mesa::lista` tests, `tests/preparar.rs::con_una_lista_solo_va_lo_elegido`, `store/listas.rs` (save, read, replace, delete, gone with the deck), `mesa/preparar.rs::una_disenada_sabe_si_puede_ser_comandante`, `package.rs::las_listas_para_jugar_viajan_con_los_ids_nuevos`, `src/features/mesa/listas/__tests__/eleccion.test.ts`.
+- Dice: `src/features/mesa/dados/__tests__/geometria.test.ts` (faces, opposite sums, reading, label swap, the d4 corners, the d100, no mirrored faces) and `fisica.test.ts` (the same seed gives the same recording; 300 rolls stop in time, stay on the table and read the engine's face).
 - Screen: `src/features/mesa/__tests__/` (`arrastre.test.ts` geometry and drop targets, `atajos.test.ts`, `buscar.test.ts`, `pt.test.ts`), `src/lib/__tests__/errores.test.ts` (rejection reasons), `src/lib/__tests__/cierre.test.ts`, `src/stores/__tests__/ui-store.test.ts` (table settings merged with defaults).
 
 ## Where to start when extending
 
 - A new action on the screen: add it to the engine first ([Game Engine](Game-Engine)), run `pnpm bindings`, add its operation in `operaciones.ts`, its menu item and, if it has one, its key in `ATAJOS`, and its sentence in `textos-eventos.ts::FRASES` (the `Record<Accion["que"], string>` type makes a missing one fail to compile).
 - A new rejection reason: its text in `errores.ts::MOTIVOS.Rejected`.
+- A new die or piece: its solid in `geometria.ts` (with the tests of faces and orientation), its piece in `cola.ts`/`piezas.ts` and its silhouette in `plano.tsx::SILUETA`.
 - A new setting: `PreferenciasMesa` and `MESA_DE_FABRICA` in `ui-store.ts`, then `features/settings/mesa.tsx`.
 - New text: through `t()` with the Spanish source in the `mesa` area of the 15 dictionaries (`src/i18n/<code>/mesa.json`), with the game terms of the «Términos de la mesa de juego» table in `src/i18n/GLOSARIO.md` ([Internationalization](Internationalization)).
 

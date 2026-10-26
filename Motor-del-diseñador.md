@@ -12,7 +12,7 @@ Ruta del crate: `src-tauri/crates/proxy-core/src/diseno/`.
 
 | Elemento | Dónde | Significado |
 |---|---|---|
-| `efectivo(d, coleccion) -> DisenoEfectivo` | `efectivo.rs` | Resuelve carta > colección > fábrica. |
+| `efectivo(d, coleccion) -> DisenoEfectivo` | `efectivo.rs` | Resuelve carta > colección > fábrica. En las cartas de dos caras impresas (`caras_impresas > 1`), cada cara con `FaceDesign.ajustes` tiene además su propio `DisenoEfectivo` en `caras[i]`: `CardDesign::de_la_cara(i)` pone los `AjustesCara` de la cara (estilo, estilo y variante del pack, marco, emblema, opciones) en lugar de los de la carta y lo resuelve igual, así cada campo sigue cayendo a la colección y a la fábrica. `DisenoEfectivo::de_cara(i)` lo devuelve (o el de la carta). `render` y `render_capa` lo llaman justo tras acotar `cara`; `huella` calcula solo el diseño efectivo de esa cara (sin los ajustes de las demás, así que cambiar uno no repinta la otra, y los diseños sin ajustes propios conservan sus huellas de antes: los dos campos no se escriben si están vacíos). La app (`pintar.rs`) toma también el pack de `de_cara(cara).frame.pack`. Las maquetaciones compuestas (partidas, Secuela, flip…) son una sola cara impresa y lo ignoran. |
 | `huella(e, lang, cara, recursos) -> String` | `efectivo.rs` | Clave de renderizado: SHA-256 en hexadecimal. |
 | `Motor::de_fabrica()` | `render.rs` | Estado de composición tipográfica por hilo: `Letras` (letras) más un `Maquetador`. Carga las letras integradas. |
 | `Recursos { pack, simbolos, imagenes }` | `render.rs` | Lo que toma prestado un renderizado: el `Pack` de marcos, los `Simbolos` y un proveedor de `Imagenes`. |

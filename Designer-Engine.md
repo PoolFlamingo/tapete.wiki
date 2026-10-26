@@ -12,7 +12,7 @@ Crate path: `src-tauri/crates/proxy-core/src/diseno/`.
 
 | Item | Where | Meaning |
 |---|---|---|
-| `efectivo(d, coleccion) -> DisenoEfectivo` | `efectivo.rs` | Resolve card > collection > factory. |
+| `efectivo(d, coleccion) -> DisenoEfectivo` | `efectivo.rs` | Resolve card > collection > factory. On cards with two printed faces (`caras_impresas > 1`), each face with `FaceDesign.ajustes` also gets its own `DisenoEfectivo` in `caras[i]`: `CardDesign::de_la_cara(i)` puts the face's `AjustesCara` (style, pack style and variant, frame, emblem, options) in place of the card's and resolves it the same way, so each field still falls back to the collection and the factory. `DisenoEfectivo::de_cara(i)` returns it (or the card's own). `render` and `render_capa` call it right after clamping `cara`; `huella` hashes only that face's effective design (the other faces' settings are left out, so changing one does not repaint the other, and designs without own settings keep their old fingerprints: both fields are skipped when empty). The app (`pintar.rs`) also takes the pack from `de_cara(cara).frame.pack`. Composed layouts (split, aftermath, flip…) are one printed face and ignore it. |
 | `huella(e, lang, cara, recursos) -> String` | `efectivo.rs` | SHA-256 hex render key. |
 | `Motor::de_fabrica()` | `render.rs` | Per-thread typesetting state: `Letras` (fonts) plus a `Maquetador`. Loads the built-in fonts. |
 | `Recursos { pack, simbolos, imagenes }` | `render.rs` | What a render borrows: the frame `Pack`, the `Simbolos`, and an `Imagenes` provider. |

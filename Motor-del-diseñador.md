@@ -45,7 +45,7 @@ flowchart TD
 
 Véase [Visión general del diseñador](Visión-general-del-diseñador) para la tabla de tipos. Detalles relevantes para el motor:
 
-- `FineTuning::limitado()` lo limita todo: desplazamientos a +-`AJUSTE_MAX_MM` (3 mm); `rules_box_opacity` a 0..1; `art_radius` a 0..20 mm; `card_radius` a 0..6 mm; `art_fade` a 0..`DIFUMINADO_MAX_MM` (25 mm); `art_fade_extension` a 0..`EXTENSION_DIFUMINADO_MAX_MM` (35 mm); `rules_box_height` a +-`ALTO_CAJA_MAX_MM` (10 mm); tamaños de texto a `TAMANO_TEXTO_MIN..MAX` (0,5..1,6); interlineado a `INTERLINEADO_MIN..MAX` (0,7..1,6). `efectivo` lo aplica siempre.
+- `FineTuning::limitado()` lo limita todo: desplazamientos a +-`AJUSTE_MAX_MM` (3 mm); `rules_box_opacity` a 0..1; `art_radius` a 0..20 mm; `card_radius` a 0..6 mm; `art_fade` a 0..`DIFUMINADO_MAX_MM` (25 mm); `art_fade_extension` a 0..`EXTENSION_DIFUMINADO_MAX_MM` (35 mm); `rules_box_height` a +-`ALTO_CAJA_MAX_MM` (10 mm); tamaños de texto (y `cost_size`, los símbolos de maná, que comparten el rango) a `TAMANO_TEXTO_MIN..MAX` (0,5..1,6); interlineado a `INTERLINEADO_MIN..MAX` (0,7..1,6). `efectivo` lo aplica siempre.
 - Constantes del estrechado del título: `ESTRECHADO_DEFECTO` 0,65, rango `ESTRECHADO_MIN` 0,55 a `ESTRECHADO_MAX` 0,75, `ESTRECHADO_BASE_DEFECTO` 1,0.
 - Variantes de `Aviso`: `SinTextoOficial`, `TextoNoCabe { hueco, sobra }`, `TituloReducido { hueco }`, `ReglasEditadas`, `FaltaNombre`, `LetraNoEncontrada`, `FaltanSimbolos`, `PackSinLayout`, `EstiloNoEnElPack`, `LayoutDesconocido`, `ColeccionPerdida`, `SinCinta`, `FaltanLetras { lang }`.
 - Los valores por idioma (`DesignLang`, `ByLang<T>`, `FaceData.printed_names`, `CardData.sin_texto`) se describen en la sección «Idiomas de diseño».

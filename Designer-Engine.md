@@ -45,7 +45,7 @@ flowchart TD
 
 See [Designer-Overview](Designer-Overview) for the type table. Engine-relevant details:
 
-- `FineTuning::limitado()` clamps everything: offsets to +-`AJUSTE_MAX_MM` (3 mm); `rules_box_opacity` to 0..1; `art_radius` 0..20 mm; `card_radius` 0..6 mm; `art_fade` 0..`DIFUMINADO_MAX_MM` (25 mm); `art_fade_extension` 0..`EXTENSION_DIFUMINADO_MAX_MM` (35 mm); `rules_box_height` +-`ALTO_CAJA_MAX_MM` (10 mm); text sizes to `TAMANO_TEXTO_MIN..MAX` (0.5..1.6); line spacing to `INTERLINEADO_MIN..MAX` (0.7..1.6). `efectivo` always applies it.
+- `FineTuning::limitado()` clamps everything: offsets to +-`AJUSTE_MAX_MM` (3 mm); `rules_box_opacity` to 0..1; `art_radius` 0..20 mm; `card_radius` 0..6 mm; `art_fade` 0..`DIFUMINADO_MAX_MM` (25 mm); `art_fade_extension` 0..`EXTENSION_DIFUMINADO_MAX_MM` (35 mm); `rules_box_height` +-`ALTO_CAJA_MAX_MM` (10 mm); text sizes (and `cost_size`, the mana symbols, which share the range) to `TAMANO_TEXTO_MIN..MAX` (0.5..1.6); line spacing to `INTERLINEADO_MIN..MAX` (0.7..1.6). `efectivo` always applies it.
 - Title squeeze constants: `ESTRECHADO_DEFECTO` 0.65, range `ESTRECHADO_MIN` 0.55 to `ESTRECHADO_MAX` 0.75, `ESTRECHADO_BASE_DEFECTO` 1.0.
 - `Aviso` variants: `SinTextoOficial`, `TextoNoCabe { hueco, sobra }`, `TituloReducido { hueco }`, `ReglasEditadas`, `FaltaNombre`, `LetraNoEncontrada`, `FaltanSimbolos`, `PackSinLayout`, `EstiloNoEnElPack`, `LayoutDesconocido`, `ColeccionPerdida`, `SinCinta`, `FaltanLetras { lang }`.
 - Per-language values (`DesignLang`, `ByLang<T>`, `FaceData.printed_names`, `CardData.sin_texto`) are described in [Design languages](#design-languages).

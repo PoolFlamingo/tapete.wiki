@@ -281,7 +281,7 @@ Casi todo tiene su tecla: T gira, G al cementerio, H a la mano, E al exilio, C c
 
 **Tu partida se guarda.** Cambiar a otra pestaña deja la partida abierta; salir de la mesa pregunta si terminarla o dejarla para luego; cerrar la app la guarda. La próxima vez, la pestaña Jugar ofrece «Seguir la partida». Con una partida abierta la app no instala actualizaciones (se reiniciaría a media partida).
 
-Ajustes › «Mesa de juego» ajusta el tamaño de las cartas, la vista grande, la calidad de las imágenes, cómo se pintan los dados y las monedas (3D con física, 3D ligero, 2D o automático; el resultado siempre es el que decidió la app y la animación solo lo enseña), las animaciones, las sombras, un contador de fotogramas y un modo rendimiento (si la mesa va lenta durante dos minutos, la app lo ofrece). Véase [Mesa de juego](Mesa-de-juego).
+Ajustes › «Mesa de juego» ajusta el tamaño de las cartas, la vista grande, la calidad de las imágenes, cómo se pintan los dados y las monedas (3D con física, 3D ligero, 2D o automático; el resultado siempre es el que decidió la app y la animación solo lo enseña), el aspecto de tus dados y tu moneda (color, color de los números, acabado, una imagen propia, el metal de la moneda, con una muestra para probar) y su sonido, las animaciones, las sombras, un contador de fotogramas y un modo rendimiento (si la mesa va lenta durante dos minutos, la app lo ofrece). Véase [Mesa de juego](Mesa-de-juego).
 
 ## Ajustes
 

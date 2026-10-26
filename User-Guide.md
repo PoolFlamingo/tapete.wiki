@@ -281,7 +281,7 @@ Almost everything has a key: T taps, G graveyard, H hand, E exile, C counter; ov
 
 **Your game is kept.** Switching to another tab leaves the game open; leaving the table asks whether to end it or keep it for later; closing the app saves it. Next time, the Play tab offers «Seguir la partida». While a game is open the app does not install updates (it would restart in the middle of the game).
 
-Settings › «Mesa de juego» adjusts card size, the large view, image quality, how dice and coins are drawn (3D with physics, a light 3D, 2D or automatic; the result is always the one the app decided, the animation only shows it), animations, shadows, a frame counter and a performance mode (if the table runs slowly for two minutes, the app offers it). See [Game Table](Game-Table).
+Settings › «Mesa de juego» adjusts card size, the large view, image quality, how dice and coins are drawn (3D with physics, a light 3D, 2D or automatic; the result is always the one the app decided, the animation only shows it), the look of your dice and coin (colour, number colour, finish, an image of your own, the coin's metal, with a sample to try) and their sound, animations, shadows, a frame counter and a performance mode (if the table runs slowly for two minutes, the app offers it). See [Game Table](Game-Table).
 
 ## Settings
 

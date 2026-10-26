@@ -197,6 +197,7 @@ Los ficheros están bajo `src-tauri/src/commands/`. «Trabajo» significa que el
 | `mesa_lista_comprobar` | Los `AvisoLista[]` de una lista para un formato (avisos o que impiden, véase [Mesa de juego](Mesa-de-juego)). |
 | `mesa_lista_guardar` / `mesa_lista_borrar` | Guarda (crea o sustituye; la devuelve con su id) o borra una lista para jugar. `mesa_empezar` rechaza un deck que necesita lista y no la tiene (`InvalidInput`, `motivo: falta_lista`) o una lista que no vale (`motivo: lista`). |
 | `mesa_tapete_get` / `mesa_tapete_set` / `mesa_tapete_ajustes` | El tapete de un deck (`deck: null` = el general): leerlo, ponerlo o quitarlo, cambiar solo el velo y el desenfoque. |
+| `mesa_dados_get` / `mesa_dados_set` / `mesa_dados_imagen` | El aspecto de los dados y la moneda del jugador (`VistaAspectoDados`): leerlo, guardarlo (con los colores comprobados), poner o quitar la imagen propia. |
 
 ### Síncrono frente a asíncrono
 

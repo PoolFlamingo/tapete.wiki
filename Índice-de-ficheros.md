@@ -66,7 +66,7 @@ Dónde vive cada área del repositorio y qué página de la wiki la documenta. L
 | `src-tauri/crates/mesa/src/resolver.rs`, `aplicar.rs` | Permisos y azar; aplicar eventos | [Motor de la mesa](Motor-de-la-mesa) |
 | `src-tauri/crates/mesa/src/visibilidad.rs`, `vista.rs` | Quién ve qué; vistas y parches para la pantalla | [Motor de la mesa](Motor-de-la-mesa) |
 | `src-tauri/crates/mesa/src/registro.rs`, `huella.rs` | Registro de eventos, deshacer, rehacer, repetición; huella de la partida | [Motor de la mesa](Motor-de-la-mesa) |
-| `src-tauri/crates/mesa/src/sparring/` (`mod`, `reacciones`, `amenaza`, `cartas`) y `src-tauri/crates/mesa/assets/sparring/cartas.json` | El rival fantasma del sparring: sus datos, cuándo y cómo reacciona, el peso de las amenazas y sus 122 cartas | [Motor de la mesa](Motor-de-la-mesa) |
+| `src-tauri/crates/mesa/src/sparring/` (`mod`, `reacciones`, `amenaza`, `cartas`) y `src-tauri/crates/mesa/assets/sparring/cartas.json` | El rival fantasma del sparring: sus datos, cuándo y cómo reacciona, el peso de las amenazas y sus 128 cartas | [Motor de la mesa](Motor-de-la-mesa) |
 | `src-tauri/crates/mesa/tests/` (`acciones.rs`, `propiedad.rs`, `registro.rs`, `preparar.rs`, `catalogo.rs`, `fixtures.rs`, `comun/`, `catalogo/v1.json`) | Tests por acción, de propiedad, de visibilidad, de deshacer y de compatibilidad; `fixtures.rs` escribe los datos de vista y parches del test del store de la pantalla | [Motor de la mesa](Motor-de-la-mesa), [Mesa de juego](Mesa-de-juego), [Tests y CI](Tests-y-CI) |
 
 ## Frontend: `src/`

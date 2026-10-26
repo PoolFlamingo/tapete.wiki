@@ -66,7 +66,7 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `src-tauri/crates/mesa/src/resolver.rs`, `aplicar.rs` | Permissions and randomness; applying events | [Game-Engine](Game-Engine) |
 | `src-tauri/crates/mesa/src/visibilidad.rs`, `vista.rs` | Who sees what; views and patches for the screen | [Game-Engine](Game-Engine) |
 | `src-tauri/crates/mesa/src/registro.rs`, `huella.rs` | Event log, undo, redo, replay; game fingerprint | [Game-Engine](Game-Engine) |
-| `src-tauri/crates/mesa/src/sparring/` (`mod`, `reacciones`, `amenaza`, `cartas`) and `src-tauri/crates/mesa/assets/sparring/cartas.json` | The sparring phantom: its data, when and how it reacts, threat weights and its 122 cards | [Game-Engine](Game-Engine) |
+| `src-tauri/crates/mesa/src/sparring/` (`mod`, `reacciones`, `amenaza`, `cartas`) and `src-tauri/crates/mesa/assets/sparring/cartas.json` | The sparring phantom: its data, when and how it reacts, threat weights and its 128 cards | [Game-Engine](Game-Engine) |
 | `src-tauri/crates/mesa/tests/` (`acciones.rs`, `propiedad.rs`, `registro.rs`, `preparar.rs`, `catalogo.rs`, `fixtures.rs`, `comun/`, `catalogo/v1.json`) | Per-action, property, visibility, undo and compatibility tests; `fixtures.rs` writes the view-and-patches fixture of the screen store test | [Game-Engine](Game-Engine), [Game-Table](Game-Table), [Testing-and-CI](Testing-and-CI) |
 
 ## Frontend: `src/`

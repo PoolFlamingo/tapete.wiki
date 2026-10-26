@@ -108,6 +108,7 @@ Las reglas están en un solo sitio. Una carta se ve si lo dice su zona o si algu
 - **Deshacer** lo calcula el host: la partida tal como estaba antes del evento deshecho (`en(seq - 1)`) viaja entera en un `Cambio::Restaurar { deshecho, partida }` y quien lo recibe reemplaza su copia. Sin «el contrario» de cada acción y sin fotos viejas en los invitados (uno que entró tarde no las tiene). Una partida de 10 jugadores son unos 300 KB; deshacer es raro.
 - **Rehacer** (solo en solitario) vuelve a resolver las intenciones deshechas, así un barajado rehecho da otro orden, como en la mesa. Por eso se guardan las intenciones y no los eventos.
 - Permisos (`ModoDeshacer`): `SinLimite` en solitario y en partida local (también «deshacer hasta esta línea», `Deshacer { hasta }`); `UltimaPropia` en línea: solo la última acción propia y solo si nadie ha hecho nada después (el chat no cuenta).
+- `vigentes()` da los eventos que siguen contando, en orden: un deshacer (`Restaurar { deshecho: Some(k) }`) quita los eventos desde `k`, un reinicio (`deshecho: None`) quita todo lo anterior y los propios `Restaurar` quedan fuera. La app manda los últimos 500 con cada vista entera para que el registro de la pantalla coincida con la partida (`tests/registro.rs`).
 - `en(seq)` reconstruye cualquier momento en menos de 50 aplicaciones. `Reiniciar` es un `Restaurar` sin `deshecho` que vacía la pila de deshacer.
 
 ## Huella (`huella.rs`)

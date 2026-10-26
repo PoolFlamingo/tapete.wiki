@@ -192,7 +192,7 @@ La vista que manda Rust (`mesa::vista::VistaMesa`), normalizada por clave: `cart
 
 | Acción | Comportamiento |
 |---|---|
-| `recibirVista(v)` | Lo sustituye todo por `desdeVista(v)`; conserva solo la selección y la carta bajo el ratón que sigan existiendo. |
+| `recibirVista(v, registro?)` | Lo sustituye todo por `desdeVista(v)`; conserva solo la selección y la carta bajo el ratón que sigan existiendo. Con `registro` (una vista entera por el canal: al suscribirse, deshacer o reiniciar) también sustituye el registro por los eventos que siguen contando; sin él (`mesa_vista` tras un salto) el registro se queda. |
 | `recibirParche(p, evento)` | `conParche(m, p)`: solo si `p.version === version + 1`; copia solo los mapas tocados y deja las cartas no tocadas como los mismos objetos (sus componentes memorizados no se repintan). Devuelve `false` si hay un salto, y entonces `conexion.ts` pide `mesa_vista`. Añade el evento a `registro` y quita las cartas que desaparecen de la selección y de debajo del ratón. |
 | `cerrar()` | Vuelve a `MESA_VACIA`, `activa: false`. |
 | `seleccionar`, `alternar`, `setSobre`, `inspeccionar` | Estado de pantalla. |
@@ -203,7 +203,7 @@ Reglas: nunca recalcula lo que decide Rust (quién ve qué, posiciones); los sel
 
 - `useBiblioteca` (`src/features/library/store.ts`): `decks`, `detalles` (detalles calculados por mazo), `etiquetas`; cada acción llama a Rust (`deck_tags_set`, `deck_pin`, `deck_lang_set`, `deck_notes_set`, `deck_cover_set`, CRUD de etiquetas) y después vuelve a leer (`refrescar`). `cargar()` empieza con `guardarAhora()` para que la biblioteca nunca muestre datos obsoletos del mazo abierto. Detalles en [Biblioteca de mazos](Biblioteca-de-mazos).
 - `usePrefsBiblioteca`: vista (`cuadricula`/`lista`), orden, dirección, agrupación, tamaño de carta, barra lateral, favoritos primero; se persiste bajo `proxybuilder.biblioteca`. `useFiltrosBiblioteca`: filtros, a propósito **no** recordados.
-- `usePantalla` (`src/features/mesa/pantalla.ts`): el diálogo de la mesa abierto (`DialogoMesa`, uno a la vez), el modo de elegir objetivo (`adjuntar` o `flecha`), el arrastre en curso (`Arrastre`, al que sigue la copia arrastrada sin esperar a Rust) y la zona bajo el ratón (para que funcionen los atajos de la biblioteca). `pedirNumero` abre el diálogo de pedir un número.
+- `usePantalla` (`src/features/mesa/pantalla.ts`): el diálogo de la mesa abierto (`DialogoMesa`, uno a la vez), el modo de elegir objetivo (`adjuntar` o `flecha`), el arrastre en curso (`Arrastre`, al que sigue la copia arrastrada sin esperar a Rust; mientras lo hay, la vista grande se oculta), la zona bajo el ratón (para que funcionen los atajos de la biblioteca) y `tapeteCambiado`, un contador que sube `avisarTapete()` cuando el diálogo del tapete guarda, para que el tablero vuelva a leer el tapete. `pedirNumero` abre el diálogo de pedir un número.
 - `useMarcosOriginales` / `usePacksDescargables`: `info`/`lista`, `progreso` y un contador `version` que se incrementa tras una descarga correcta para que las listas de packs se vuelvan a pedir.
 
 ## Claves de persistencia de un vistazo
@@ -227,7 +227,7 @@ Regla práctica: lo que dependa de un mazo va en el mazo (Rust); lo que sea una 
 
 ## Tests que protegen los stores
 
-`src/stores/__tests__/`: `deck-store.test.ts` (cinco cambios rápidos provocan un solo guardado; deshacer tres veces y rehacer restauran el estado exacto; un guardado fallido deja `error` y reintenta con el siguiente cambio; los cambios sin historial se guardan pero no se pueden deshacer), `deck-store-abrir.test.ts`, `plan-store.test.ts` (primera petición inmediata, debounce, gana la última petición con `call` simulado), `ui-store.test.ts`, `trabajo-store.test.ts`, `actualizacion-store.test.ts`, `mesa-store.test.ts` (los parches sobre la primera vista dan la vista final, un salto de versión pide la vista, las cartas no tocadas conservan su identidad, la selección pierde las cartas que desaparecen). La guarda de cierre, que lee `useTrabajo`, `useActualizacion`, `useEdicion` y `useMesa`, se prueba en `src/lib/__tests__/cierre.test.ts` (véase [Tests y CI](Tests-y-CI)). Usan temporizadores falsos y simulan `@/lib/ipc`; `localStorage` se simula porque Vitest corre en el entorno `node`.
+`src/stores/__tests__/`: `deck-store.test.ts` (cinco cambios rápidos provocan un solo guardado; deshacer tres veces y rehacer restauran el estado exacto; un guardado fallido deja `error` y reintenta con el siguiente cambio; los cambios sin historial se guardan pero no se pueden deshacer), `deck-store-abrir.test.ts`, `plan-store.test.ts` (primera petición inmediata, debounce, gana la última petición con `call` simulado), `ui-store.test.ts`, `trabajo-store.test.ts`, `actualizacion-store.test.ts`, `mesa-store.test.ts` (los parches sobre la primera vista dan la vista final, un salto de versión pide la vista, las cartas no tocadas conservan su identidad, la selección pierde las cartas que desaparecen, una vista con registro lo sustituye y una sin él lo conserva). La guarda de cierre, que lee `useTrabajo`, `useActualizacion`, `useEdicion` y `useMesa`, se prueba en `src/lib/__tests__/cierre.test.ts` (véase [Tests y CI](Tests-y-CI)). Usan temporizadores falsos y simulan `@/lib/ipc`; `localStorage` se simula porque Vitest corre en el entorno `node`.
 
 ## Por dónde empezar para ampliarlo
 

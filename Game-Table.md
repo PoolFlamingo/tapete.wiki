@@ -37,7 +37,7 @@ sequenceDiagram
 
 - `hacer(accion)` (`acciones.ts`) is the only sender. It resolves to `true`/`false`; a rejection becomes a toast. The result of the action does **not** come back in the command's return value: it arrives through the channel. That keeps one path for every change (own actions, undo, restart and, later, other players' actions).
 - `operaciones.ts` gathers what can be done to cards (tap, face down, transform, counters, move to a zone, attach, arrows, piles, library actions, undo/redo). Menus, shortcuts and drag all call it, so a behaviour is written once. Every operation acts on the selection when the card is in it (`objetivo(id)`), otherwise on that card alone.
-- The channel is a `tauri::ipc::Channel<MensajeMesa>` opened by `mesa_suscribir` (`conexion.ts::suscribir`). It delivers in order, which a patch stream needs. Messages: `Vista { vista }` (the whole view: on subscribing, after undo and after restart), `Parche { parche, evento }` (what changed and the event, for the log) and `Cerrada`.
+- The channel is a `tauri::ipc::Channel<MensajeMesa>` opened by `mesa_suscribir` (`conexion.ts::suscribir`). It delivers in order, which a patch stream needs. Messages: `Vista { vista, registro }` (the whole view: on subscribing, after undo and after restart, with the log that still counts), `Parche { parche, evento }` (what changed and the event, for the log) and `Cerrada`.
 - `Sesion::accion` sends a full `Vista` when the event is a `Cambio::Restaurar` (undo and restart replace the whole game) and a `Parche` otherwise.
 - `mesa-store.ts::conParche` only accepts a patch whose `version` is the current one plus one; otherwise it returns `null` and `conexion.ts` asks for the whole view (`mesa_vista`). It copies only what changed: an untouched card stays the same object, so its memoised `CartaMesa` does not repaint.
 - A rejection (`mesa::Rechazo`) converts to `AppError` `Rejected` with `params.motivo` = the variant name (`impl From<Rechazo> for AppError`). `src/lib/errores.ts` has a text per known reason (`NoExiste`, `SinPermiso`, `ZonaVacia`, `FueraDeTurno`, `Limite`, `NoSePuede`) and the generic `Rejected` text for an unknown one, so a newer engine reason never shows a raw code.
@@ -123,7 +123,7 @@ Lifetime of a game on the screen:
 
 A background image per deck, or a general one for decks without their own. Sources (`OrigenTapete`): a file (imported to the blob store), the `art_crop` of a Scryfall card (downloaded into the blob store as `ImageOrigin::Upload`) or a blob already stored. `Tapete { blob, velo (0–90 %), desenfoque (0–20 px) }` is stored as JSON in `app_settings` (`mesa.tapete.<deck id>` or `mesa.tapete`) and its blob is protected from garbage collection in `blob_refs` with `owner_kind = 'mesa'` and `owner_id` = the deck id or `general`. Why not `owner_kind = 'deck'`: `store/decks.rs` rewrites a deck's `deck` references on every save and would drop it. Deleting a deck deletes its mat references and setting (`store::decks::delete`).
 
-At the start of a game, `tapete::de_deck` picks the deck's mat or the general one and `para_mesa` reduces it to 1920 px wide as a prepared image (`Propia`, index key `t-<blob>`), which travels in `DeckDeMesa.tapete` and reaches the screen as `VistaJugador.tapete`. The dialog previews veil and blur. On the board (`tablero.tsx::Tapete`) the image is drawn under a fixed 35 % black veil; the stored `velo` and `desenfoque` are not applied there, and a mat changed during a game shows from the next game, because the image was fixed when the game started.
+At the start of a game, `tapete::de_deck` picks the deck's mat or the general one and `para_mesa` reduces it to 1920 px wide as a prepared image (`Propia`, index key `t-<blob>`), which travels in `DeckDeMesa.tapete` and reaches the screen as `VistaJugador.tapete`. The dialog previews veil and blur. On the board, `tablero.tsx::Tapete` (given the deck id) reads the stored mat itself with `mesa_tapete_get` (the deck's, or else the general one), draws its blob through `urlArte(blob, 2000)` and applies its `velo` (opacity of the black layer) and `desenfoque` (`filter: blur`). It reads it again whenever `usePantalla.tapeteCambiado` goes up: `tapete-dialog.tsx` calls `avisarTapete()` after setting, removing or adjusting a mat, so a change made during a game shows at once. Only without a stored mat does it fall back to the image in the view (`VistaJugador.tapete`) under a 35 % veil. Why both: the view's mat is the one fixed at the start of the game, which is what other players would see; the stored one is the player's current choice with its screen settings.
 
 ## The board (`tablero.tsx`, `disposicion.ts`)
 
@@ -152,11 +152,11 @@ Engine changes made for this screen (`aplicar.rs`): a card entering the battlefi
 
 ### Cards (`carta-mesa.tsx`, `insignias.tsx`, `pt.ts`, `imagen-carta.tsx`)
 
-`CartaMesa` is memoised and reads only its own card from the store. It is positioned by its centre with a `transform` (rotated 90° when tapped, plus the fan angle in the hand). Badges: labels, counters, keyword counters, power/toughness (amber when changed), pile size (`×N`), «Robada»/«Prestada» when the controller is not the owner, and the text of an ability on the stack. On a tapped card the badges are drawn in a box rotated back by −90°, so they stay upright and readable. A face-down card the viewer knows shows an eye; phased-out cards are faded; highlighted cards glow in one of 16 colours (`colores.ts`).
+`CartaMesa` is memoised and reads only its own card from the store. It is positioned by its centre with a `transform` (rotated 90° when tapped, plus the fan angle in the hand). Badges: labels, counters, keyword counters, power/toughness (amber when changed), pile size (`×N`), «Robada»/«Prestada» when the controller is not the owner, and the text of an ability on the stack. On a tapped card the badges are drawn in a box rotated back by −90°, so they stay upright and readable. A face-down card the viewer knows shows an eye icon (`Eye`); phased-out cards are faded; highlighted cards glow in one of 16 colours (`colores.ts`).
 
 `pt.ts::ptDe` computes the shown power/toughness: the printed values (non-numeric such as `*` count as 0) plus +1/+1 minus −1/−1 counters plus the «other» and «until end of turn» rows; a fixed value overrides everything.
 
-`VistaGrande` (`vista-grande.tsx`) shows the hovered card large on the right (width from Settings, both faces for a double-faced card) with a status panel: ability text, counters, power/toughness and where each bonus comes from, keywords, labels and «controlled by X; owned by Y».
+`VistaGrande` (`vista-grande.tsx`, hidden while dragging) shows the hovered card large on the right (width from Settings, both faces for a double-faced card) with a status panel: ability text, counters, power/toughness and where each bonus comes from, keywords, labels and «controlled by X; owned by Y».
 
 ### Dragging and selecting (`arrastre.ts`)
 
@@ -184,7 +184,7 @@ The table uses its own pointer events instead of a drag-and-drop library: the ba
 
 ### The log (`textos-eventos.ts`)
 
-Events reach the screen as data and `textoDeEvento` writes each one with `t()` in the interface language; Rust never writes prose. Hidden information is written from the viewer's side («draws 2 cards», never which). The store keeps the last 500 events received (`MAX_REGISTRO`); in solitaire each line has «Deshacer hasta aquí» (`Deshacer { hasta: seq }`).
+Events reach the screen as data and `textoDeEvento` writes each one with `t()` in the interface language; Rust never writes prose. Hidden information is written from the viewer's side («draws 2 cards», never which). The store keeps the last 500 events (`MAX_REGISTRO`). Patches append their event; a full `Vista` from the channel brings `registro`, the last 500 (`REGISTRO_EN_VISTA`) of `Registro::vigentes()` (the events that still count: without what was undone, without what came before a restart and without the `Restaurar` events themselves), and `recibirVista(v, registro)` replaces the list with it. So after undo the undone lines disappear, after «Otra partida» the old game's log is gone, and resuming a saved game shows its log. `mesa_vista` (asked after a skipped patch) brings no log and the current one stays. In solitaire each line has «Deshacer hasta aquí» (`Deshacer { hasta: seq }`).
 
 ## Settings (Settings > «Mesa de juego»)
 
@@ -218,13 +218,12 @@ Events reach the screen as data and `textoDeEvento` writes each one with `t()` i
 - Cards known to the viewer travel with their image; hidden ones carry only their back (`caraVisible` falls back to `dorso`). Looking at the library top (scry) does not show it face up on the table; only «play with the top revealed» does.
 - A selected or hovered card that disappears in a patch (or is missing from a new full view) is dropped from the screen state, so a later shortcut never acts on a card that is gone.
 - Dropping cards on the zone they came from does nothing (except the library and the battlefield), so the hand cannot be reordered by dragging.
-- The log on the screen only holds events received since subscribing; after resuming a game it starts empty.
 - `src-tauri/src/mesa/ejemplo.rs` is an ignored test that creates an example deck of designed cards without network, to try the table and take screenshots on a machine without Scryfall (`PB_DATOS=… PB_CACHE=… cargo test --lib deck_de_ejemplo -- --ignored`).
 
 ## Tests
 
 - Rust: `mesa::sesion::tests` (50 random actions give the same view by patches as in full, a rejection arrives with its reason, restart deals again with the same list, an open game makes the app busy), `mesa::guardada::tests`, `mesa::preparar::tests` (three cards give three images and the second time none), `protocol::tests::las_rutas_de_la_mesa`.
-- Engine fixture: `src-tauri/crates/mesa/tests/fixtures.rs` writes `src/stores/__tests__/fixtures/mesa-parches.json` (a first view, 60 patches and the final view; rewritten with `PB_FIXTURES=1 cargo test -p mesa --test fixtures`). `src/stores/__tests__/mesa-store.test.ts` applies them and must reach the final view; it also checks version jumps, object identity and selection cleanup. The fixtures folder is excluded from Biome.
+- Engine fixture: `src-tauri/crates/mesa/tests/fixtures.rs` writes `src/stores/__tests__/fixtures/mesa-parches.json` (a first view, 60 patches and the final view; rewritten with `PB_FIXTURES=1 cargo test -p mesa --test fixtures`). `src/stores/__tests__/mesa-store.test.ts` applies them and must reach the final view; it also checks version jumps, object identity, selection cleanup and that a view with a log replaces it while one without keeps it. `tests/registro.rs` of the engine checks `vigentes()`. The fixtures folder is excluded from Biome.
 - Screen: `src/features/mesa/__tests__/` (`arrastre.test.ts` geometry and drop targets, `atajos.test.ts`, `buscar.test.ts`, `pt.test.ts`), `src/lib/__tests__/errores.test.ts` (rejection reasons), `src/lib/__tests__/cierre.test.ts`, `src/stores/__tests__/ui-store.test.ts` (table settings merged with defaults).
 
 ## Where to start when extending
@@ -232,7 +231,7 @@ Events reach the screen as data and `textoDeEvento` writes each one with `t()` i
 - A new action on the screen: add it to the engine first ([Game Engine](Game-Engine)), run `pnpm bindings`, add its operation in `operaciones.ts`, its menu item and, if it has one, its key in `ATAJOS`, and its sentence in `textos-eventos.ts::FRASES` (the `Record<Accion["que"], string>` type makes a missing one fail to compile).
 - A new rejection reason: its text in `errores.ts::MOTIVOS.Rejected`.
 - A new setting: `PreferenciasMesa` and `MESA_DE_FABRICA` in `ui-store.ts`, then `features/settings/mesa.tsx`.
-- New text: through `t()` with the Spanish source in the `mesa` area of the dictionaries ([Internationalization](Internationalization)).
+- New text: through `t()` with the Spanish source in the `mesa` area of the 15 dictionaries (`src/i18n/<code>/mesa.json`), with the game terms of the «Términos de la mesa de juego» table in `src/i18n/GLOSARIO.md` ([Internationalization](Internationalization)).
 
 ## See also
 

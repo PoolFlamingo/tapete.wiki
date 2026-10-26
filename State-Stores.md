@@ -192,7 +192,7 @@ The view Rust sends (`mesa::vista::VistaMesa`), normalised by key: `cartas` (`Re
 
 | Action | Behaviour |
 |---|---|
-| `recibirVista(v)` | Replaces everything with `desdeVista(v)`; keeps only the selection and the hovered card that still exist. |
+| `recibirVista(v, registro?)` | Replaces everything with `desdeVista(v)`; keeps only the selection and the hovered card that still exist. With `registro` (a full view from the channel: subscribing, undo, restart) it also replaces the log with the events that still count; without it (`mesa_vista` after a gap) the log stays. |
 | `recibirParche(p, evento)` | `conParche(m, p)`: only if `p.version === version + 1`; copies just the touched maps and leaves untouched cards as the same objects (their memoised components do not repaint). Returns `false` on a gap, and `conexion.ts` then asks for `mesa_vista`. Appends the event to `registro` and drops removed cards from selection and hover. |
 | `cerrar()` | Back to `MESA_VACIA`, `activa: false`. |
 | `seleccionar`, `alternar`, `setSobre`, `inspeccionar` | Screen state. |
@@ -203,7 +203,7 @@ Rules: it never recomputes what Rust decides (who sees what, positions); selecto
 
 - `useBiblioteca` (`src/features/library/store.ts`): `decks`, `detalles` (per-deck computed details), `etiquetas`; every action calls Rust (`deck_tags_set`, `deck_pin`, `deck_lang_set`, `deck_notes_set`, `deck_cover_set`, tag CRUD) and then re-reads (`refrescar`). `cargar()` begins with `guardarAhora()` so the library never shows stale data for the open deck. Details in [Deck Library](Deck-Library).
 - `usePrefsBiblioteca`: view (`cuadricula`/`lista`), sort, direction, grouping, card size, sidebar, favourites-first; persisted under `proxybuilder.biblioteca`. `useFiltrosBiblioteca`: filters, intentionally **not** remembered.
-- `usePantalla` (`src/features/mesa/pantalla.ts`): the table's open dialog (`DialogoMesa`, one at a time), the target mode (`adjuntar` or `flecha`), the drag in progress (`Arrastre`, which the dragged copy follows without waiting for Rust) and the zone under the pointer (so library shortcuts work). `pedirNumero` opens the number prompt.
+- `usePantalla` (`src/features/mesa/pantalla.ts`): the table's open dialog (`DialogoMesa`, one at a time), the target mode (`adjuntar` or `flecha`), the drag in progress (`Arrastre`, which the dragged copy follows without waiting for Rust; the large view hides while it is set), the zone under the pointer (so library shortcuts work) and `tapeteCambiado`, a counter `avisarTapete()` raises when the mat dialog saves, so the board reads the mat again. `pedirNumero` opens the number prompt.
 - `useMarcosOriginales` / `usePacksDescargables`: `info`/`lista`, `progreso`, and a `version` counter that increments after a successful download so lists of packs re-fetch.
 
 ## Persistence keys at a glance
@@ -227,7 +227,7 @@ Rule of thumb: anything a deck depends on goes in the deck (Rust); anything that
 
 ## Tests that guard the stores
 
-`src/stores/__tests__/`: `deck-store.test.ts` (five rapid changes cause one save; undo three times and redo restore exact state; a failed save leaves `error` and retries on the next change; non-history changes are saved but not undoable), `deck-store-abrir.test.ts`, `plan-store.test.ts` (immediate first request, debounce, last-request-wins with mocked `call`), `ui-store.test.ts`, `trabajo-store.test.ts`, `actualizacion-store.test.ts`, `mesa-store.test.ts` (patches over the first view give the final view, a version gap asks for the view, untouched cards keep their identity, the selection loses removed cards). The close guard that reads `useTrabajo`, `useActualizacion`, `useEdicion` and `useMesa` is tested in `src/lib/__tests__/cierre.test.ts` (see [Testing and CI](Testing-and-CI)). They use fake timers and mock `@/lib/ipc`; `localStorage` is stubbed because Vitest runs in the `node` environment.
+`src/stores/__tests__/`: `deck-store.test.ts` (five rapid changes cause one save; undo three times and redo restore exact state; a failed save leaves `error` and retries on the next change; non-history changes are saved but not undoable), `deck-store-abrir.test.ts`, `plan-store.test.ts` (immediate first request, debounce, last-request-wins with mocked `call`), `ui-store.test.ts`, `trabajo-store.test.ts`, `actualizacion-store.test.ts`, `mesa-store.test.ts` (patches over the first view give the final view, a version gap asks for the view, untouched cards keep their identity, the selection loses removed cards, a view with a log replaces it and one without keeps it). The close guard that reads `useTrabajo`, `useActualizacion`, `useEdicion` and `useMesa` is tested in `src/lib/__tests__/cierre.test.ts` (see [Testing and CI](Testing-and-CI)). They use fake timers and mock `@/lib/ipc`; `localStorage` is stubbed because Vitest runs in the `node` environment.
 
 ## Where to start when extending
 

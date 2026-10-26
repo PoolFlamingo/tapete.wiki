@@ -99,6 +99,7 @@ Un `src/i18n/<código>/identicas.json` opcional lista las claves en español cuy
 - En los idiomas con cartas impresas (`fr`, `de`, `it`, `pt`, `ru`, `ja`, `ko`, `zhs`, `zht`) los términos de juego salen de cartas reales en Scryfall, con la carta de referencia anotada.
 - `ro`, `pl`, `nl` y `uk` no tienen cartas impresas: los términos siguen el uso de su comunidad y van marcados como sin fuente oficial.
 - Lista lo que nunca se traduce (nombres de productos, formatos de fichero, `.pbdeck`, atajos de teclado, marcadores `{x}`) y el tratamiento de cada idioma (p. ej. `vous` en francés, `du` en alemán, formas impersonales en polaco, です／ます en japonés).
+- Una última tabla, «Términos de la mesa de juego», fija las acciones de juego de `mesa.json` en cada idioma: los términos de las reglas oficiales donde hay cartas impresas y lo habitual en la comunidad (a menudo el inglés) en `ro`, `pl`, `nl` y `uk`; con `*`, los no confirmados en una carta oficial.
 
 ## Añadir o cambiar una cadena
 

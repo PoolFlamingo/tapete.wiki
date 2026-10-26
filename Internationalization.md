@@ -99,6 +99,7 @@ An optional `src/i18n/<code>/identicas.json` lists Spanish source keys whose tra
 - In languages with printed cards (`fr`, `de`, `it`, `pt`, `ru`, `ja`, `ko`, `zhs`, `zht`) game terms are taken from real printed cards on Scryfall, with the reference card noted.
 - `ro`, `pl`, `nl` and `uk` have no printed cards: terms follow community usage and are marked as having no official source.
 - It lists what is never translated (product names, file formats, `.pbdeck`, keyboard shortcuts, `{x}` placeholders) and the form of address per language (e.g. `vous` in French, `du` in German, impersonal forms in Polish, です／ます in Japanese).
+- A last table, «Términos de la mesa de juego», fixes the game actions of `mesa.json` in every language: the official rules terms where cards are printed, the usual community word (often English) in `ro`, `pl`, `nl` and `uk`, with `*` marking terms not confirmed on an official card.
 
 ## Adding or changing a string
 

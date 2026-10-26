@@ -186,7 +186,7 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 | `mesa_retomar` | Job. Resumes the saved game, preparing again any image missing from the cache. Same events. |
 | `mesa_estado` | `EstadoMesa { abierta, deckIds, guardada }`: whether a game is open and, if not, the summary of the saved one. |
 | `mesa_suscribir` | Takes a `Channel<MensajeMesa>`; sends the whole view and, from then on, one patch per event. |
-| `mesa_vista` | The whole `VistaMesa` (when a patch arrives out of order). |
+| `mesa_vista` | The whole `VistaMesa` (when a patch arrives out of order), without the log. |
 | `mesa_accion` | Sends an `Accion` (optionally `como` another local player); the change arrives through the channel, a refusal is `Rejected`. |
 | `mesa_guardar` | Saves the game now (leaving the tab, closing the window). |
 | `mesa_salir` | Leaves the table: with `guardar` the game stays saved, without it the file is deleted. |
@@ -321,7 +321,7 @@ The last four have no job id: they belong to a single awaited command (the `invo
 
 ### Channels: the game table
 
-The game table does not use events for its state: `mesa_suscribir` receives a `tauri::ipc::Channel<MensajeMesa>` created on the screen (`new Channel()` in `src/features/mesa/conexion.ts`, typed `Channel<MensajeMesa>` in `Commands`). A channel belongs to one subscriber and delivers in order, which a stream of patches needs (a lost or reordered patch would desynchronise the view). The session keeps it and sends `Vista`, `Parche { parche, evento }` or `Cerrada`; a patch whose version does not follow makes the screen ask `mesa_vista`. Subscribing again (after switching tabs) replaces the channel and starts with a full view. See [Game Table](Game-Table).
+The game table does not use events for its state: `mesa_suscribir` receives a `tauri::ipc::Channel<MensajeMesa>` created on the screen (`new Channel()` in `src/features/mesa/conexion.ts`, typed `Channel<MensajeMesa>` in `Commands`). A channel belongs to one subscriber and delivers in order, which a stream of patches needs (a lost or reordered patch would desynchronise the view). The session keeps it and sends `Vista { vista, registro }` (with the last 500 events that still count, `Registro::vigentes()`), `Parche { parche, evento }` or `Cerrada`; a patch whose version does not follow makes the screen ask `mesa_vista`. Subscribing again (after switching tabs) replaces the channel and starts with a full view. See [Game Table](Game-Table).
 
 ### Front end: `lanzarTrabajo`
 

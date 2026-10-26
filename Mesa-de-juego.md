@@ -37,7 +37,7 @@ sequenceDiagram
 
 - `hacer(accion)` (`acciones.ts`) es el único que manda. Devuelve `true`/`false`; un rechazo sale como aviso. El resultado de la acción **no** vuelve en lo que devuelve el comando: llega por el canal. Así hay un solo camino para todo cambio (las acciones propias, deshacer, reiniciar y, más adelante, las de los demás jugadores).
 - `operaciones.ts` reúne lo que se hace con las cartas (girar, boca abajo, transformar, contadores, mover a una zona, adjuntar, flechas, montones, lo de la biblioteca, deshacer/rehacer). Los menús, los atajos y el arrastre lo llaman, así cada comportamiento se escribe una vez. Cada operación actúa sobre la selección si la carta está en ella (`objetivo(id)`); si no, solo sobre esa carta.
-- El canal es un `tauri::ipc::Channel<MensajeMesa>` que abre `mesa_suscribir` (`conexion.ts::suscribir`). Entrega en orden, que es lo que necesita una ristra de parches. Mensajes: `Vista { vista }` (la vista entera: al suscribirse, al deshacer y al reiniciar), `Parche { parche, evento }` (lo que cambió y el evento, para el registro) y `Cerrada`.
+- El canal es un `tauri::ipc::Channel<MensajeMesa>` que abre `mesa_suscribir` (`conexion.ts::suscribir`). Entrega en orden, que es lo que necesita una ristra de parches. Mensajes: `Vista { vista, registro }` (la vista entera: al suscribirse, al deshacer y al reiniciar, con el registro que sigue contando), `Parche { parche, evento }` (lo que cambió y el evento, para el registro) y `Cerrada`.
 - `Sesion::accion` manda una `Vista` entera cuando el evento es un `Cambio::Restaurar` (deshacer y reiniciar sustituyen la partida entera) y un `Parche` en los demás casos.
 - `mesa-store.ts::conParche` solo acepta un parche cuya `version` sea la actual más uno; si no, devuelve `null` y `conexion.ts` pide la vista entera (`mesa_vista`). Copia solo lo que cambia: una carta que no se tocó sigue siendo el mismo objeto y su `CartaMesa` memorizada no se repinta.
 - Un rechazo (`mesa::Rechazo`) se convierte en `AppError` `Rejected` con `params.motivo` = el nombre de la variante (`impl From<Rechazo> for AppError`). `src/lib/errores.ts` tiene un texto por cada motivo conocido (`NoExiste`, `SinPermiso`, `ZonaVacia`, `FueraDeTurno`, `Limite`, `NoSePuede`) y el texto general de `Rejected` para uno desconocido, así un motivo nuevo del motor nunca sale como código en crudo.
@@ -123,7 +123,7 @@ La vida de una partida en la pantalla:
 
 Una imagen de fondo por deck, o una general para los decks sin tapete propio. Orígenes (`OrigenTapete`): un fichero (se importa al almacén de blobs), el `art_crop` de una carta de Scryfall (se baja al almacén como `ImageOrigin::Upload`) o un blob que ya está guardado. `Tapete { blob, velo (0–90 %), desenfoque (0–20 px) }` se guarda en JSON en `app_settings` (`mesa.tapete.<id del deck>` o `mesa.tapete`) y su blob se protege de la limpieza en `blob_refs` con `owner_kind = 'mesa'` y `owner_id` = el id del deck o `general`. Por qué no `owner_kind = 'deck'`: `store/decks.rs` reescribe las referencias `deck` de un deck cada vez que se guarda y la borraría. Borrar un deck borra las referencias y el ajuste de su tapete (`store::decks::delete`).
 
-Al empezar una partida, `tapete::de_deck` elige el tapete del deck o el general y `para_mesa` lo reduce a 1920 px de ancho como imagen preparada (`Propia`, clave `t-<blob>` en el índice), que viaja en `DeckDeMesa.tapete` y llega a la pantalla como `VistaJugador.tapete`. El diálogo enseña el velo y el desenfoque en la muestra. En el tablero (`tablero.tsx::Tapete`) la imagen se pinta bajo un velo negro fijo del 35 %; el `velo` y el `desenfoque` guardados no se aplican ahí, y un tapete cambiado a media partida se ve desde la siguiente, porque la imagen quedó fijada al empezar.
+Al empezar una partida, `tapete::de_deck` elige el tapete del deck o el general y `para_mesa` lo reduce a 1920 px de ancho como imagen preparada (`Propia`, clave `t-<blob>` en el índice), que viaja en `DeckDeMesa.tapete` y llega a la pantalla como `VistaJugador.tapete`. El diálogo enseña el velo y el desenfoque en la muestra. En el tablero, `tablero.tsx::Tapete` (recibe el id del deck) lee él mismo el tapete guardado con `mesa_tapete_get` (el del deck o, si no, el general), pinta su blob con `urlArte(blob, 2000)` y le aplica su `velo` (la opacidad de la capa negra) y su `desenfoque` (`filter: blur`). Lo vuelve a leer cada vez que sube `usePantalla.tapeteCambiado`: `tapete-dialog.tsx` llama a `avisarTapete()` tras poner, quitar o ajustar un tapete, así un cambio a media partida se ve en el acto. Solo sin tapete guardado usa la imagen de la vista (`VistaJugador.tapete`) bajo un velo del 35 %. Por qué las dos: el tapete de la vista es el que quedó fijado al empezar la partida, el que verían los demás jugadores; el guardado es la elección actual de quien juega, con sus ajustes de pantalla.
 
 ## El tablero (`tablero.tsx`, `disposicion.ts`)
 
@@ -152,11 +152,11 @@ Cambios del motor hechos para esta pantalla (`aplicar.rs`): una carta que entra 
 
 ### Las cartas (`carta-mesa.tsx`, `insignias.tsx`, `pt.ts`, `imagen-carta.tsx`)
 
-`CartaMesa` va memorizada y solo lee su propia carta del store. Se coloca por su centro con un `transform` (girada 90° si está girada, más el ángulo del abanico en la mano). Insignias: etiquetas, contadores, contadores de palabra clave, fuerza/resistencia (en ámbar si cambió), tamaño del montón (`×N`), «Robada»/«Prestada» si quien la controla no es su dueño y el texto de una habilidad en la pila. En una carta girada las insignias se pintan en una caja girada −90°, así quedan derechas y se leen. Una carta boca abajo que quien mira conoce lleva un ojo; las que están fuera de fase salen desvaídas; las resaltadas brillan en uno de 16 colores (`colores.ts`).
+`CartaMesa` va memorizada y solo lee su propia carta del store. Se coloca por su centro con un `transform` (girada 90° si está girada, más el ángulo del abanico en la mano). Insignias: etiquetas, contadores, contadores de palabra clave, fuerza/resistencia (en ámbar si cambió), tamaño del montón (`×N`), «Robada»/«Prestada» si quien la controla no es su dueño y el texto de una habilidad en la pila. En una carta girada las insignias se pintan en una caja girada −90°, así quedan derechas y se leen. Una carta boca abajo que quien mira conoce lleva el icono de un ojo (`Eye`); las que están fuera de fase salen desvaídas; las resaltadas brillan en uno de 16 colores (`colores.ts`).
 
 `pt.ts::ptDe` calcula la fuerza/resistencia que se enseña: la impresa (lo que no es número, como `*`, cuenta 0) más los contadores +1/+1 menos los −1/−1 más las filas «otros» y «hasta el final del turno»; un valor fijo lo tapa todo.
 
-`VistaGrande` (`vista-grande.tsx`) enseña en grande, a la derecha, la carta bajo el ratón (ancho de los ajustes, las dos caras si es de dos caras) con un panel de estado: texto de la habilidad, contadores, fuerza/resistencia y de dónde sale cada bono, palabras clave, etiquetas y «La controla X; es de Y».
+`VistaGrande` (`vista-grande.tsx`, oculta mientras se arrastra) enseña en grande, a la derecha, la carta bajo el ratón (ancho de los ajustes, las dos caras si es de dos caras) con un panel de estado: texto de la habilidad, contadores, fuerza/resistencia y de dónde sale cada bono, palabras clave, etiquetas y «La controla X; es de Y».
 
 ### Arrastrar y elegir (`arrastre.ts`)
 
@@ -184,7 +184,7 @@ La mesa usa sus propios eventos de puntero en vez de una librería de arrastrar 
 
 ### El registro (`textos-eventos.ts`)
 
-Los eventos llegan a la pantalla como datos y `textoDeEvento` escribe cada uno con `t()` en el idioma de la interfaz; Rust nunca escribe prosa. Lo oculto se escribe según quien mira («roba 2 cartas», nunca cuáles). El store guarda los últimos 500 eventos recibidos (`MAX_REGISTRO`); en solitario cada línea tiene «Deshacer hasta aquí» (`Deshacer { hasta: seq }`).
+Los eventos llegan a la pantalla como datos y `textoDeEvento` escribe cada uno con `t()` en el idioma de la interfaz; Rust nunca escribe prosa. Lo oculto se escribe según quien mira («roba 2 cartas», nunca cuáles). El store guarda los últimos 500 eventos (`MAX_REGISTRO`). Los parches añaden su evento; una `Vista` entera por el canal trae `registro`, los últimos 500 (`REGISTRO_EN_VISTA`) de `Registro::vigentes()` (los eventos que siguen contando: sin lo deshecho, sin lo de antes de reiniciar y sin los propios `Restaurar`), y `recibirVista(v, registro)` sustituye la lista por él. Así, al deshacer desaparecen las líneas deshechas, tras «Otra partida» se va el registro de la anterior y al seguir una partida guardada se ve su registro. `mesa_vista` (que se pide tras saltarse un parche) no trae registro y se queda el que había. En solitario cada línea tiene «Deshacer hasta aquí» (`Deshacer { hasta: seq }`).
 
 ## Ajustes (Ajustes > «Mesa de juego»)
 
@@ -218,13 +218,12 @@ Los eventos llegan a la pantalla como datos y `textoDeEvento` escribe cada uno c
 - Las cartas que quien mira conoce viajan con su imagen; las ocultas, solo con su dorso (`caraVisible` cae en `dorso`). Mirar la de arriba de la biblioteca (escrutar) no la pone boca arriba en la mesa; solo «Jugar con la de arriba revelada».
 - Una carta elegida o bajo el ratón que desaparece en un parche (o que falta en una vista entera nueva) se quita del estado de pantalla, así un atajo posterior nunca actúa sobre una carta que ya no está.
 - Soltar cartas en la zona de la que salieron no hace nada (salvo en la biblioteca y el campo), así la mano no se reordena arrastrando.
-- El registro de la pantalla solo tiene los eventos recibidos desde la suscripción; al seguir una partida empieza vacío.
 - `src-tauri/src/mesa/ejemplo.rs` es un test ignorado que crea un deck de ejemplo con cartas diseñadas, sin red, para probar la mesa y sacar capturas en una máquina sin Scryfall (`PB_DATOS=… PB_CACHE=… cargo test --lib deck_de_ejemplo -- --ignored`).
 
 ## Tests
 
 - Rust: `mesa::sesion::tests` (50 acciones al azar dan la misma vista por parches que entera, un rechazo llega con su motivo, reiniciar reparte otra vez con la misma lista, una partida abierta deja la app ocupada), `mesa::guardada::tests`, `mesa::preparar::tests` (tres cartas dan tres imágenes y la segunda vez ninguna), `protocol::tests::las_rutas_de_la_mesa`.
-- Datos del motor: `src-tauri/crates/mesa/tests/fixtures.rs` escribe `src/stores/__tests__/fixtures/mesa-parches.json` (una primera vista, 60 parches y la vista final; se rehace con `PB_FIXTURES=1 cargo test -p mesa --test fixtures`). `src/stores/__tests__/mesa-store.test.ts` los aplica y tiene que llegar a la vista final; también comprueba los saltos de versión, la identidad de los objetos y la limpieza de la selección. La carpeta de datos queda fuera de Biome.
+- Datos del motor: `src-tauri/crates/mesa/tests/fixtures.rs` escribe `src/stores/__tests__/fixtures/mesa-parches.json` (una primera vista, 60 parches y la vista final; se rehace con `PB_FIXTURES=1 cargo test -p mesa --test fixtures`). `src/stores/__tests__/mesa-store.test.ts` los aplica y tiene que llegar a la vista final; también comprueba los saltos de versión, la identidad de los objetos, la limpieza de la selección y que una vista con registro lo sustituye y una sin él lo conserva. `tests/registro.rs` del motor comprueba `vigentes()`. La carpeta de datos queda fuera de Biome.
 - Pantalla: `src/features/mesa/__tests__/` (`arrastre.test.ts` geometría y destinos al soltar, `atajos.test.ts`, `buscar.test.ts`, `pt.test.ts`), `src/lib/__tests__/errores.test.ts` (motivos de rechazo), `src/lib/__tests__/cierre.test.ts`, `src/stores/__tests__/ui-store.test.ts` (ajustes de la mesa fundidos con los de fábrica).
 
 ## Por dónde empezar al ampliar
@@ -232,7 +231,7 @@ Los eventos llegan a la pantalla como datos y `textoDeEvento` escribe cada uno c
 - Una acción nueva en la pantalla: primero en el motor ([Motor de la mesa](Motor-de-la-mesa)), `pnpm bindings`, su operación en `operaciones.ts`, su opción de menú y, si la tiene, su tecla en `ATAJOS`, y su frase en `textos-eventos.ts::FRASES` (el tipo `Record<Accion["que"], string>` hace que falte una y no compile).
 - Un motivo de rechazo nuevo: su texto en `errores.ts::MOTIVOS.Rejected`.
 - Un ajuste nuevo: `PreferenciasMesa` y `MESA_DE_FABRICA` en `ui-store.ts`, y después `features/settings/mesa.tsx`.
-- Texto nuevo: por `t()` con la fuente en español en el área `mesa` de los diccionarios ([Internacionalización](Internacionalización)).
+- Texto nuevo: por `t()` con la fuente en español en el área `mesa` de los 15 diccionarios (`src/i18n/<código>/mesa.json`), con los términos de juego de la tabla «Términos de la mesa de juego» de `src/i18n/GLOSARIO.md` ([Internacionalización](Internacionalización)).
 
 ## Véase también
 

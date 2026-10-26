@@ -108,6 +108,7 @@ The rules live in one place. A card is seen if its zone says so or if someone wa
 - **Undo** is computed by the host: the game as it was before the undone event (`en(seq - 1)`) travels whole in a `Cambio::Restaurar { deshecho, partida }` and receivers replace their copy. No «inverse» of each action and no older photos needed on guests (one that joined late has none). A 10-player game is about 300 KB; undo is rare.
 - **Redo** (solitaire only) re-resolves the undone intentions, so a re-done shuffle gives a new order, as at a real table. That is why intentions, not events, are kept.
 - Permissions (`ModoDeshacer`): `SinLimite` in solitaire and local games (also «undo up to this line», `Deshacer { hasta }`); `UltimaPropia` online: only your last action and only if nobody did anything after it (chat does not count).
+- `vigentes()` lists the events that still count, in order: an undo (`Restaurar { deshecho: Some(k) }`) drops the events from `k` on, a restart (`deshecho: None`) drops everything before it, and `Restaurar` events themselves are left out. The app sends the last 500 with every full view so the screen's game log matches the game (`tests/registro.rs`).
 - `en(seq)` rebuilds any moment in fewer than 50 applications. `Reiniciar` is a `Restaurar` without `deshecho` that clears the undo stack.
 
 ## Fingerprint (`huella.rs`)

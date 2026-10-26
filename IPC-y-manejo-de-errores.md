@@ -186,7 +186,7 @@ Los ficheros están bajo `src-tauri/src/commands/`. «Trabajo» significa que el
 | `mesa_retomar` | Trabajo. Sigue la partida guardada y vuelve a preparar las imágenes que falten en la caché. Mismos eventos. |
 | `mesa_estado` | `EstadoMesa { abierta, deckIds, guardada }`: si hay una partida abierta y, si no, el resumen de la guardada. |
 | `mesa_suscribir` | Recibe un `Channel<MensajeMesa>`; manda la vista entera y, desde ahí, un parche por evento. |
-| `mesa_vista` | La `VistaMesa` entera (cuando un parche llega fuera de orden). |
+| `mesa_vista` | La `VistaMesa` entera (cuando un parche llega fuera de orden), sin el registro. |
 | `mesa_accion` | Manda una `Accion` (opcionalmente `como` otro jugador local); el cambio llega por el canal y un rechazo es `Rejected`. |
 | `mesa_guardar` | Guarda la partida ya (al salir de la pestaña, al cerrar la ventana). |
 | `mesa_salir` | Sale de la mesa: con `guardar` la partida queda guardada; sin él, se borra el fichero. |
@@ -321,7 +321,7 @@ Los cuatro últimos no tienen id de trabajo: pertenecen a un único comando que 
 
 ### Canales: la mesa de juego
 
-La mesa de juego no usa eventos para su estado: `mesa_suscribir` recibe un `tauri::ipc::Channel<MensajeMesa>` creado en la pantalla (`new Channel()` en `src/features/mesa/conexion.ts`, con el tipo `Channel<MensajeMesa>` en `Commands`). Un canal es de un solo suscriptor y entrega en orden, que es lo que necesita una ristra de parches (un parche perdido o desordenado desincronizaría la vista). La sesión lo guarda y manda `Vista`, `Parche { parche, evento }` o `Cerrada`; un parche cuya versión no sigue a la anterior hace que la pantalla pida `mesa_vista`. Volver a suscribirse (tras cambiar de pestaña) sustituye el canal y empieza con la vista entera. Véase [Mesa de juego](Mesa-de-juego).
+La mesa de juego no usa eventos para su estado: `mesa_suscribir` recibe un `tauri::ipc::Channel<MensajeMesa>` creado en la pantalla (`new Channel()` en `src/features/mesa/conexion.ts`, con el tipo `Channel<MensajeMesa>` en `Commands`). Un canal es de un solo suscriptor y entrega en orden, que es lo que necesita una ristra de parches (un parche perdido o desordenado desincronizaría la vista). La sesión lo guarda y manda `Vista { vista, registro }` (con los últimos 500 eventos que siguen contando, `Registro::vigentes()`), `Parche { parche, evento }` o `Cerrada`; un parche cuya versión no sigue a la anterior hace que la pantalla pida `mesa_vista`. Volver a suscribirse (tras cambiar de pestaña) sustituye el canal y empieza con la vista entera. Véase [Mesa de juego](Mesa-de-juego).
 
 ### Frontend: `lanzarTrabajo`
 

@@ -55,7 +55,7 @@ Decisión: filtrar, ordenar y agrupar ocurre en la vista web (funciones puras en
 | `src/features/library/barra-herramientas.tsx` | Búsqueda, ordenación, agrupación, popover de filtros (`PanelFiltros`), alternador de vista, chips de filtros activos (`FiltrosActivos`) |
 | `src/features/library/barra-lateral.tsx` | Barra lateral de etiquetas (`BarraLateral`) |
 | `src/features/library/vista-cuadricula.tsx`, `vista-lista.tsx` | Vistas de cuadrícula (`VistaCuadricula`, `TarjetaDeck`) y de tabla (`VistaLista`) |
-| `src/features/library/menu-deck.tsx` | Menú de mazo compartido: `MenuDeck` (desplegable) y `MenuContextualDeck` (clic derecho) sobre un único componente `Items` |
+| `src/features/library/menu-deck.tsx` | Menú de mazo compartido: `MenuDeck` (desplegable) y `MenuContextualDeck` (clic derecho) sobre un único componente `Items`; el de clic derecho se pinta con `ContenidoContextual`, que ignora el puntero 250 ms tras abrirse ([Vista previa en vivo](Vista-previa-en-vivo)) |
 | `src/features/library/propiedades-dialog.tsx` | Diálogo de propiedades (nombre, etiquetas, notas, portada, resumen) |
 | `src/features/library/etiqueta-dialog.tsx` | Diálogo de crear / editar etiqueta |
 | `src/features/library/piezas.tsx` | Piezas pequeñas: chips de etiqueta, puntos de color, `IDIOMAS` (los nombres propios de `IDIOMAS_SCRYFALL` de `src/lib/idiomas.ts`, más «Phyrexiano» traducido para `ph`, que no es un idioma de la app), `CLASES`, `FORMATOS`, `useFecha`, `useHace`, `useDinero` (fechas, tiempos relativos y precios con `localeDe(lang)`, el locale del idioma de la interfaz) |

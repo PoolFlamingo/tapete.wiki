@@ -11,6 +11,7 @@ Code: `src/features/shell/` and `src/features/settings/`.
 | File | Responsibility |
 |---|---|
 | `app-shell.tsx` | `AppShell`: header + main area; `NombreDeck` (inline deck-name input); mounts `<Tutorial />` and calls `useTutorialInicial()` ([Tutorials](Tutorials)); mounts `<ConfirmarCierre />`; `cambiarVista` asks before leaving Design with an unsaved card (below). |
+| `scroll-por-vista.ts` | `useScrollPorVista(vista, raiz)`: remembers the scroll of each view and puts it back when returning (below). |
 | `confirmar-cierre.tsx` | `ConfirmarCierre`: the guard that asks before the window closes when something would be lost (below). |
 | `use-deck-inicial.ts` | `useDeckInicial()`: boot of deck, autosave, plan, undo/redo keys. |
 | `save-indicator.tsx` | `SaveIndicator`: "Saved / Saving... / Unsaved / Couldn't save". |
@@ -32,6 +33,15 @@ Several of these elements carry a `data-tutorial` attribute (`pestanas`, `nombre
 ### Main area
 
 `vista === "deck"`: `ResizablePanelGroup` horizontal with `izquierda` (decklist, default 22 %, min 260 px), `centro` (preview, min 360 px), `derecha` (export, default 22 %, min 260 px) and two handles with grips. Sizes persist in `localStorage["proxybuilder.paneles"]` through `useDefaultLayout`. `disenar` and `biblioteca` render their screen directly. The window minimum is 960 x 640 and the default 1440 x 900 (`src-tauri/tauri.conf.json`).
+
+### Scroll per view (`scroll-por-vista.ts`)
+
+Switching tabs unmounts the previous view, so its scroll positions used to be lost. `AppShell` calls `useScrollPorVista(vista, principal)` with a ref to `<main>`:
+
+- **Recording.** One capture-phase `scroll` listener on `<main>` (`scroll` does not bubble) stores `scrollTop` of every `ScrollArea` viewport (`[data-slot="scroll-area-viewport"]`) in a `Map<Vista, Map<index, top>>` kept in a ref. The key of each scroll area is its order among the viewports inside `<main>`; dialogs are portalled outside `<main>`, so they never count.
+- **Restoring.** When a view becomes active, a `requestAnimationFrame` loop sets each saved `scrollTop` as soon as that viewport is tall enough (`scrollHeight - clientHeight >= top`), for up to 2 s (`ESPERA_MS`). Lists and the preview fill in after the first paint, so setting it once at mount would be clamped to 0. A `wheel`, `pointerdown` or `keydown` inside `<main>` stops the loop, so the restore never fights the user.
+- **Why not keep the views mounted and hidden.** `display: none` also resets the scroll, and the preview and the designer would keep working underneath ([Live Preview](Live-Preview), [Designer UI](Designer-UI)).
+- **Limits.** In memory only (lost on closing the app). Because the key is the order, a scroll area that appears or disappears between visits (for example the Design form depending on whether a card is selected) can shift which one gets which position.
 
 ### Leaving "Design" with an unsaved card
 

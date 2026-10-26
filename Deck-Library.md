@@ -55,7 +55,7 @@ Decision: filtering, sorting and grouping happen in the web view (pure functions
 | `src/features/library/barra-herramientas.tsx` | Search, sort, group, filters popover (`PanelFiltros`), view toggle, active-filter chips (`FiltrosActivos`) |
 | `src/features/library/barra-lateral.tsx` | Tag sidebar (`BarraLateral`) |
 | `src/features/library/vista-cuadricula.tsx`, `vista-lista.tsx` | Grid (`VistaCuadricula`, `TarjetaDeck`) and table (`VistaLista`) views |
-| `src/features/library/menu-deck.tsx` | Shared deck menu: `MenuDeck` (dropdown) and `MenuContextualDeck` (right click) over one `Items` component |
+| `src/features/library/menu-deck.tsx` | Shared deck menu: `MenuDeck` (dropdown) and `MenuContextualDeck` (right click) over one `Items` component; the right-click one is rendered with `ContenidoContextual`, which ignores the pointer for 250 ms after opening ([Live Preview](Live-Preview)) |
 | `src/features/library/propiedades-dialog.tsx` | Properties dialog (name, tags, notes, cover, summary) |
 | `src/features/library/etiqueta-dialog.tsx` | Create / edit tag dialog |
 | `src/features/library/piezas.tsx` | Small pieces: tag chips, colour pips, `IDIOMAS` (the native names of `IDIOMAS_SCRYFALL` from `src/lib/idiomas.ts`, plus a translated "Phyrexian" for `ph`, which is not an app language), `CLASES`, `FORMATOS`, `useFecha`, `useHace`, `useDinero` (dates, relative times and prices formatted with `localeDe(lang)`, the interface language's locale) |

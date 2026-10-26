@@ -61,7 +61,7 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `bindings/` | Generated TypeScript types (do not edit) | [IPC-and-Error-Handling](IPC-and-Error-Handling) |
 | `lib/` (`ipc`, `errores`, `trabajos`, `dialogos`, `dialogos-abiertos`, `cierre`, `image-url`, `imagen-viva`, `deck-ops`, `cartas`, `idiomas`, `por-idioma`, `themes`, `tema-inicial`, `temas-instalados`, `SmoothScroll`, `utils`) | Shared helpers (`idiomas`: the table of the 15 languages; `por-idioma`: `ByLang` beyond `es`/`en`; `cierre` and `dialogos-abiertos`: what blocks closing the app) | [Frontend-Architecture](Frontend-Architecture), [IPC-and-Error-Handling](IPC-and-Error-Handling) |
 | `stores/` (`deck-store`, `plan-store`, `ui-store`, `trabajo-store`, `actualizacion-store`, `edicion-store`) | Screen state | [State-Stores](State-Stores) |
-| `components/`, `components/ui/` | Shared and base components (including `selector-idioma.tsx` and `emoji.tsx`) | [Frontend-Architecture](Frontend-Architecture), [Settings-and-Shell](Settings-and-Shell) |
+| `components/`, `components/ui/` | Shared and base components (including `selector-idioma.tsx`, `emoji.tsx` and `contenido-contextual.tsx`) | [Frontend-Architecture](Frontend-Architecture), [Settings-and-Shell](Settings-and-Shell) |
 | `assets/emoji/` | Noto Color Emoji images for the UI, `fuentes.json`, `LICENSE.md` | [Frontend-Architecture](Frontend-Architecture) |
 | `i18n/` (`<code>/` per language, `cargar.ts`, `traducir.ts`, `tipos.ts`, `GLOSARIO.md`) | Interface dictionaries by language and area, lazy loading, translation with plurals, translators' glossary | [Internationalization](Internationalization) |
 | `themes.css`, `index.css`, `fonts.css` | Theme tokens, global rules, fonts | [Themes-and-Skins](Themes-and-Skins) |
@@ -74,7 +74,7 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `features/library/` | Deck library screen | [Deck-Library](Deck-Library) |
 | `features/card-editor/` | «Editar carta» | [Card-Editor-Dialog](Card-Editor-Dialog) |
 | `features/disenar/` | «Diseñar» view | [Designer-UI](Designer-UI) |
-| `features/settings/`, `features/shell/` (`app-shell`, `confirmar-cierre`, `save-indicator`, `use-deck-inicial`, `actualizacion-automatica`) | Settings dialog, shell, close guard, updates UI | [Settings-and-Shell](Settings-and-Shell), [Releases-and-Auto-Updates](Releases-and-Auto-Updates) |
+| `features/settings/`, `features/shell/` (`app-shell`, `confirmar-cierre`, `save-indicator`, `scroll-por-vista`, `use-deck-inicial`, `actualizacion-automatica`) | Settings dialog, shell, close guard, updates UI | [Settings-and-Shell](Settings-and-Shell), [Releases-and-Auto-Updates](Releases-and-Auto-Updates) |
 | `features/tutorial/` (`pasos.ts`, `tutorial.tsx`) | Guided tour of each screen, help button target | [Tutorials](Tutorials) |
 
 ## See also

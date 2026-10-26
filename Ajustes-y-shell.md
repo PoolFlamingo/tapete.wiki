@@ -11,6 +11,7 @@ Código: `src/features/shell/` y `src/features/settings/`.
 | Fichero | Responsabilidad |
 |---|---|
 | `app-shell.tsx` | `AppShell`: cabecera + área principal; `NombreDeck` (input en línea del nombre del mazo); monta `<Tutorial />` y llama a `useTutorialInicial()` ([Tutoriales](Tutoriales)); monta `<ConfirmarCierre />`; `cambiarVista` pregunta antes de salir de Diseñar con la carta sin guardar (más abajo). |
+| `scroll-por-vista.ts` | `useScrollPorVista(vista, raiz)`: recuerda el scroll de cada vista y lo devuelve al volver a ella (más abajo). |
 | `confirmar-cierre.tsx` | `ConfirmarCierre`: la guarda que pregunta antes de cerrar la ventana cuando se perdería algo (más abajo). |
 | `use-deck-inicial.ts` | `useDeckInicial()`: arranque del mazo, el autoguardado, el plan y las teclas de deshacer/rehacer. |
 | `save-indicator.tsx` | `SaveIndicator`: «Guardado / Guardando… / Sin guardar / Error al guardar». |
@@ -32,6 +33,15 @@ Varios de estos elementos llevan un atributo `data-tutorial` (`pestanas`, `nombr
 ### Área principal
 
 `vista === "deck"`: `ResizablePanelGroup` horizontal con `izquierda` (lista, 22 % por defecto, mín. 260 px), `centro` (vista previa, mín. 360 px), `derecha` (exportar, 22 % por defecto, mín. 260 px) y dos asas con agarraderas. Los tamaños se persisten en `localStorage["proxybuilder.paneles"]` mediante `useDefaultLayout`. `disenar` y `biblioteca` renderizan su pantalla directamente. La ventana tiene un mínimo de 960 x 640 y un tamaño por defecto de 1440 x 900 (`src-tauri/tauri.conf.json`).
+
+### Scroll por vista (`scroll-por-vista.ts`)
+
+Cambiar de pestaña desmonta la vista anterior, así que antes se perdía su posición de scroll. `AppShell` llama a `useScrollPorVista(vista, principal)` con una referencia a `<main>`:
+
+- **Apuntar.** Un único listener de `scroll` en fase de captura sobre `<main>` (`scroll` no sube por el DOM) guarda el `scrollTop` de cada viewport de `ScrollArea` (`[data-slot="scroll-area-viewport"]`) en un `Map<Vista, Map<índice, top>>` dentro de una referencia. La clave de cada zona de scroll es su orden entre los viewports de `<main>`; los diálogos van por portal fuera de `<main>`, así que no cuentan.
+- **Reponer.** Al activarse una vista, un bucle de `requestAnimationFrame` pone cada `scrollTop` guardado en cuanto ese viewport es lo bastante alto (`scrollHeight - clientHeight >= top`), durante un máximo de 2 s (`ESPERA_MS`). Las listas y la vista previa se llenan después del primer pintado, así que ponerlo una sola vez al montar se quedaría en 0. Una `wheel`, un `pointerdown` o un `keydown` dentro de `<main>` detiene el bucle, para no pelearse nunca con el usuario.
+- **Por qué no se mantienen montadas y ocultas.** `display: none` también reinicia el scroll, y la vista previa y el diseñador seguirían trabajando por debajo ([Vista previa en vivo](Vista-previa-en-vivo), [Interfaz del diseñador](Interfaz-del-diseñador)).
+- **Límites.** Solo en memoria (se pierde al cerrar la app). Como la clave es el orden, una zona de scroll que aparece o desaparece entre visitas (por ejemplo el formulario de Diseñar según haya o no carta elegida) puede cambiar qué posición recibe cada una.
 
 ### Salir de «Diseñar» con la carta sin guardar
 

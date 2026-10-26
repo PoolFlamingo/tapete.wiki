@@ -64,7 +64,7 @@ El registro se inicializa en `setup` con `registro::iniciar(&app_log_dir)`: aña
 
 | Campo | Tipo | Significado |
 |---|---|---|
-| `db` | `store::db::Db` | Conexión SQLite tras un `Mutex`; WAL, `foreign_keys=ON`, `synchronous=NORMAL`; migraciones aplicadas al abrir (`MIGRACIONES` 1–4; solo se añaden, nunca se edita una ya publicada). Los trabajos largos sueltan el lock entre pasos. |
+| `db` | `store::db::Db` | Conexión SQLite tras un `Mutex`; WAL, `foreign_keys=ON`, `synchronous=NORMAL`; migraciones aplicadas al abrir (`MIGRACIONES` 1–5; solo se añaden, nunca se edita una ya publicada). Los trabajos largos sueltan el lock entre pasos. |
 | `blobs` | `store::blobs::BlobStore` | Almacén de imágenes direccionado por contenido bajo `paths.data/blobs`. |
 | `paths` | `Paths { data, cache }` | `app_data_dir` (biblioteca, imágenes, recursos) y `app_cache_dir` (derivados borrables). |
 | `scryfall` | `Arc<Scryfall>` | Cliente con límite de frecuencia y reintentos para `api.scryfall.com` y las descargas de imágenes. |
@@ -224,7 +224,7 @@ Otras dependencias de plataforma: `gtk` en Linux y `arboard` en el resto, ambas 
 - **Mantén `state.trabajo()` en cada trabajo largo** o `blob_gc` y `update_install` podrían ejecutarse bajo él. Una partida abierta cuenta como ocupado por sí sola (`hay_partida()`).
 - **`cache_clear` solo debe tocar `renders/`.** Una nueva ubicación de caché para datos críticos del mazo rompería esta garantía; ponlos en `app_data_dir` y en el almacén de blobs.
 - **Añade las rutas nuevas del protocolo con un test** en `protocol.rs` tanto de aceptación como de rechazo (el path traversal, las longitudes de hash incorrectas, el hexadecimal en mayúsculas y los anchos incorrectos ya están cubiertos).
-- **No edites migraciones ya publicadas**; añade `0005_*.sql` y añádelo a `MIGRACIONES` en `store/db.rs`.
+- **No edites migraciones ya publicadas**; añade `0006_*.sql` y añádelo a `MIGRACIONES` en `store/db.rs`.
 - **Almacén de blobs frente a caché**: el almacén de blobs está en `app_data_dir` porque los mazos dependen de él; la GC conserva las imágenes de menos de 24 h (`GRACIA_MS`) y todo lo referenciado por `deck_cards`, `decks.default_back_blob`, `blob_refs` o el ajuste del reverso genérico.
 - **Las compilaciones release ocultan la consola en Windows**; usa el fichero de registro en `app_log_dir` para depurar el comportamiento de red.
 

@@ -4,7 +4,7 @@
 
 La pestaña «Jugar» es una mesa de cocina virtual para jugar en solitario un deck de la biblioteca. La pantalla solo pinta y manda acciones: la partida vive en Rust, en una sesión que envuelve el motor puro del crate `mesa` ([Motor de la mesa](Motor-de-la-mesa)), y la pantalla recibe la vista y sus parches por un canal ordenado. Esta página cubre el lado de la app: preparar las imágenes, la sesión, guardar y seguir, el tapete, la geometría del tablero, el arrastre, los menús, los atajos, los diálogos, los ajustes y el rendimiento.
 
-Código: `src/features/mesa/` (pantalla), `src/stores/mesa-store.ts` (la vista), `src-tauri/src/mesa/` (`sesion.rs`, `preparar.rs`, `imagenes.rs`, `guardada.rs`, `tapete.rs`, `ejemplo.rs`) y `src-tauri/src/commands/mesa.rs` (comandos).
+Código: `src/features/mesa/` (pantalla, con `listas/` para las listas para jugar), `src/stores/mesa-store.ts` (la vista), `src-tauri/src/mesa/` (`sesion.rs`, `preparar.rs`, `imagenes.rs`, `guardada.rs`, `tapete.rs`, `ejemplo.rs`) y `src-tauri/src/commands/mesa.rs` (comandos).
 
 ## Qué es (y qué no)
 
@@ -49,16 +49,31 @@ sequenceDiagram
 - La rejilla de decks sale de `deck_list` (portadas con `urlMiniatura`), filtrada por nombre; viene elegido el último deck abierto. Doble clic empieza.
 - El formato se deduce de `deck_details(...).kind` (`commander`, `limited` y, si no, `constructed`; «Libre» se elige a mano) y las opciones vuelven a `opcionesDeFabrica(formato, 1)`, una copia del `Opciones::de_fabrica` de Rust para un jugador (hay que mantener las dos iguales). Se pueden cambiar las vidas, el modo de mulligan (`londres`, `londresPrimeroGratis`, `amistoso`, `libre`), robar y enderezar al empezar el turno, «El primero no roba», el impuesto del comandante y los contadores al entrar.
 - El nombre del jugador se recuerda en `localStorage` (`proxybuilder.mesa.nombre`); el color es el primero de `COLORES_JUGADOR`. Las variantes van apagadas y la intensidad del sparring es `apagado`.
+- «Lista para jugar» elige qué cartas del deck van a la partida (véase [Listas para jugar](#listas-para-jugar) más abajo).
 - «Tapete de este deck…» abre el diálogo del tapete del deck elegido.
 - Con una partida guardada, una tarjeta «Partida a medias» enseña sus decks y el turno, con «Seguir la partida» y «Descartar». Empezar otra pregunta antes (`¿Empezar otra partida?`), porque la nueva sobrescribe el fichero guardado.
 
-`mesa_empezar(config: ConfigMesa)` es un trabajo largo (`state.jobs.alta()`, el guardián `AppState::trabajo()`) que devuelve en el acto el id del trabajo y emite `mesa://progress` (`MesaProgressEvent { jobId, mazo, mazos, hechas, total }`) y `mesa://done` (`MesaDoneEvent { jobId, error }`). En la pantalla, `conexion.ts::conProgreso` usa `lanzarTrabajo` con el tipo `"mesa"` del `trabajo-store`, junta varios decks en una sola escala de 0 a 1000 y se suscribe al acabar. Dentro, `abrir`, por cada jugador, abre el deck (`store::decks::open`), lo prepara (`deck_de_mesa`), le pone su tapete y después crea `Sesion::nueva`, la guarda una vez y la deja en `AppState::mesa`.
+`mesa_empezar(config: ConfigMesa)` es un trabajo largo (`state.jobs.alta()`, el guardián `AppState::trabajo()`) que devuelve en el acto el id del trabajo y emite `mesa://progress` (`MesaProgressEvent { jobId, mazo, mazos, hechas, total }`) y `mesa://done` (`MesaDoneEvent { jobId, error }`). En la pantalla, `conexion.ts::conProgreso` usa `lanzarTrabajo` con el tipo `"mesa"` del `trabajo-store`, junta varios decks en una sola escala de 0 a 1000 y se suscribe al acabar. Dentro, `abrir`, por cada jugador, abre el deck (`store::decks::open`), comprueba su lista (`lista_para_jugar`, más abajo), lo prepara (`deck_de_mesa` con esa lista), le pone su tapete y después crea `Sesion::nueva`, la guarda una vez y la deja en `AppState::mesa`.
+
+## Listas para jugar
+
+Un deck puede tener más cartas de las que se juegan: variantes de diseño de una misma carta, alternativas para probar otras sinergias. Una **lista para jugar** elige qué copias van a la partida; en Commander, el comandante (una copia concreta, así la variante de diseño que se quiera) y 99 más. El deck no cambia nunca.
+
+- **El dato** (`mesa::lista`, puro, véase [Motor de la mesa](Motor-de-la-mesa)): `ListaDeJuego { id, nombre, comandantes, cartas }` guarda ids de copias del deck (`DeckCard.id`). `comprobar(cartas, lista, formato)` devuelve avisos `AvisoLista`; solo el tamaño, la falta de comandante, más de dos comandantes y las copias de más impiden empezar (`AvisoLista::impide`). La identidad de color, una carta que no puede ser comandante, una pareja sin compañero ni trasfondo y las copias que ya no están en el deck solo avisan: los datos pueden faltar (una carta propia sin vincular) y en casa se juega como se quiera.
+- **Dónde se guarda** (`store/listas.rs`, tabla `deck_listas`, migración 0005): aparte del deck, como las etiquetas, así el autoguardado del deck (que lo reescribe) nunca las pisa y no cambian su `updated_at`; se borran con el deck por `ON DELETE CASCADE`. El nombre se limpia de espacios y se corta en 60 caracteres; uno vacío es `InvalidInput`/`lista_sin_nombre`. Viajan en el `.pbdeck` ([Formato del paquete de mazo](Formato-del-paquete-de-mazo)).
+- **Los datos de las cartas** (`mesa/preparar.rs::cartas_de_lista`): las copias elegibles (`candidatas_de_lista`: todas menos los huecos en blanco, las fichas, los planos y los planes, marcadas o no) con su nombre, tipo, identidad de color, si pueden ser comandante o ir en pareja (`comandante_por_texto`), si se pueden llevar las que se quiera (tierras básicas y `sin_limite_por_texto`), el blob del frente para la miniatura y la marca. De Scryfall (la caché o la red, como para la partida) o, si no, del diseño de la carta.
+- **Al empezar** (`commands/mesa.rs::lista_para_jugar`): sin lista se juega el deck entero, salvo que cuenten más cartas de las que deja el formato (`Construccion::pide_lista`; solo Commander tiene máximo), y entonces `InvalidInput` con `motivo: falta_lista`; una lista que no existe o con un aviso que impide es `motivo: lista`. Con lista, `secciones_de_mesa(deck, Some(lista))` coge solo las copias elegidas, más las fichas, los planos, los planes y las copias marcadas como banquillo. `mesa_retomar` vuelve a leer la lista solo para saber qué imágenes preparar (si se borró, se ignora).
+- **Comandos**: `mesa_listas(deck)` → `ListasDeDeck { listas, cuentan }` (`cuentan`: las cartas que cuentan sin lista), `mesa_lista_cartas`, `mesa_lista_comprobar`, `mesa_lista_guardar`, `mesa_lista_borrar`; `JugadorMesa.lista` (id opcional) en `ConfigMesa`.
+- **La entrada** (`entrada.tsx`): «Lista para jugar» ofrece «Todo el deck (n)» (no, si el deck necesita lista) y las listas guardadas; viene elegida la primera guardada. «Nueva lista…» y «Editar…» abren el editor. En Commander con más de 100 cartas que cuentan y sin lista, un aviso lo explica y «Solitario» queda desactivado.
+- **El editor** (`listas/lista-dialog.tsx`): los candidatos a comandante a la izquierda, las copias del deck a la derecha agrupadas por nombre (filtro por nombre o tipo, «Solo las elegidas»), y un contador n/100 en Commander. Rust comprueba la lista 250 ms después de cada cambio y los avisos salen abajo en palabras; se puede guardar a medias, pero los avisos que impiden no dejan empezar la partida. Una lista nueva empieza con las copias sin marca (`eleccionDeFabrica`).
+- **Elegir sin reglas** (`listas/eleccion.ts`, con test): en singleton, elegir una variante de diseño quita las otras copias de la misma carta; elegir un comandante lo saca (con sus variantes) de las demás cartas y, con dos ya elegidos, el nuevo sustituye al segundo; las básicas se eligen por número (`conCopias`). `impide` repite `AvisoLista::impide`. Las reglas las pone Rust.
+- Los motivos `falta_lista`, `lista` y `lista_sin_nombre` tienen sus textos en `src/lib/errores.ts` (`MOTIVOS.InvalidInput`).
 
 ## Preparar el deck y sus imágenes
 
 `preparar.rs::deck_de_mesa` convierte un `Deck` de la biblioteca en el `DeckDeMesa` del motor:
 
-1. `mesa::preparar::secciones_de_mesa` decide dónde empieza cada carta (mazo, comandante, banquillo, fichas…; véase [Motor de la mesa](Motor-de-la-mesa)).
+1. `mesa::preparar::secciones_de_mesa(deck, lista)` decide dónde empieza cada carta (mazo, comandante, banquillo, fichas…; con lista, solo lo elegido; véase [Motor de la mesa](Motor-de-la-mesa)).
 2. `datos_de` reúne las cartas de Scryfall del deck desde la caché; los ids que no están, o que están sin `keywords`, se piden por `/cards/collection` en lotes de 75. Un fallo de red se apunta en el registro y se juega con lo que haya.
 3. Cada cara recibe una `RefImagen`, probando en este orden:
    - una carta diseñada: la pinta el motor del diseñador (`diseno::pintar`) a `ANCHO_MESA` con `Salida::Impresion`, con la clave `d-<huella del diseño>`;
@@ -216,7 +231,7 @@ Los eventos llegan a la pantalla como datos y `textoDeEvento` escribe cada uno c
 ## Casos límite y decisiones
 
 - Las cartas que quien mira conoce viajan con su imagen; las ocultas, solo con su dorso (`caraVisible` cae en `dorso`). Mirar la de arriba de la biblioteca (escrutar) no la pone boca arriba en la mesa; solo «Jugar con la de arriba revelada».
-- Una carta elegida o bajo el ratón que desaparece en un parche (o que falta en una vista entera nueva) se quita del estado de pantalla, así un atajo posterior nunca actúa sobre una carta que ya no está.
+- Una carta elegida o bajo el ratón que desaparece en un parche (o que falta en una vista entera nueva) se quita del estado de pantalla, así un atajo posterior nunca actúa sobre una carta que ya no está. Una vista entera que trae registro (deshacer, reiniciar) siempre quita la carta bajo el ratón, porque ahí los ids se reutilizan.
 - Soltar cartas en la zona de la que salieron no hace nada (salvo en la biblioteca y el campo), así la mano no se reordena arrastrando.
 - `src-tauri/src/mesa/ejemplo.rs` es un test ignorado que crea un deck de ejemplo con cartas diseñadas, sin red, para probar la mesa y sacar capturas en una máquina sin Scryfall (`PB_DATOS=… PB_CACHE=… cargo test --lib deck_de_ejemplo -- --ignored`).
 
@@ -224,6 +239,7 @@ Los eventos llegan a la pantalla como datos y `textoDeEvento` escribe cada uno c
 
 - Rust: `mesa::sesion::tests` (50 acciones al azar dan la misma vista por parches que entera, un rechazo llega con su motivo, reiniciar reparte otra vez con la misma lista, una partida abierta deja la app ocupada), `mesa::guardada::tests`, `mesa::preparar::tests` (tres cartas dan tres imágenes y la segunda vez ninguna), `protocol::tests::las_rutas_de_la_mesa`.
 - Datos del motor: `src-tauri/crates/mesa/tests/fixtures.rs` escribe `src/stores/__tests__/fixtures/mesa-parches.json` (una primera vista, 60 parches y la vista final; se rehace con `PB_FIXTURES=1 cargo test -p mesa --test fixtures`). `src/stores/__tests__/mesa-store.test.ts` los aplica y tiene que llegar a la vista final; también comprueba los saltos de versión, la identidad de los objetos, la limpieza de la selección y que una vista con registro lo sustituye y una sin él lo conserva. `tests/registro.rs` del motor comprueba `vigentes()`. La carpeta de datos queda fuera de Biome.
+- Listas: los tests de `mesa::lista`, `tests/preparar.rs::con_una_lista_solo_va_lo_elegido`, `store/listas.rs` (guardar, leer, sustituir, borrar, se van con el deck), `mesa/preparar.rs::una_disenada_sabe_si_puede_ser_comandante`, `package.rs::las_listas_para_jugar_viajan_con_los_ids_nuevos`, `src/features/mesa/listas/__tests__/eleccion.test.ts`.
 - Pantalla: `src/features/mesa/__tests__/` (`arrastre.test.ts` geometría y destinos al soltar, `atajos.test.ts`, `buscar.test.ts`, `pt.test.ts`), `src/lib/__tests__/errores.test.ts` (motivos de rechazo), `src/lib/__tests__/cierre.test.ts`, `src/stores/__tests__/ui-store.test.ts` (ajustes de la mesa fundidos con los de fábrica).
 
 ## Por dónde empezar al ampliar

@@ -26,7 +26,7 @@ Se serializa desde la struct privada `Manifiesto` (JSON con sangrado):
 | `version` | u32 | Versión del paquete, actualmente `VERSION = 2`. |
 | `deck` | `Deck` | El valor completo de [Modelo del mazo](Modelo-del-mazo), como JSON (cartas, ajustes, reverso del mazo, `decklistText`, marcas, diseños...). |
 | `colecciones` | `Vec<Collection>` | Las colecciones del diseñador a las que hacen referencia los diseños del mazo (`design.collection`). `#[serde(default)]`. |
-| `biblioteca` | opcional | Datos de la biblioteca: `etiquetas` (`[{nombre, color}]`), `notas` (string), `idioma` (anulación de idioma opcional). `#[serde(default)]`; cada campo interior también tiene valor por defecto. |
+| `biblioteca` | opcional | Datos de la biblioteca: `etiquetas` (`[{nombre, color}]`), `notas` (string), `idioma` (anulación de idioma opcional), `listas` (las listas para jugar de la mesa de juego, `[ListaDeJuego]` con ids de copias de este deck; no se escribe si está vacío). `#[serde(default)]`; cada campo interior también tiene valor por defecto. |
 
 Ejemplo breve de la forma (abreviado):
 
@@ -58,7 +58,7 @@ Ejemplo breve de la forma (abreviado):
 | 1 | Mazo + imágenes. |
 | 2 | Datos del diseñador (`DeckCard.design`) y las colecciones que usan (`colecciones`). |
 
-`biblioteca` (etiquetas, notas y, más tarde, la anulación de idioma) se añadió **sin subir** `version`: es opcional, y serde ignora los campos desconocidos en las apps antiguas, que simplemente no la ven. El mismo patrón se usa para campos posteriores de `Deck` (véase [Modelo del mazo](Modelo-del-mazo)).
+`biblioteca` (etiquetas, notas y, más tarde, la anulación de idioma y las listas para jugar) se añadió **sin subir** `version`: es opcional, y serde ignora los campos desconocidos en las apps antiguas, que simplemente no la ven. El mismo patrón se usa para campos posteriores de `Deck` (véase [Modelo del mazo](Modelo-del-mazo)).
 
 Reglas de importación, en orden (`package::import`):
 
@@ -111,7 +111,7 @@ flowchart TD
     K --> L["colecciones: añadir las cuyo id no existe en local"]
     L --> M["id de mazo nuevo + ids de carta nuevos, renombrar si el nombre existe"]
     M --> N["decks::save"]
-    N --> O["etiquetas, notas, idioma"]
+    N --> O["etiquetas, notas, idioma, listas para jugar"]
     O --> P["devuelve el Deck nuevo, la biblioteca se recarga"]
 ```
 
@@ -123,7 +123,7 @@ Comportamiento paso a paso:
 - **Imágenes.** `put_bytes` guarda cada imagen (rechaza lo que no sea imagen con `Unsupported`/`Image` y los lados de más de 12000 px). El origen se busca en el mazo (`deck_origen`), de modo que una imagen de Scryfall conserva `ScryfallPng`/`ScryfallLarge` (y por tanto el comportamiento del oscurecimiento de bordes); las desconocidas pasan a `Upload`. Los blobs existentes se deduplican sin coste.
 - **Colecciones.** Una colección cuyo `id` ya existe en local **no** se sustituye: gana la versión de este ordenador. Las demás se guardan con `colecciones::save`, que además escribe el emblema en `blob_refs`.
 - **Identidad del mazo.** El mazo importado siempre recibe un uuid nuevo y cada carta uno nuevo (así, importar dos veces el mismo fichero da dos mazos independientes). Si existe un mazo con exactamente el mismo `name`, se renombra a `"<name> (importado)"` (este sufijo en español está fijado en `package.rs`, lo que se aparta de la regla de que Rust nunca escribe texto para el usuario).
-- **Datos de la biblioteca.** Etiquetas: cada nombre se crea o se empareja, sin distinguir mayúsculas, con una etiqueta local existente; una etiqueta existente conserva su color local. Las notas se aplican si no están vacías. La anulación de idioma se aplica solo si es uno de los códigos admitidos (`etiquetas::IDIOMAS`); si no, se ignora.
+- **Datos de la biblioteca.** Etiquetas: cada nombre se crea o se empareja, sin distinguir mayúsculas, con una etiqueta local existente; una etiqueta existente conserva su color local. Las notas se aplican si no están vacías. La anulación de idioma se aplica solo si es uno de los códigos admitidos (`etiquetas::IDIOMAS`); si no, se ignora. Las listas para jugar se vuelven a guardar con un id nuevo y con sus ids de copias traducidos a los ids nuevos de las cartas (`nuevos`, el mapa que se hace al renumerarlas); los ids que no están en el deck se quitan ([Mesa de juego](Mesa-de-juego)).
 - **Resultado.** Se devuelve el `Deck` nuevo y la biblioteca se recarga. El comando abre el fichero con `BufReader`.
 
 ## Límites de seguridad y modelo de confianza
@@ -151,6 +151,7 @@ Lagunas conocidas que conviene tener presentes (leídas del código; **Deducido*
 |---|---|
 | `ida_y_vuelta_en_un_equipo_limpio` | Ida y vuelta a una biblioteca vacía, ids nuevos, mismo conjunto de blobs, la segunda importación se renombra «(importado)». |
 | `las_etiquetas_y_las_notas_viajan` | Las etiquetas se fusionan por nombre con las existentes, notas e idioma. |
+| `las_listas_para_jugar_viajan_con_los_ids_nuevos` | Una lista para jugar viaja, sigue los ids nuevos de las cartas y pierde un id que no estaba en el deck. |
 | `un_deck_disenado_viaja_con_su_arte_y_su_coleccion` | Los diseños, la ilustración, el emblema y la colección sobreviven, y `blob_refs` protege la ilustración de la recolección en la máquina nueva. |
 | `el_mismo_deck_da_el_mismo_fichero` | Salida determinista. |
 | `una_imagen_alterada_se_rechaza` | Validación del hash. |

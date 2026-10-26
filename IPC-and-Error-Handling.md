@@ -19,7 +19,7 @@ Conventions that bite:
 
 - **Argument names are camelCase on the JS side.** Rust parameters are snake_case; Tauri maps them: `job_id` is `jobId`, `scryfall_id` is `scryfallId`, `type_filter` is `typeFilter`, `highres_only` is `highresOnly`. Struct fields inside payloads follow each struct's `#[serde(rename_all = "camelCase")]`.
 - **Unit results become `null`** (`result: null` in `Commands`), and `Option<T>` becomes `T | null`.
-- **`Commands` is hand-maintained.** The argument and result types it references are generated (see [ts-rs bindings](#ts-rs-bindings)), but the list itself is not. Adding a Rust command without a `Commands` entry compiles fine and simply cannot be called from typed code. With the game table commands, the 123 names in `generate_handler!` and the 123 keys of `Commands` match exactly (checked by diffing both lists).
+- **`Commands` is hand-maintained.** The argument and result types it references are generated (see [ts-rs bindings](#ts-rs-bindings)), but the list itself is not. Adding a Rust command without a `Commands` entry compiles fine and simply cannot be called from typed code. With the game table commands, the 128 names in `generate_handler!` and the 128 keys of `Commands` match exactly (checked by diffing both lists).
 - **Direct Tauri imports outside `ipc.ts`** exist only for non-command APIs: `@tauri-apps/plugin-dialog` (`src/lib/dialogos.ts`), `getCurrentWindow().show()` (`src/main.tsx`), `getCurrentWebview()` for file drops (`src/features/preview/arrastrar-ficheros.ts`), `getVersion()` (`src/features/settings/settings-dialog.tsx`), `convertFileSrc` (`src/lib/image-url.ts`), `getCurrentWindow()` for the close guard (`src/features/shell/confirmar-cierre.tsx`) and full screen (`src/features/mesa/barra-mesa.tsx`), and the `Channel` class of `@tauri-apps/api/core` (`src/features/mesa/conexion.ts`, see [Channels](#channels-the-game-table)).
 
 ## Registration on the Rust side
@@ -29,7 +29,7 @@ Conventions that bite:
 .invoke_handler(tauri::generate_handler![
     commands::sistema::ping,
     commands::carpetas::carpeta_recordar,
-    // ... 123 entries
+    // ... 128 entries
 ])
 ```
 
@@ -192,6 +192,10 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 | `mesa_salir` | Leaves the table: with `guardar` the game stays saved, without it the file is deleted. |
 | `mesa_info_carta` | Rules text of a card the viewer may see («Inspeccionar»). |
 | `mesa_origen_scryfall` | An `OrigenCarta` for a Scryfall card or token not in the deck (downloads its images). |
+| `mesa_listas` | `ListasDeDeck { listas, cuentan }` of a deck: its game lists and how many cards count without one. |
+| `mesa_lista_cartas` | The deck's eligible copies with their data (`CartaDeLista`, from Scryfall or the design) for the editor. |
+| `mesa_lista_comprobar` | `AvisoLista[]` of a list for a format (only warnings or blocking ones, see [Game Table](Game-Table)). |
+| `mesa_lista_guardar` / `mesa_lista_borrar` | Save (create or replace; returns it with its id) or delete a game list. `mesa_empezar` refuses a deck that needs a list and has none (`InvalidInput`, `motivo: falta_lista`) or a list that is not valid (`motivo: lista`). |
 | `mesa_tapete_get` / `mesa_tapete_set` / `mesa_tapete_ajustes` | The mat of a deck (`deck: null` = the general one): read, set or remove, change only veil and blur. |
 
 ### Sync versus async
@@ -257,7 +261,7 @@ Both crates deny `unwrap()`/`expect()` outside tests (`#![cfg_attr(not(test), de
 
 - `TEXTOS: Record<ErrorCode, string>` has one Spanish source sentence per code, wrapped in `paraTraducir(...)` so the i18n tooling (`pnpm idiomas`) sees it; English comes from `src/i18n/en/`. The `Record<ErrorCode, …>` type makes the compiler fail if Rust adds a code the screen does not cover (after `pnpm bindings`).
 - `esAppError(e)`: object whose `code` is a key of `TEXTOS`. Rejections from `invoke` are `unknown`, and a plain JS object such as `{ code: "Busy", params: {} }` qualifies, which is how the front end raises `Busy` itself.
-- `MOTIVOS: Partial<Record<ErrorCode, Record<string, string>>>`: a sentence of its own for known reasons of a code, looked up by `params.motivo` or, failing that, `params.code`. Today `Rejected` has one per `Rechazo` variant, `Busy` has `partida` (an update refused because a game is open: «Hay una partida abierta: termínala o sal de la mesa para actualizar.») and `Server` is empty. An unknown reason falls back to the code's general sentence, so a newer engine never shows a raw reason.
+- `MOTIVOS: Partial<Record<ErrorCode, Record<string, string>>>`: a sentence of its own for known reasons of a code, looked up by `params.motivo` or, failing that, `params.code`. Today `Rejected` has one per `Rechazo` variant, `InvalidInput` has the game list reasons (`falta_lista`, `lista`, `lista_sin_nombre`), `Busy` has `partida` (an update refused because a game is open: «Hay una partida abierta: termínala o sal de la mesa para actualizar.») and `Server` is empty. An unknown reason falls back to the code's general sentence, so a newer engine never shows a raw reason.
 - `mensajeDeError(e, t)`: `AppError` → `t(MOTIVOS[code][motivo] ?? TEXTOS[code], params)`; `Error` → its message; anything else → `String(e)`.
 - `useLang().mensaje(e)` (`src/components/language-provider.tsx`) is `mensajeDeError` bound to the active `t`. Screens call `mensaje(e)` in `catch` blocks and show it in a toast or inline.
 
@@ -269,7 +273,7 @@ A job command never rejects for work failures; its `done` event carries `error: 
 
 ## ts-rs bindings
 
-Shared types derive `TS` and carry `#[ts(export)]`; some also `#[serde(rename_all = "camelCase")]`. There are 243 generated files in `src/bindings/` (do not edit; the header says so).
+Shared types derive `TS` and carry `#[ts(export)]`; some also `#[serde(rename_all = "camelCase")]`. There are 247 generated files in `src/bindings/` (do not edit; the header says so).
 
 - `pnpm bindings` runs `cargo test --manifest-path src-tauri/Cargo.toml --workspace export_bindings`. ts-rs generates one `export_bindings_<Type>` test per exported type, and running the tests writes the files.
 - The output directory is set by `.cargo/config.toml` at the **repo root**: `TS_RS_EXPORT_DIR = { value = "src/bindings", relative = true }`. It must live at the root, not in `src-tauri/.cargo/`, because Cargo reads config from the directory it is launched in, and the pnpm scripts launch from the root.

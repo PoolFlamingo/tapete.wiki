@@ -25,8 +25,8 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `src-tauri/src/error.rs`, `src-tauri/src/jobs.rs`, `src-tauri/src/registro.rs` | `AppError`, long jobs, logging | [IPC-and-Error-Handling](IPC-and-Error-Handling), [Rust-App-Layer](Rust-App-Layer) |
 | `src-tauri/src/protocol.rs`, `src-tauri/src/render.rs` | `pbimg://` protocol, thumbnails and render cache | [Rust-App-Layer](Rust-App-Layer), [Live-Preview](Live-Preview) |
 | `src-tauri/src/commands/` (`cards`, `carpetas`, `decklist`, `diseno`, `export`, `fuentes`, `identify`, `layout`, `library`, `mesa`, `sistema`, `stats`, `temas`, `actualizar`) | Tauri commands by area | [IPC-and-Error-Handling](IPC-and-Error-Handling) |
-| `src-tauri/src/store/` (`db`, `decks`, `blobs`, `colecciones`, `etiquetas`, `presets`, `settings`, `migrations/0001…0004`) | SQLite persistence and blob store | [Storage-and-Blobs](Storage-and-Blobs) |
-| `src-tauri/src/package.rs` | `.pbdeck` import/export | [Deck-Package-Format](Deck-Package-Format) |
+| `src-tauri/src/store/` (`db`, `decks`, `blobs`, `colecciones`, `etiquetas`, `listas`, `presets`, `settings`, `migrations/0001…0005`) | SQLite persistence and blob store | [Storage-and-Blobs](Storage-and-Blobs) |
+| `src-tauri/src/package.rs` | `.pbdeck` import/export (with game lists) | [Deck-Package-Format](Deck-Package-Format) |
 | `src-tauri/src/biblioteca.rs` | Offline deck details for the library | [Deck-Library](Deck-Library) |
 | `src-tauri/src/scryfall/` (`client`, `rate`, `cache`, `models`, `resolve`, `busquedas`, `fichas`, `fichas_auto`, `nombres`) | Scryfall client and resolution | [Scryfall-Integration](Scryfall-Integration) |
 | `src-tauri/src/archidekt.rs` | Archidekt deck import | [Decklist-Parsing](Decklist-Parsing) |
@@ -59,7 +59,8 @@ Where each area of the repository lives and which wiki page documents it. File l
 | Path | Responsibility | Page |
 |---|---|---|
 | `src-tauri/crates/mesa/src/modelo.rs`, `formato.rs`, `ids.rs`, `error.rs` | The game model (`Partida`, `Carta`, zones, players), formats and options, ids, `Rechazo` | [Game-Engine](Game-Engine) |
-| `src-tauri/crates/mesa/src/preparar.rs` | Deck sections for the table and dealing a game (`secciones_de_mesa`, `iniciar`) | [Game-Engine](Game-Engine) |
+| `src-tauri/crates/mesa/src/preparar.rs` | Deck sections for the table and dealing a game (`secciones_de_mesa`, `candidatas_de_lista`, `iniciar`) | [Game-Engine](Game-Engine) |
+| `src-tauri/crates/mesa/src/lista.rs` | Game lists: `ListaDeJuego`, `CartaDeLista`, `AvisoLista`, `Construccion`, `comprobar` | [Game-Engine](Game-Engine), [Game-Table](Game-Table) |
 | `src-tauri/crates/mesa/src/accion.rs` | The action catalogue (`Accion`, `Cambio`, `Evento`, `VERSION_CATALOGO`) | [Game-Engine](Game-Engine) |
 | `src-tauri/crates/mesa/src/azar.rs` | xoshiro256** randomness | [Game-Engine](Game-Engine) |
 | `src-tauri/crates/mesa/src/resolver.rs`, `aplicar.rs` | Permissions and randomness; applying events | [Game-Engine](Game-Engine) |
@@ -89,7 +90,7 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `features/library/` | Deck library screen | [Deck-Library](Deck-Library) |
 | `features/card-editor/` | «Editar carta» | [Card-Editor-Dialog](Card-Editor-Dialog) |
 | `features/disenar/` | «Diseñar» view | [Designer-UI](Designer-UI) |
-| `features/mesa/` (`mesa-screen`, `entrada`, `tablero`, `disposicion`, `arrastre`, `carta-mesa`, `insignias`, `pt`, `imagen-carta`, `vista-grande`, `mulligan`, `vida-jugador`, `ayudas-turno`, `barra-mesa`, `menus/`, `dialogos/`, `acciones`, `operaciones`, `atajos`, `textos-eventos`, `conexion`, `pantalla`, `fps`, `tapete-dialog`, `colores`, `flip`) | The «Jugar» tab: entrance, board, menus, dialogs, shortcuts, game log | [Game-Table](Game-Table) |
+| `features/mesa/` (`listas/` with `eleccion` and `lista-dialog`, `mesa-screen`, `entrada`, `tablero`, `disposicion`, `arrastre`, `carta-mesa`, `insignias`, `pt`, `imagen-carta`, `vista-grande`, `mulligan`, `vida-jugador`, `ayudas-turno`, `barra-mesa`, `menus/`, `dialogos/`, `acciones`, `operaciones`, `atajos`, `textos-eventos`, `conexion`, `pantalla`, `fps`, `tapete-dialog`, `colores`, `flip`) | The «Jugar» tab: entrance, board, menus, dialogs, shortcuts, game log | [Game-Table](Game-Table) |
 | `features/settings/` (including `mesa.tsx`, Settings > «Mesa de juego»), `features/shell/` (`app-shell`, `confirmar-cierre`, `save-indicator`, `scroll-por-vista`, `use-deck-inicial`, `actualizacion-automatica`) | Settings dialog, shell, close guard, updates UI | [Settings-and-Shell](Settings-and-Shell), [Releases-and-Auto-Updates](Releases-and-Auto-Updates) |
 | `features/tutorial/` (`pasos.ts`, `tutorial.tsx`) | Guided tour of each screen, help button target | [Tutorials](Tutorials) |
 

@@ -4,7 +4,7 @@
 
 La mesa de juego (solitario, sparring y partidas en línea) funciona sobre un motor puro y determinista: el crate `mesa`. La pantalla y la sesión de la app que lo rodean se describen en [Mesa de juego](Mesa-de-juego). Lleva la cuenta de dónde está cada carta y qué se le ha hecho, apunta cada acción como un evento, decide el azar y le dice a cada jugador qué puede ver. **No es un juez**: no hay reglas de Magic (ni maná, ni fases, ni objetivos legales, ni combate). Solo comprueba que la acción tenga sentido (la carta existe, el actor puede tocarla) y ofrece ayudas que se pueden apagar.
 
-Código: `src-tauri/crates/mesa/src/` (`lib.rs`, `ids.rs`, `error.rs`, `modelo.rs`, `formato.rs`, `preparar.rs`, `accion.rs`, `azar.rs`, `resolver.rs`, `aplicar.rs`, `visibilidad.rs`, `registro.rs`, `huella.rs`, `vista.rs`, `sparring/mod.rs`) y sus tests en `src-tauri/crates/mesa/tests/`.
+Código: `src-tauri/crates/mesa/src/` (`lib.rs`, `ids.rs`, `error.rs`, `modelo.rs`, `formato.rs`, `preparar.rs`, `lista.rs`, `accion.rs`, `azar.rs`, `resolver.rs`, `aplicar.rs`, `visibilidad.rs`, `registro.rs`, `huella.rs`, `vista.rs`, `sparring/mod.rs`) y sus tests en `src-tauri/crates/mesa/tests/`.
 
 ## Por qué un crate aparte
 
@@ -47,13 +47,26 @@ Una `Carta` lleva su estado en la mesa: `cara`, `girada`, `boca_abajo`, `fase_fu
 
 ## Del deck de la app a la mesa (`preparar.rs`)
 
-`secciones_de_mesa(&Deck)` decide dónde empieza cada carta, con la lista escrita (`proxy_core::decklist::{secciones_de, seccion_de}`, ahora públicas) y las marcas:
+`secciones_de_mesa(&Deck, Option<&ListaDeJuego>)` decide dónde empieza cada carta, con la lista escrita (`proxy_core::decklist::{secciones_de, seccion_de}`, ahora públicas) y las marcas:
 - fichas (`CardSource::Token`, una propia de otra fuente, una línea de tipo de ficha, o la sección Tokens) → `Seccion::Ficha` (fichas que se pueden crear, no cartas de la partida);
 - `CardMeta.layout` o el `card.layout` del diseño `planar`/`phenomenon` → `Plano`; `scheme` → `Plan`;
 - `MarcaCarta::Opcional` y la Maybeboard → fuera; `MarcaCarta::Banquillo` y Sideboard → `Banquillo`; de las variantes de diseño, una (la misma regla que `model::cuentan`);
 - Commander → `Comandante`, Companion → `Companero`, el resto → `Mazo`; los huecos en blanco, fuera.
 
+Con una lista para jugar (más abajo), las fichas, los planos y los planes se deciden como arriba, pero de las demás cartas solo van las elegidas: sus `comandantes` → `Comandante`, sus `cartas` → `Mazo`, una copia no elegida marcada como banquillo → `Banquillo`, y todo lo demás se queda fuera (para ellas ya no cuentan ni las marcas ni las secciones de la lista escrita). `candidatas_de_lista(&Deck)` da las copias que una lista puede elegir: todas menos los huecos en blanco, las fichas, los planos y los planes, marcadas o no.
+
 `Seccion` vive en `mesa` (no en `proxy-core`) porque `mesa` depende de `proxy-core`; al revés sería circular.
+
+## Listas para jugar (`lista.rs`)
+
+Un deck puede tener más cartas de las que se juegan (variantes de diseño de una carta, alternativas). Una lista elige las copias que van a la partida; el deck no cambia. Aquí solo el dato y su comprobación, puros; la app junta los datos de cada carta y guarda las listas ([Mesa de juego](Mesa-de-juego)).
+
+- `ListaDeJuego { id, nombre, comandantes, cartas }`: ids de copias del deck (`DeckCard.id`), así se juega la variante de diseño elegida. `comandantes` lleva uno, o dos con compañero o trasfondo; vacío fuera de Commander.
+- `CartaDeLista`: lo que hace falta de una copia para elegirla y comprobarla: el nombre en inglés (las copias se cuentan por nombre, así las variantes de diseño son la misma carta), el tipo, la identidad de color, `puede_ser_comandante`, `con_pareja`, `sin_limite`, la huella de la imagen del frente y la marca.
+- `Construccion::de(formato)`: Commander, exactamente 100 y 1 copia, con comandante; Constructed, al menos 60 y 4 copias; Limited, al menos 40 y las copias que se quiera; Libre no tiene reglas (`None`). `pide_lista(n)`: cuentan más cartas que el máximo (solo Commander tiene).
+- `comprobar(cartas, lista, formato) -> Vec<AvisoLista>`: `YaNoEstan` (ids que ya no están en el deck, se ignoran), `Tamano { hay, desde, hasta }`, `SinComandante`, `DemasiadosComandantes`, `NoPuedeSerComandante`, `SinPareja`, `Repetida { nombre, veces }` (sin contar las cartas sin límite) y `FueraDeIdentidad`. `AvisoLista::impide()` solo es verdadero con el tamaño, la falta de comandante, demasiados comandantes y las copias repetidas. Decisión: la identidad de color, si la carta puede ser comandante y la pareja solo avisan, porque los datos pueden faltar (una carta propia sin vincular a Scryfall) y en una mesa de cocina se juega como se quiera.
+- `comandante_por_texto(tipo, oracle, keywords)`: puede ir de comandante una criatura legendaria, un trasfondo o «can be your commander»; puede ir en pareja con las palabras clave de compañero, «Friends forever», «Choose a Background», un trasfondo o «Doctor's companion». `sin_limite_por_texto`: «A deck can have any number of cards named…» o «up to». La app añade por el tipo las tierras básicas.
+- `AvisoLista` va etiquetado con `"tipo"`; la pantalla escribe cada uno con `t()`.
 
 `iniciar(id, Config, semilla, ahora_ms)` reparte la partida para 1–10 jugadores (`MAX_JUGADORES`): da los ids, pone comandantes y compañeros en el mando (y marca `es_comandante`), el banquillo aparte, los planos de todos en un mazo común barajado (con el primero boca arriba si hay Planechase), los planes en el mazo de su jugador, baraja cada biblioteca con la semilla, forma los equipos por parejas de asientos en Two-Headed Giant, crea la vida del fantasma en solitario y roba la mano inicial de cada uno. Todos empiezan «decidiendo» el mulligan.
 
@@ -121,7 +134,8 @@ Las reglas están en un solo sitio. Una carta se ve si lo dice su zona o si algu
 - `tests/acciones.rs`: cada acción del catálogo con antes → evento → después; un `match` exhaustivo (`nombre`) hace que una variante nueva no compile hasta tener su test; permisos, cartas robadas que vuelven a su dueño, salir del campo, ayudas del turno, contadores al entrar.
 - `tests/propiedad.rs`: 1.000 intenciones al azar para 4 jugadores dos veces con la misma semilla (misma huella, sin `panic`, las rechazadas no cambian nada); la visibilidad para cada mirador tras cada acción, comparada con las reglas escritas otra vez a mano (`comun::sin_fugas`), y los parches aplicados sobre la primera vista dan la vista entera del final; 2.000 eventos arbitrarios (actores que no existen, cartas inventadas, `seq` equivocado, sin semilla) nunca hacen `panic` y los fallos dejan la partida intacta.
 - `tests/registro.rs`: deshacer 20 de 300 es como no haberlas hecho, deshacer hasta una línea del registro, rehacer 10, en línea deshacer se rechaza tras una acción de otro, un invitado que entra tarde sigue al host con un `Restaurar`, `en(n)` para cada `n`, casos del mulligan Londres, nadie empieza hasta que todos deciden, estabilidad de la huella.
-- `tests/preparar.rs`: secciones de la lista escrita, marcas como `cuentan`, un plano diseñado al mazo de planos, el reparto y la ida y vuelta en JSON.
+- `tests/preparar.rs`: secciones de la lista escrita, marcas como `cuentan`, con una lista solo lo elegido (`con_una_lista_solo_va_lo_elegido`), un plano diseñado al mazo de planos, el reparto y la ida y vuelta en JSON.
+- Tests unitarios de `lista.rs`: una variante del comandante más 99 vale; de más, sin comandante, dos variantes de la misma carta cuentan como repetidas; la identidad y los demás avisos.
 - `tests/catalogo.rs`: las versiones viejas del catálogo se siguen leyendo.
 
 ## Por dónde empezar para ampliarlo

@@ -4,7 +4,7 @@
 
 The «Jugar» tab is a virtual kitchen table to play a deck from the library in solitaire. The screen only paints and sends actions: the game lives in Rust, in a session that wraps the pure engine of the `mesa` crate ([Game Engine](Game-Engine)), and the screen receives the view and its patches through an ordered channel. This page covers the app side: preparing the images, the session, saving and resuming, the mat, the board geometry, dragging, menus, shortcuts, dialogs, settings and performance.
 
-Source: `src/features/mesa/` (screen), `src/stores/mesa-store.ts` (the view), `src-tauri/src/mesa/` (`sesion.rs`, `preparar.rs`, `imagenes.rs`, `guardada.rs`, `tapete.rs`, `ejemplo.rs`) and `src-tauri/src/commands/mesa.rs` (commands).
+Source: `src/features/mesa/` (screen, with `listas/` for game lists), `src/stores/mesa-store.ts` (the view), `src-tauri/src/mesa/` (`sesion.rs`, `preparar.rs`, `imagenes.rs`, `guardada.rs`, `tapete.rs`, `ejemplo.rs`) and `src-tauri/src/commands/mesa.rs` (commands).
 
 ## What it is (and is not)
 
@@ -49,16 +49,31 @@ sequenceDiagram
 - The deck grid comes from `deck_list` (covers with `urlMiniatura`), filtered by name; the most recently opened deck is preselected. Double click starts.
 - The format is deduced from `deck_details(...).kind` (`commander`, `limited`, otherwise `constructed`; «Libre» can be chosen by hand) and the options reset to `opcionesDeFabrica(formato, 1)`, a copy of Rust's `Opciones::de_fabrica` for one player (keep both in step). The player can change life, mulligan mode (`londres`, `londresPrimeroGratis`, `amistoso`, `libre`), draw/untap at the start of the turn, «the first player does not draw», commander tax and counters on entering.
 - The player name is remembered in `localStorage` (`proxybuilder.mesa.nombre`); the colour is the first of `COLORES_JUGADOR`. Variants are off and the sparring intensity is `apagado`.
+- «Lista para jugar» («Game list» in the English UI) picks which cards of the deck go to the game (see [Game lists](#game-lists) below).
 - «Tapete de este deck…» opens the mat dialog for the chosen deck.
 - With a saved game, a «Partida a medias» card shows its decks and turn with «Seguir la partida» and «Descartar». Starting another game first asks (`¿Empezar otra partida?`), because the new game overwrites the saved file.
 
-`mesa_empezar(config: ConfigMesa)` is a long job (`state.jobs.alta()`, the `AppState::trabajo()` guard) that returns the job id at once and emits `mesa://progress` (`MesaProgressEvent { jobId, mazo, mazos, hechas, total }`) and `mesa://done` (`MesaDoneEvent { jobId, error }`). On the screen, `conexion.ts::conProgreso` uses `lanzarTrabajo` with the `trabajo-store` type `"mesa"`, folds several decks into one 0–1000 scale, and subscribes when it ends. Inside, `abrir` for each player opens the deck (`store::decks::open`), prepares it (`deck_de_mesa`), adds its mat, then builds `Sesion::nueva`, saves it once and stores it in `AppState::mesa`.
+`mesa_empezar(config: ConfigMesa)` is a long job (`state.jobs.alta()`, the `AppState::trabajo()` guard) that returns the job id at once and emits `mesa://progress` (`MesaProgressEvent { jobId, mazo, mazos, hechas, total }`) and `mesa://done` (`MesaDoneEvent { jobId, error }`). On the screen, `conexion.ts::conProgreso` uses `lanzarTrabajo` with the `trabajo-store` type `"mesa"`, folds several decks into one 0–1000 scale, and subscribes when it ends. Inside, `abrir` for each player opens the deck (`store::decks::open`), checks its list (`lista_para_jugar`, below), prepares it (`deck_de_mesa` with that list), adds its mat, then builds `Sesion::nueva`, saves it once and stores it in `AppState::mesa`.
+
+## Game lists
+
+A deck can hold more cards than are played: design variants of the same card, alternatives to try other synergies. A **game list** chooses which copies go to the game; in Commander, the commander (one concrete copy, so the design variant one wants) and 99 more. The deck itself never changes.
+
+- **Data** (`mesa::lista`, pure, see [Game Engine](Game-Engine)): `ListaDeJuego { id, nombre, comandantes, cartas }` holds ids of the deck's copies (`DeckCard.id`). `comprobar(cartas, lista, formato)` returns `AvisoLista` warnings; only the size, a missing commander, more than two commanders and extra copies stop the game from starting (`AvisoLista::impide`). Colour identity, a card that cannot be a commander, a pair without partner or background and copies no longer in the deck only warn: the data can be missing (an unlinked custom card) and at home people play as they like.
+- **Storage** (`store/listas.rs`, table `deck_listas`, migration 0005): apart from the deck, like tags, so the deck's autosave (which rewrites the deck) never overwrites them and they do not change its `updated_at`; deleted with the deck by `ON DELETE CASCADE`. Names are trimmed, single-spaced and capped at 60 characters; an empty one is `InvalidInput`/`lista_sin_nombre`. They travel in the `.pbdeck` ([Deck Package Format](Deck-Package-Format)).
+- **Card data** (`mesa/preparar.rs::cartas_de_lista`): the eligible copies (`candidatas_de_lista`: all but blank slots, tokens, planes and schemes, marked or not) with name, type, colour identity, whether they can be a commander or go in a pair (`comandante_por_texto`), whether any number is allowed (basic lands and `sin_limite_por_texto`), the front blob for the thumbnail and the mark. From Scryfall (cache or network, as for the game) or, failing that, from the card's design.
+- **Starting** (`commands/mesa.rs::lista_para_jugar`): with no list, the whole deck is played unless more cards count than the format allows (`Construccion::pide_lista`; only Commander has a maximum), and then `InvalidInput` with `motivo: falta_lista`; a list that does not exist or has a blocking warning is `motivo: lista`. With a list, `secciones_de_mesa(deck, Some(lista))` takes only the chosen copies plus tokens, planes, schemes and the copies marked sideboard. `mesa_retomar` re-reads the list only to know which images to prepare again (a list deleted since is ignored).
+- **Commands**: `mesa_listas(deck)` → `ListasDeDeck { listas, cuentan }` (`cuentan`: cards that count without a list), `mesa_lista_cartas`, `mesa_lista_comprobar`, `mesa_lista_guardar`, `mesa_lista_borrar`; `JugadorMesa.lista` (optional id) in `ConfigMesa`.
+- **Entrance** (`entrada.tsx`): «Lista para jugar» («Game list») lists «Todo el deck (n)» (not offered when the deck needs a list) and the saved lists; the first saved list comes selected. «Nueva lista…» and «Editar…» open the editor («New game list» / «Edit game list» in the English UI). In Commander with more than 100 counted cards and no list, a warning explains it and «Solitario» is disabled.
+- **Editor** (`listas/lista-dialog.tsx`): commander candidates on the left, the deck's copies on the right grouped by name (filter by name or type, «Solo las elegidas»), an n/100 counter in Commander. Rust checks the list 250 ms after each change and the warnings are listed below in words; a list can be saved incomplete, but blocking warnings keep the game from starting. A new list starts with the unmarked copies (`eleccionDeFabrica`).
+- **Choosing without rules** (`listas/eleccion.ts`, tested): in singleton, choosing a design variant removes the other copies of the same card; choosing a commander takes it (and its variants) out of the other cards, and with two already the new one replaces the second; basic lands are chosen by number (`conCopias`). `impide` mirrors `AvisoLista::impide`. The rules themselves are Rust's.
+- The reasons `falta_lista`, `lista` and `lista_sin_nombre` have their texts in `src/lib/errores.ts` (`MOTIVOS.InvalidInput`).
 
 ## Preparing the deck and its images
 
 `preparar.rs::deck_de_mesa` turns a library `Deck` into the engine's `DeckDeMesa`:
 
-1. `mesa::preparar::secciones_de_mesa` decides where each card starts (deck, commander, sideboard, tokens…; see [Game Engine](Game-Engine)).
+1. `mesa::preparar::secciones_de_mesa(deck, lista)` decides where each card starts (deck, commander, sideboard, tokens…; with a list, only what it chose; see [Game Engine](Game-Engine)).
 2. `datos_de` collects the Scryfall cards of the deck from the cache; ids not cached, or cached without `keywords`, are asked through `/cards/collection` in batches of 75. A network failure is logged and the game is played with what there is.
 3. Each face gets a `RefImagen`, tried in this order:
    - a designed card: painted by the designer engine (`diseno::pintar`) at `ANCHO_MESA` with `Salida::Impresion`, keyed `d-<design fingerprint>`;
@@ -216,7 +231,7 @@ Events reach the screen as data and `textoDeEvento` writes each one with `t()` i
 ## Edge cases and decisions
 
 - Cards known to the viewer travel with their image; hidden ones carry only their back (`caraVisible` falls back to `dorso`). Looking at the library top (scry) does not show it face up on the table; only «play with the top revealed» does.
-- A selected or hovered card that disappears in a patch (or is missing from a new full view) is dropped from the screen state, so a later shortcut never acts on a card that is gone.
+- A selected or hovered card that disappears in a patch (or is missing from a new full view) is dropped from the screen state, so a later shortcut never acts on a card that is gone. A full view that brings a log (undo, restart) always clears the hovered card, because ids are reused across those.
 - Dropping cards on the zone they came from does nothing (except the library and the battlefield), so the hand cannot be reordered by dragging.
 - `src-tauri/src/mesa/ejemplo.rs` is an ignored test that creates an example deck of designed cards without network, to try the table and take screenshots on a machine without Scryfall (`PB_DATOS=… PB_CACHE=… cargo test --lib deck_de_ejemplo -- --ignored`).
 
@@ -224,6 +239,7 @@ Events reach the screen as data and `textoDeEvento` writes each one with `t()` i
 
 - Rust: `mesa::sesion::tests` (50 random actions give the same view by patches as in full, a rejection arrives with its reason, restart deals again with the same list, an open game makes the app busy), `mesa::guardada::tests`, `mesa::preparar::tests` (three cards give three images and the second time none), `protocol::tests::las_rutas_de_la_mesa`.
 - Engine fixture: `src-tauri/crates/mesa/tests/fixtures.rs` writes `src/stores/__tests__/fixtures/mesa-parches.json` (a first view, 60 patches and the final view; rewritten with `PB_FIXTURES=1 cargo test -p mesa --test fixtures`). `src/stores/__tests__/mesa-store.test.ts` applies them and must reach the final view; it also checks version jumps, object identity, selection cleanup and that a view with a log replaces it while one without keeps it. `tests/registro.rs` of the engine checks `vigentes()`. The fixtures folder is excluded from Biome.
+- Lists: `mesa::lista` tests, `tests/preparar.rs::con_una_lista_solo_va_lo_elegido`, `store/listas.rs` (save, read, replace, delete, gone with the deck), `mesa/preparar.rs::una_disenada_sabe_si_puede_ser_comandante`, `package.rs::las_listas_para_jugar_viajan_con_los_ids_nuevos`, `src/features/mesa/listas/__tests__/eleccion.test.ts`.
 - Screen: `src/features/mesa/__tests__/` (`arrastre.test.ts` geometry and drop targets, `atajos.test.ts`, `buscar.test.ts`, `pt.test.ts`), `src/lib/__tests__/errores.test.ts` (rejection reasons), `src/lib/__tests__/cierre.test.ts`, `src/stores/__tests__/ui-store.test.ts` (table settings merged with defaults).
 
 ## Where to start when extending

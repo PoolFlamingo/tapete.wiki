@@ -148,7 +148,7 @@ Gotchas:
 | `deck_open` | `id` | `Deck` | Also calls `decks::marcar_abierto` (`opened_at = now`) |
 | `deck_create` | `name` | `Deck` | Empty deck with the generic back |
 | `deck_save`, `deck_rename`, `deck_delete` | | | |
-| `deck_duplicate` | `id`, `name` | `Deck` | New card ids; copies tags, notes, cover (remapped to the new card id) and manual language; **not** the favourite |
+| `deck_duplicate` | `id`, `name` | `Deck` | New card ids; copies tags, notes, cover (remapped to the new card id) and manual language; **not** the favourite nor the game lists of the game table |
 | `tag_list` | none | `Tag[]` | Ordered by name, case-insensitive |
 | `tag_create` | `name`, `color` | `Tag` | If a tag with that name (any case) exists, returns it unchanged |
 | `tag_update` | `id`, `name`, `color` | `Tag` | `InvalidInput` (`motivo = "tag_repetido"`) if another tag has the name; `NotFound` if the id is unknown |

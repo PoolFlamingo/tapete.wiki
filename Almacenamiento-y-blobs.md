@@ -26,6 +26,7 @@ Las migraciones son ficheros SQL con `include_str!` listados en orden en `MIGRAC
 | 2 | `0002_blob_refs.sql` | `blob_refs (owner_kind, owner_id, blob)` + `blob_refs_blob`: referencias a imágenes que no son ni el anverso ni el reverso de una carta (arte del diseñador, emblemas, imágenes «antes»). |
 | 3 | `0003_biblioteca.sql` | Organización de la biblioteca: columnas `decks.pinned`, `decks.notes`, `decks.opened_at`, `decks.cover_card_id`; tablas `tags` (+ único `tags_name` sobre `name COLLATE NOCASE`) y `deck_tags` (+ `deck_tags_tag`). |
 | 4 | `0004_idioma_deck.sql` | Columna `decks.lang_override` (idioma del mazo elegido a mano; `NULL` significa «calculado a partir de las cartas»). |
+| 5 | `0005_listas_juego.sql` | Tabla `deck_listas (deck_id, id, nombre, comandantes, cartas, updated_at)`, clave primaria `(deck_id, id)`, `deck_id` referencia a `decks(id)` con `ON DELETE CASCADE`: las listas para jugar de la mesa de juego ([Mesa de juego](Mesa-de-juego)). |
 
 Test: `abrir_dos_veces_aplica_la_migracion_una_sola_vez` (`db.rs`) también ejecuta `PRAGMA integrity_check`.
 
@@ -36,6 +37,7 @@ erDiagram
     decks ||--o{ deck_cards : "ON DELETE CASCADE"
     decks ||--o{ deck_tags : "ON DELETE CASCADE"
     tags ||--o{ deck_tags : "ON DELETE CASCADE"
+    decks ||--o{ deck_listas : "ON DELETE CASCADE"
     decks }o--o{ blobs : "default_back_blob"
     deck_cards }o--o{ blobs : "front_blob / back_blob"
     blob_refs }o--|| blobs : "blob"
@@ -98,6 +100,14 @@ erDiagram
         text deck_id
         text tag_id
     }
+    deck_listas {
+        text deck_id
+        text id
+        text nombre
+        text comandantes
+        text cartas
+        int updated_at
+    }
     app_settings {
         text key PK
         text value
@@ -120,12 +130,13 @@ Notas sobre las tablas:
 - `decks.default_back_json` es el `FaceImage` serializado; `default_back_blob` es su hash (por la misma razón).
 - `presets.kind` es uno de `frontOffsets`, `backOffsets`, `print` (`store/presets.rs`, se guardan por nombre: mismo tipo y nombre sustituye) o `collection` (`store/colecciones.rs`, se guarda **por id** para que renombrar no cree una segunda colección; una colección que ya no se deserializa, por ejemplo de una versión futura, la omite `list`).
 - `scryfall_cards` es una caché de metadatos (TTL de una semana, `scryfall/cache.rs`; los precios se refrescan a las 24 h). Ten en cuenta que, aunque es una caché, vive dentro de `library.db` en `app_data_dir`, porque las estadísticas y la biblioteca funcionan sin conexión a partir de ella (`commands/stats.rs`, `biblioteca.rs`).
+- `deck_listas` (`store/listas.rs`) guarda las listas para jugar de la mesa de juego: `comandantes` y `cartas` son arrays JSON de ids de copias del deck (`DeckCard.id`). Viven aparte del deck, como las etiquetas, porque `decks::save` reescribe el deck en cada autoguardado y las pisaría; los ids que ya no están en el deck solo se avisan al comprobar la lista. `guardar` inserta o sustituye por `(deck_id, id)` (un id nuevo si viene vacío) con el nombre limpio y cortado a 60 caracteres.
 - `tags.color` es uno de `COLORES` (`gray red orange amber green teal sky blue violet pink`); un color desconocido se queda en gris; los nombres de etiqueta se recortan, se limitan a 40 caracteres, son únicos sin distinguir mayúsculas y `create` devuelve la etiqueta existente si el nombre ya existe.
 - Las fechas son milisegundos desde 1970 (`store::ahora_ms`).
 
 ### Qué toca `updated_at`
 
-`decks::save` y `decks::rename` fijan `updated_at`. Fijar como favorito, las notas (máx. 4000 caracteres), la carta de portada, el idioma a mano, las etiquetas y «abierto en» deliberadamente **no** lo tocan (`etiquetas.rs`, `decks::marcar_abierto`), para que organizar la biblioteca no la reordene por fecha de modificación. Test: `favorito_notas_y_portada_no_cambian_la_fecha`.
+`decks::save` y `decks::rename` fijan `updated_at`. Fijar como favorito, las notas (máx. 4000 caracteres), la carta de portada, el idioma a mano, las etiquetas, las listas para jugar y «abierto en» deliberadamente **no** lo tocan (`etiquetas.rs`, `decks::marcar_abierto`), para que organizar la biblioteca no la reordene por fecha de modificación. Test: `favorito_notas_y_portada_no_cambian_la_fecha`.
 
 ### Operaciones principales (`store/decks.rs`)
 
@@ -136,7 +147,7 @@ Notas sobre las tablas:
 | `save(db, deck)` | Una transacción. Primero valida que **toda imagen referenciada existe en `blobs`** (anversos, reversos, reverso del mazo e imágenes del diseñador de `refs_del_deck`); si falta alguna, `InvalidInput`, `motivo = blob_missing`. Después hace upsert de la fila de `decks` (conserva `created_at` y las columnas de la biblioteca), **borra y vuelve a insertar todos los `deck_cards`** en orden, y reescribe los `blob_refs` del mazo. Devuelve la hora de guardado. |
 | `list(db)` | Un `DeckSummary` por mazo para la biblioteca: número de cartas, portada (la carta elegida si sigue presente y con imagen; si no, la primera carta con imagen), etiquetas. Ordenado por `updated_at DESC`. |
 | `duplicate(db, id, name)` | Lo abre, asigna uuids nuevos al mazo y a cada carta, lo guarda y después copia notas, portada (reasignada al id nuevo de la carta), idioma a mano y etiquetas (no el favorito). Las imágenes se comparten, no se copian. |
-| `delete(db, id)` | Borra el mazo (la cascada elimina cartas y etiquetas), sus `blob_refs` (`owner_kind = 'deck'`), la referencia de su tapete de la mesa de juego (`owner_kind = 'mesa'`) y el ajuste de ese tapete (`mesa.tapete.<id>`). Los ficheros de imagen **no** se eliminan; lo hace después la recolección de basura. |
+| `delete(db, id)` | Borra el mazo (la cascada elimina cartas, etiquetas y listas para jugar), sus `blob_refs` (`owner_kind = 'deck'`), la referencia de su tapete de la mesa de juego (`owner_kind = 'mesa'`) y el ajuste de ese tapete (`mesa.tapete.<id>`). Los ficheros de imagen **no** se eliminan; lo hace después la recolección de basura. |
 | `rellenar_refs(db)` | Relleno único de `blob_refs` a partir de los mazos existentes, protegido por la clave `blob_refs_v1` de `app_settings` (una tabla vacía no es un marcador válido porque un mazo sin diseños la deja vacía). |
 
 Tests: `guardar_y_reabrir_135_cartas_da_lo_mismo`, `no_se_guarda_una_carta_con_una_imagen_que_no_existe`, `dos_cartas_con_el_mismo_id_es_un_error_claro`, `duplicar_renombrar_y_borrar`, `la_limpieza_respeta_el_arte_de_los_disenos`, `el_relleno_de_referencias_se_hace_una_vez`.

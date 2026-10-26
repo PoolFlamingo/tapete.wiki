@@ -26,6 +26,7 @@ Migrations are `include_str!` SQL files listed in order in `MIGRACIONES` (`store
 | 2 | `0002_blob_refs.sql` | `blob_refs (owner_kind, owner_id, blob)` + `blob_refs_blob`: image references that are neither a card front nor back (designer art, emblems, "before" images). |
 | 3 | `0003_biblioteca.sql` | Library organisation: columns `decks.pinned`, `decks.notes`, `decks.opened_at`, `decks.cover_card_id`; tables `tags` (+ unique `tags_name` on `name COLLATE NOCASE`) and `deck_tags` (+ `deck_tags_tag`). |
 | 4 | `0004_idioma_deck.sql` | Column `decks.lang_override` (deck language chosen by hand; `NULL` means "computed from the cards"). |
+| 5 | `0005_listas_juego.sql` | Table `deck_listas (deck_id, id, nombre, comandantes, cartas, updated_at)`, primary key `(deck_id, id)`, `deck_id` referencing `decks(id)` `ON DELETE CASCADE`: the game table's game lists ([Game Table](Game-Table)). |
 
 Test: `abrir_dos_veces_aplica_la_migracion_una_sola_vez` (`db.rs`) also runs `PRAGMA integrity_check`.
 
@@ -36,6 +37,7 @@ erDiagram
     decks ||--o{ deck_cards : "ON DELETE CASCADE"
     decks ||--o{ deck_tags : "ON DELETE CASCADE"
     tags ||--o{ deck_tags : "ON DELETE CASCADE"
+    decks ||--o{ deck_listas : "ON DELETE CASCADE"
     decks }o--o{ blobs : "default_back_blob"
     deck_cards }o--o{ blobs : "front_blob / back_blob"
     blob_refs }o--|| blobs : "blob"
@@ -98,6 +100,14 @@ erDiagram
         text deck_id
         text tag_id
     }
+    deck_listas {
+        text deck_id
+        text id
+        text nombre
+        text comandantes
+        text cartas
+        int updated_at
+    }
     app_settings {
         text key PK
         text value
@@ -120,12 +130,13 @@ Notes on the tables:
 - `decks.default_back_json` is the serialized `FaceImage`; `default_back_blob` is its hash (for the same reason).
 - `presets.kind` is one of `frontOffsets`, `backOffsets`, `print` (`store/presets.rs`, saved by name: same kind and name replaces) or `collection` (`store/colecciones.rs`, saved **by id** so a rename does not create a second collection; a collection that no longer deserializes, for example from a future version, is skipped by `list`).
 - `scryfall_cards` is a metadata cache (TTL one week, `scryfall/cache.rs`; prices refresh after 24 h). Note that despite being a cache it lives inside `library.db` in `app_data_dir`, because statistics and the library work offline from it (`commands/stats.rs`, `biblioteca.rs`).
+- `deck_listas` (`store/listas.rs`) keeps the game lists of the game table: `comandantes` and `cartas` are JSON arrays of copy ids of the deck (`DeckCard.id`). They live apart from the deck, like tags, because `decks::save` rewrites the deck on every autosave and would overwrite them; ids no longer in the deck are only warned about when the list is checked. `guardar` upserts by `(deck_id, id)` (a new id when empty) with the name trimmed and capped at 60 characters.
 - `tags.color` is one of `COLORES` (`gray red orange amber green teal sky blue violet pink`); an unknown colour falls back to gray; tag names are trimmed, capped at 40 characters, unique case-insensitively, and `create` returns the existing tag if the name already exists.
 - Dates are milliseconds since 1970 (`store::ahora_ms`).
 
 ### What touches `updated_at`
 
-`decks::save` and `decks::rename` set `updated_at`. Pin, notes (max 4000 chars), cover card, language override, tags and "opened at" deliberately **do not** (`etiquetas.rs`, `decks::marcar_abierto`), so organising the library does not reorder it by modification date. Test: `favorito_notas_y_portada_no_cambian_la_fecha`.
+`decks::save` and `decks::rename` set `updated_at`. Pin, notes (max 4000 chars), cover card, language override, tags, game lists and "opened at" deliberately **do not** (`etiquetas.rs`, `decks::marcar_abierto`), so organising the library does not reorder it by modification date. Test: `favorito_notas_y_portada_no_cambian_la_fecha`.
 
 ### Key operations (`store/decks.rs`)
 
@@ -136,7 +147,7 @@ Notes on the tables:
 | `save(db, deck)` | One transaction. First validates that **every referenced image exists in `blobs`** (fronts, backs, default back, and designer images from `refs_del_deck`); a miss is `InvalidInput`, `motivo = blob_missing`. Then upserts the `decks` row (keeps `created_at` and the library columns), **deletes and reinserts all `deck_cards`** in order, and rewrites the deck's `blob_refs`. Returns the save time. |
 | `list(db)` | `DeckSummary` per deck for the library: card count, cover (chosen card if still present with an image, otherwise the first card with an image), tags. Ordered by `updated_at DESC`. |
 | `duplicate(db, id, name)` | Opens, assigns new uuids to the deck and every card, saves, then copies notes, cover (remapped to the new card id), language override and tags (not the favourite). Images are shared, not copied. |
-| `delete(db, id)` | Deletes the deck (cascade removes cards and tags), its `blob_refs` (`owner_kind = 'deck'`), its game table mat reference (`owner_kind = 'mesa'`) and its mat setting (`mesa.tapete.<id>`). Image files are **not** removed; garbage collection does that later. |
+| `delete(db, id)` | Deletes the deck (cascade removes cards, tags and game lists), its `blob_refs` (`owner_kind = 'deck'`), its game table mat reference (`owner_kind = 'mesa'`) and its mat setting (`mesa.tapete.<id>`). Image files are **not** removed; garbage collection does that later. |
 | `rellenar_refs(db)` | One-time backfill of `blob_refs` from existing decks, guarded by the `app_settings` key `blob_refs_v1` (an empty table is not a valid marker because a deck without designs leaves it empty). |
 
 Tests: `guardar_y_reabrir_135_cartas_da_lo_mismo`, `no_se_guarda_una_carta_con_una_imagen_que_no_existe`, `dos_cartas_con_el_mismo_id_es_un_error_claro`, `duplicar_renombrar_y_borrar`, `la_limpieza_respeta_el_arte_de_los_disenos`, `el_relleno_de_referencias_se_hace_una_vez`.

@@ -19,7 +19,7 @@ Convenciones que dan problemas:
 
 - **Los nombres de los argumentos van en camelCase en el lado de JS.** Los parámetros de Rust van en snake_case; Tauri los traduce: `job_id` es `jobId`, `scryfall_id` es `scryfallId`, `type_filter` es `typeFilter`, `highres_only` es `highresOnly`. Los campos de struct dentro de los payloads siguen el `#[serde(rename_all = "camelCase")]` de cada struct.
 - **Los resultados unitarios pasan a ser `null`** (`result: null` en `Commands`), y `Option<T>` pasa a ser `T | null`.
-- **`Commands` se mantiene a mano.** Los tipos de argumentos y resultado a los que hace referencia están generados (véase [Bindings de ts-rs](#bindings-de-ts-rs)), pero la lista en sí no. Añadir un comando de Rust sin entrada en `Commands` compila sin problema y simplemente no se puede llamar desde código tipado. Con los comandos de la mesa de juego, los 123 nombres de `generate_handler!` y las 123 claves de `Commands` coinciden exactamente (comprobado comparando ambas listas).
+- **`Commands` se mantiene a mano.** Los tipos de argumentos y resultado a los que hace referencia están generados (véase [Bindings de ts-rs](#bindings-de-ts-rs)), pero la lista en sí no. Añadir un comando de Rust sin entrada en `Commands` compila sin problema y simplemente no se puede llamar desde código tipado. Con los comandos de la mesa de juego, los 128 nombres de `generate_handler!` y las 128 claves de `Commands` coinciden exactamente (comprobado comparando ambas listas).
 - **Las importaciones directas de Tauri fuera de `ipc.ts`** existen solo para APIs que no son comandos: `@tauri-apps/plugin-dialog` (`src/lib/dialogos.ts`), `getCurrentWindow().show()` (`src/main.tsx`), `getCurrentWebview()` para soltar ficheros (`src/features/preview/arrastrar-ficheros.ts`), `getVersion()` (`src/features/settings/settings-dialog.tsx`), `convertFileSrc` (`src/lib/image-url.ts`), `getCurrentWindow()` para la guarda de cierre (`src/features/shell/confirmar-cierre.tsx`) y la pantalla completa (`src/features/mesa/barra-mesa.tsx`), y la clase `Channel` de `@tauri-apps/api/core` (`src/features/mesa/conexion.ts`, véase [Canales](#canales-la-mesa-de-juego)).
 
 ## Registro en el lado de Rust
@@ -29,7 +29,7 @@ Convenciones que dan problemas:
 .invoke_handler(tauri::generate_handler![
     commands::sistema::ping,
     commands::carpetas::carpeta_recordar,
-    // ... 123 entries
+    // ... 128 entries
 ])
 ```
 
@@ -192,6 +192,10 @@ Los ficheros están bajo `src-tauri/src/commands/`. «Trabajo» significa que el
 | `mesa_salir` | Sale de la mesa: con `guardar` la partida queda guardada; sin él, se borra el fichero. |
 | `mesa_info_carta` | El texto de reglas de una carta que quien mira puede ver («Inspeccionar»). |
 | `mesa_origen_scryfall` | Un `OrigenCarta` para una carta o ficha de Scryfall que no está en el deck (baja sus imágenes). |
+| `mesa_listas` | `ListasDeDeck { listas, cuentan }` de un deck: sus listas para jugar y cuántas cartas cuentan sin lista. |
+| `mesa_lista_cartas` | Las copias elegibles del deck con sus datos (`CartaDeLista`, de Scryfall o del diseño) para el editor. |
+| `mesa_lista_comprobar` | Los `AvisoLista[]` de una lista para un formato (avisos o que impiden, véase [Mesa de juego](Mesa-de-juego)). |
+| `mesa_lista_guardar` / `mesa_lista_borrar` | Guarda (crea o sustituye; la devuelve con su id) o borra una lista para jugar. `mesa_empezar` rechaza un deck que necesita lista y no la tiene (`InvalidInput`, `motivo: falta_lista`) o una lista que no vale (`motivo: lista`). |
 | `mesa_tapete_get` / `mesa_tapete_set` / `mesa_tapete_ajustes` | El tapete de un deck (`deck: null` = el general): leerlo, ponerlo o quitarlo, cambiar solo el velo y el desenfoque. |
 
 ### Síncrono frente a asíncrono
@@ -257,7 +261,7 @@ Ambos crates prohíben `unwrap()`/`expect()` fuera de los tests (`#![cfg_attr(no
 
 - `TEXTOS: Record<ErrorCode, string>` tiene una frase fuente en español por código, envuelta en `paraTraducir(...)` para que las herramientas de i18n (`pnpm idiomas`) la vean; el inglés sale de `src/i18n/en/`. El tipo `Record<ErrorCode, …>` hace que el compilador falle si Rust añade un código que la pantalla no cubre (tras `pnpm bindings`).
 - `esAppError(e)`: objeto cuyo `code` es una clave de `TEXTOS`. Los rechazos de `invoke` son `unknown`, y un objeto JS plano como `{ code: "Busy", params: {} }` cumple, que es como el frontend lanza `Busy` por su cuenta.
-- `MOTIVOS: Partial<Record<ErrorCode, Record<string, string>>>`: una frase propia para los motivos conocidos de un código, buscada por `params.motivo` o, si no hay, por `params.code`. Hoy `Rejected` tiene una por variante de `Rechazo`, `Busy` tiene `partida` (una actualización rechazada porque hay una partida abierta: «Hay una partida abierta: termínala o sal de la mesa para actualizar.») y `Server` está vacío. Un motivo desconocido cae en la frase general del código, así un motor más nuevo nunca enseña un motivo en crudo.
+- `MOTIVOS: Partial<Record<ErrorCode, Record<string, string>>>`: una frase propia para los motivos conocidos de un código, buscada por `params.motivo` o, si no hay, por `params.code`. Hoy `Rejected` tiene una por variante de `Rechazo`, `InvalidInput` tiene los motivos de las listas para jugar (`falta_lista`, `lista`, `lista_sin_nombre`), `Busy` tiene `partida` (una actualización rechazada porque hay una partida abierta: «Hay una partida abierta: termínala o sal de la mesa para actualizar.») y `Server` está vacío. Un motivo desconocido cae en la frase general del código, así un motor más nuevo nunca enseña un motivo en crudo.
 - `mensajeDeError(e, t)`: `AppError` → `t(MOTIVOS[code][motivo] ?? TEXTOS[code], params)`; `Error` → su mensaje; cualquier otra cosa → `String(e)`.
 - `useLang().mensaje(e)` (`src/components/language-provider.tsx`) es `mensajeDeError` ligada al `t` activo. Las pantallas llaman a `mensaje(e)` en los bloques `catch` y lo muestran en un toast o en línea.
 
@@ -269,7 +273,7 @@ Un comando de trabajo nunca se rechaza por fallos del trabajo; su evento `done` 
 
 ## Bindings de ts-rs
 
-Los tipos compartidos derivan `TS` y llevan `#[ts(export)]`; algunos también `#[serde(rename_all = "camelCase")]`. Hay 243 ficheros generados en `src/bindings/` (no se editan; la cabecera lo dice).
+Los tipos compartidos derivan `TS` y llevan `#[ts(export)]`; algunos también `#[serde(rename_all = "camelCase")]`. Hay 247 ficheros generados en `src/bindings/` (no se editan; la cabecera lo dice).
 
 - `pnpm bindings` ejecuta `cargo test --manifest-path src-tauri/Cargo.toml --workspace export_bindings`. ts-rs genera un test `export_bindings_<Type>` por cada tipo exportado, y al ejecutar los tests se escriben los ficheros.
 - El directorio de salida lo fija `.cargo/config.toml` en la **raíz del repo**: `TS_RS_EXPORT_DIR = { value = "src/bindings", relative = true }`. Tiene que estar en la raíz, no en `src-tauri/.cargo/`, porque Cargo lee la configuración del directorio desde el que se lanza, y los scripts de pnpm se lanzan desde la raíz.

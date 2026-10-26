@@ -56,7 +56,7 @@ A step points at an area through an **anchor**: the value of a `data-tutorial` a
 
 The texts describe what each area does in the current version (for example the card sizes in "How the paper comes out", or that split, aftermath and double-faced cards have one artwork per part in the Design preview step), so a feature change that alters an area should also update its step.
 
-The Play tour mixes two screens: the entrance (no game open) and the table (a game open). Only the anchors of the one on screen exist, so the others show centred; the tour opens by itself the first time «Jugar» is entered, which is normally the entrance. Other table anchors exist for future steps or reuse (`mesa-pila`, `mesa-fantasma`, `mesa-pasar`, `mesa-cementerio`, `mesa-exilio`, `mesa-mando`, `mesa-banquillo`). The table elements are described in [Game-Table](Game-Table).
+The Play tour mixes two screens: the entrance (no game open) and the table (a game open). Only the anchors of the one on screen exist, so the others show centred; the tour opens by itself the first time «Jugar» is entered, which is normally the entrance. Other table anchors exist for future steps or reuse (`mesa-lista`, the game list selector of the entrance, `mesa-pila`, `mesa-fantasma`, `mesa-pasar`, `mesa-cementerio`, `mesa-exilio`, `mesa-mando`, `mesa-banquillo`). The table elements are described in [Game-Table](Game-Table).
 
 ## The overlay (`Recorrido`)
 

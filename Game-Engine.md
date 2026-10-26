@@ -4,7 +4,7 @@
 
 The game table (solitaire, sparring and online games) runs on a pure, deterministic engine: the `mesa` crate. The screen and the app session around it are described in [Game Table](Game-Table). It keeps track of where every card is and what has been done to it, records every action as an event, decides randomness and tells each player what they may see. It is **not a judge**: there are no Magic rules (no mana, phases, legal targets or combat). It only checks that an action makes sense (the card exists, the actor may touch it) and offers helpers that can be turned off.
 
-Source: `src-tauri/crates/mesa/src/` (`lib.rs`, `ids.rs`, `error.rs`, `modelo.rs`, `formato.rs`, `preparar.rs`, `accion.rs`, `azar.rs`, `resolver.rs`, `aplicar.rs`, `visibilidad.rs`, `registro.rs`, `huella.rs`, `vista.rs`, `sparring/mod.rs`) and its tests in `src-tauri/crates/mesa/tests/`.
+Source: `src-tauri/crates/mesa/src/` (`lib.rs`, `ids.rs`, `error.rs`, `modelo.rs`, `formato.rs`, `preparar.rs`, `lista.rs`, `accion.rs`, `azar.rs`, `resolver.rs`, `aplicar.rs`, `visibilidad.rs`, `registro.rs`, `huella.rs`, `vista.rs`, `sparring/mod.rs`) and its tests in `src-tauri/crates/mesa/tests/`.
 
 ## Why a separate crate
 
@@ -47,13 +47,26 @@ A `Carta` carries its state on the table: `cara`, `girada`, `boca_abajo`, `fase_
 
 ## From the app's deck to the table (`preparar.rs`)
 
-`secciones_de_mesa(&Deck)` decides where each card starts, using the written list (`proxy_core::decklist::{secciones_de, seccion_de}`, made public for this) and the marks:
+`secciones_de_mesa(&Deck, Option<&ListaDeJuego>)` decides where each card starts, using the written list (`proxy_core::decklist::{secciones_de, seccion_de}`, made public for this) and the marks:
 - tokens (`CardSource::Token`, an external custom card, a token type line, or the Tokens section) → `Seccion::Ficha` (tokens you can create, not game cards);
 - `CardMeta.layout` or the design's `card.layout` `planar`/`phenomenon` → `Plano`; `scheme` → `Plan`;
 - `MarcaCarta::Opcional` and the Maybeboard → out; `MarcaCarta::Banquillo` and Sideboard → `Banquillo`; of the design variants, one (same rule as `model::cuentan`);
 - Commander → `Comandante`, Companion → `Companero`, the rest → `Mazo`; blank slots → out.
 
+With a game list (below), tokens, planes and schemes are decided as above, but of the other cards only the chosen ones go: its `comandantes` → `Comandante`, its `cartas` → `Mazo`, an unchosen copy marked sideboard → `Banquillo`, everything else stays out (marks and the written sections no longer matter for them). `candidatas_de_lista(&Deck)` returns the copies a list may choose from: all but blank slots, tokens, planes and schemes, marked or not.
+
 The `Seccion` enum lives in `mesa` (not in `proxy-core`) because `mesa` depends on `proxy-core`; the other way round would be circular.
+
+## Game lists (`lista.rs`)
+
+A deck can hold more cards than are played (design variants of one card, alternatives). A list chooses the copies that go to the game; the deck does not change. Pure data and checking here; the app gathers each card's data and stores the lists ([Game Table](Game-Table)).
+
+- `ListaDeJuego { id, nombre, comandantes, cartas }`: ids of the deck's copies (`DeckCard.id`), so the chosen design variant is the one played. `comandantes` holds one, or two with partner or background; empty outside Commander.
+- `CartaDeLista`: what is needed of a copy to choose and check it: English name (copies are counted by name, so design variants are the same card), type, colour identity, `puede_ser_comandante`, `con_pareja`, `sin_limite`, the front's image hash and the mark.
+- `Construccion::de(formato)`: Commander exactly 100 and 1 copy with a commander; Constructed at least 60 and 4 copies; Limited at least 40, any copies; Libre has no rules (`None`). `pide_lista(n)`: more counted cards than the maximum (only Commander has one).
+- `comprobar(cartas, lista, formato) -> Vec<AvisoLista>`: `YaNoEstan` (ids no longer in the deck, ignored), `Tamano { hay, desde, hasta }`, `SinComandante`, `DemasiadosComandantes`, `NoPuedeSerComandante`, `SinPareja`, `Repetida { nombre, veces }` (cards without limit excluded) and `FueraDeIdentidad`. `AvisoLista::impide()` is true only for size, missing commander, too many commanders and repeated copies. Decision: colour identity, the commander's eligibility and the pair only warn, because the data can be missing (a custom card not linked to Scryfall) and a kitchen table plays as it likes.
+- `comandante_por_texto(tipo, oracle, keywords)`: a legendary creature, a Background or «can be your commander» can lead; partner keywords, «Friends forever», «Choose a Background», a Background or «Doctor's companion» can go in a pair. `sin_limite_por_texto`: «A deck can have any number of cards named…» or «up to». The app adds basic lands by type.
+- `AvisoLista` is tagged with `"tipo"`; the screen words each one with `t()`.
 
 `iniciar(id, Config, semilla, ahora_ms)` deals the game for 1–10 players (`MAX_JUGADORES`): assigns ids, puts commanders and companions in the command zone (and marks `es_comandante`), the sideboard apart, every player's planes in one shuffled common deck (with the first face up if Planechase is on), schemes in their player's deck, shuffles each library with the seed, pairs seats into teams for Two-Headed Giant, creates the phantom life for solitaire and draws everyone's opening hand. Everyone starts «deciding» the mulligan.
 
@@ -121,7 +134,8 @@ The rules live in one place. A card is seen if its zone says so or if someone wa
 - `tests/acciones.rs`: every catalogue action with before → event → after; an exhaustive `match` (`nombre`) makes a new variant fail to compile until it is tested; permissions, stolen cards returning to their owner, leaving the battlefield, turn helpers, counters on entering.
 - `tests/propiedad.rs`: 1,000 random intentions for 4 players twice with the same seed (same fingerprint, no panic, rejected ones change nothing); visibility for every viewer after every action, checked against the rules re-written by hand (`comun::sin_fugas`), and patches applied over the first view equal the full final view; 2,000 arbitrary events (unknown actors, invented cards, wrong `seq`, missing seeds) never panic and failures leave the game untouched.
 - `tests/registro.rs`: undo 20 of 300 equals not having done them, undo up to a log line, redo 10, online undo refused after another player's action, a late guest following the host through a `Restaurar`, `en(n)` for every `n`, London mulligan cases, nobody starts until all keep, fingerprint stability.
-- `tests/preparar.rs`: sections from the written list, marks as `cuentan`, a designed plane to the planes deck, dealing and JSON round trip.
+- `tests/preparar.rs`: sections from the written list, marks as `cuentan`, with a list only what it chose (`con_una_lista_solo_va_lo_elegido`), a designed plane to the planes deck, dealing and JSON round trip.
+- `lista.rs` unit tests: one variant of the commander plus 99 is valid; too many, no commander, two variants of the same card counted as repeats; identity and the other warnings.
 - `tests/catalogo.rs`: old catalogue versions still parse.
 
 ## Where to start when extending

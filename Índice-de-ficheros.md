@@ -25,8 +25,8 @@ Dónde vive cada área del repositorio y qué página de la wiki la documenta. L
 | `src-tauri/src/error.rs`, `src-tauri/src/jobs.rs`, `src-tauri/src/registro.rs` | `AppError`, trabajos largos, registro | [IPC y manejo de errores](IPC-y-manejo-de-errores), [Capa de aplicación Rust](Capa-de-aplicación-Rust) |
 | `src-tauri/src/protocol.rs`, `src-tauri/src/render.rs` | Protocolo `pbimg://`, miniaturas y caché de renderizado | [Capa de aplicación Rust](Capa-de-aplicación-Rust), [Vista previa en vivo](Vista-previa-en-vivo) |
 | `src-tauri/src/commands/` (`cards`, `carpetas`, `decklist`, `diseno`, `export`, `fuentes`, `identify`, `layout`, `library`, `mesa`, `sistema`, `stats`, `temas`, `actualizar`) | Comandos de Tauri por área | [IPC y manejo de errores](IPC-y-manejo-de-errores) |
-| `src-tauri/src/store/` (`db`, `decks`, `blobs`, `colecciones`, `etiquetas`, `presets`, `settings`, `migrations/0001…0004`) | Persistencia SQLite y almacén de blobs | [Almacenamiento y blobs](Almacenamiento-y-blobs) |
-| `src-tauri/src/package.rs` | Importación/exportación de `.pbdeck` | [Formato del paquete de mazo](Formato-del-paquete-de-mazo) |
+| `src-tauri/src/store/` (`db`, `decks`, `blobs`, `colecciones`, `etiquetas`, `listas`, `presets`, `settings`, `migrations/0001…0005`) | Persistencia SQLite y almacén de blobs | [Almacenamiento y blobs](Almacenamiento-y-blobs) |
+| `src-tauri/src/package.rs` | Importación/exportación de `.pbdeck` (con las listas para jugar) | [Formato del paquete de mazo](Formato-del-paquete-de-mazo) |
 | `src-tauri/src/biblioteca.rs` | Detalles de los mazos sin conexión para la biblioteca | [Biblioteca de mazos](Biblioteca-de-mazos) |
 | `src-tauri/src/scryfall/` (`client`, `rate`, `cache`, `models`, `resolve`, `busquedas`, `fichas`, `fichas_auto`, `nombres`) | Cliente de Scryfall y resolución | [Integración con Scryfall](Integración-con-Scryfall) |
 | `src-tauri/src/archidekt.rs` | Importación de mazos de Archidekt | [Parseo de la lista del mazo](Parseo-de-la-lista-del-mazo) |
@@ -59,7 +59,8 @@ Dónde vive cada área del repositorio y qué página de la wiki la documenta. L
 | Ruta | Responsabilidad | Página |
 |---|---|---|
 | `src-tauri/crates/mesa/src/modelo.rs`, `formato.rs`, `ids.rs`, `error.rs` | El modelo de la partida (`Partida`, `Carta`, zonas, jugadores), formatos y opciones, ids, `Rechazo` | [Motor de la mesa](Motor-de-la-mesa) |
-| `src-tauri/crates/mesa/src/preparar.rs` | Secciones del deck para la mesa y el reparto (`secciones_de_mesa`, `iniciar`) | [Motor de la mesa](Motor-de-la-mesa) |
+| `src-tauri/crates/mesa/src/preparar.rs` | Secciones del deck para la mesa y el reparto (`secciones_de_mesa`, `candidatas_de_lista`, `iniciar`) | [Motor de la mesa](Motor-de-la-mesa) |
+| `src-tauri/crates/mesa/src/lista.rs` | Listas para jugar: `ListaDeJuego`, `CartaDeLista`, `AvisoLista`, `Construccion`, `comprobar` | [Motor de la mesa](Motor-de-la-mesa), [Mesa de juego](Mesa-de-juego) |
 | `src-tauri/crates/mesa/src/accion.rs` | El catálogo de acciones (`Accion`, `Cambio`, `Evento`, `VERSION_CATALOGO`) | [Motor de la mesa](Motor-de-la-mesa) |
 | `src-tauri/crates/mesa/src/azar.rs` | Azar xoshiro256** | [Motor de la mesa](Motor-de-la-mesa) |
 | `src-tauri/crates/mesa/src/resolver.rs`, `aplicar.rs` | Permisos y azar; aplicar eventos | [Motor de la mesa](Motor-de-la-mesa) |
@@ -89,7 +90,7 @@ Dónde vive cada área del repositorio y qué página de la wiki la documenta. L
 | `features/library/` | Pantalla de la biblioteca de mazos | [Biblioteca de mazos](Biblioteca-de-mazos) |
 | `features/card-editor/` | «Editar carta» | [Diálogo Editar carta](Diálogo-Editar-carta) |
 | `features/disenar/` | Vista «Diseñar» | [Interfaz del diseñador](Interfaz-del-diseñador) |
-| `features/mesa/` (`mesa-screen`, `entrada`, `tablero`, `disposicion`, `arrastre`, `carta-mesa`, `insignias`, `pt`, `imagen-carta`, `vista-grande`, `mulligan`, `vida-jugador`, `ayudas-turno`, `barra-mesa`, `menus/`, `dialogos/`, `acciones`, `operaciones`, `atajos`, `textos-eventos`, `conexion`, `pantalla`, `fps`, `tapete-dialog`, `colores`, `flip`) | La pestaña «Jugar»: entrada, tablero, menús, diálogos, atajos y registro de la partida | [Mesa de juego](Mesa-de-juego) |
+| `features/mesa/` (`listas/` con `eleccion` y `lista-dialog`, `mesa-screen`, `entrada`, `tablero`, `disposicion`, `arrastre`, `carta-mesa`, `insignias`, `pt`, `imagen-carta`, `vista-grande`, `mulligan`, `vida-jugador`, `ayudas-turno`, `barra-mesa`, `menus/`, `dialogos/`, `acciones`, `operaciones`, `atajos`, `textos-eventos`, `conexion`, `pantalla`, `fps`, `tapete-dialog`, `colores`, `flip`) | La pestaña «Jugar»: entrada, tablero, menús, diálogos, atajos y registro de la partida | [Mesa de juego](Mesa-de-juego) |
 | `features/settings/` (con `mesa.tsx`, Ajustes > «Mesa de juego»), `features/shell/` (`app-shell`, `confirmar-cierre`, `save-indicator`, `scroll-por-vista`, `use-deck-inicial`, `actualizacion-automatica`) | Diálogo de Ajustes, shell, guarda de cierre, interfaz de actualizaciones | [Ajustes y shell](Ajustes-y-shell), [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas) |
 | `features/tutorial/` (`pasos.ts`, `tutorial.tsx`) | Recorrido guiado de cada pantalla, lo que abre el botón de ayuda | [Tutoriales](Tutoriales) |
 

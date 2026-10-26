@@ -189,6 +189,8 @@ Se aplica a la ventana `main` y concede únicamente: `core:default`, `core:windo
 | `tauri-plugin-dialog` | JS (`src/lib/dialogos.ts`) | Diálogos de abrir/guardar/carpeta |
 | `tauri-plugin-opener` | Rust (`OpenerExt` en `commands/export.rs`, `commands/temas.rs`) | Abrir ficheros exportados, mostrarlos en su carpeta, abrir la página de la comunidad de tweakcn |
 | `tauri-plugin-updater` | Solo Rust (`actualizar.rs`) | Comprobar, descargar, verificar la firma, instalar |
+| `tauri-plugin-deep-link` (escritorio) | Solo Rust (`enlace.rs`, montado en `lib.rs`) | Enlaces de invitación `proxybuilder://`; sin entrada en las capacidades porque la pantalla nunca lo llama |
+| `tauri-plugin-single-instance` (escritorio, feature `deep-link`) | Solo Rust (`lib.rs`), no con `PB_PERFIL` | Un segundo arranque pasa sus argumentos (el enlace) a la app abierta |
 | `tauri-plugin-window-state` (escritorio) | Plugin + `save_window_state` de Rust | Recordar tamaño, posición, maximizada; nunca la visibilidad |
 
 Otras dependencias de plataforma: `gtk` en Linux y `arboard` en el resto, ambas para leer la imagen del portapapeles desde Rust (`diseno/portapapeles.rs`; WebKitGTK rechaza `navigator.clipboard.read()` en el webview).
@@ -218,8 +220,9 @@ Otras dependencias de plataforma: `gtk` en Linux y `arboard` en el resto, ambas 
 | `diseno/` | Parte de la app del diseñador de cartas (borradores, renderizado con recursos, vista previa en vivo, ilustración, exportación a PNG, lote, descarga de packs y letras, portapapeles) | [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador) |
 | `temas.rs` | Temas y letras de tweakcn | [Temas y skins](Temas-y-skins) |
 | `actualizar.rs` | Envoltorio del actualizador | [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas) |
+| `enlace.rs` | Enlaces de invitación `proxybuilder://unirse/<código>`: validación, `enlace_pendiente`, `enlace_invitacion` | [Juego en línea](Juego-en-línea) |
 | `mesa/` (`sesion`, `preparar`, `imagenes`, `guardada`, `tapete`, `ejemplo`) | La sesión de la mesa de juego alrededor del crate `mesa`, la preparación de decks e imágenes, la partida guardada y el tapete | [Mesa de juego](Mesa-de-juego) |
-| `red/` (`perfil`, `identidad`, `nodo`, `protocolo`, `codigo`, `anfitrion`, `invitado`, `mirada`, `imagenes`, `mesa`, `colores`, `servidor/`) y `commands/{red,salas}.rs` | El juego en red: perfiles de debug, identidad, nodo de iroh, protocolo de la partida, código directo, host e invitado, espectadores, imágenes por la red, el cliente del servidor de salas y la sala en la app | [Juego en línea](Juego-en-línea) |
+| `red/` (`perfil`, `identidad`, `nodo`, `protocolo`, `codigo`, `anfitrion`, `invitado`, `mirada`, `imagenes`, `latencia`, `mesa`, `colores`, `servidor/`) y `commands/{red,salas}.rs` | El juego en red: perfiles de debug, identidad, nodo de iroh, protocolo de la partida, código directo, host e invitado, espectadores, imágenes por la red, el cliente del servidor de salas y la sala en la app | [Juego en línea](Juego-en-línea) |
 
 ## Invariantes y trampas conocidas
 

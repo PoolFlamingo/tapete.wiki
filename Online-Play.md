@@ -45,11 +45,11 @@ flowchart LR
 | `proxy-builder/img/1` | images, for a direct connection (the mesh) |
 | `proxy-builder/ping/1` | the room mesh: a light connection only to measure latency and path |
 
-Relays: `Relay::N0` (n0's public relays), `Relay::Propio(url)` (`RELE_PROPIO` in production once there is a domain) or `Relay::Ninguno` (LAN/tests). Relay certificates are verified with the system's roots (`CaTlsConfig::system()`, feature `platform-verifier`), as reqwest and the server client do. In debug, `PB_RELAY` overrides it (`none` or a URL).
+Relays: `Relay::N0` (n0's public relays), `Relay::PropioYN0(url)` (production once there is a domain: `RELE_PROPIO` **and**, behind it, n0's relays, so iroh keeps the best one and a dead own relay does not cut anyone off; `mapa_con_n0`), `Relay::Propio(url)` (debug `PB_RELAY=<url>`, only that one) or `Relay::Ninguno` (LAN/tests). While `RELE_PROPIO` is `None`, n0's alone are used. Relay certificates are verified with the system's roots (`CaTlsConfig::system()`, feature `platform-verifier`), as reqwest and the server client do. In debug, `PB_RELAY` overrides it (`none` or a URL).
 
 ## The game protocol (`red/protocolo.rs`)
 
-Frames are a `u32` big-endian length plus JSON (decision: JSON is small enough, debuggable, and the same shapes serve fixtures and saved replays). Limits are checked **before** reading: 4 KiB for the `Hola` (which must be first, within 5 s), 64 KiB in general, 2 MiB for a `Preparacion` (a prepared deck, validated by `validar_deck`), 4 MiB for whole-game messages. Datagrams (≤ 1,200 bytes) are defined for latency and live drag (`Latido`, `Eco`, `Fantasma`, `Senal`) but not used yet.
+Frames are a `u32` big-endian length plus JSON (decision: JSON is small enough, debuggable, and the same shapes serve fixtures and saved replays). Limits are checked **before** reading: 4 KiB for the `Hola` (which must be first, within 5 s), 64 KiB in general, 2 MiB for a `Preparacion` (a prepared deck, validated by `validar_deck`), 4 MiB for whole-game messages. Datagrams (≤ 1,200 bytes, unreliable on purpose) carry latency and live movement; see [Latency, clock and live movement](#latency-clock-and-live-movement).
 
 - To the host (`AlHost`): `Hola {protocolo, version_app, version_catalogo, rol, apodo, secreto, ultimo_seq, epoch}`, `Preparacion {deck}`, `Intencion {id, accion}`, `Pide {desde_seq}`, `Adios`.
 - From the host (`DelHost`): `Sala {jugadores}`, `Bienvenida {epoch, yo, partida, nodos}`, `Evento {epoch, evento, confirma, huella}`, `Rechazo {id, motivo}`, `VistaEspectador`, `ParcheEspectador`, `Cerrada`.
@@ -66,6 +66,14 @@ A detail that bit: the engine's ids (`IdCarta`, `IdJugador`, `IdEquipo`) are map
 
 The screen does not know whether it is local or online: it subscribes to the same channel (`MensajeMesa`), plus `Rechazo {motivo}` for an intention the host refused. Network notices (`AvisoRed`: lobby, started, reconnecting, connected, lost, closed, rejected) arrive as `red://aviso`.
 
+## Latency, clock and live movement
+
+`red/latencia.rs`. Everything here travels as **datagrams** of the game connection (`proxy-builder/mesa/1`): losing one does not matter because the next one replaces it. None of it is saved, enters the log or the replay.
+
+- **Heartbeat and echo** (every 2 s): a player sends `Latido {t}` and the host answers `Eco {t, t_host}`. That gives the app's own RTT and the **clock offset** `t_host − (t + RTT/2)`, as the median of the last 10 samples (a single slow packet cannot shift it). The turn timer counts from the host's clock (`Turno.desde_ms` is set by the host), so the screen reads the time as `Date.now() + desfaseMs` and everybody shows the same seconds even with clocks that disagree.
+- **Links** (`Enlaces`, every 2 s): the host measures each connection (iroh RTT and whether the path is direct or through a relay) and sends the table to everyone. It arrives as `AvisoRed::Enlaces` through `red://aviso` (not a separate event); the status chip shows «{ms} ms · directo» or «{ms} ms · por relé» per player.
+- **Ghosts and signals** (`Fantasma`, `Senal`): while you drag a card or move the pointer, the others see a ghost with your name and colour; Alt + click on a card or a player rings everybody. `mesa_fantasma` and `mesa_senal` send them; the host **sets who sent it** (it never trusts the `jugador` in the datagram), limits each player to 60 a second, drops any that is not newer than the last of the same (player, kind) — the outgoing time is strictly increasing, so two moves in the same millisecond do not erase each other — and forwards them. `Fantasma` carries the board (`tablero`) because a card is only meaningful on its owner's board. A **spectator** only receives a ghost if the card is visible to them (`visibilidad::ve` with `Mirador::Espectador`); a hidden card of someone else is drawn as a generic back. It is a setting (Settings > Game table > «En red, ver cómo mueven los demás y mostrarles mi cursor») and the screen throttles what it sends (`features/mesa/en-vivo/limitador.ts`, 20 a second for dragging, 10 for the cursor).
+
 ## Images (`red/imagenes.rs`)
 
 - **Own images** (uploaded, edited or designed cards, playmats, custom backs) travel by SHA-256. A guest asks the host over the same connection (one stream per image); the host, if it lacks it, asks the owner and keeps a copy. Nobody needs anyone's address but the host's.
@@ -73,9 +81,27 @@ The screen does not know whether it is local or online: it subscribes to the sam
 - They are fetched **when the screen asks** for `pbimg://…/m/…` and the file is missing (the protocol handler calls `imagenes::asegurar`), so what is visible comes first.
 - On arrival: size cap (4 MiB a card, 8 MiB a playmat), the hash, then sanitising with `fuentes::limpiar_imagen_con` (keeps the aspect ratio, always JPEG 85; 745 × 1040 for cards, 2560 × 1600 for playmats). The sanitised image goes where the own one would (`app_cache_dir/mesa/<2 hex>/<sha256>.jpg`) and the received bytes to `app_cache_dir/mesa/r/` (they are the ones whose hash matches, to pass on). Only images of the current game are served.
 
+## Originals in my language (`mesa/originales.rs`)
+
+Per player, **screen only**: nothing is sent to anyone. It is switched from the context menu of a player (their life panel and the player chips, `vida-jugador.tsx` and `estado-red.tsx`: «Cartas originales en mi idioma»), per board, and the chip shows a small language icon while it is on. With it on, `mesa_originales` receives the cards the screen wants (up to 1,000), looks each Scryfall-linked one up by set and number in the interface language (`CardApi::card_lang`, falling back to English) and downloads its faces to `app_cache_dir/mesa/s/<id>-<face>.jpg`, served as `pbimg://…/m/s/…`. `mesa://originales` answers per card and the `mesa-store` swaps `origen.caras` for the owner's cards (an empty answer = no other printing, the card stays as it is). Own cards with no link and playmats are untouched. Rust has no «how do I see it» state on purpose: the mode lives on the screen.
+
 ## Direct code (no server)
 
 «En red…» in the «Jugar» entry (`red-dialog.tsx`): create a game (`red_crear`) and share the code, or paste one to play or watch (`red_unirse`, a job that prepares the deck first). The code `PB1-<base64url>` carries the host's `EndpointAddr` and a 16-byte secret (`red/codigo.rs`, constant-time comparison). The host starts with those who sent a deck (`red_empezar`; players without a deck are rejected with `sin_deck`; sparring is off online). Leaving the table leaves the game; when the host leaves, it closes for everyone.
+
+## Identity: export and import
+
+Settings > Game table > «Identidad en red» shows the key's public id and offers **export** (`red_identidad_exportar(ruta)`) and **import** (`red_identidad_importar(ruta)`), both through `lib/dialogos.ts`. The file is JSON (`{tipo, version, clave, id}`, mode 0600) with the secret key in hexadecimal and the public id to check it is the one meant; import validates type, version, size (≤ 4 KiB) and that the key matches its id, keeps the previous key as `identidad/clave.anterior`, and `Red::cambiar_clave` closes the node and the room-server client so they come back up with the new key. A bad file is `InvalidInput` (`motivo: "identidad"`); with a game, a spectated game, a direct-code room or a server room open it answers `Busy` (`motivo: "partida"`) and changes nothing. Whoever holds the file can play as you, which the dialog says. It is how a player carries their playgroups to another computer.
+
+## Invitation links (`enlace.rs`)
+
+`proxybuilder://unirse/<code>` opens the app (or the already open one) and leads to «Jugar con amigos» with the code in «Unirse con un código». Joining is still the person's click: the link never does anything on its own.
+
+- Rust listens (`tauri-plugin-deep-link`, `on_open_url` and `get_current()` for the link that started the app; `tauri-plugin-single-instance` with the `deep-link` feature passes a second launch's arguments to the first on Windows and Linux; macOS delivers it through the deep-link plugin). The single-instance plugin is **not** registered with `PB_PERFIL`, which exists to run several instances.
+- `codigo_de` accepts only that scheme and path, a code of exactly 10 Crockford characters after `normalizar` (case, spaces and dashes forgiven, `I/L` → 1, `O` → 0), no extra path segments, and at most 200 bytes; anything else is ignored. The valid code is stored, the window is shown and focused, and `salas://enlace` is emitted; `enlace_pendiente` hands over (once) the one that arrived before the screen was listening.
+- Screen: `features/salas/enlaces-entrantes.ts` (`useEnlacesEntrantes`, mounted by `app-shell.tsx`) switches to the «Jugar» tab and leaves the code in `salas-store.enlaceEntrante`; `entrada.tsx` opens the dialog and `UnirseConCodigo` fills the field. With a game in progress it only shows a notice. The invitation panel (`CodigoInvitacion`) also copies the link (`enlace_invitacion`, so the format lives only in Rust).
+- The scheme is declared in `tauri.conf.json` (`plugins.deep-link.desktop.schemes`) and installers register it; on Linux and in Windows debug builds `register_all()` does it at start (AppImage and `pnpm tauri dev` have no installer).
+- `rust-ini` is pinned to 0.21.1 in `Cargo.lock`: the deep-link plugin does not compile against 0.21.3. Remove the pin when the plugin catches up.
 
 ## The room server
 
@@ -111,8 +137,6 @@ Debug only: `PB_PERFIL=<name>` gives the instance its own data (`app_data_dir/pe
 
 ## Not done yet
 
-- Live drag ghosts, cursors and pings (E7), and latency/clock offset for the turn timer (E10): the datagrams exist in the protocol, nothing sends them.
-- «Originals in my language» for an opponent's Scryfall cards (E9.2–3).
 - Full mesh image requests between guests (they go through the host).
 
 ## See also

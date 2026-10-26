@@ -189,6 +189,8 @@ Applies to window `main` and grants only: `core:default`, `core:window:allow-sho
 | `tauri-plugin-dialog` | JS (`src/lib/dialogos.ts`) | Open/save/folder dialogs |
 | `tauri-plugin-opener` | Rust (`OpenerExt` in `commands/export.rs`, `commands/temas.rs`) | Open exported files, reveal in folder, open the tweakcn community page |
 | `tauri-plugin-updater` | Rust only (`actualizar.rs`) | Check, download, verify signature, install |
+| `tauri-plugin-deep-link` (desktop) | Rust only (`enlace.rs`, set up in `lib.rs`) | `proxybuilder://` invitation links; no capability entry because the screen never calls it |
+| `tauri-plugin-single-instance` (desktop, feature `deep-link`) | Rust only (`lib.rs`), not with `PB_PERFIL` | A second launch hands its arguments (the link) to the open app |
 | `tauri-plugin-window-state` (desktop) | Plugin + Rust `save_window_state` | Remember size, position, maximised; never visibility |
 
 Other platform dependencies: `gtk` on Linux and `arboard` elsewhere, both for reading the clipboard image from Rust (`diseno/portapapeles.rs`; WebKitGTK refuses `navigator.clipboard.read()` for the web view).
@@ -218,8 +220,9 @@ Other platform dependencies: `gtk` on Linux and `arboard` elsewhere, both for re
 | `diseno/` | App side of the card designer (drafts, rendering with resources, live preview, artwork, PNG export, batch, packs and fonts download, clipboard) | [Designer App Layer](Designer-App-Layer) |
 | `temas.rs` | tweakcn themes and fonts | [Themes and Skins](Themes-and-Skins) |
 | `actualizar.rs` | Updater wrapper | [Releases and Auto Updates](Releases-and-Auto-Updates) |
+| `enlace.rs` | Invitation links `proxybuilder://unirse/<code>`: validation, `enlace_pendiente`, `enlace_invitacion` | [Online Play](Online-Play) |
 | `mesa/` (`sesion`, `preparar`, `imagenes`, `guardada`, `tapete`, `ejemplo`) | The game table session around the `mesa` crate, deck and image preparation, the saved game, the mat | [Game Table](Game-Table) |
-| `red/` (`perfil`, `identidad`, `nodo`, `protocolo`, `codigo`, `anfitrion`, `invitado`, `mirada`, `imagenes`, `mesa`, `colores`, `servidor/`) and `commands/{red,salas}.rs` | Online play: debug profiles, identity, iroh node, game protocol, direct code, host and guest, spectators, images over the network, the room-server client and the room in the app | [Online Play](Online-Play) |
+| `red/` (`perfil`, `identidad`, `nodo`, `protocolo`, `codigo`, `anfitrion`, `invitado`, `mirada`, `imagenes`, `latencia`, `mesa`, `colores`, `servidor/`) and `commands/{red,salas}.rs` | Online play: debug profiles, identity, iroh node, game protocol, direct code, host and guest, spectators, images over the network, the room-server client and the room in the app | [Online Play](Online-Play) |
 
 ## Invariants and gotchas
 

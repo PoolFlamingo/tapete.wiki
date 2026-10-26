@@ -45,11 +45,11 @@ flowchart LR
 | `proxy-builder/img/1` | imágenes, por una conexión directa (la malla) |
 | `proxy-builder/ping/1` | la malla de la sala: una conexión ligera solo para medir latencia y camino |
 
-Relés: `Relay::N0` (los públicos de n0), `Relay::Propio(url)` (`RELE_PROPIO` en producción cuando haya dominio) o `Relay::Ninguno` (red local, pruebas). Los certificados del relé se comprueban con las raíces del sistema (`CaTlsConfig::system()`, feature `platform-verifier`), como hacen reqwest y el cliente del servidor. En debug, `PB_RELAY` lo cambia (`none` o una URL).
+Relés: `Relay::N0` (los públicos de n0), `Relay::PropioYN0(url)` (producción cuando haya dominio: `RELE_PROPIO` **y**, detrás, los de n0, de modo que iroh se queda con el mejor y un relé propio caído no deja a nadie sin conexión; `mapa_con_n0`), `Relay::Propio(url)` (en debug, `PB_RELAY=<url>`, solo ese) o `Relay::Ninguno` (red local, pruebas). Mientras `RELE_PROPIO` sea `None`, se usan solo los de n0. Los certificados del relé se comprueban con las raíces del sistema (`CaTlsConfig::system()`, feature `platform-verifier`), como hacen reqwest y el cliente del servidor. En debug, `PB_RELAY` lo cambia (`none` o una URL).
 
 ## El protocolo de la partida (`red/protocolo.rs`)
 
-Tramas de un `u32` big-endian con la longitud y JSON (decisión: JSON basta por tamaño, se depura a simple vista y las mismas formas sirven para los ejemplos y las repeticiones guardadas). Los topes se miran **antes** de leer: 4 KiB para el `Hola` (que va el primero, en 5 s), 64 KiB en general, 2 MiB para una `Preparacion` (un deck preparado, validado por `validar_deck`), 4 MiB para los mensajes con la partida entera. Los datagramas (≤ 1.200 bytes) están definidos para la latencia y el arrastre en vivo (`Latido`, `Eco`, `Fantasma`, `Senal`) pero aún no se usan.
+Tramas de un `u32` big-endian con la longitud y JSON (decisión: JSON basta por tamaño, se depura a simple vista y las mismas formas sirven para los ejemplos y las repeticiones guardadas). Los topes se miran **antes** de leer: 4 KiB para el `Hola` (que va el primero, en 5 s), 64 KiB en general, 2 MiB para una `Preparacion` (un deck preparado, validado por `validar_deck`), 4 MiB para los mensajes con la partida entera. Los datagramas (≤ 1.200 bytes, no fiables a propósito) llevan la latencia y el movimiento en vivo; véase [Latencia, reloj y movimiento en vivo](#latencia-reloj-y-movimiento-en-vivo).
 
 - Al host (`AlHost`): `Hola {protocolo, version_app, version_catalogo, rol, apodo, secreto, ultimo_seq, epoch}`, `Preparacion {deck}`, `Intencion {id, accion}`, `Pide {desde_seq}`, `Adios`.
 - Del host (`DelHost`): `Sala {jugadores}`, `Bienvenida {epoch, yo, partida, nodos}`, `Evento {epoch, evento, confirma, huella}`, `Rechazo {id, motivo}`, `VistaEspectador`, `ParcheEspectador`, `Cerrada`.
@@ -66,6 +66,14 @@ Un detalle que dio guerra: los ids del motor (`IdCarta`, `IdJugador`, `IdEquipo`
 
 La pantalla no sabe si juega en local o en red: se suscribe al mismo canal (`MensajeMesa`), más `Rechazo {motivo}` para una intención que el host no hizo. Los avisos de la red (`AvisoRed`: sala, empezada, reconectando, conectada, perdida, cerrada, rechazada) llegan como `red://aviso`.
 
+## Latencia, reloj y movimiento en vivo
+
+`red/latencia.rs`. Todo va en **datagramas** de la conexión de la partida (`proxy-builder/mesa/1`): perder uno no importa porque el siguiente lo sustituye. Nada de esto se guarda ni entra en el registro ni en la repetición.
+
+- **Latido y eco** (cada 2 s): un jugador manda `Latido {t}` y el anfitrión responde `Eco {t, t_host}`. De ahí salen el RTT de la propia app y el **desfase del reloj** `t_host − (t + RTT/2)`, como mediana de las últimas 10 muestras (un solo paquete lento no lo mueve). El temporizador del turno cuenta desde la hora del anfitrión (`Turno.desde_ms` la pone él), así que la pantalla lee la hora como `Date.now() + desfaseMs` y todos ven los mismos segundos aunque sus relojes no coincidan.
+- **Enlaces** (`Enlaces`, cada 2 s): el anfitrión mide cada conexión (RTT de iroh y si el camino es directo o por relé) y manda la tabla a todos. Llega como `AvisoRed::Enlaces` por `red://aviso` (no es un evento aparte); la etiqueta de estado enseña «{ms} ms · directo» o «{ms} ms · por relé» por jugador.
+- **Fantasmas y señales** (`Fantasma`, `Senal`): al arrastrar una carta o mover el puntero, los demás ven un fantasma con tu nombre y tu color; Alt + clic en una carta o en un jugador avisa a todos con un aro. `mesa_fantasma` y `mesa_senal` los mandan; el anfitrión **pone quién los envía** (nunca se fía del `jugador` del datagrama), limita a cada jugador a 60 por segundo, tira el que no sea más nuevo que el último del mismo (jugador, clase) —la hora de salida es estrictamente creciente, así que dos movimientos en el mismo milisegundo no se pisan— y los reparte. `Fantasma` lleva el tablero (`tablero`) porque una carta solo tiene sentido en el tablero de su dueño. A un **espectador** solo le llega un fantasma si la carta es visible para él (`visibilidad::ve` con `Mirador::Espectador`); la carta oculta de otro se pinta como un dorso genérico. Es un ajuste (Ajustes > Mesa de juego > «En red, ver cómo mueven los demás y mostrarles mi cursor») y la pantalla limita lo que manda (`features/mesa/en-vivo/limitador.ts`, 20 por segundo al arrastrar y 10 el cursor).
+
 ## Imágenes (`red/imagenes.rs`)
 
 - **Las propias** (cartas subidas, retocadas o diseñadas, tapetes, reversos propios) viajan por su SHA-256. El invitado se las pide al host por la misma conexión (un stream por imagen); el host, si no la tiene, se la pide a su dueño y se queda una copia. Nadie necesita la dirección de nadie más que la del host.
@@ -73,9 +81,27 @@ La pantalla no sabe si juega en local o en red: se suscribe al mismo canal (`Men
 - Se traen **cuando la pantalla pide** `pbimg://…/m/…` y el fichero no está (el manejador del protocolo llama a `imagenes::asegurar`): lo que está a la vista llega primero.
 - Al llegar: tope de tamaño (4 MiB una carta, 8 MiB un tapete), la huella y el saneado con `fuentes::limpiar_imagen_con` (guarda la proporción y siempre JPEG 85; 745 × 1040 para cartas, 2560 × 1600 para tapetes). La saneada va donde iría la propia (`app_cache_dir/mesa/<2 hex>/<sha256>.jpg`) y los bytes recibidos a `app_cache_dir/mesa/r/` (son los que dan la huella, para pasárselos a otro). Solo se sirven imágenes de la partida en curso.
 
+## Originales en mi idioma (`mesa/originales.rs`)
+
+Por jugador y **solo en su pantalla**: no se manda a nadie. Se activa desde el menú contextual de un jugador (su panel de vida y las fichas de jugador, `vida-jugador.tsx` y `estado-red.tsx`: «Cartas originales en mi idioma»), por tablero, y la ficha enseña un icono de idioma mientras está activo. Activado, `mesa_originales` recibe las cartas que la pantalla quiere (hasta 1.000), busca cada una con vínculo a Scryfall por set y número en el idioma de la interfaz (`CardApi::card_lang`, con la inglesa de respaldo) y baja sus caras a `app_cache_dir/mesa/s/<id>-<cara>.jpg`, servidas como `pbimg://…/m/s/…`. `mesa://originales` contesta carta a carta y el `mesa-store` cambia `origen.caras` de las cartas del dueño (respuesta vacía = no hay otra impresión y la carta se queda como está). Las propias sin vínculo y los tapetes no se tocan. Rust no sabe «cómo lo veo» a propósito: el modo vive en la pantalla.
+
 ## Código directo (sin servidor)
 
 «En red…» en la entrada de «Jugar» (`red-dialog.tsx`): crear una partida (`red_crear`) y pasar el código, o pegar uno para jugar o mirar (`red_unirse`, un trabajo que antes prepara el deck). El código `PB1-<base64url>` lleva el `EndpointAddr` del host y un secreto de 16 bytes (`red/codigo.rs`, comparación en tiempo constante). El host empieza con los que mandaron deck (`red_empezar`; los que no, rechazados con `sin_deck`; en red no hay sparring). Salir de la mesa es salir de la partida; si sale el host, se cierra para todos.
+
+## Identidad: exportar e importar
+
+Ajustes > Mesa de juego > «Identidad en red» enseña el id público de la clave y ofrece **exportar** (`red_identidad_exportar(ruta)`) e **importar** (`red_identidad_importar(ruta)`), ambos por `lib/dialogos.ts`. El fichero es JSON (`{tipo, version, clave, id}`, permisos 0600) con la clave secreta en hexadecimal y el id público para comprobar que es la que se quería; al importar se validan el tipo, la versión, el tamaño (≤ 4 KiB) y que la clave corresponda a su id, la clave anterior se queda en `identidad/clave.anterior` y `Red::cambiar_clave` cierra el nodo y el cliente del servidor de salas para que vuelvan a levantarse con la clave nueva. Un fichero malo es `InvalidInput` (`motivo: "identidad"`); con una partida, una partida mirada, una sala por código o una sala del servidor abiertas responde `Busy` (`motivo: "partida"`) y no cambia nada. Quien tenga el fichero puede jugar como tú, y el diálogo lo avisa. Así un jugador lleva sus playgroups a otro equipo.
+
+## Enlaces de invitación (`enlace.rs`)
+
+`proxybuilder://unirse/<código>` abre la app (o la que ya está abierta) y lleva a «Jugar con amigos» con el código puesto en «Unirse con un código». Unirse sigue siendo un clic de la persona: el enlace nunca hace nada por sí solo.
+
+- Rust escucha (`tauri-plugin-deep-link`, `on_open_url` y `get_current()` para el enlace con el que arrancó la app; `tauri-plugin-single-instance` con la feature `deep-link` pasa los argumentos de un segundo arranque al primero en Windows y Linux; macOS lo entrega por el plugin de deep link). El plugin de instancia única **no** se registra con `PB_PERFIL`, que existe justo para abrir varias.
+- `codigo_de` solo admite ese esquema y esa ruta, un código de exactamente 10 caracteres de Crockford tras `normalizar` (mayúsculas, espacios y guiones perdonados, `I/L` → 1, `O` → 0), sin más tramos de ruta y de 200 bytes como mucho; todo lo demás se ignora. El código válido se guarda, la ventana se enseña y se enfoca, y se emite `salas://enlace`; `enlace_pendiente` entrega (una vez) el que llegó antes de que la pantalla escuchase.
+- Pantalla: `features/salas/enlaces-entrantes.ts` (`useEnlacesEntrantes`, montado por `app-shell.tsx`) cambia a la pestaña «Jugar» y deja el código en `salas-store.enlaceEntrante`; `entrada.tsx` abre el diálogo y `UnirseConCodigo` rellena el campo. Con una partida en marcha solo enseña un aviso. El panel de invitación (`CodigoInvitacion`) también copia el enlace (`enlace_invitacion`, así el formato vive solo en Rust).
+- El esquema se declara en `tauri.conf.json` (`plugins.deep-link.desktop.schemes`) y los instaladores lo registran; en Linux y en las compilaciones de depuración de Windows lo hace `register_all()` al arrancar (el AppImage y `pnpm tauri dev` no tienen instalador).
+- `rust-ini` está fijado a 0.21.1 en `Cargo.lock`: el plugin de deep link no compila con la 0.21.3. Se quita el pin cuando el plugin se ponga al día.
 
 ## El servidor de salas
 
@@ -111,8 +137,6 @@ Solo en debug: `PB_PERFIL=<nombre>` da a la instancia sus propios datos (`app_da
 
 ## Lo que falta
 
-- Fantasmas de arrastre en vivo, cursores y avisos (E7), y la latencia y el desfase de reloj para el temporizador del turno (E10): los datagramas están en el protocolo, nada los manda.
-- «Originales en mi idioma» para las cartas de Scryfall de un rival (E9.2–3).
 - Pedir imágenes entre invitados por la malla (van por el host).
 
 ## Véase también

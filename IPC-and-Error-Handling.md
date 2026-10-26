@@ -193,6 +193,10 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 | `mesa_info_carta` | Rules text of a card the viewer may see («Inspeccionar»). |
 | `mesa_origen_scryfall` | An `OrigenCarta` for a Scryfall card or token not in the deck (downloads its images). |
 | `mesa_sparring_carta` | The `OrigenCarta` of one of the sparring phantom's cards, by name (only names in its pool; `InvalidInput` otherwise). |
+| `mesa_originales` | Starts «Originals in my language»: for the given Scryfall-linked cards (≤ 1,000) looks up the printing in the interface language and answers each through `mesa://originales`. Screen only. |
+| `mesa_fantasma`, `mesa_senal` | Online live movement: send a ghost (card or cursor) or a ring as datagrams; the host sets the sender and limits the rate. |
+| `red_identidad_exportar`, `red_identidad_importar` | Save / replace the installation's identity key from a file (`Busy` with a game or room open). |
+| `enlace_pendiente`, `enlace_invitacion` | The invitation link that started the app (once), and the `proxybuilder://unirse/<code>` link of a code. |
 | `mesa_listas` | `ListasDeDeck { listas, cuentan }` of a deck: its game lists and how many cards count without one. |
 | `mesa_lista_cartas` | The deck's eligible copies with their data (`CartaDeLista`, from Scryfall or the design) for the editor. |
 | `mesa_lista_comprobar` | `AvisoLista[]` of a list for a format (only warnings or blocking ones, see [Game Table](Game-Table)). |

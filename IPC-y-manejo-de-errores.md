@@ -193,6 +193,10 @@ Los ficheros están bajo `src-tauri/src/commands/`. «Trabajo» significa que el
 | `mesa_info_carta` | El texto de reglas de una carta que quien mira puede ver («Inspeccionar»). |
 | `mesa_origen_scryfall` | Un `OrigenCarta` para una carta o ficha de Scryfall que no está en el deck (baja sus imágenes). |
 | `mesa_sparring_carta` | El `OrigenCarta` de una de las cartas del rival fantasma del sparring, por su nombre (solo nombres de su lista; si no, `InvalidInput`). |
+| `mesa_originales` | Pone en marcha «Originales en mi idioma»: para las cartas con vínculo a Scryfall que se le dan (≤ 1.000) busca la impresión en el idioma de la interfaz y contesta cada una por `mesa://originales`. Solo pantalla. |
+| `mesa_fantasma`, `mesa_senal` | Movimiento en vivo en red: mandan un fantasma (carta o cursor) o un aro como datagramas; el anfitrión pone el remitente y limita el ritmo. |
+| `red_identidad_exportar`, `red_identidad_importar` | Guardan / sustituyen la clave de identidad de la instalación desde un fichero (`Busy` con una partida o sala abiertas). |
+| `enlace_pendiente`, `enlace_invitacion` | El enlace de invitación con el que arrancó la app (una vez) y el enlace `proxybuilder://unirse/<código>` de un código. |
 | `mesa_listas` | `ListasDeDeck { listas, cuentan }` de un deck: sus listas para jugar y cuántas cartas cuentan sin lista. |
 | `mesa_lista_cartas` | Las copias elegibles del deck con sus datos (`CartaDeLista`, de Scryfall o del diseño) para el editor. |
 | `mesa_lista_comprobar` | Los `AvisoLista[]` de una lista para un formato (avisos o que impiden, véase [Mesa de juego](Mesa-de-juego)). |

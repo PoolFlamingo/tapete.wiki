@@ -12,15 +12,15 @@ Everything the screen asks of Rust goes through one typed function, `call()` in 
 |---|---|
 | `interface Commands` | One entry per Rust command: `name: { args: {...}; result: T }`. The compiler checks every `call()` against it. |
 | `call<C extends keyof Commands>(cmd, args?)` | Thin wrapper over `invoke` from `@tauri-apps/api/core`. The only place `invoke` is imported (verified by grep: no other file in `src/` calls `invoke`). |
-| `interface Events` | Event name to payload type for every event Rust emits (14 entries). |
+| `interface Events` | Event name to payload type for every event Rust emits (18 entries). |
 | `on(evento, f)` | Dynamic-imports `listen` from `@tauri-apps/api/event`; returns the unlisten function (as a promise). |
 
 Conventions that bite:
 
 - **Argument names are camelCase on the JS side.** Rust parameters are snake_case; Tauri maps them: `job_id` is `jobId`, `scryfall_id` is `scryfallId`, `type_filter` is `typeFilter`, `highres_only` is `highresOnly`. Struct fields inside payloads follow each struct's `#[serde(rename_all = "camelCase")]`.
 - **Unit results become `null`** (`result: null` in `Commands`), and `Option<T>` becomes `T | null`.
-- **`Commands` is hand-maintained.** The argument and result types it references are generated (see [ts-rs bindings](#ts-rs-bindings)), but the list itself is not. Adding a Rust command without a `Commands` entry compiles fine and simply cannot be called from typed code. At v2.5.3 the 108 names in `generate_handler!` and the 108 keys of `Commands` match exactly (checked by diffing both lists).
-- **Direct Tauri imports outside `ipc.ts`** exist only for non-command APIs: `@tauri-apps/plugin-dialog` (`src/lib/dialogos.ts`), `getCurrentWindow().show()` (`src/main.tsx`), `getCurrentWebview()` for file drops (`src/features/preview/arrastrar-ficheros.ts`), `getVersion()` (`src/features/settings/settings-dialog.tsx`), `convertFileSrc` (`src/lib/image-url.ts`).
+- **`Commands` is hand-maintained.** The argument and result types it references are generated (see [ts-rs bindings](#ts-rs-bindings)), but the list itself is not. Adding a Rust command without a `Commands` entry compiles fine and simply cannot be called from typed code. With the game table commands, the 123 names in `generate_handler!` and the 123 keys of `Commands` match exactly (checked by diffing both lists).
+- **Direct Tauri imports outside `ipc.ts`** exist only for non-command APIs: `@tauri-apps/plugin-dialog` (`src/lib/dialogos.ts`), `getCurrentWindow().show()` (`src/main.tsx`), `getCurrentWebview()` for file drops (`src/features/preview/arrastrar-ficheros.ts`), `getVersion()` (`src/features/settings/settings-dialog.tsx`), `convertFileSrc` (`src/lib/image-url.ts`), `getCurrentWindow()` for the close guard (`src/features/shell/confirmar-cierre.tsx`) and full screen (`src/features/mesa/barra-mesa.tsx`), and the `Channel` class of `@tauri-apps/api/core` (`src/features/mesa/conexion.ts`, see [Channels](#channels-the-game-table)).
 
 ## Registration on the Rust side
 
@@ -29,11 +29,11 @@ Conventions that bite:
 .invoke_handler(tauri::generate_handler![
     commands::sistema::ping,
     commands::carpetas::carpeta_recordar,
-    // ... 108 entries
+    // ... 123 entries
 ])
 ```
 
-Each area is a module in `src-tauri/src/commands/` (`mod.rs` lists them): `actualizar`, `cards`, `carpetas`, `decklist`, `diseno`, `export`, `fuentes`, `identify`, `layout`, `library`, `sistema`, `stats`, `temas`. Commands take `State<'_, AppState>` (see [Rust App Layer](Rust-App-Layer)), sometimes an `AppHandle` (to emit events or use plugins), and return `AppResult<T>` (`Result<T, AppError>`). A few cheap, infallible ones return `T` directly (`parse_decklist`, `arrange_cards`, `cache_stats`, `themes_installed`, `ocr_ready`, `names_index_info`, `design_remove`, `job_cancel`, `export_cancel`, `update_status`).
+Each area is a module in `src-tauri/src/commands/` (`mod.rs` lists them): `actualizar`, `cards`, `carpetas`, `decklist`, `diseno`, `export`, `fuentes`, `identify`, `layout`, `library`, `mesa`, `sistema`, `stats`, `temas`. Commands take `State<'_, AppState>` (see [Rust App Layer](Rust-App-Layer)), sometimes an `AppHandle` (to emit events or use plugins), and return `AppResult<T>` (`Result<T, AppError>`). A few cheap, infallible ones return `T` directly (`parse_decklist`, `arrange_cards`, `cache_stats`, `themes_installed`, `ocr_ready`, `names_index_info`, `design_remove`, `job_cancel`, `export_cancel`, `update_status`).
 
 ### Command reference
 
@@ -178,6 +178,22 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 | `design_rerender` / `design_renumber` | Refresh stale thumbnails / renumber designs by deck order; return the changed cards. |
 | `art_from_clipboard` / `art_from_blob` / `art_from_scryfall` / `art_from_card` | Obtain artwork: system clipboard, stored file, Scryfall `art_crop`, crop of an existing card (fractions 0–1). |
 
+**Game table** (`mesa.rs`; logic in `src-tauri/src/mesa/`, see [Game Table](Game-Table))
+
+| Command | Purpose |
+|---|---|
+| `mesa_empezar` | Job. Prepares the decks of a `ConfigMesa` and opens the game. Events `mesa://progress`, `mesa://done`. |
+| `mesa_retomar` | Job. Resumes the saved game, preparing again any image missing from the cache. Same events. |
+| `mesa_estado` | `EstadoMesa { abierta, deckIds, guardada }`: whether a game is open and, if not, the summary of the saved one. |
+| `mesa_suscribir` | Takes a `Channel<MensajeMesa>`; sends the whole view and, from then on, one patch per event. |
+| `mesa_vista` | The whole `VistaMesa` (when a patch arrives out of order). |
+| `mesa_accion` | Sends an `Accion` (optionally `como` another local player); the change arrives through the channel, a refusal is `Rejected`. |
+| `mesa_guardar` | Saves the game now (leaving the tab, closing the window). |
+| `mesa_salir` | Leaves the table: with `guardar` the game stays saved, without it the file is deleted. |
+| `mesa_info_carta` | Rules text of a card the viewer may see («Inspeccionar»). |
+| `mesa_origen_scryfall` | An `OrigenCarta` for a Scryfall card or token not in the deck (downloads its images). |
+| `mesa_tapete_get` / `mesa_tapete_set` / `mesa_tapete_ajustes` | The mat of a deck (`deck: null` = the general one): read, set or remove, change only veil and blur. |
+
 ### Sync versus async
 
 Plain `fn` commands are synchronous and must be cheap (SQLite lookups, `layout::plan`). `async fn` commands await network or offload work. Heavy CPU work is explicitly offloaded: `export_pdf` uses `tauri::async_runtime::spawn_blocking`; the designer wraps renders in a helper that runs on a separate thread (`commands/diseno.rs`, "Corre `f` en un hilo aparte"). **Inferred:** because Tauri runs plain sync commands on the main thread, keeping them cheap matters for UI responsiveness; check the Tauri docs when adding a heavy sync command.
@@ -196,7 +212,7 @@ pub type AppResult<T> = Result<T, AppError>;
 
 It derives `Serialize` and `TS`, so a failed `invoke` rejects with the JSON object `{ code: "InvalidInput", params: { motivo: "…" } }`. Rust never writes user-facing prose: `params` carries data for the sentence, not a message.
 
-`ErrorCode` has 12 variants:
+`ErrorCode` has 14 variants:
 
 | Code | Meaning | Typical sources |
 |---|---|---|
@@ -210,8 +226,10 @@ It derives `Serialize` and `TS`, so a failed `invoke` rejects with the JSON obje
 | `Pdf` | PDF could not be built | `From<PdfError>`, krilla image errors in `exportar` |
 | `Image` | Image unreadable or too large | `From<ImagingError>`, `From<ProbeError>` |
 | `Unsupported` | File format not accepted | `ImagingError::Unsupported`, `ProbeError::Unsupported` |
-| `Busy` | A job prevents this now | `blob_gc`, `update_install`, and JS-side guards |
+| `Busy` | A job, or a game open on the table, prevents this now (`update_install` adds `motivo: partida` for the game) | `blob_gc`, `update_install`, and JS-side guards |
 | `Internal` | Unexpected (programming error, failed thread pool, poisoned lock) | various `map_err` |
+| `Rejected` | The game table refuses that action; `params.motivo` is the engine's `Rechazo` (`NoExiste`, `SinPermiso`, `ZonaVacia`, `FueraDeTurno`, `Limite`, `NoSePuede`) | `mesa/sesion.rs` (`impl From<Rechazo> for AppError`), `mesa_info_carta` |
+| `Server` | The online rooms server said no (`params.code`); reserved, nothing emits it yet | none yet |
 
 Parameter keys used across the app (counted by grep): `detalle` (free-form technical detail, most common), `motivo` (machine reason such as `card_does_not_fit`, `invalid_settings`, `too_large`, `corrupt`), `estado` (HTTP status), `blob`, `url`, `fichero`, `deck`, `carta`, `ficha`, plus pack-loading keys (`estilo`, `hueco`, `falta`, `color`, `version`). **Gotcha:** the Spanish sentences in `src/lib/errores.ts` contain no `{placeholders}`, so these params are currently not shown to the user; they are for logs, tests and future texts.
 
@@ -239,7 +257,8 @@ Both crates deny `unwrap()`/`expect()` outside tests (`#![cfg_attr(not(test), de
 
 - `TEXTOS: Record<ErrorCode, string>` has one Spanish source sentence per code, wrapped in `paraTraducir(...)` so the i18n tooling (`pnpm idiomas`) sees it; English comes from `src/i18n/en/`. The `Record<ErrorCode, …>` type makes the compiler fail if Rust adds a code the screen does not cover (after `pnpm bindings`).
 - `esAppError(e)`: object whose `code` is a key of `TEXTOS`. Rejections from `invoke` are `unknown`, and a plain JS object such as `{ code: "Busy", params: {} }` qualifies, which is how the front end raises `Busy` itself.
-- `mensajeDeError(e, t)`: `AppError` → `t(TEXTOS[code], params)`; `Error` → its message; anything else → `String(e)`.
+- `MOTIVOS: Partial<Record<ErrorCode, Record<string, string>>>`: a sentence of its own for known reasons of a code, looked up by `params.motivo` or, failing that, `params.code`. Today `Rejected` has one per `Rechazo` variant, `Busy` has `partida` (an update refused because a game is open: «Hay una partida abierta: termínala o sal de la mesa para actualizar.») and `Server` is empty. An unknown reason falls back to the code's general sentence, so a newer engine never shows a raw reason.
+- `mensajeDeError(e, t)`: `AppError` → `t(MOTIVOS[code][motivo] ?? TEXTOS[code], params)`; `Error` → its message; anything else → `String(e)`.
 - `useLang().mensaje(e)` (`src/components/language-provider.tsx`) is `mensajeDeError` bound to the active `t`. Screens call `mensaje(e)` in `catch` blocks and show it in a toast or inline.
 
 Guarded by `src/lib/__tests__/errores.test.ts` and the Rust test `el_error_viaja_como_codigo_y_datos` in `error.rs`.
@@ -250,7 +269,7 @@ A job command never rejects for work failures; its `done` event carries `error: 
 
 ## ts-rs bindings
 
-Shared types derive `TS` and carry `#[ts(export)]`; some also `#[serde(rename_all = "camelCase")]`. There are 156 generated files in `src/bindings/` (do not edit; the header says so).
+Shared types derive `TS` and carry `#[ts(export)]`; some also `#[serde(rename_all = "camelCase")]`. There are 243 generated files in `src/bindings/` (do not edit; the header says so).
 
 - `pnpm bindings` runs `cargo test --manifest-path src-tauri/Cargo.toml --workspace export_bindings`. ts-rs generates one `export_bindings_<Type>` test per exported type, and running the tests writes the files.
 - The output directory is set by `.cargo/config.toml` at the **repo root**: `TS_RS_EXPORT_DIR = { value = "src/bindings", relative = true }`. It must live at the root, not in `src-tauri/.cargo/`, because Cargo reads config from the directory it is launched in, and the pnpm scripts launch from the root.
@@ -271,7 +290,7 @@ Shared types derive `TS` and carry `#[ts(export)]`; some also `#[serde(rename_al
 | `cancelar(id)` | Sets the flag; `false` if the job is already gone. |
 | `baja(id)` | Removes the job; the job calls it when done. |
 
-Separately, `AppState::trabajo()` returns a `TrabajoEnMarcha` guard (RAII, counter `trabajos`); `AppState::ocupado()` is true while any guard lives. It is used so blob GC and updater installs never run under a long job. Guards are held by `resolve_decklist`, `export_pdf`, `identify_batch`, `design_drafts_for_deck`, `design_export_png`, `names_index_download`, `card_fetch`, `card_fetch_externa`, `deck_tokens_detect` (grep for `.trabajo()`).
+Separately, `AppState::trabajo()` returns a `TrabajoEnMarcha` guard (RAII, counter `trabajos`); `AppState::ocupado()` is true while any guard lives. It is used so blob GC and updater installs never run under a long job. Guards are held by `resolve_decklist`, `export_pdf`, `identify_batch`, `design_drafts_for_deck`, `design_export_png`, `names_index_download`, `card_fetch`, `card_fetch_externa`, `deck_tokens_detect`, `mesa_empezar`, `mesa_retomar` (grep for `.trabajo()`). `ocupado()` is also true while a game is open on the table (`AppState::hay_partida()`), because an update would restart the app in the middle of it.
 
 Canonical job command shape (from `resolve_decklist` and `export_pdf`):
 
@@ -292,12 +311,17 @@ Cancellation is cooperative: nothing is killed; the worker checks the flag. Both
 | `identify://progress` / `identify://done` | `IdentifyProgressEvent { jobId, done, total, blob, … }` / `IdentifyDoneEvent { jobId, error }` | `identify_batch` | `features/variants/vincular-lote.tsx` |
 | `design://progress` / `design://done` | `DesignProgressEvent { jobId, done, total, … }` / `DesignDoneEvent { jobId, error }` | `design_drafts_for_deck` (`diseno/lote.rs`) | `features/disenar/lote-dialog.tsx` |
 | `designpng://progress` / `designpng://done` | `DesignPngProgressEvent`, `DesignPngDoneEvent` | `design_export_png` (`diseno/png.rs`) | `features/disenar/png-dialog.tsx` |
+| `mesa://progress` / `mesa://done` | `MesaProgressEvent { jobId, mazo, mazos, hechas, total }` / `MesaDoneEvent { jobId, error }` | `mesa_empezar`, `mesa_retomar` | `features/mesa/conexion.ts` (`conProgreso`) |
 | `original://progress` | `{ done, total }` | `original_download` | `features/disenar/marcos-originales.ts` |
 | `packs://progress` | `{ id, done, total }` | `pack_downloadable_download` | `features/disenar/packs-descargables.ts` |
 | `names://progress` | `{ fase, hecho, total }` | `names_index_download` | `features/settings/nombres-idiomas.tsx` |
 | `update://progress` | `{ hecho, total }` | `update_download` | `stores/actualizacion-store.ts` |
 
 The last four have no job id: they belong to a single awaited command (the `invoke` itself resolves when the download ends), are not cancelable, and are listened to directly with `on()`.
+
+### Channels: the game table
+
+The game table does not use events for its state: `mesa_suscribir` receives a `tauri::ipc::Channel<MensajeMesa>` created on the screen (`new Channel()` in `src/features/mesa/conexion.ts`, typed `Channel<MensajeMesa>` in `Commands`). A channel belongs to one subscriber and delivers in order, which a stream of patches needs (a lost or reordered patch would desynchronise the view). The session keeps it and sends `Vista`, `Parche { parche, evento }` or `Cerrada`; a patch whose version does not follow makes the screen ask `mesa_vista`. Subscribing again (after switching tabs) replaces the channel and starts with a full view. See [Game Table](Game-Table).
 
 ### Front end: `lanzarTrabajo`
 
@@ -318,7 +342,7 @@ Tested in `src/lib/__tests__/trabajos.test.ts`.
 
 ### `trabajo-store` and the one-at-a-time rule
 
-`src/stores/trabajo-store.ts` → `useTrabajo` holds the running resolve or export (`TipoTrabajo = "resolver" | "exportar"`): `{ tipo, jobId, fase, hechas, total }` with `empezar`, `setId`, `avanzar`, `terminar`. The footer of the left panel and the export button read it. `resolver()` and `exportarA()` throw `{ code: "Busy", params: {} }` if `actual` is set: **the one-job-at-a-time rule is enforced in the front end** (Rust only counts running jobs for `ocupado()`; `resolve_decklist` itself does not refuse a second call). `cancelarTrabajo()` in `acciones.ts` calls `export_cancel` for exports and `job_cancel` otherwise. Designer batch, PNG export and bulk link use `lanzarTrabajo` from their own dialogs without `useTrabajo`.
+`src/stores/trabajo-store.ts` → `useTrabajo` holds the running resolve, export, design-language job or game table preparation (`TipoTrabajo = "resolver" | "exportar" | "idioma" | "mesa"`): `{ tipo, jobId, fase, hechas, total }` with `empezar`, `setId`, `avanzar`, `terminar`. The footer of the left panel and the export button read it. `resolver()` and `exportarA()` throw `{ code: "Busy", params: {} }` if `actual` is set: **the one-job-at-a-time rule is enforced in the front end** (Rust only counts running jobs for `ocupado()`; `resolve_decklist` itself does not refuse a second call). `cancelarTrabajo()` in `acciones.ts` calls `export_cancel` for exports and `job_cancel` otherwise. Designer batch, PNG export and bulk link use `lanzarTrabajo` from their own dialogs without `useTrabajo`.
 
 ## File dialogs
 
@@ -355,3 +379,4 @@ Paths come back to the screen as plain strings and go to Rust commands (`export_
 - [Export](Export)
 - [Scryfall Integration](Scryfall-Integration)
 - [Testing and CI](Testing-and-CI)
+- [Game Table](Game-Table)

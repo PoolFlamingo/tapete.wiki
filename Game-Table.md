@@ -1,0 +1,247 @@
+# Game Table
+
+**English** · [Español](Mesa-de-juego)
+
+The «Jugar» tab is a virtual kitchen table to play a deck from the library in solitaire. The screen only paints and sends actions: the game lives in Rust, in a session that wraps the pure engine of the `mesa` crate ([Game Engine](Game-Engine)), and the screen receives the view and its patches through an ordered channel. This page covers the app side: preparing the images, the session, saving and resuming, the mat, the board geometry, dragging, menus, shortcuts, dialogs, settings and performance.
+
+Source: `src/features/mesa/` (screen), `src/stores/mesa-store.ts` (the view), `src-tauri/src/mesa/` (`sesion.rs`, `preparar.rs`, `imagenes.rs`, `guardada.rs`, `tapete.rs`, `ejemplo.rs`) and `src-tauri/src/commands/mesa.rs` (commands).
+
+## What it is (and is not)
+
+- **No rules engine.** As in the engine, nothing checks mana, phases or legality. The player moves cards, taps, counts life and counters, rolls dice; the table records it and lets the player undo. Helpers (draw and untap at the start of the turn, commander tax, counters on entering, life warnings) can be turned off.
+- **Solitaire only for now.** `mesa_accion` takes `como: IdJugador | null` (act as another player of a local session) and `ErrorCode::Server` exists for online rooms, but the screen always sends `como: null`, starts one player and the board paints one side. The disposition module (`disposicion.ts`) says so: «today there is one board».
+- **The screen decides nothing.** Positions on the battlefield are the engine's `Pos` (0–10,000 per axis); `disposicion.ts` only converts them to pixels. What a card is, whether it is seen, where it goes after an action: all from Rust.
+
+## How an action flows
+
+```mermaid
+sequenceDiagram
+    participant UI as Tablero / menus / shortcuts
+    participant OP as operaciones.ts + acciones.ts
+    participant CMD as commands/mesa.rs
+    participant S as Sesion (mesa/sesion.rs)
+    participant M as mesa crate
+    participant ST as mesa-store
+    UI->>OP: e.g. op.girar(id)
+    OP->>CMD: call("mesa_accion", { accion, como: null })
+    CMD->>S: con_sesion(|s| s.accion(accion, como))
+    S->>M: Registro::procesar(Intencion, &mut Azar, now)
+    M-->>S: Hecho { evento, tocado } or Rechazo
+    S->>M: parche(&Partida, &tocado, Mirador)
+    S-->>ST: Channel MensajeMesa::Parche { parche, evento }
+    ST->>ST: conParche (version + 1?) else mesa_vista
+    CMD->>CMD: guardar_si_toca(state, false)
+    CMD-->>OP: Ok(()) or AppError Rejected { motivo }
+    OP-->>UI: toast with the reason (mensajeDeError)
+```
+
+- `hacer(accion)` (`acciones.ts`) is the only sender. It resolves to `true`/`false`; a rejection becomes a toast. The result of the action does **not** come back in the command's return value: it arrives through the channel. That keeps one path for every change (own actions, undo, restart and, later, other players' actions).
+- `operaciones.ts` gathers what can be done to cards (tap, face down, transform, counters, move to a zone, attach, arrows, piles, library actions, undo/redo). Menus, shortcuts and drag all call it, so a behaviour is written once. Every operation acts on the selection when the card is in it (`objetivo(id)`), otherwise on that card alone.
+- The channel is a `tauri::ipc::Channel<MensajeMesa>` opened by `mesa_suscribir` (`conexion.ts::suscribir`). It delivers in order, which a patch stream needs. Messages: `Vista { vista }` (the whole view: on subscribing, after undo and after restart), `Parche { parche, evento }` (what changed and the event, for the log) and `Cerrada`.
+- `Sesion::accion` sends a full `Vista` when the event is a `Cambio::Restaurar` (undo and restart replace the whole game) and a `Parche` otherwise.
+- `mesa-store.ts::conParche` only accepts a patch whose `version` is the current one plus one; otherwise it returns `null` and `conexion.ts` asks for the whole view (`mesa_vista`). It copies only what changed: an untouched card stays the same object, so its memoised `CartaMesa` does not repaint.
+- A rejection (`mesa::Rechazo`) converts to `AppError` `Rejected` with `params.motivo` = the variant name (`impl From<Rechazo> for AppError`). `src/lib/errores.ts` has a text per known reason (`NoExiste`, `SinPermiso`, `ZonaVacia`, `FueraDeTurno`, `Limite`, `NoSePuede`) and the generic `Rejected` text for an unknown one, so a newer engine reason never shows a raw code.
+
+## Starting a game
+
+`EntradaMesa` (`entrada.tsx`) is the tab when no game is open:
+
+- The deck grid comes from `deck_list` (covers with `urlMiniatura`), filtered by name; the most recently opened deck is preselected. Double click starts.
+- The format is deduced from `deck_details(...).kind` (`commander`, `limited`, otherwise `constructed`; «Libre» can be chosen by hand) and the options reset to `opcionesDeFabrica(formato, 1)`, a copy of Rust's `Opciones::de_fabrica` for one player (keep both in step). The player can change life, mulligan mode (`londres`, `londresPrimeroGratis`, `amistoso`, `libre`), draw/untap at the start of the turn, «the first player does not draw», commander tax and counters on entering.
+- The player name is remembered in `localStorage` (`proxybuilder.mesa.nombre`); the colour is the first of `COLORES_JUGADOR`. Variants are off and the sparring intensity is `apagado`.
+- «Tapete de este deck…» opens the mat dialog for the chosen deck.
+- With a saved game, a «Partida a medias» card shows its decks and turn with «Seguir la partida» and «Descartar». Starting another game first asks (`¿Empezar otra partida?`), because the new game overwrites the saved file.
+
+`mesa_empezar(config: ConfigMesa)` is a long job (`state.jobs.alta()`, the `AppState::trabajo()` guard) that returns the job id at once and emits `mesa://progress` (`MesaProgressEvent { jobId, mazo, mazos, hechas, total }`) and `mesa://done` (`MesaDoneEvent { jobId, error }`). On the screen, `conexion.ts::conProgreso` uses `lanzarTrabajo` with the `trabajo-store` type `"mesa"`, folds several decks into one 0–1000 scale, and subscribes when it ends. Inside, `abrir` for each player opens the deck (`store::decks::open`), prepares it (`deck_de_mesa`), adds its mat, then builds `Sesion::nueva`, saves it once and stores it in `AppState::mesa`.
+
+## Preparing the deck and its images
+
+`preparar.rs::deck_de_mesa` turns a library `Deck` into the engine's `DeckDeMesa`:
+
+1. `mesa::preparar::secciones_de_mesa` decides where each card starts (deck, commander, sideboard, tokens…; see [Game Engine](Game-Engine)).
+2. `datos_de` collects the Scryfall cards of the deck from the cache; ids not cached, or cached without `keywords`, are asked through `/cards/collection` in batches of 75. A network failure is logged and the game is played with what there is.
+3. Each face gets a `RefImagen`, tried in this order:
+   - a designed card: painted by the designer engine (`diseno::pintar`) at `ANCHO_MESA` with `Salida::Impresion`, keyed `d-<design fingerprint>`;
+   - an untouched Scryfall print (`CardSource::Scryfall`, no design, identity edits, `ScryfallPng`/`ScryfallLarge` origin, a `https://cards.scryfall.io/` URL): `RefImagen::Scryfall { id, cara, url }` plus a local copy;
+   - anything else: `render_rgba` of the blob with the deck's print settings (edge darkening, card size, corners) and no bleed, keyed `r-<RenderSpec::key()>`. Edits apply to the front only, as on the sheet.
+   The back is the DFC back face, a custom back (blob) or the deck back (`default_back`, or `RefImagen::Generica`, the app's back painted by the screen).
+4. `info_de` fills the engine's `InfoCarta` from the Scryfall card: type, cmc in tenths, cost, colours, land/creature/legendary (from the front face of the type line), power, toughness, loyalty, keywords, the functions of `proxy_core::stats::funciones` and `bono_fijo`. Without Scryfall data a designed card uses its own `CardData` (`info_de_diseno`, English type and rules); otherwise only the type line of `CardMeta`.
+5. Cards are prepared in parallel (`rayon`) and `progreso(hechas, total)` is called per card.
+
+`bono_fijo` is a regular expression for «equipped/enchanted creature gets +N/+N» that refuses the match when the same sentence says «for each». It is only an offer (see «Attaching» below): many auras condition their bonus, and the player decides.
+
+Why the final image: the table shows exactly what would be printed (crop, edges, the designed frame), and the session never touches the blob store. Why Scryfall prints are kept apart: in online games the other players can download them from `cards.scryfall.io` instead of receiving the bytes; a `Propia` image is named by the SHA-256 of its JPEG bytes for the same reason.
+
+### Where the images live (`imagenes.rs`)
+
+| What | Path (under `app_cache_dir`) |
+|---|---|
+| Prepared face (`Propia { sha256 }`), JPEG 85 at 745 px | `mesa/<2 hex>/<sha256>.jpg` |
+| Scryfall print (`Scryfall { id, cara }`) | `mesa/s/<id>-<cara>.jpg` |
+| Index key → `RefImagen` | `mesa/i/<clave>.json` |
+| Reduced copies served to the screen | `renders/m/<sha256 or s-id-cara>-<width>.jpg` |
+
+The index is what makes the second game with the same deck paint nothing: a face whose key is already indexed and whose JPEG exists is reused (`de_indice`). `PINTADAS` counts real paints for the test `tres_cartas_tres_imagenes_y_la_segunda_vez_nada`. Everything is cache: if it is deleted, the next start (or resume) prepares it again.
+
+The screen asks for them through `pbimg://` (`src/lib/image-url.ts::urlMesa`): `/m/<sha256>/<width>` and `/m/s/<scryfall id>/<face>/<width>`, widths in `protocol.rs::ANCHOS_MESA` (146, 244, 488, 672, 745, 1000, 1920). A width of 745 or more serves the stored file; smaller widths are reduced once and cached under `renders/m/`. `protocol.rs::leer_ruta` only accepts a 64-hex SHA-256, a 36-character hex-and-dash Scryfall id and face 0 or 1 (`las_rutas_de_la_mesa`), so a path cannot escape the folders. `RefImagen::Generica` has no URL: `imagen-carta.tsx` paints `DorsoGenerico`.
+
+Widths used: battlefield cards at the «quality» setting (146/244/488), raised to 244 above 120 px and to 488 above 200 px on screen; hand and zones 244; large view 488; mat 1920.
+
+## The session (`mesa/sesion.rs`)
+
+`Sesion` holds the `ConfigMesa`, the prepared decks (`mazos`, to restart with the same list), the engine `Registro` (with `ModoDeshacer::SinLimite`), its own `Azar`, the channel, `yo` (always `IdJugador(0)`), `sin_guardar` and `guardada_ms`. It lives in `AppState::mesa: Mutex<Option<Sesion>>`.
+
+- Seeds come from the system entropy (`getrandom`; the clock if that fails): one for dealing the game, another for the session's `Azar`.
+- `Accion::Reiniciar` («Otra partida») is done by the session: a new `Partida` with the same config and decks and a fresh seed, then `Registro::reemplazar`.
+- `AppState::ocupado()` is true while a game is open (`hay_partida()`), even if the user is on another tab. Then blob garbage collection and `update_install` return `Busy`: an update restarts the app in the middle of a game (test `con_partida_la_app_esta_ocupada`). `update_install` checks the game first and adds `motivo: partida`, shown as «Hay una partida abierta: termínala o sal de la mesa para actualizar.» (`errores.ts::MOTIVOS.Busy`): the update waits until the game ends or the player leaves the table ([Releases and Auto-Updates](Releases-and-Auto-Updates)).
+- `mesa_info_carta(carta)` («Inspeccionar») first checks with `mesa::visibilidad::ve` that the viewer may see the card (`Rejected`/`SinPermiso` otherwise), then returns `ReglasCarta` from the Scryfall cache (one `CaraReglas` per face) or, without it, from the card's `InfoCarta` (no rules text).
+- `mesa_origen_scryfall(scryfallId)` builds an `OrigenCarta` for a token or a real card that is not in the deck: the card from the cache or the network, its images downloaded to `mesa/s/`, and `info_de`.
+
+## Saving and resuming (`mesa/guardada.rs`)
+
+The game in progress is one file: `app_data_dir/partidas/actual.json.gz`, a gzip (`flate2` with `zlib-rs`) of `PartidaGuardada { versionCatalogo, config, mazos, inicial, eventos, guardadaMs }`, written atomically (`store::blobs::escribir_atomico`). It is the engine log, not a snapshot: resuming replays it with `Registro::reconstruir`, so the undo history survives and the fingerprint is the same (`guardar_y_seguir_deja_la_misma_huella`).
+
+When it is written:
+- at the start of every game;
+- after an action, when 50 events are unsaved (`CADA`) or when something is unsaved and 20 s passed since the last save (`CADA_MS`). The 20 s check runs when an action arrives (there is no timer), so idle time adds nothing to lose;
+- forced (`mesa_guardar`) when the tab unmounts, before «Editar este deck», and when the window closes (`confirmar-cierre.tsx` calls `conexion.ts::guardar` both when checking and when closing);
+- `mesa_salir(true)` («Dejarla para luego»).
+
+A failed save is logged and never blocks play. `mesa_salir(false)` («Terminarla», «Descartar», «Salir» after the end) closes the session and deletes the file.
+
+`mesa_estado` returns `EstadoMesa { abierta, deckIds, guardada }`; `guardada` (`ResumenGuardada`: deck names, deck ids, turn, round, save time) only when no game is open. An unreadable file is logged and ignored, so it never prevents starting another game. A file written by a newer catalogue (`versionCatalogo` > `VERSION_CATALOGO`) is refused with `Unsupported`.
+
+`mesa_retomar` is a job too: if any image of the saved decks is missing from the cache (`faltan_imagenes`), it prepares those decks again (same keys, same images; decks deleted since are skipped), then rebuilds the session.
+
+Lifetime of a game on the screen:
+- Switching tab keeps the session open in Rust. `MesaScreen` calls `mesa_estado` on mount and, if a game is open and the screen is not subscribed, subscribes again; the new channel starts with a full view.
+- «Salir de la mesa» asks: «Terminarla» or «Dejarla para luego». `Sesion::cerrar` sends `Cerrada` and the store empties.
+- Restarting the app opens no game: the saved one is offered at the entrance.
+- Closing the window with a game open asks (reason «Hay una partida en la mesa: se guarda y podrás seguirla al volver.», `Pendientes.partida` in `src/lib/cierre.ts`), and saves it either way.
+
+## The mat (`mesa/tapete.rs`, `tapete-dialog.tsx`)
+
+A background image per deck, or a general one for decks without their own. Sources (`OrigenTapete`): a file (imported to the blob store), the `art_crop` of a Scryfall card (downloaded into the blob store as `ImageOrigin::Upload`) or a blob already stored. `Tapete { blob, velo (0–90 %), desenfoque (0–20 px) }` is stored as JSON in `app_settings` (`mesa.tapete.<deck id>` or `mesa.tapete`) and its blob is protected from garbage collection in `blob_refs` with `owner_kind = 'mesa'` and `owner_id` = the deck id or `general`. Why not `owner_kind = 'deck'`: `store/decks.rs` rewrites a deck's `deck` references on every save and would drop it. Deleting a deck deletes its mat references and setting (`store::decks::delete`).
+
+At the start of a game, `tapete::de_deck` picks the deck's mat or the general one and `para_mesa` reduces it to 1920 px wide as a prepared image (`Propia`, index key `t-<blob>`), which travels in `DeckDeMesa.tapete` and reaches the screen as `VistaJugador.tapete`. The dialog previews veil and blur. On the board (`tablero.tsx::Tapete`) the image is drawn under a fixed 35 % black veil; the stored `velo` and `desenfoque` are not applied there, and a mat changed during a game shows from the next game, because the image was fixed when the game started.
+
+## The board (`tablero.tsx`, `disposicion.ts`)
+
+```mermaid
+flowchart TB
+    subgraph Board["Tablero (one player)"]
+        F["Battlefield: free positions 0–10,000"]
+        subgraph Strip["Bottom strip: 22 % of height, 90–220 px"]
+            H["Hand in a fan"]
+            Z["Command · (Sideboard) · Library · Graveyard · Exile"]
+        end
+    end
+    T["Mat + veil"] -.-> Board
+    B["Bar (top centre)"] -.-> Board
+    L["Life, turn helpers (bottom right)"] -.-> Board
+    P["Stack (left), phantom (top right)"] -.-> Board
+```
+
+- `disponer(w, h, tamano, conBanquillo)` splits the board: the bottom strip is 22 % of the height clamped to 90–220 px; small cards (hand, zones) are the strip minus 26 px high; the zones sit on the right, the hand takes the rest; the sideboard slot only appears when it has cards. A battlefield card is `min(24 % of the field height, 240 px)` × the size setting (25–200 %).
+- `posAPx` / `pxAPos` convert between the engine's 0–10,000 and pixels of the field, clamped. Because positions are relative, a game looks the same after resizing the window.
+- `abanico` lays the hand out in a fan: overlapping when it does not fit, up to 8° of rotation.
+- The stack is a column on the left (top card first); arrows are an SVG overlay coloured by player (solid for attack, dashed for target; a player target points to the top centre); coloured «bolitas» are drawn on the field and removed with a double click.
+- The phantom (`general.fantasma`) is the imagined opponent's life of solitaire: −/+ buttons, commander damage, and a target for arrows.
+
+Engine changes made for this screen (`aplicar.rs`): a card entering the battlefield without a position takes the first free slot of its row (11 slots 900 apart starting at x = 600, so a card about 8 % wide on a wide screen is never cut at the edge), and drawn cards go to the end of the hand.
+
+### Cards (`carta-mesa.tsx`, `insignias.tsx`, `pt.ts`, `imagen-carta.tsx`)
+
+`CartaMesa` is memoised and reads only its own card from the store. It is positioned by its centre with a `transform` (rotated 90° when tapped, plus the fan angle in the hand). Badges: labels, counters, keyword counters, power/toughness (amber when changed), pile size (`×N`), «Robada»/«Prestada» when the controller is not the owner, and the text of an ability on the stack. On a tapped card the badges are drawn in a box rotated back by −90°, so they stay upright and readable. A face-down card the viewer knows shows an eye; phased-out cards are faded; highlighted cards glow in one of 16 colours (`colores.ts`).
+
+`pt.ts::ptDe` computes the shown power/toughness: the printed values (non-numeric such as `*` count as 0) plus +1/+1 minus −1/−1 counters plus the «other» and «until end of turn» rows; a fixed value overrides everything.
+
+`VistaGrande` (`vista-grande.tsx`) shows the hovered card large on the right (width from Settings, both faces for a double-faced card) with a status panel: ability text, counters, power/toughness and where each bonus comes from, keywords, labels and «controlled by X; owned by Y».
+
+### Dragging and selecting (`arrastre.ts`)
+
+The table uses its own pointer events instead of a drag-and-drop library: the battlefield is free positioning with animation between zones, not ordered lists.
+- A drag starts after 5 px (`UMBRAL_ARRASTRE`). While dragging, `usePantalla.arrastre` drives `Arrastrado`, a copy that follows the pointer without waiting for Rust; the originals fade.
+- On release, `destinoDeSoltar` picks the destination: library top or bottom by which half, graveyard/exile/command/sideboard on top, hand at the end, battlefield at that position. Cards dragged on the battlefield keep their distances (one `Mover` per card). Dropping on the zone the cards came from does nothing (except the library and the battlefield).
+- `flip.ts` animates a card from its last on-screen position to the new one (FLIP), also for moves done by the engine (draw, mill, organise); a position older than 5 s does not count.
+- Click selects; Ctrl/Cmd/Shift-click toggles; dragging on the empty battlefield draws a selection box (cards whose centre is inside; with a modifier it adds); Ctrl+A selects the battlefield, Esc clears.
+- «Adjuntar a…» and «Atacar / objetivo» enter a target mode (`usePantalla.modo`): the next click on a card (or on the phantom, for arrows) completes it; Esc or a click on the empty field cancels.
+- Double click: on the battlefield taps, in the hand plays the card. A click on the library draws; with the pointer over it, keys 1–9 draw that many.
+- With «Mantener pulsado abre el menú de la carta», holding the left button 500 ms dispatches a `contextmenu` event and swallows the following `pointerup` and `click`, so releasing does not pick the item under the pointer.
+
+## Menus, shortcuts and dialogs
+
+- Menus (`menus/menu-carta.tsx`, `menus/menu-zonas.tsx`, the life menu in `vida-jugador.tsx`) use `ContenidoContextual` (see [Live Preview](Live-Preview)). The card menu changes by zone (battlefield, hand, stack, command, graveyard, exile) and shows each item's key. Library menu: draw, draw several, mill, exile from the top (face up, face down or hidden), look at top/bottom, scry, surveil, search a card or a land, reveal and cast, manifest, reveal the top, play with the top revealed, wheel, shuffle. Zone menu: view, shuffle all into the library, all to the bottom in random order, exile all. Empty battlefield: untap all, organise, create token, put a «bolita» here, select all, remove my arrows.
+- Shortcuts (`atajos.ts`): one table `ATAJOS` with three contexts, `carta` (pointer over a card, or the selection), `biblioteca` (pointer over the library) and `mesa`. The card wins over the library and the library over the table. Keys are ignored in inputs, with a dialog or a menu open. Examples: T tap, R transform, F face down, C counter, +/= and − for +1/+1, X power/toughness, G graveyard, H hand, E exile (Shift+E face down), S shuffle in, B bottom, I inspect, P highlight, A attach, D attack/target, O take one from a pile; on the library D draw, S scry, U surveil, M mill, V view, T tutor, L search a land, H shuffle; on the table U untap all, Ctrl+Z/Ctrl+Y undo/redo, Ctrl+Enter pass the turn, ? the list. A test checks no key repeats in a context.
+- Dialogs (`dialogos/`, one at a time through `usePantalla.dialogo`): number and text prompts; counter; power/toughness rows; label; `mirar.tsx` (look, scry, surveil: spread the cards between top in order, bottom, graveyard and exile and confirm with `Ordenar`; closing without confirming leaves them); `buscar.tsx` (search the library with name/type/colour filters, offering to shuffle on close; view graveyard, exile, command or sideboard with the «Antes» divider); `revelar.tsx` (reveal and cast: discover, cascade, reveal until, reveal N, Jodah, Sunbird's and a custom excavation; first everyone sees the reveal, then the player decides each card and where the rest goes); `fichas.tsx` (tokens of the deck, quick ones, helper ones such as dungeons, The Monarch or The Ring, any Scryfall search or a real card to copy through `mesa_origen_scryfall`, a free token; quantity and «as a pile»); `azar.tsx` (coins with «Lanzar la moneda», until losing, Krark's Thumbs, quick rolls, N dice of X, the planar die; Rust decides the result); `terminar.tsx` (who is out, who won and how; final); `registro.tsx`; the shortcut list; `InspeccionDialog` (`mesa_info_carta`).
+- Without connection a quick token is still created, generic and named (`crearFicha` with `OrigenFicha` `libre`).
+- Attaching (`operaciones.ts::adjuntar`): after a successful attach, if «Ofrecer el bono…» is on and the aura or equipment has a `bonoFijo` and the target is a creature, a toast offers «Sumar», which adds it to the creature's «other» row (`MasXMasY`). The engine never adds it on its own.
+- `mulligan.tsx` covers the board until the player keeps: the hand large, the rule of the chosen mode, and how many cards go to the bottom (`alFondo`, the same count as the engine's `QuedarseCon`). With several players it shows who starts, drawn with the game seed.
+- `ayudas-turno.tsx`: at the start of the player's turn, if the draw or untap helpers are off, their buttons appear for 10 s (with a rad-counter mill reminder); the monarch gets a permanent draw button; with `avisarVidaCero`, toasts at 0 life, at the poison limit and at the commander-damage limit.
+- `vida-jugador.tsx`: −/+ or the wheel; clicks within 700 ms are merged into one `Vida` event and shown as «40 + 2 = 42». Its menu: damage, gain, drain, life to everyone, poison, commander damage, trackers, monarch, initiative, the city's blessing, day/night, reveal the hand. «Pasar turno» sits next to it.
+- `barra-mesa.tsx`: turn and round with a clock (`turno.desdeMs`, stopped while paused), pause, undo, redo, dice, tokens, log, mat, shortcuts, full screen (`setFullscreen`, which needs `core:window:allow-set-fullscreen` in `capabilities/default.json`), restart, end, «Editar este deck» (saves, opens the deck in the Deck tab, the game stays saved) and leave.
+- At the end (`general.fin`) an overlay shows the winners and how, with «Ver la mesa», «Salir» and «Otra partida».
+
+### The log (`textos-eventos.ts`)
+
+Events reach the screen as data and `textoDeEvento` writes each one with `t()` in the interface language; Rust never writes prose. Hidden information is written from the viewer's side («draws 2 cards», never which). The store keeps the last 500 events received (`MAX_REGISTRO`); in solitaire each line has «Deshacer hasta aquí» (`Deshacer { hasta: seq }`).
+
+## Settings (Settings > «Mesa de juego»)
+
+`src/features/settings/mesa.tsx` edits `useUi().mesa` (`PreferenciasMesa`), saved in `localStorage` with the other preferences (`proxybuilder.preferencias`, key `mesa`) and merged over `MESA_DE_FABRICA` on read, so a new setting gets its default.
+
+| Setting | Field | Default |
+|---|---|---|
+| Offer the bonus of auras and equipment when attaching | `ofrecerBono` | on |
+| Show the phantom's life in solitaire | `fantasma` | on |
+| Holding the button opens the card menu | `clicSostenido` | off |
+| Size of battlefield cards | `tamanoCartas` | 100 % (25–200) |
+| Size of the large view | `vistaGrande` | 320 px (200–500) |
+| Status panel next to the large view | `panelEstado` | on |
+| Quality of battlefield images | `calidad` | 244 (146 low, 488 high) |
+| Reduce animations | `reducirAnimaciones` | off |
+| Shadows | `sombras` | on |
+| Frame counter | `fps` | off |
+| Player counters shown next to life | `trackers` | none (chosen from the life menu) |
+
+«Modo rendimiento» sets `MODO_RENDIMIENTO`: quality 146, no shadows, reduced animations, no status panel.
+
+## Performance
+
+- Patches, not views: Rust sends only touched cards and zones, and the store keeps the identity of everything else; `CartaMesa` is `memo` and subscribes to its own id.
+- Selectors never return a fresh empty array (`NINGUNA`) or a fresh list without `useShallow`, because zustand would see a change on every read and repaint (or loop).
+- Images are prepared once at their final size and requested at the width they are drawn at, with `loading="lazy"` and `decoding="async"`.
+- `fps.tsx`: `ContadorFps` (setting) shows frames per second. `VigiaFps` measures every second and, after 120 consecutive seconds under 30 fps (a hidden window does not count), offers «Bajar la calidad» once, unless everything is already at the minimum. Animations are skipped when the setting or the system (`prefers-reduced-motion`) asks for it (`useSinAnimaciones`).
+
+## Edge cases and decisions
+
+- Cards known to the viewer travel with their image; hidden ones carry only their back (`caraVisible` falls back to `dorso`). Looking at the library top (scry) does not show it face up on the table; only «play with the top revealed» does.
+- A selected or hovered card that disappears in a patch (or is missing from a new full view) is dropped from the screen state, so a later shortcut never acts on a card that is gone.
+- Dropping cards on the zone they came from does nothing (except the library and the battlefield), so the hand cannot be reordered by dragging.
+- The log on the screen only holds events received since subscribing; after resuming a game it starts empty.
+- `src-tauri/src/mesa/ejemplo.rs` is an ignored test that creates an example deck of designed cards without network, to try the table and take screenshots on a machine without Scryfall (`PB_DATOS=… PB_CACHE=… cargo test --lib deck_de_ejemplo -- --ignored`).
+
+## Tests
+
+- Rust: `mesa::sesion::tests` (50 random actions give the same view by patches as in full, a rejection arrives with its reason, restart deals again with the same list, an open game makes the app busy), `mesa::guardada::tests`, `mesa::preparar::tests` (three cards give three images and the second time none), `protocol::tests::las_rutas_de_la_mesa`.
+- Engine fixture: `src-tauri/crates/mesa/tests/fixtures.rs` writes `src/stores/__tests__/fixtures/mesa-parches.json` (a first view, 60 patches and the final view; rewritten with `PB_FIXTURES=1 cargo test -p mesa --test fixtures`). `src/stores/__tests__/mesa-store.test.ts` applies them and must reach the final view; it also checks version jumps, object identity and selection cleanup. The fixtures folder is excluded from Biome.
+- Screen: `src/features/mesa/__tests__/` (`arrastre.test.ts` geometry and drop targets, `atajos.test.ts`, `buscar.test.ts`, `pt.test.ts`), `src/lib/__tests__/errores.test.ts` (rejection reasons), `src/lib/__tests__/cierre.test.ts`, `src/stores/__tests__/ui-store.test.ts` (table settings merged with defaults).
+
+## Where to start when extending
+
+- A new action on the screen: add it to the engine first ([Game Engine](Game-Engine)), run `pnpm bindings`, add its operation in `operaciones.ts`, its menu item and, if it has one, its key in `ATAJOS`, and its sentence in `textos-eventos.ts::FRASES` (the `Record<Accion["que"], string>` type makes a missing one fail to compile).
+- A new rejection reason: its text in `errores.ts::MOTIVOS.Rejected`.
+- A new setting: `PreferenciasMesa` and `MESA_DE_FABRICA` in `ui-store.ts`, then `features/settings/mesa.tsx`.
+- New text: through `t()` with the Spanish source in the `mesa` area of the dictionaries ([Internationalization](Internationalization)).
+
+## See also
+
+- [Game Engine](Game-Engine)
+- [User Guide](User-Guide)
+- [State Stores](State-Stores)
+- [IPC and Error Handling](IPC-and-Error-Handling)
+- [Rust App Layer](Rust-App-Layer)
+- [Storage and Blobs](Storage-and-Blobs)
+- [Settings and Shell](Settings-and-Shell)
+- [Tutorials](Tutorials)
+- [File Index](File-Index)

@@ -60,6 +60,7 @@ Cada página describe el código tal como está ahora, con rutas y símbolos rea
 
 ### Mesa de juego
 - [Motor de la mesa](Motor-de-la-mesa): el motor puro de la mesa de juego (`crates/mesa`): modelo, acciones, azar, visibilidad, deshacer y repetición.
+- [Mesa de juego](Mesa-de-juego): la pestaña «Jugar»: la sesión alrededor del motor, la preparación de imágenes, guardar y seguir, el tapete, el tablero, el arrastre, los menús, los atajos y los ajustes.
 
 ### Frontend
 - [Arquitectura del frontend](Arquitectura-del-frontend): estructura, componentes compartidos, configuración de compilación.

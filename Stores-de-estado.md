@@ -2,7 +2,7 @@
 
 [English](State-Stores) · **Español**
 
-Todo el estado del frontend vive en stores de [Zustand](https://github.com/pmndrs/zustand). Seis stores globales en `src/stores/` cubren el mazo abierto, el plan de páginas, el estado de pantalla y las preferencias, el trabajo largo en marcha, la máquina de estados de la actualización de la app y la carta que se diseña con cambios sin guardar; unos cuantos stores de área viven junto a su feature. Los stores nunca calculan maquetación ni hacen trabajo pesado: guardan lo que devolvió Rust, llaman a Rust mediante `call()` y exponen acciones a los componentes.
+Todo el estado del frontend vive en stores de [Zustand](https://github.com/pmndrs/zustand). Siete stores globales en `src/stores/` cubren el mazo abierto, el plan de páginas, el estado de pantalla y las preferencias, el trabajo largo en marcha, la máquina de estados de la actualización de la app, la carta que se diseña con cambios sin guardar y la vista de la mesa de juego; unos cuantos stores de área viven junto a su feature. Los stores nunca calculan maquetación ni hacen trabajo pesado: guardan lo que devolvió Rust, llaman a Rust mediante `call()` y exponen acciones a los componentes.
 
 ## Visión general
 
@@ -11,9 +11,11 @@ Todo el estado del frontend vive en stores de [Zustand](https://github.com/pmndr
 | `useDeck` | `src/stores/deck-store.ts` | Rust (SQLite) mediante `deck_save`, autoguardado con debounce | El mazo abierto, el historial de deshacer/rehacer, el estado de guardado. |
 | `usePlan` | `src/stores/plan-store.ts` | ninguna (derivado) | El `PagePlan` que calcula Rust para el mazo abierto. |
 | `useUi` | `src/stores/ui-store.ts` | clave de `localStorage` `proxybuilder.preferencias` (solo el subconjunto de preferencias) | Vista, zoom, selección, diálogo abierto, tutorial abierto, última acción, preferencias de la lista. |
-| `useTrabajo` | `src/stores/trabajo-store.ts` | ninguna | El único trabajo largo en curso (resolver una lista, exportar un PDF o completar un idioma de diseño). |
+| `useTrabajo` | `src/stores/trabajo-store.ts` | ninguna | El único trabajo largo en curso (resolver una lista, exportar un PDF, completar un idioma de diseño o preparar la mesa de juego). |
 | `useActualizacion` | `src/stores/actualizacion-store.ts` | ninguna | Máquina de estados de la actualización dentro de la app. |
 | `useEdicion` | `src/stores/edicion-store.ts` | ninguna | La carta que se diseña, cuando tiene cambios sin guardar, y cómo guardarla. |
+| `useMesa` | `src/stores/mesa-store.ts` | ninguna (la partida vive en Rust) | La vista de la mesa de juego tal como la manda Rust, parcheada en el sitio, y lo que es solo de pantalla: selección, carta bajo el ratón, inspección y registro. |
+| `usePantalla` | `src/features/mesa/pantalla.ts` | ninguna | Estado de pantalla de la mesa: el diálogo de la mesa abierto, el modo de elegir objetivo, el arrastre en curso y la zona bajo el ratón. |
 | `useTemasInstalados` | `src/lib/temas-instalados.ts` | clave de `localStorage` `proxybuilder.temasInstalados` (espejo) | Temas de tweakcn instalados; véase [Temas y skins](Temas-y-skins). |
 | `useBiblioteca`, `usePrefsBiblioteca`, `useFiltrosBiblioteca` | `src/features/library/store.ts`, `preferencias.ts` | Rust para los datos; `proxybuilder.biblioteca` para las preferencias de vista; los filtros no se persisten | Datos y vista de la biblioteca; véase [Biblioteca de mazos](Biblioteca-de-mazos). |
 | `useMarcosOriginales`, `usePacksDescargables` | `src/features/disenar/marcos-originales.ts`, `packs-descargables.ts` | ninguna | Estado y progreso de descarga de los packs de marcos descargables; véase [Packs de marcos](Packs-de-marcos). |
@@ -43,6 +45,9 @@ flowchart LR
     CC["ConfirmarCierre / AppShell"] -->|"pendientes() lee trabajo, paso, edicion"| TS
     CC --> UPD
     CC --> ED
+    CC -->|"partida: useMesa.activa"| MS
+    R -->|"Channel MensajeMesa: Vista / Parche"| MS["useMesa (mesa-store)"]
+    UI -->|"hacer(accion): call mesa_accion"| R
     CC -->|"guardarAhora al cerrar"| DS
 ```
 
@@ -112,7 +117,7 @@ Dos grupos de campos en un mismo store.
 
 | Campo | Significado |
 |---|---|
-| `vista: "deck" \| "biblioteca" \| "disenar"` / `setVista` | Qué vista principal muestra `AppShell`. |
+| `vista: "deck" \| "biblioteca" \| "disenar" \| "mesa"` / `setVista` | Qué vista principal muestra `AppShell`. |
 | `disenando: string \| null` / `disenar(id)` | Id de la carta que se está diseñando; `disenar(id)` también cambia `vista` a `"disenar"`. |
 | `verReversos: boolean` / `setVerReversos` | La vista previa muestra los reversos de las cartas. |
 | `tutorial: Vista \| null` / `abrirTutorial(v)` | La pantalla cuyo tutorial está abierto. `abrirTutorial(v)` además añade `v` a `tutorialesVistos` (una vez) y guarda; `abrirTutorial(null)` lo cierra. Véase [Tutoriales](Tutoriales). |
@@ -133,14 +138,15 @@ Dos grupos de campos en un mismo store.
 | `infoCarta` | `false` | Muestra insignias de información por carta en la vista previa. |
 | `actualizarSola` | `true` | Comprueba/descarga actualizaciones automáticamente (véase [Ajustes y shell](Ajustes-y-shell)). |
 | `tutorialesVistos` | `[]` | Pantallas (`Vista`) cuyo tutorial ya ha salido; `useTutorialInicial` solo abre solo el recorrido de una pantalla que no esté en la lista. Véase [Tutoriales](Tutoriales). |
+| `mesa` | `MESA_DE_FABRICA` | `PreferenciasMesa`, los ajustes de la mesa de juego (tamaño de las cartas, calidad, vista grande, panel de estado, animaciones, sombras, contador de fotogramas, mantener pulsado para el menú, ofrecer el bono, fantasma, contadores de jugador). Se cambian con `setMesa(parcial)`; al leerse se funden sobre `MESA_DE_FABRICA`, así un campo nuevo sale con su valor de fábrica. Véase [Mesa de juego](Mesa-de-juego). |
 
-Persistencia: `leer()` mezcla el JSON guardado sobre `PREDETERMINADAS`, así que añadir una preferencia nueva nunca rompe objetos guardados antiguos; `guardar()` escribe solo las claves de `Preferencias` (nunca `vista`, la selección ni el diálogo) y lo llaman `setZoom`, `setInfoCarta`, `setPreferencia(k, v)` y `abrirTutorial`. Ambas están envueltas en `try/catch` (modo privado, almacenamiento bloqueado): la app simplemente funciona con los valores por defecto durante la sesión. `setVerReversos` deliberadamente no se persiste.
+Persistencia: `leer()` mezcla el JSON guardado sobre `PREDETERMINADAS`, así que añadir una preferencia nueva nunca rompe objetos guardados antiguos; `guardar()` escribe solo las claves de `Preferencias` (nunca `vista`, la selección ni el diálogo) y lo llaman `setZoom`, `setInfoCarta`, `setPreferencia(k, v)`, `setMesa` y `abrirTutorial`. Ambas están envueltas en `try/catch` (modo privado, almacenamiento bloqueado): la app simplemente funciona con los valores por defecto durante la sesión. `setVerReversos` deliberadamente no se persiste.
 
-Protección: `src/stores/__tests__/ui-store.test.ts` (valores por defecto, mezcla sobre lo guardado, JSON roto, almacenamiento bloqueado, límites del zoom, el conjunto exacto de claves guardadas, y un tutorial que se apunta como visto una vez y se recuerda mientras que el abierto no).
+Protección: `src/stores/__tests__/ui-store.test.ts` (valores por defecto, mezcla sobre lo guardado, JSON roto, almacenamiento bloqueado, límites del zoom, el conjunto exacto de claves guardadas, un tutorial que se apunta como visto una vez y se recuerda mientras que el abierto no, y los ajustes de la mesa fundidos con los de fábrica).
 
 ## `useTrabajo`: el trabajo largo en marcha (`src/stores/trabajo-store.ts`)
 
-`actual: EstadoTrabajo | null`, donde `EstadoTrabajo = { tipo: TipoTrabajo, jobId: number | null, fase: string, hechas, total }`. Acciones: `empezar(tipo, fase)`, `setId(jobId)`, `avanzar(fase, hechas, total)`, `terminar()`. Solo un trabajo a la vez: `resolver()` en `src/features/decklist/acciones.ts` lanza `{ code: "Busy" }` si `actual` está fijado; `fase` ya es texto traducido. El pie del panel izquierdo y el botón de exportar lo leen; `TipoTrabajo` es `"resolver" | "exportar" | "idioma"`; `"idioma"` es el trabajo `design_complete_lang` que lanza `completarIdioma` (`src/features/disenar/renumerar.ts`) cuando el deck pasa a un idioma de diseño que les falta a sus diseños, o antes de exportar PNG en ese idioma (véase [Interfaz del diseñador](Interfaz-del-diseñador)). `cancelarTrabajo()` (`src/features/decklist/acciones.ts`) llama a `export_cancel` con `"exportar"` y a `job_cancel` con los demás, con `jobId`. El `jobId` es `null` hasta que `lanzarTrabajo` retorna (véase [Arquitectura del frontend](Arquitectura-del-frontend)). En el lado de Rust, la guarda equivalente es `AppState::ocupado()`, que además hace que `update_install` devuelva `Busy`, de modo que una actualización nunca mate una exportación de PDF.
+`actual: EstadoTrabajo | null`, donde `EstadoTrabajo = { tipo: TipoTrabajo, jobId: number | null, fase: string, hechas, total }`. Acciones: `empezar(tipo, fase)`, `setId(jobId)`, `avanzar(fase, hechas, total)`, `terminar()`. Solo un trabajo a la vez: `resolver()` en `src/features/decklist/acciones.ts` lanza `{ code: "Busy" }` si `actual` está fijado; `fase` ya es texto traducido. El pie del panel izquierdo y el botón de exportar lo leen; `TipoTrabajo` es `"resolver" | "exportar" | "idioma" | "mesa"`; `"mesa"` es preparar una partida (`mesa_empezar`, `mesa_retomar`, véase [Mesa de juego](Mesa-de-juego)); `"idioma"` es el trabajo `design_complete_lang` que lanza `completarIdioma` (`src/features/disenar/renumerar.ts`) cuando el deck pasa a un idioma de diseño que les falta a sus diseños, o antes de exportar PNG en ese idioma (véase [Interfaz del diseñador](Interfaz-del-diseñador)). `cancelarTrabajo()` (`src/features/decklist/acciones.ts`) llama a `export_cancel` con `"exportar"` y a `job_cancel` con los demás, con `jobId`. El `jobId` es `null` hasta que `lanzarTrabajo` retorna (véase [Arquitectura del frontend](Arquitectura-del-frontend)). En el lado de Rust, la guarda equivalente es `AppState::ocupado()`, que además hace que `update_install` devuelva `Busy`, de modo que una actualización nunca mate una exportación de PDF; también es verdadera mientras hay una partida abierta en la mesa.
 
 Otras operaciones largas (identificar en bloque, exportar PNG de diseños, descarga de marcos originales) mantienen su propio estado de progreso local en vez de `useTrabajo`.
 
@@ -180,10 +186,24 @@ Estado: `pendiente: { guardar: () => Promise<boolean> } | null` y la acción `po
 
 Por qué un store: lo que puede interrumpir Diseñar (cambiar de vista en `AppShell`, cerrar la ventana en `ConfirmarCierre`) vive en otro sitio y debe poder decir «Guardar y continuar» sin saber cómo se guarda una carta (`design_save`, aplicarlo a las otras copias, anunciar «Diseño guardado»). `pendiente !== null` es además la señal de que hay algo que perder: `lib/cierre.ts` lo lee como la razón `edicion`. Sin persistencia ni historial.
 
+## `useMesa`: la mesa de juego (`src/stores/mesa-store.ts`)
+
+La vista que manda Rust (`mesa::vista::VistaMesa`), normalizada por clave: `cartas` (`Record<IdCarta, VistaCarta>`), `zonas` (por `claveZona(RefZona)`: `"<jugador>:<zona>"` o `"c:<zona>"`), `jugadores`, `asientos` (el orden de los asientos), `general`, y además `version`, `yo`, `formato`, `variantes` y `opciones`. Campos solo de pantalla que nunca viajan a Rust: `activa` (hay una partida abierta y la pantalla está suscrita), `registro` (los últimos `MAX_REGISTRO` = 500 eventos, para el registro), `seleccion`, `sobre` (la carta bajo el ratón, para la vista grande y los atajos) e `inspeccion`.
+
+| Acción | Comportamiento |
+|---|---|
+| `recibirVista(v)` | Lo sustituye todo por `desdeVista(v)`; conserva solo la selección y la carta bajo el ratón que sigan existiendo. |
+| `recibirParche(p, evento)` | `conParche(m, p)`: solo si `p.version === version + 1`; copia solo los mapas tocados y deja las cartas no tocadas como los mismos objetos (sus componentes memorizados no se repintan). Devuelve `false` si hay un salto, y entonces `conexion.ts` pide `mesa_vista`. Añade el evento a `registro` y quita las cartas que desaparecen de la selección y de debajo del ratón. |
+| `cerrar()` | Vuelve a `MESA_VACIA`, `activa: false`. |
+| `seleccionar`, `alternar`, `setSobre`, `inspeccionar` | Estado de pantalla. |
+
+Reglas: nunca recalcula lo que decide Rust (quién ve qué, posiciones); los selectores que pueden no devolver nada devuelven el array compartido `NINGUNA` (un `[]` nuevo parecería un cambio en cada lectura), y los que construyen una lista usan `useShallow`. Los helpers `cartasDe(m, zona)` y `cuantasEn(m, zona)` leen una zona. La suscripción vive en `src/features/mesa/conexion.ts`. Protección: `src/stores/__tests__/mesa-store.test.ts`, con unos datos que escribe el motor (`src/stores/__tests__/fixtures/mesa-parches.json`). Véase [Mesa de juego](Mesa-de-juego).
+
 ## Stores de área que conviene conocer
 
 - `useBiblioteca` (`src/features/library/store.ts`): `decks`, `detalles` (detalles calculados por mazo), `etiquetas`; cada acción llama a Rust (`deck_tags_set`, `deck_pin`, `deck_lang_set`, `deck_notes_set`, `deck_cover_set`, CRUD de etiquetas) y después vuelve a leer (`refrescar`). `cargar()` empieza con `guardarAhora()` para que la biblioteca nunca muestre datos obsoletos del mazo abierto. Detalles en [Biblioteca de mazos](Biblioteca-de-mazos).
 - `usePrefsBiblioteca`: vista (`cuadricula`/`lista`), orden, dirección, agrupación, tamaño de carta, barra lateral, favoritos primero; se persiste bajo `proxybuilder.biblioteca`. `useFiltrosBiblioteca`: filtros, a propósito **no** recordados.
+- `usePantalla` (`src/features/mesa/pantalla.ts`): el diálogo de la mesa abierto (`DialogoMesa`, uno a la vez), el modo de elegir objetivo (`adjuntar` o `flecha`), el arrastre en curso (`Arrastre`, al que sigue la copia arrastrada sin esperar a Rust) y la zona bajo el ratón (para que funcionen los atajos de la biblioteca). `pedirNumero` abre el diálogo de pedir un número.
 - `useMarcosOriginales` / `usePacksDescargables`: `info`/`lista`, `progreso` y un contador `version` que se incrementa tras una descarga correcta para que las listas de packs se vuelvan a pedir.
 
 ## Claves de persistencia de un vistazo
@@ -200,17 +220,19 @@ Por qué un store: lo que puede interrumpir Diseñar (cambiar de vista en `AppSh
 | `localStorage` | `proxybuilder.paneles`, `proxybuilder.panel-lista`, `proxybuilder.paneles.disenar` | disposiciones de `react-resizable-panels` |
 | `localStorage` | `proxybuilder.seccion.<id>` | estado plegado de `Seccion` |
 | `localStorage` | `proxybuilder.disenar.coleccion` | última colección usada para los borradores de diseño nuevos (`features/disenar/use-borrador.ts`) |
+| `localStorage` | `proxybuilder.mesa.nombre` | el nombre del jugador en la mesa de juego (`features/mesa/entrada.tsx`) |
+| `app_settings` de Rust | `mesa.tapete.<id del deck>`, `mesa.tapete` | los tapetes de la mesa de juego (`src-tauri/src/mesa/tapete.rs`) |
 
 Regla práctica: lo que dependa de un mazo va en el mazo (Rust); lo que sea una comodidad por máquina va en `localStorage` envuelto en `try/catch`; lo que Rust necesite recordar entre sesiones (último mazo, últimas carpetas) va en `app_settings`.
 
 ## Tests que protegen los stores
 
-`src/stores/__tests__/`: `deck-store.test.ts` (cinco cambios rápidos provocan un solo guardado; deshacer tres veces y rehacer restauran el estado exacto; un guardado fallido deja `error` y reintenta con el siguiente cambio; los cambios sin historial se guardan pero no se pueden deshacer), `deck-store-abrir.test.ts`, `plan-store.test.ts` (primera petición inmediata, debounce, gana la última petición con `call` simulado), `ui-store.test.ts`, `trabajo-store.test.ts`, `actualizacion-store.test.ts`. La guarda de cierre, que lee `useTrabajo`, `useActualizacion` y `useEdicion`, se prueba en `src/lib/__tests__/cierre.test.ts` (véase [Tests y CI](Tests-y-CI)). Usan temporizadores falsos y simulan `@/lib/ipc`; `localStorage` se simula porque Vitest corre en el entorno `node`.
+`src/stores/__tests__/`: `deck-store.test.ts` (cinco cambios rápidos provocan un solo guardado; deshacer tres veces y rehacer restauran el estado exacto; un guardado fallido deja `error` y reintenta con el siguiente cambio; los cambios sin historial se guardan pero no se pueden deshacer), `deck-store-abrir.test.ts`, `plan-store.test.ts` (primera petición inmediata, debounce, gana la última petición con `call` simulado), `ui-store.test.ts`, `trabajo-store.test.ts`, `actualizacion-store.test.ts`, `mesa-store.test.ts` (los parches sobre la primera vista dan la vista final, un salto de versión pide la vista, las cartas no tocadas conservan su identidad, la selección pierde las cartas que desaparecen). La guarda de cierre, que lee `useTrabajo`, `useActualizacion`, `useEdicion` y `useMesa`, se prueba en `src/lib/__tests__/cierre.test.ts` (véase [Tests y CI](Tests-y-CI)). Usan temporizadores falsos y simulan `@/lib/ipc`; `localStorage` se simula porque Vitest corre en el entorno `node`.
 
 ## Por dónde empezar para ampliarlo
 
 - Cambio nuevo del mazo que se pueda deshacer: llama a `useDeck.getState().setCartas(...)`/`setAjustes(...)` con un helper puro; no mutes. Si no es una edición del usuario, usa `refrescarCartas`.
-- Preferencia nueva: añade la clave a `Preferencias` y a `PREDETERMINADAS`, y al objeto que se construye en `guardar()` de `ui-store.ts`; léela con `useUi((s) => s.key)`.
+- Preferencia nueva: añade la clave a `Preferencias` y a `PREDETERMINADAS`, y al objeto que se construye en `guardar()` de `ui-store.ts`; léela con `useUi((s) => s.key)`. Un ajuste de la mesa de juego va en `PreferenciasMesa` y `MESA_DE_FABRICA`.
 - Diálogo global nuevo: añade una variante de `Dialogo` y monta el componente en `src/App.tsx`.
 - Trabajo largo nuevo: usa `lanzarTrabajo` y refleja el progreso en `useTrabajo` si el pie o el botón de exportar deben mostrarlo.
 
@@ -219,4 +241,4 @@ Regla práctica: lo que dependa de un mazo va en el mazo (Rust); lo que sea una 
 - [Arquitectura del frontend](Arquitectura-del-frontend), [Ajustes y shell](Ajustes-y-shell)
 - [Modelo del mazo](Modelo-del-mazo), [Almacenamiento y blobs](Almacenamiento-y-blobs), [Motor de maquetación](Motor-de-maquetación)
 - [IPC y manejo de errores](IPC-y-manejo-de-errores), [Vista previa en vivo](Vista-previa-en-vivo), [Exportación](Exportación)
-- [Interfaz del diseñador](Interfaz-del-diseñador), [Tests y CI](Tests-y-CI)
+- [Interfaz del diseñador](Interfaz-del-diseñador), [Mesa de juego](Mesa-de-juego), [Tests y CI](Tests-y-CI)

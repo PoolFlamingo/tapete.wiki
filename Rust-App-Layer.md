@@ -76,7 +76,8 @@ Logging is initialised in `setup` by `registro::iniciar(&app_log_dir)`: appends 
 | `imagenes` | `CacheImagenes` | Decoded artwork for design rendering. |
 | `detalles` | `biblioteca::CacheDetalles` | Library details per deck, in memory keyed by `updated_at`. |
 | `renders` | `tokio::sync::Semaphore` | Bounds concurrent thumbnail renders to `available_parallelism()` (fallback 4). |
-| `trabajos` (private) | `AtomicUsize` | Count of running long jobs; see `trabajo()` / `ocupado()`. |
+| `mesa` | `Mutex<Option<mesa::sesion::Sesion>>` | The game table session, if a game is open ([Game Table](Game-Table)). |
+| `trabajos` (private) | `AtomicUsize` | Count of running long jobs; see `trabajo()` / `ocupado()`. `ocupado()` is true while a job runs **or** a game is open (`hay_partida()`), so neither blob GC nor an update (which restarts the app) runs then. |
 
 `AppState::open(paths)` creates both directories, opens `library.db`, runs `store::decks::rellenar_refs` once (backfills `blob_refs` so designed images are protected from GC), builds the blob store and the designer resources, and the two HTTP clients. Tests build an `AppState` over `tempfile` directories (see the `estado()` helpers in `render.rs`, `commands/cards.rs`, `diseno/*.rs`).
 
@@ -101,6 +102,8 @@ On the WebView side the base is `convertFileSrc("", "pbimg")`: `pbimg://localhos
 | `/b/<sha256>/<side>` | `Arte { blob, lado }` | Artwork from the blob store, reduced so its long side is 1000 or 2000 px (JPEG, or PNG if it has transparency) | `urlArte(blob, 1000 \| 2000)` |
 | `/x/<pack>/<n>` | `Extra { pack, indice }` | PNG extra image of a downloadable frame pack | `urlExtra(pack, n)` |
 | `/f/<sha256>.woff2` | `Letra { huella }` | Font file of an installed tweakcn theme | `raizProtocolo()` used by `src/lib/temas-instalados.ts` |
+| `/m/<sha256>/<width>` | `Mesa { imagen: ImagenMesa::Propia, ancho }` | JPEG of a game table face prepared by the app (or a mat) | `urlMesa({ tipo: "propia" }, ancho)` |
+| `/m/s/<scryfall id>/<face>/<width>` | `Mesa { imagen: ImagenMesa::Scryfall, ancho }` | JPEG of an untouched Scryfall print used on the game table | `urlMesa({ tipo: "scryfall" }, ancho)` |
 
 Validation, enforced and unit-tested (`protocol.rs` tests `las_rutas_raras_se_rechazan` and others):
 
@@ -108,6 +111,7 @@ Validation, enforced and unit-tested (`protocol.rs` tests `las_rutas_raras_se_re
 - `<width>` must be one of `ANCHOS = [146, 244, 488, 672, 745, 1000]` (mirrored by `ANCHOS` in `image-url.ts`); `<side>` one of `LADOS_ARTE = [1000, 2000]` (`diseno/vista.rs`).
 - `<params>` is the base64url (no padding) of the JSON `PreviewParams` (`render.rs`): `edits`, `edge` (edge darkening), `back`, `bleedMm`, `bleedMode`, `fillCorners`, `card` (`CardSize`). Maximum 2048 characters (`MAX_PARAMS`), must decode and deserialize.
 - `<pack>` is 1–40 characters of `[A-Za-z0-9_-]`; `<n>` a non-negative integer.
+- `/m/` widths must be one of `ANCHOS_MESA` (the six of `ANCHOS` plus 1920, for the mat); `<scryfall id>` must pass `mesa::imagenes::es_id_scryfall` (36 characters, hex digits and dashes) and `<face>` is 0 or 1 (test `las_rutas_de_la_mesa`). Files come from `app_cache_dir/mesa/`; widths of 745 or more are served as stored, smaller ones are reduced once into `renders/m/` (`mesa/imagenes.rs::servir`). See [Game Table](Game-Table).
 - Status codes: unparsable-but-recognised shape is `400`, unknown shape `404`, missing blob/design `404`, other render failure `500`, failed remote fetch for `/t/` `502`.
 - Every response sets `X-Content-Type-Options: nosniff` and `Access-Control-Allow-Origin: *`; successful ones add `Cache-Control: max-age=31536000, immutable`, because the URL contains everything that changes the image.
 
@@ -115,7 +119,7 @@ Why URLs instead of IPC bytes: no image bytes cross the IPC, and WebKit caches b
 
 ### Concurrency
 
-Routes `/r/`, `/d/`, `/c/`, `/b/` first `await estado.renders.acquire()` (semaphore sized to the core count), then run the CPU work in `tauri::async_runtime::spawn_blocking`. `/x/` and `/f/` are small file reads and skip the semaphore. Because the front end only mounts `<img>` for visible pages (`useVisible`, see [Live Preview](Live-Preview)), the semaphore queue stays short.
+Routes `/r/`, `/d/`, `/c/`, `/b/` first `await estado.renders.acquire()` (semaphore sized to the core count), then run the CPU work in `tauri::async_runtime::spawn_blocking`. `/x/` and `/f/` are small file reads and skip the semaphore. `/m/` runs in `spawn_blocking` without the semaphore: game images are prepared beforehand, so a request is a file read or, once per width, a resize. Because the front end only mounts `<img>` for visible pages (`useVisible`, see [Live Preview](Live-Preview)), the semaphore queue stays short.
 
 ### The `/t/` route
 
@@ -174,7 +178,7 @@ Consequences of the CSP: the WebView cannot `fetch` anything outside IPC, cannot
 
 ### `src-tauri/capabilities/default.json`
 
-Applies to window `main` and grants only: `core:default`, `core:window:allow-show`, `core:window:allow-destroy`, `opener:default`, `dialog:default`, `window-state:default`. The description states the rule: **no `fs` permission; all disk access goes through Rust commands.** `core:window:allow-show` lets `main.tsx` reveal the window; `core:window:allow-destroy` lets the close guard (`ConfirmarCierre`, [Settings and Shell](Settings-and-Shell)) close it: with a JavaScript `onCloseRequested` listener Tauri stops closing the window by itself and `destroy()` does it, and that permission is not included in `core:default` / `core:window:default`, so without the explicit entry the window could not be closed at all (the build validates the identifier). The updater plugin has no capability entry because it is used only from Rust (`actualizar.rs`, `commands/actualizar.rs`). Custom commands registered with `generate_handler!` are not gated by a per-command permission list in this configuration (the app does not define a custom permission set; **Inferred** from the capability file containing only plugin and core permissions).
+Applies to window `main` and grants only: `core:default`, `core:window:allow-show`, `core:window:allow-destroy`, `core:window:allow-set-fullscreen`, `opener:default`, `dialog:default`, `window-state:default`. The description states the rule: **no `fs` permission; all disk access goes through Rust commands.** `core:window:allow-show` lets `main.tsx` reveal the window; `core:window:allow-destroy` lets the close guard (`ConfirmarCierre`, [Settings and Shell](Settings-and-Shell)) close it: with a JavaScript `onCloseRequested` listener Tauri stops closing the window by itself and `destroy()` does it, and that permission is not included in `core:default` / `core:window:default`, so without the explicit entry the window could not be closed at all (the build validates the identifier). `core:window:allow-set-fullscreen` is for the full-screen button of the game table (`src/features/mesa/barra-mesa.tsx`). The updater plugin has no capability entry because it is used only from Rust (`actualizar.rs`, `commands/actualizar.rs`). Custom commands registered with `generate_handler!` are not gated by a per-command permission list in this configuration (the app does not define a custom permission set; **Inferred** from the capability file containing only plugin and core permissions).
 
 ### Plugins
 
@@ -192,6 +196,7 @@ Other platform dependencies: `gtk` on Linux and `arboard` elsewhere, both for re
 - `[profile.dev] debug = "line-tables-only"`, `split-debuginfo = "packed"`, dependencies with `debug = false`: keeps `target/` small.
 - `[profile.dev.package."*"] opt-level = 2`: dependencies (image, resize, PDF) compile optimised even in dev because unoptimised image processing makes the preview unusable under `pnpm tauri dev`.
 - `reqwest` uses `rustls` with `default-features = false`; CI fails if OpenSSL appears in `cargo tree`.
+- Game table dependencies: `getrandom` (the seed of each game, from system entropy), `regex` (the fixed «+N/+N» of auras and equipment) and `flate2` with the `zlib-rs` backend (the saved game; the same zlib-rs that `zip` already brings).
 
 ## Module map of the app crate
 
@@ -211,11 +216,12 @@ Other platform dependencies: `gtk` on Linux and `arboard` elsewhere, both for re
 | `diseno/` | App side of the card designer (drafts, rendering with resources, live preview, artwork, PNG export, batch, packs and fonts download, clipboard) | [Designer App Layer](Designer-App-Layer) |
 | `temas.rs` | tweakcn themes and fonts | [Themes and Skins](Themes-and-Skins) |
 | `actualizar.rs` | Updater wrapper | [Releases and Auto Updates](Releases-and-Auto-Updates) |
+| `mesa/` (`sesion`, `preparar`, `imagenes`, `guardada`, `tapete`, `ejemplo`) | The game table session around the `mesa` crate, deck and image preparation, the saved game, the mat | [Game Table](Game-Table) |
 
 ## Invariants and gotchas
 
 - **Never block the async runtime with CPU work.** Use `spawn_blocking` (as `export_pdf`, the protocol handlers and `en_hilo` in `commands/diseno.rs` do).
-- **Hold `state.trabajo()` for every long job** or `blob_gc` and `update_install` may run under it.
+- **Hold `state.trabajo()` for every long job** or `blob_gc` and `update_install` may run under it. An open game counts as busy by itself (`hay_partida()`).
 - **`cache_clear` must only touch `renders/`.** A new cache location for deck-critical data would break this guarantee; put it in `app_data_dir` and the blob store instead.
 - **Add new protocol routes with a test** in `protocol.rs` for both acceptance and rejection (traversal, bad hash length, uppercase hex, bad widths are already covered).
 - **Do not edit shipped migrations**; append `0005_*.sql` and add it to `MIGRACIONES` in `store/db.rs`.
@@ -226,7 +232,8 @@ Other platform dependencies: `gtk` on Linux and `arboard` elsewhere, both for re
 
 | Where | What |
 |---|---|
-| `src-tauri/src/protocol.rs` (`mod tests`) | Valid paths parse; malformed, traversal, wrong widths/sides, bad pack names, `.ttf` instead of `.woff2` are rejected |
+| `src-tauri/src/protocol.rs` (`mod tests`) | Valid paths parse; malformed, traversal, wrong widths/sides, bad pack names, `.ttf` instead of `.woff2` are rejected; game table routes (`las_rutas_de_la_mesa`) |
+| `src-tauri/src/mesa/` (`sesion.rs`, `guardada.rs`, `preparar.rs`) | Patches equal the full view, rejections carry their reason, restart, an open game makes the app busy, save and resume keep the fingerprint, the second preparation paints nothing |
 | `src-tauri/src/render.rs` (`mod tests`) | `RenderSpec` building from slots, error conversion |
 | `src-tauri/src/jobs.rs` | `alta_cancelar_y_baja` |
 | `src-tauri/src/error.rs` | Error serialisation |
@@ -248,5 +255,6 @@ Other platform dependencies: `gtk` on Linux and `arboard` elsewhere, both for re
 - [Live Preview](Live-Preview)
 - [Imaging and PDF](Imaging-and-PDF)
 - [Designer App Layer](Designer-App-Layer)
+- [Game Table](Game-Table)
 - [Releases and Auto Updates](Releases-and-Auto-Updates)
 - [Development Setup](Development-Setup)

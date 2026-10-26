@@ -147,8 +147,11 @@ Location: `src-tauri/crates/mesa/tests/`, run with `cargo test -p mesa` (also pa
 | `preparar.rs` | Deck sections for the table and dealing |
 | `catalogo.rs` | Events saved with each `VERSION_CATALOGO` (`catalogo/v<N>.json`) still parse; `PB_CATALOGO_ESCRIBIR=1` writes the current version's file once |
 | `comun/mod.rs` | Sample decks and games, a random intention generator and `sin_fugas` (the visibility rules written again by hand) |
+| `fixtures.rs` | Writes `src/stores/__tests__/fixtures/mesa-parches.json` (a first view, 60 patches, the final view) with `PB_FIXTURES=1 cargo test -p mesa --test fixtures`; `src/stores/__tests__/mesa-store.test.ts` applies them in TypeScript and must reach the final view, so Rust and the screen store agree on patches |
 
-`catalogo/` is excluded from Biome (`biome.json`), like `proxy-core/tests/compatibilidad`.
+`catalogo/` is excluded from Biome (`biome.json`), like `proxy-core/tests/compatibilidad`, and so is `src/stores/__tests__/fixtures`.
+
+The game table app layer and screen have their own tests (`src-tauri/src/mesa/`, `protocol.rs::las_rutas_de_la_mesa`, `src/features/mesa/__tests__/`): see [Game Table](Game-Table).
 
 ## The check scripts
 

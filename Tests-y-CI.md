@@ -147,8 +147,11 @@ Ubicación: `src-tauri/crates/mesa/tests/`, con `cargo test -p mesa` (también e
 | `preparar.rs` | Secciones del deck para la mesa y el reparto |
 | `catalogo.rs` | Los eventos guardados con cada `VERSION_CATALOGO` (`catalogo/v<N>.json`) se siguen leyendo; `PB_CATALOGO_ESCRIBIR=1` escribe una vez el fichero de la versión actual |
 | `comun/mod.rs` | Decks y partidas de ejemplo, un generador de intenciones al azar y `sin_fugas` (las reglas de visibilidad escritas otra vez a mano) |
+| `fixtures.rs` | Escribe `src/stores/__tests__/fixtures/mesa-parches.json` (una primera vista, 60 parches y la vista final) con `PB_FIXTURES=1 cargo test -p mesa --test fixtures`; `src/stores/__tests__/mesa-store.test.ts` los aplica en TypeScript y tiene que llegar a la vista final, así Rust y el store de la pantalla coinciden en los parches |
 
-`catalogo/` queda fuera de Biome (`biome.json`), como `proxy-core/tests/compatibilidad`.
+`catalogo/` queda fuera de Biome (`biome.json`), como `proxy-core/tests/compatibilidad`, y también `src/stores/__tests__/fixtures`.
+
+La capa de la app y la pantalla de la mesa de juego tienen sus propios tests (`src-tauri/src/mesa/`, `protocol.rs::las_rutas_de_la_mesa`, `src/features/mesa/__tests__/`): véase [Mesa de juego](Mesa-de-juego).
 
 ## Los scripts de comprobación
 

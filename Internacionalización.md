@@ -62,7 +62,7 @@ Decisión: el idioma de fábrica de la interfaz es el **inglés**; cualquier otr
 
 ## Diccionarios y carga perezosa
 
-Cada idioma tiene `src/i18n/<código>/` con un **JSON** por área (las mismas 13 áreas que el inglés). El español es la fuente, así que `es/` tiene la misma organización pero cada cadena vale lo mismo que su clave: `pnpm idiomas` comprueba que cada cadena pedida tenga entrada también ahí, y la app nunca lo carga. Cada fichero es un objeto plano `{ "Cadena fuente en español": "traducción", ... }`, con la indentación de tabuladores de Biome. Son datos, no código: no hay TypeScript que escribir mal, y el script de comprobación los lee sin transpilar. Ya no hay `index.ts`: `cargar.ts` funde todos los ficheros de área de un idioma, así que una área nueva solo necesita su fichero. Las claves van siempre entrecomilladas, como exige JSON. Lo que antes rechazaba el compilador de TypeScript lo rechaza ahora `pnpm idiomas`: una clave repetida dentro de un mismo fichero (`JSON.parse` se quedaría con la última en silencio) y una clave en dos áreas.
+Cada idioma tiene `src/i18n/<código>/` con un **JSON** por área (las mismas 14 áreas que el inglés). El español es la fuente, así que `es/` tiene la misma organización pero cada cadena vale lo mismo que su clave: `pnpm idiomas` comprueba que cada cadena pedida tenga entrada también ahí, y la app nunca lo carga. Cada fichero es un objeto plano `{ "Cadena fuente en español": "traducción", ... }`, con la indentación de tabuladores de Biome. Son datos, no código: no hay TypeScript que escribir mal, y el script de comprobación los lee sin transpilar. Ya no hay `index.ts`: `cargar.ts` funde todos los ficheros de área de un idioma, así que una área nueva solo necesita su fichero. Las claves van siempre entrecomilladas, como exige JSON. Lo que antes rechazaba el compilador de TypeScript lo rechaza ahora `pnpm idiomas`: una clave repetida dentro de un mismo fichero (`JSON.parse` se quedaría con la última en silencio) y una clave en dos áreas.
 
 | Fichero | Área |
 |---|---|
@@ -79,6 +79,7 @@ Cada idioma tiene `src/i18n/<código>/` con un **JSON** por área (las mismas 13
 | `estadisticas.json` | Diálogo de estadísticas. |
 | `disenar.json` | La vista del diseñador (el fichero más grande). |
 | `tutorial.json` | Los tutoriales de las pantallas: el botón de ayuda, el contador de pasos y el título y el texto de cada paso ([Tutoriales](Tutoriales)). |
+| `mesa.json` | La mesa de juego: la entrada, el tablero, los menús, los diálogos, los atajos, las frases del registro de la partida y Ajustes > «Mesa de juego» ([Mesa de juego](Mesa-de-juego)). |
 
 Un `src/i18n/<código>/identicas.json` opcional lista las claves en español cuya traducción es, con razón, idéntica a la inglesa en ese idioma (p. ej. «Deck» en alemán); véase el script de comprobación.
 
@@ -143,15 +144,21 @@ Rust nunca escribe prosa para el usuario. Los comandos devuelven `Result<T, AppE
 ```ts
 // src/lib/errores.ts
 export function mensajeDeError(e: unknown, t): string {
-	if (esAppError(e)) return t(TEXTOS[e.code], e.params);
+	if (esAppError(e)) {
+		const clave = e.params.motivo ?? e.params.code;
+		const propio = clave ? MOTIVOS[e.code]?.[clave] : undefined;
+		return t(propio ?? TEXTOS[e.code], e.params);
+	}
 	if (e instanceof Error) return e.message;
 	return String(e);
 }
 ```
 
-`TEXTOS` tiene una frase en español por cada `ErrorCode` (`Network`, `RateLimited`, `NotFound`, `Io`, `Db`, `InvalidInput`, `Cancelled`, `Pdf`, `Image`, `Unsupported`, `Busy`, `Internal`), cada una envuelta en `paraTraducir`. `esAppError` acepta cualquier objeto cuyo `code` sea una clave de `TEXTOS`, así que añadir un `ErrorCode` en Rust obliga a una entrada equivalente (el tipo `Record<ErrorCode, string>` hace fallar `tsc` si no). Los componentes llaman a `toast.error(mensaje(e))`.
+`TEXTOS` tiene una frase en español por cada `ErrorCode` (`Network`, `RateLimited`, `NotFound`, `Io`, `Db`, `InvalidInput`, `Cancelled`, `Pdf`, `Image`, `Unsupported`, `Busy`, `Internal`, `Rejected`, `Server`), cada una envuelta en `paraTraducir`. `MOTIVOS` añade frases propias para los motivos conocidos de un código: los rechazos de la mesa de juego (`Rejected` con `params.motivo` = `NoExiste`, `SinPermiso`, `ZonaVacia`, `FueraDeTurno`, `Limite`, `NoSePuede`) y la actualización que espera a la partida (`Busy` con `motivo: partida`); un motivo desconocido usa la frase general del código. `esAppError` acepta cualquier objeto cuyo `code` sea una clave de `TEXTOS`, así que añadir un `ErrorCode` en Rust obliga a una entrada equivalente (el tipo `Record<ErrorCode, string>` hace fallar `tsc` si no). Los componentes llaman a `toast.error(mensaje(e))`.
 
 Los casos especiales los gestiona el componente que conoce el contexto, usando `params`: por ejemplo `TemasTweakcn` (`src/features/settings/temas-tweakcn.tsx`) comprueba `e.params.motivo === "tema_enlace"` para mostrar «Eso no es un enlace ni un id de un tema de tweakcn.» en lugar del mensaje genérico de entrada inválida. `SaveIndicator` muestra `mensaje(error)` en un tooltip cuando falla el autoguardado.
+
+El registro de la mesa de juego sigue la misma regla: cada evento del motor llega a la pantalla como dato y `src/features/mesa/textos-eventos.ts` escribe su frase con `t()` (`FRASES`, una por `Accion`, y los cambios especiales), según quien mira, así las cartas ocultas nunca se nombran ([Mesa de juego](Mesa-de-juego)).
 
 Los datos que vienen de Rust y se muestran (nombres de Scryfall, texto de reglas, notas de la release) se muestran tal cual: las notas de la release en el panel de actualización son Markdown en inglés de la release de GitHub. Los avisos del diseñador (`Aviso`) llevan un `kind` y parámetros (algunos, un `DesignLang`); la pantalla los redacta y nombra cada idioma por su nombre propio.
 
@@ -171,7 +178,7 @@ Las banderas las pinta `<Bandera pais>` de `src/components/emoji.tsx` con imáge
 
 ## Por dónde empezar para ampliarlo
 
-- **Añadir un idioma de interfaz:** añádelo a `LANGS` y a `IDIOMAS` en `src/lib/idiomas.ts`; crea `src/i18n/<código>/` con un JSON por área (los 13 del inglés, traducidos); añade sus términos y su tratamiento a `src/i18n/GLOSARIO.md`; ejecuta `node scripts/emoji-noto.mjs` para copiar su bandera; ejecuta `pnpm idiomas`. Si además tiene que ser idioma de diseño, `DesignLang` en Rust necesita el mismo código en la misma posición (véase [Motor del diseñador](Motor-del-diseñador)). Deducido: en la pantalla no hace falta cambiar nada más, porque todo lo que usa idiomas recorre la tabla.
+- **Añadir un idioma de interfaz:** añádelo a `LANGS` y a `IDIOMAS` en `src/lib/idiomas.ts`; crea `src/i18n/<código>/` con un JSON por área (los 14 del inglés, traducidos); añade sus términos y su tratamiento a `src/i18n/GLOSARIO.md`; ejecuta `node scripts/emoji-noto.mjs` para copiar su bandera; ejecuta `pnpm idiomas`. Si además tiene que ser idioma de diseño, `DesignLang` en Rust necesita el mismo código en la misma posición (véase [Motor del diseñador](Motor-del-diseñador)). Deducido: en la pantalla no hace falta cambiar nada más, porque todo lo que usa idiomas recorre la tabla.
 - Traducir una feature nueva: véase «Añadir o cambiar una cadena» más arriba.
 
 ## Véase también
@@ -179,4 +186,4 @@ Las banderas las pinta `<Bandera pais>` de `src/components/emoji.tsx` con imáge
 - [Arquitectura del frontend](Arquitectura-del-frontend), [Ajustes y shell](Ajustes-y-shell)
 - [IPC y manejo de errores](IPC-y-manejo-de-errores), [Convenciones](Convenciones)
 - [Stores de estado](Stores-de-estado) (preferencia del idioma de las cartas)
-- [Visión general del diseñador](Visión-general-del-diseñador) (idiomas de diseño), [Tests y CI](Tests-y-CI), [Tutoriales](Tutoriales)
+- [Visión general del diseñador](Visión-general-del-diseñador) (idiomas de diseño), [Tests y CI](Tests-y-CI), [Tutoriales](Tutoriales), [Mesa de juego](Mesa-de-juego)

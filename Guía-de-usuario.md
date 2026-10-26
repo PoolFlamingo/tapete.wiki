@@ -22,6 +22,7 @@ Todo lo pesado (consultas a Scryfall, descargas, procesado de imagen, PDF, estad
 - [Estadísticas](#estadísticas)
 - [La biblioteca de mazos](#la-biblioteca-de-mazos)
 - [El editor de cartas (pestaña Diseñar)](#el-editor-de-cartas-pestaña-diseñar)
+- [Jugar con un deck (pestaña Jugar)](#jugar-con-un-deck-pestaña-jugar)
 - [Ajustes](#ajustes)
 - [Dónde viven tus datos](#dónde-viven-tus-datos)
 - [Atajos de teclado y ratón](#atajos-de-teclado-y-ratón)
@@ -48,26 +49,27 @@ Compilar desde el código fuente se explica en [Preparación del entorno de desa
 
 ## La ventana principal
 
-La barra superior tiene tres pestañas y unos cuantos botones:
+La barra superior tiene cuatro pestañas y unos cuantos botones:
 
 | Parte | Qué es |
 |---|---|
 | Pestaña **Deck** | La vista de trabajo: tres paneles redimensionables (los anchos se recuerdan). Izquierda: la lista de cartas (`features/decklist`). Centro: la vista previa de las hojas (`features/preview`). Derecha: los ajustes de exportación (`features/export`). |
 | Pestaña **Diseñar** | La vista «Diseñar» del editor de cartas, para crear tu propia versión de una carta (`features/disenar`). |
 | Pestaña **Biblioteca** | Todos tus mazos guardados (`features/library`). |
+| Pestaña **Jugar** | La mesa de juego: jugar en solitario un deck de la biblioteca (`features/mesa`). Véase [Jugar con un deck](#jugar-con-un-deck-pestaña-jugar). |
 | Nombre del mazo | Editable en el sitio (Intro confirma, Escape cancela). |
 | Indicador de guardado | Los mazos **se guardan solos** mientras trabajas (`features/shell/save-indicator.tsx`). |
 | Botón de actualización | Aparece solo cuando se ha descargado una versión nueva y espera a que reinicies. |
 | Ayuda (signo de interrogación) | Abre el [tutorial](#tutoriales) de la pantalla en la que estás. |
 | Ajustes (engranaje) | Abre el diálogo de [Ajustes](#ajustes). Un puntito en él indica una actualización descargándose (ámbar) o lista (color de acento). |
 
-**Cerrar la app.** Tu mazo se guarda en el momento de cerrar, así que un cambio hecho una fracción de segundo antes no se pierde. Si no hay nada en riesgo, la ventana simplemente se cierra. Si se perdería o se interrumpiría algo, sale un diálogo «¿Cerrar Proxy Builder?» que lo lista: un trabajo largo en marcha (con su fase), una actualización bajando o instalando, una ventana con un proceso en marcha o con cambios sin guardar (diseñar todo el deck, exportar imágenes, vincular en bloque, editar colecciones), cambios sin guardar en la carta que estás diseñando, o un mazo que no se pudo guardar. **Cancelar** se queda en la app; **Cerrar igualmente** cancela el trabajo en marcha y cierra; cuando la carta que diseñas está sin guardar hay además **Guardar y cerrar**, que la guarda primero (si guardar falla, la ventana se queda abierta). Lo mismo pasa si sales de la pestaña Diseñar a otra con la carta sin guardar: puedes descartar o «Guardar y continuar».
+**Cerrar la app.** Tu mazo se guarda en el momento de cerrar, así que un cambio hecho una fracción de segundo antes no se pierde. Si no hay nada en riesgo, la ventana simplemente se cierra. Si se perdería o se interrumpiría algo, sale un diálogo «¿Cerrar Proxy Builder?» que lo lista: un trabajo largo en marcha (con su fase), una actualización bajando o instalando, una ventana con un proceso en marcha o con cambios sin guardar (diseñar todo el deck, exportar imágenes, vincular en bloque, editar colecciones), cambios sin guardar en la carta que estás diseñando, un mazo que no se pudo guardar o una partida abierta en la mesa (se guarda igualmente y puedes seguirla luego). **Cancelar** se queda en la app; **Cerrar igualmente** cancela el trabajo en marcha y cierra; cuando la carta que diseñas está sin guardar hay además **Guardar y cerrar**, que la guarda primero (si guardar falla, la ventana se queda abierta). Lo mismo pasa si sales de la pestaña Diseñar a otra con la carta sin guardar: puedes descartar o «Guardar y continuar».
 
 La estructura está definida en `src/features/shell/app-shell.tsx` (`AppShell`). Véanse [Ajustes y shell](Ajustes-y-shell) y [Arquitectura del frontend](Arquitectura-del-frontend).
 
 ## Tutoriales
 
-Cada pantalla (Deck, Diseñar, Biblioteca) tiene un recorrido guiado corto. Se abre solo la primera vez que entras en esa pantalla (salvo que haya un diálogo abierto) y el **botón de ayuda** (signo de interrogación, «Tutorial de esta pantalla») al lado de Ajustes lo repite cuando quieras. Cada paso oscurece todo menos una zona, la rodea y la explica en una tarjeta a su lado: el recorrido del deck cuenta las pestañas, el nombre del deck, el cuadro de la lista y sus opciones, la barra y las hojas de la vista previa, exportar y sus ajustes, Ajustes y el botón de ayuda; el de Diseñar, la lista de cartas, la barra de herramientas, la vista previa, los avisos, las pestañas para editar y el pie para guardar; el de la Biblioteca, buscar y ordenar, las acciones de nuevo/importar/espacio, las etiquetas y favoritos, y los decks.
+Cada pantalla (Deck, Diseñar, Biblioteca, Jugar) tiene un recorrido guiado corto. Se abre solo la primera vez que entras en esa pantalla (salvo que haya un diálogo abierto) y el **botón de ayuda** (signo de interrogación, «Tutorial de esta pantalla») al lado de Ajustes lo repite cuando quieras. Cada paso oscurece todo menos una zona, la rodea y la explica en una tarjeta a su lado: el recorrido del deck cuenta las pestañas, el nombre del deck, el cuadro de la lista y sus opciones, la barra y las hojas de la vista previa, exportar y sus ajustes, Ajustes y el botón de ayuda; el de Diseñar, la lista de cartas, la barra de herramientas, la vista previa, los avisos, las pestañas para editar y el pie para guardar; el de la Biblioteca, buscar y ordenar, las acciones de nuevo/importar/espacio, las etiquetas y favoritos, y los decks; el de Jugar, elegir deck y formato, el botón Solitario, la barra de la mesa, el campo, la mano, la biblioteca, tu vida y los atajos.
 
 Se avanza con **Siguiente** / **Anterior** o con las flechas izquierda/derecha (Intro también pulsa Siguiente); **Terminar**, la X o Escape lo cierran. Se recuerda qué pantallas ya has visto. Véase [Tutoriales](Tutoriales).
 
@@ -265,9 +267,24 @@ La pestaña **Diseñar** (y «Diseñar proxy» en el menú de cada carta) crea t
 
 Véanse [Visión general del diseñador](Visión-general-del-diseñador), [Interfaz del diseñador](Interfaz-del-diseñador) y [Motor del diseñador](Motor-del-diseñador).
 
+## Jugar con un deck (pestaña Jugar)
+
+La pestaña **Jugar** es una mesa de cocina para probar un deck en solitario. No hay reglas programadas: tú mueves las cartas, las giras, cuentas las vidas y los contadores, tiras dados, y la mesa lleva un registro que puedes deshacer sin límite.
+
+1. **Elige un deck** de la biblioteca (viene elegido el último que abriste), el formato (Commander, 60 cartas, Limitado, Libre; se deduce del deck), las vidas, la regla del mulligan (Londres, Londres con el primero gratis, Amistoso, Libre) y las ayudas (robar y enderezar al empezar tu turno, el primero no roba, impuesto del comandante, contadores al entrar). «Tapete de este deck…» elige un fondo: una imagen tuya o la ilustración de una carta de Scryfall, por deck o uno general.
+2. **Solitario** prepara las imágenes (la primera vez tarda un poco con las cartas diseñadas; las siguientes es al momento) y reparte la mano inicial. Quédatela o haz mulligan; con Londres eliges después las que van al fondo.
+3. **Juega.** Arrastra las cartas a cualquier sitio del campo o a otra zona; doble clic gira una carta del campo o juega una de la mano. Con clic derecho en una carta, todo lo que se le puede hacer (contadores, fuerza y resistencia, etiquetas, adjuntar, flechas, transformar, boca abajo, montones…); en el campo vacío, enderezar todo, organizar, crear fichas o una bolita. Arrastra en el campo vacío para elegir varias. Pasa el ratón por cualquier carta para verla en grande con su estado. Un clic en la biblioteca roba; su menú del clic derecho muele, escruta, vigila, busca, revela y lanza (descubrir, cascada…) y baraja. Junto a tu vida (− y +, o la rueda) están el botón de pasar el turno y los contadores que elijas. El fantasma de arriba a la derecha es la vida del rival imaginado.
+4. La barra de arriba tiene el turno y su reloj, pausa, deshacer/rehacer, dados y monedas, fichas, el registro de la partida, el tapete, la lista de atajos, pantalla completa, reiniciar (misma lista, nueva partida), terminar la partida, editar este deck y salir.
+
+Casi todo tiene su tecla: T gira, G al cementerio, H a la mano, E al exilio, C contador; sobre la biblioteca D roba y del 1 al 9 roba esas cartas; Ctrl+Z deshace, Ctrl+Enter pasa el turno. Pulsa **?** para ver la lista entera.
+
+**Tu partida se guarda.** Cambiar a otra pestaña deja la partida abierta; salir de la mesa pregunta si terminarla o dejarla para luego; cerrar la app la guarda. La próxima vez, la pestaña Jugar ofrece «Seguir la partida». Con una partida abierta la app no instala actualizaciones (se reiniciaría a media partida).
+
+Ajustes › «Mesa de juego» ajusta el tamaño de las cartas, la vista grande, la calidad de las imágenes, las animaciones, las sombras, un contador de fotogramas y un modo rendimiento (si la mesa va lenta durante dos minutos, la app lo ofrece). Véase [Mesa de juego](Mesa-de-juego).
+
 ## Ajustes
 
-El engranaje abre un diálogo (`src/features/settings/settings-dialog.tsx`, `SettingsDialog`) con cuatro tarjetas, de arriba abajo:
+El engranaje abre un diálogo (`src/features/settings/settings-dialog.tsx`, `SettingsDialog`) con cinco tarjetas, de arriba abajo:
 
 | Sección | Componente | Qué hace |
 |---|---|---|
@@ -275,6 +292,7 @@ El engranaje abre un diálogo (`src/features/settings/settings-dialog.tsx`, `Set
 | Actualizaciones | `settings/actualizaciones.tsx` (`Actualizaciones`) | «Buscar ahora»; un interruptor para buscar y descargar versiones nuevas automáticamente (activado de fábrica; preferencia `actualizarSola` de `ui-store`); muestra notas, progreso y «Reiniciar y actualizar». En una copia que no viene de un instalador (por ejemplo `pnpm tauri dev`) dice que las actualizaciones solo están disponibles en la app instalada. Véase [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas). |
 | Nombres en otros idiomas | `settings/nombres-idiomas.tsx` (`NombresIdiomas`) | Descarga (el tamaño se muestra en el botón) un índice de nombres de cartas en todos los idiomas, derivado de MTGJSON, a una base de datos SQLite local, para que los nombres en otros idiomas se resuelvan sin conexión. Se puede actualizar o quitar. |
 | Apariencia | `settings/appearance.tsx` (`Appearance`) | Claro/oscuro/sistema; tamaño de la interfaz; scroll suave; estilo de superficie (Plano, Zeus relieve 3D, Hera cristal flotante) con filigrana opcional; fondo (liso o degradado) para el estilo Plano; material de las tarjetas (sólido, cristal, mate con grano); efectos (desenfoque, grano, intensidad de la sombra, si se incluyen los paneles laterales); tema de color (más de cuarenta incluidos). |
+| Mesa de juego | `settings/mesa.tsx` (`AjustesMesa`) | Jugar: ofrecer el bono de auras y equipos al adjuntarlos, ver la vida del fantasma, mantener pulsado para abrir el menú de la carta. Tablero: tamaño de las cartas del campo, tamaño de la vista grande, panel de estado. Rendimiento: calidad de las imágenes, reducir animaciones, sombras, contador de fotogramas, «Modo rendimiento». Véase [Mesa de juego](Mesa-de-juego). |
 
 **«Más temas…»** en Apariencia abre `settings/temas-tweakcn.tsx`: pega un enlace de la comunidad de tweakcn (`tweakcn.com/r/themes/<id>` o un id de tema) y Rust (`src-tauri/src/temas.rs`) lo descarga, lo convierte a CSS y descarga sus Google Fonts a la carpeta de datos de la app. Los temas instalados se añaden a la lista de temas al arrancar. Véase [Temas y skins](Temas-y-skins).
 
@@ -288,21 +306,22 @@ La app usa las carpetas por aplicación estándar del sistema operativo para el 
 
 | Carpeta | Contenido | ¿Se puede borrar? |
 |---|---|---|
-| Carpeta de datos de la app | `library.db` (SQLite: mazos, etiquetas, presets, ajustes), `blobs/` (imágenes de los mazos por SHA-256), letras (también las de japonés, coreano y chino que se bajan), packs, temas instalados, modelos de OCR | No: los mazos dependen de `blobs/` |
-| Carpeta de caché de la app | `renders/` (miniaturas y derivados), catálogo de nombres de Scryfall | Sí: se reconstruye |
+| Carpeta de datos de la app | `library.db` (SQLite: mazos, etiquetas, presets, ajustes), `blobs/` (imágenes de los mazos por SHA-256), letras (también las de japonés, coreano y chino que se bajan), packs, temas instalados, modelos de OCR, `partidas/actual.json.gz` (la partida en curso) | No: los mazos dependen de `blobs/` |
+| Carpeta de caché de la app | `renders/` (miniaturas y derivados), `mesa/` (las imágenes de las cartas de la mesa de juego), catálogo de nombres de Scryfall | Sí: se reconstruye |
 | Carpeta de registros de la app | `proxy-builder.log` (se registra cada petición de red, lo que permite comprobar que un mazo guardado no descarga nada) | Sí |
 
 Los mazos son locales y privados. Para llevar un mazo de un ordenador a otro: exporta el `.pbdeck` desde la biblioteca o desde el menú de exportación e impórtalo en la otra máquina. Véase [Almacenamiento y blobs](Almacenamiento-y-blobs).
 
 ## Atajos de teclado y ratón
 
-Sacados del código (`features/preview/preview-pane.tsx`, `features/shell/use-deck-inicial.ts`, `features/library/library-screen.tsx`, `features/disenar/disenar-screen.tsx`, `features/tutorial/tutorial.tsx`):
+Sacados del código (`features/preview/preview-pane.tsx`, `features/shell/use-deck-inicial.ts`, `features/library/library-screen.tsx`, `features/disenar/disenar-screen.tsx`, `features/tutorial/tutorial.tsx`, `features/mesa/atajos.ts`):
 
 | Dónde | Teclas |
 |---|---|
 | Hojas del mazo | Ctrl+Z deshacer, Ctrl+Mayús+Z rehacer, Ctrl+A seleccionar todo, Ctrl+D duplicar la selección, Supr eliminar la selección, Escape limpiar la selección, Ctrl+rueda zoom |
 | Biblioteca | Ctrl+F enfocar la búsqueda, Ctrl+A seleccionar todo, Supr borrar la selección, Escape limpiar la búsqueda o la selección |
 | Pestaña Diseñar | Alt+flecha izquierda/derecha para moverse entre cartas |
+| Pestaña Jugar | Con una carta bajo el ratón (o la selección): T girar, R transformar, F boca abajo, C contador, +/− +1/+1, X fuerza y resistencia, G cementerio, H mano, E exilio (Mayús+E boca abajo), S barajar en la biblioteca, B abajo de la biblioteca, I inspeccionar, P resaltar, A adjuntar, D atacar/objetivo. Sobre la biblioteca: D robar, 1–9 robar esas cartas, S escrutar, U vigilar, M moler, V ver, T buscar, L buscar una tierra, H barajar. En toda la mesa: U enderezar todo, Ctrl+Z / Ctrl+Y deshacer/rehacer, Ctrl+Enter pasar el turno, Ctrl+A elegir todo el campo, Escape soltar la selección, ? la lista |
 | Tutorial abierto | Flechas izquierda/derecha (e Intro) para pasar de paso, Escape lo cierra; esas teclas no llegan a la pantalla de debajo |
 | Nombre del mazo | Intro confirma, Escape revierte |
 
@@ -314,7 +333,7 @@ En macOS la tecla Comando hace de Ctrl (el código comprueba `metaKey`). El text
 - **La actualización dice que no es compatible**: estás ejecutando una compilación que no viene de un instalador (compilación de desarrollo) o un binario suelto.
 - **La actualización pide contraseña en Linux**: es lo esperado con `.deb`/`.rpm` (se instalan con `pkexec`).
 - **Al cerrar sale «¿Cerrar Proxy Builder?»**: se perdería o interrumpiría algo (un trabajo en marcha, una actualización bajando, cambios sin guardar en la carta o en una ventana). Lee la lista: cancela para volver y terminar o guardar, o «Cerrar igualmente».
-- **«Hay un trabajo en marcha»**: instalar una actualización o liberar espacio se rechaza mientras corre un trabajo largo (exportar, resolver, OCR); espera o cancélalo.
+- **«Hay un trabajo en marcha»**: instalar una actualización o liberar espacio se rechaza mientras corre un trabajo largo (exportar, resolver, OCR) o, en el caso de liberar espacio, mientras hay una partida abierta; espera o cancélalo. Con una partida abierta en la mesa la actualización dice «Hay una partida abierta: termínala o sal de la mesa para actualizar.»: termina la partida o sal de la mesa (dejándola para luego) e instala.
 - **Animaciones de los diálogos invisibles en una VM o en una pantalla sin GPU**: ejecuta con `WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1` (véase [Preparación del entorno de desarrollo](Preparación-del-entorno-de-desarrollo)).
 - **Fichero de registro**: `proxy-builder.log` en la carpeta de registros de la app lista lo que hizo la app y cada petición que realizó.
 
@@ -324,4 +343,5 @@ En macOS la tecla Comando hace de Ctrl (el código comprueba `metaKey`). El text
 - [Arquitectura](Arquitectura), [Arquitectura del frontend](Arquitectura-del-frontend)
 - [Panel de la lista del mazo](Panel-de-la-lista-del-mazo), [Exportación](Exportación), [Estadísticas](Estadísticas), [Biblioteca de mazos](Biblioteca-de-mazos)
 - [Visión general del diseñador](Visión-general-del-diseñador), [Packs de marcos](Packs-de-marcos)
+- [Mesa de juego](Mesa-de-juego), [Motor de la mesa](Motor-de-la-mesa)
 - [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas), [Preparación del entorno de desarrollo](Preparación-del-entorno-de-desarrollo)

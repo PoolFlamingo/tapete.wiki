@@ -2,7 +2,7 @@
 
 [English](Game-Engine) · **Español**
 
-La mesa de juego (solitario, sparring y partidas en línea) funciona sobre un motor puro y determinista: el crate `mesa`. Lleva la cuenta de dónde está cada carta y qué se le ha hecho, apunta cada acción como un evento, decide el azar y le dice a cada jugador qué puede ver. **No es un juez**: no hay reglas de Magic (ni maná, ni fases, ni objetivos legales, ni combate). Solo comprueba que la acción tenga sentido (la carta existe, el actor puede tocarla) y ofrece ayudas que se pueden apagar.
+La mesa de juego (solitario, sparring y partidas en línea) funciona sobre un motor puro y determinista: el crate `mesa`. La pantalla y la sesión de la app que lo rodean se describen en [Mesa de juego](Mesa-de-juego). Lleva la cuenta de dónde está cada carta y qué se le ha hecho, apunta cada acción como un evento, decide el azar y le dice a cada jugador qué puede ver. **No es un juez**: no hay reglas de Magic (ni maná, ni fases, ni objetivos legales, ni combate). Solo comprueba que la acción tenga sentido (la carta existe, el actor puede tocarla) y ofrece ayudas que se pueden apagar.
 
 Código: `src-tauri/crates/mesa/src/` (`lib.rs`, `ids.rs`, `error.rs`, `modelo.rs`, `formato.rs`, `preparar.rs`, `accion.rs`, `azar.rs`, `resolver.rs`, `aplicar.rs`, `visibilidad.rs`, `registro.rs`, `huella.rs`, `vista.rs`, `sparring/mod.rs`) y sus tests en `src-tauri/crates/mesa/tests/`.
 
@@ -85,6 +85,7 @@ Reglas en cada movimiento (`aplicar.rs::mover`):
 - Al cambiar de zona se reinician `vista_por` y boca abajo; la mano, la biblioteca, el cementerio, el exilio, el mando y el banquillo son siempre **del dueño** (una carta robada mandada «a su mano» va a la mano de su dueño); solo el campo puede ser de otro jugador.
 - Con `contadores_al_entrar`, un planeswalker entra con su lealtad y una saga con un contador de lore.
 - Con `impuesto_automatico`, `ComoMover::Lanzar` desde el mando suma uno a las veces lanzado del comandante; `Poner` no.
+- Una carta que entra al campo sin posición ocupa el primer hueco libre de su fila (`pos_libre`: 11 huecos separados 900 desde x = 600, así una carta de un 8 % de ancho en una pantalla ancha nunca se corta en el borde; si están todos ocupados, va encima de la última, algo movida). Las cartas robadas van al final de la mano (su «arriba»).
 - Pasar el turno borra la F/R «hasta fin de turno» y las flechas; los turnos extra van primero; la ronda sube al dar la vuelta a la mesa; con las ayudas puestas, el nuevo jugador activo endereza lo que controla (salvo `no_endereza`) y roba, salvo en el primer turno de todos con `primero_no_roba`.
 - Si el jugador activo queda eliminado, el turno pasa solo; durante el mulligan, un jugador eliminado ya no impide empezar.
 
@@ -130,6 +131,7 @@ Las reglas están en un solo sitio. Una carta se ve si lo dice su zona o si algu
 
 ## Véase también
 
+- [Mesa de juego](Mesa-de-juego)
 - [Arquitectura](Arquitectura)
 - [Modelo del mazo](Modelo-del-mazo)
 - [Parseo de la lista del mazo](Parseo-de-la-lista-del-mazo)

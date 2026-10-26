@@ -2,7 +2,7 @@
 
 **English** · [Español](Stores-de-estado)
 
-All frontend state lives in [Zustand](https://github.com/pmndrs/zustand) stores. Six global stores in `src/stores/` cover the open deck, the page plan, screen state and preferences, the running long job, the app-update state machine and the card being designed with unsaved changes; a handful of area stores live beside their feature. The stores never compute layout or do heavy work: they hold what Rust returned, call Rust through `call()`, and expose actions to the components.
+All frontend state lives in [Zustand](https://github.com/pmndrs/zustand) stores. Seven global stores in `src/stores/` cover the open deck, the page plan, screen state and preferences, the running long job, the app-update state machine, the card being designed with unsaved changes and the game table's view; a handful of area stores live beside their feature. The stores never compute layout or do heavy work: they hold what Rust returned, call Rust through `call()`, and expose actions to the components.
 
 ## Overview
 
@@ -11,9 +11,11 @@ All frontend state lives in [Zustand](https://github.com/pmndrs/zustand) stores.
 | `useDeck` | `src/stores/deck-store.ts` | Rust (SQLite) via `deck_save`, debounced autosave | The open deck, undo/redo history, save state. |
 | `usePlan` | `src/stores/plan-store.ts` | none (derived) | The `PagePlan` computed by Rust for the open deck. |
 | `useUi` | `src/stores/ui-store.ts` | `localStorage` key `proxybuilder.preferencias` (preferences subset only) | View, zoom, selection, open dialog, open tutorial, last action, list preferences. |
-| `useTrabajo` | `src/stores/trabajo-store.ts` | none | The one long job in flight (resolve a list, export a PDF or complete a design language). |
+| `useTrabajo` | `src/stores/trabajo-store.ts` | none | The one long job in flight (resolve a list, export a PDF, complete a design language or prepare the game table). |
 | `useActualizacion` | `src/stores/actualizacion-store.ts` | none | In-app update state machine. |
 | `useEdicion` | `src/stores/edicion-store.ts` | none | The card being designed, when it has unsaved changes, and how to save it. |
+| `useMesa` | `src/stores/mesa-store.ts` | none (the game lives in Rust) | The game table's view as Rust sends it, patched in place, plus screen-only selection, hover, inspection and log. |
+| `usePantalla` | `src/features/mesa/pantalla.ts` | none | Game table screen state: open table dialog, target mode, drag in progress, zone under the pointer. |
 | `useTemasInstalados` | `src/lib/temas-instalados.ts` | `localStorage` key `proxybuilder.temasInstalados` (mirror) | Installed tweakcn themes; see [Themes and Skins](Themes-and-Skins). |
 | `useBiblioteca`, `usePrefsBiblioteca`, `useFiltrosBiblioteca` | `src/features/library/store.ts`, `preferencias.ts` | Rust for data; `proxybuilder.biblioteca` for view prefs; filters not persisted | Library data and view; see [Deck Library](Deck-Library). |
 | `useMarcosOriginales`, `usePacksDescargables` | `src/features/disenar/marcos-originales.ts`, `packs-descargables.ts` | none | Download status/progress of downloadable frame packs; see [Frame Packs](Frame-Packs). |
@@ -43,6 +45,9 @@ flowchart LR
     CC["ConfirmarCierre / AppShell"] -->|"pendientes() reads trabajo, paso, edicion"| TS
     CC --> UPD
     CC --> ED
+    CC -->|"partida: useMesa.activa"| MS
+    R -->|"Channel MensajeMesa: Vista / Parche"| MS["useMesa (mesa-store)"]
+    UI -->|"hacer(accion): call mesa_accion"| R
     CC -->|"guardarAhora on close"| DS
 ```
 
@@ -112,7 +117,7 @@ Two groups of fields in one store.
 
 | Field | Meaning |
 |---|---|
-| `vista: "deck" \| "biblioteca" \| "disenar"` / `setVista` | Which main view `AppShell` shows. |
+| `vista: "deck" \| "biblioteca" \| "disenar" \| "mesa"` / `setVista` | Which main view `AppShell` shows. |
 | `disenando: string \| null` / `disenar(id)` | Card id being designed; `disenar(id)` also switches `vista` to `"disenar"`. |
 | `verReversos: boolean` / `setVerReversos` | Preview shows card backs. |
 | `tutorial: Vista \| null` / `abrirTutorial(v)` | The screen whose tutorial is open. `abrirTutorial(v)` also appends `v` to `tutorialesVistos` (once) and saves; `abrirTutorial(null)` closes. See [Tutorials](Tutorials). |
@@ -133,14 +138,15 @@ Two groups of fields in one store.
 | `infoCarta` | `false` | Show per-card info badges in the preview. |
 | `actualizarSola` | `true` | Auto-check/download updates (see [Settings and Shell](Settings-and-Shell)). |
 | `tutorialesVistos` | `[]` | Screens (`Vista`) whose tutorial has already been shown; `useTutorialInicial` only opens a tour by itself for a screen not in the list. See [Tutorials](Tutorials). |
+| `mesa` | `MESA_DE_FABRICA` | `PreferenciasMesa`, the game table settings (card size, quality, large view, status panel, animations, shadows, frame counter, hold-to-open menu, bonus offer, phantom, trackers). Changed with `setMesa(partial)`; read back merged over `MESA_DE_FABRICA` so a new field gets its default. See [Game Table](Game-Table). |
 
-Persistence: `leer()` merges the stored JSON over `PREDETERMINADAS`, so adding a new preference never breaks older stored objects; `guardar()` writes only the `Preferencias` keys (never `vista`, selection or dialog) and is called by `setZoom`, `setInfoCarta`, `setPreferencia(k, v)` and `abrirTutorial`. Both are wrapped in `try/catch` (private mode, blocked storage): the app then simply runs on defaults for the session. `setVerReversos` is deliberately not persisted.
+Persistence: `leer()` merges the stored JSON over `PREDETERMINADAS`, so adding a new preference never breaks older stored objects; `guardar()` writes only the `Preferencias` keys (never `vista`, selection or dialog) and is called by `setZoom`, `setInfoCarta`, `setPreferencia(k, v)`, `setMesa` and `abrirTutorial`. Both are wrapped in `try/catch` (private mode, blocked storage): the app then simply runs on defaults for the session. `setVerReversos` is deliberately not persisted.
 
-Guard: `src/stores/__tests__/ui-store.test.ts` (defaults, merge over stored, broken JSON, blocked storage, zoom clamp, the exact set of persisted keys, and a tutorial marked as seen once and remembered while the open one is not).
+Guard: `src/stores/__tests__/ui-store.test.ts` (defaults, merge over stored, broken JSON, blocked storage, zoom clamp, the exact set of persisted keys, a tutorial marked as seen once and remembered while the open one is not, and the table settings merged with their defaults).
 
 ## `useTrabajo`: the running long job (`src/stores/trabajo-store.ts`)
 
-`actual: EstadoTrabajo | null` where `EstadoTrabajo = { tipo: TipoTrabajo, jobId: number | null, fase: string, hechas, total }`. Actions: `empezar(tipo, fase)`, `setId(jobId)`, `avanzar(fase, hechas, total)`, `terminar()`. Only one job at a time: `resolver()` in `src/features/decklist/acciones.ts` throws `{ code: "Busy" }` if `actual` is set; `fase` is already translated text. The left panel footer and the export button read it; `TipoTrabajo` is `"resolver" | "exportar" | "idioma"`; `"idioma"` is the `design_complete_lang` job started by `completarIdioma` (`src/features/disenar/renumerar.ts`) when the deck switches to a design language its designs lack, or before a PNG export in such a language (see [Designer UI](Designer-UI)). `cancelarTrabajo()` (`src/features/decklist/acciones.ts`) calls `export_cancel` for `"exportar"` and `job_cancel` otherwise, with `jobId`. The `jobId` is `null` until `lanzarTrabajo` returns (see [Frontend Architecture](Frontend-Architecture)). On the Rust side the matching guard is `AppState::ocupado()`, which also makes `update_install` return `Busy` so an update never kills a PDF export.
+`actual: EstadoTrabajo | null` where `EstadoTrabajo = { tipo: TipoTrabajo, jobId: number | null, fase: string, hechas, total }`. Actions: `empezar(tipo, fase)`, `setId(jobId)`, `avanzar(fase, hechas, total)`, `terminar()`. Only one job at a time: `resolver()` in `src/features/decklist/acciones.ts` throws `{ code: "Busy" }` if `actual` is set; `fase` is already translated text. The left panel footer and the export button read it; `TipoTrabajo` is `"resolver" | "exportar" | "idioma" | "mesa"`; `"mesa"` is preparing a game (`mesa_empezar`, `mesa_retomar`, see [Game Table](Game-Table)); `"idioma"` is the `design_complete_lang` job started by `completarIdioma` (`src/features/disenar/renumerar.ts`) when the deck switches to a design language its designs lack, or before a PNG export in such a language (see [Designer UI](Designer-UI)). `cancelarTrabajo()` (`src/features/decklist/acciones.ts`) calls `export_cancel` for `"exportar"` and `job_cancel` otherwise, with `jobId`. The `jobId` is `null` until `lanzarTrabajo` returns (see [Frontend Architecture](Frontend-Architecture)). On the Rust side the matching guard is `AppState::ocupado()`, which also makes `update_install` return `Busy` so an update never kills a PDF export; it is also true while a game is open on the table.
 
 Other long operations (identify batch, design PNG export, original-frames download) keep their own local progress state instead of `useTrabajo`.
 
@@ -180,10 +186,24 @@ State: `pendiente: { guardar: () => Promise<boolean> } | null` and the action `p
 
 Why a store: the things that can interrupt Design (changing view in `AppShell`, closing the window in `ConfirmarCierre`) live elsewhere and must be able to say "Save and continue" without knowing how a card is saved (`design_save`, applying to the other copies, announcing "Diseño guardado"). `pendiente !== null` is also the signal that there is something to lose: `lib/cierre.ts` reads it as the `edicion` reason. No persistence, no history.
 
+## `useMesa`: the game table (`src/stores/mesa-store.ts`)
+
+The view Rust sends (`mesa::vista::VistaMesa`), normalised by key: `cartas` (`Record<IdCarta, VistaCarta>`), `zonas` (by `claveZona(RefZona)`: `"<player>:<zone>"` or `"c:<zone>"`), `jugadores`, `asientos` (seat order), `general`, plus `version`, `yo`, `formato`, `variantes`, `opciones`. Screen-only fields that never travel to Rust: `activa` (a game is open and the screen is subscribed), `registro` (the last `MAX_REGISTRO` = 500 events, for the log), `seleccion`, `sobre` (the card under the pointer, for the large view and shortcuts) and `inspeccion`.
+
+| Action | Behaviour |
+|---|---|
+| `recibirVista(v)` | Replaces everything with `desdeVista(v)`; keeps only the selection and the hovered card that still exist. |
+| `recibirParche(p, evento)` | `conParche(m, p)`: only if `p.version === version + 1`; copies just the touched maps and leaves untouched cards as the same objects (their memoised components do not repaint). Returns `false` on a gap, and `conexion.ts` then asks for `mesa_vista`. Appends the event to `registro` and drops removed cards from selection and hover. |
+| `cerrar()` | Back to `MESA_VACIA`, `activa: false`. |
+| `seleccionar`, `alternar`, `setSobre`, `inspeccionar` | Screen state. |
+
+Rules: it never recomputes what Rust decides (who sees what, positions); selectors that may return nothing return the shared `NINGUNA` array (a fresh `[]` would look like a change on every read), and selectors that build a list use `useShallow`. Helpers `cartasDe(m, zona)` and `cuantasEn(m, zona)` read a zone. The subscription itself lives in `src/features/mesa/conexion.ts`. Guard: `src/stores/__tests__/mesa-store.test.ts`, fed by a fixture the engine writes (`src/stores/__tests__/fixtures/mesa-parches.json`). See [Game Table](Game-Table).
+
 ## Area stores worth knowing
 
 - `useBiblioteca` (`src/features/library/store.ts`): `decks`, `detalles` (per-deck computed details), `etiquetas`; every action calls Rust (`deck_tags_set`, `deck_pin`, `deck_lang_set`, `deck_notes_set`, `deck_cover_set`, tag CRUD) and then re-reads (`refrescar`). `cargar()` begins with `guardarAhora()` so the library never shows stale data for the open deck. Details in [Deck Library](Deck-Library).
 - `usePrefsBiblioteca`: view (`cuadricula`/`lista`), sort, direction, grouping, card size, sidebar, favourites-first; persisted under `proxybuilder.biblioteca`. `useFiltrosBiblioteca`: filters, intentionally **not** remembered.
+- `usePantalla` (`src/features/mesa/pantalla.ts`): the table's open dialog (`DialogoMesa`, one at a time), the target mode (`adjuntar` or `flecha`), the drag in progress (`Arrastre`, which the dragged copy follows without waiting for Rust) and the zone under the pointer (so library shortcuts work). `pedirNumero` opens the number prompt.
 - `useMarcosOriginales` / `usePacksDescargables`: `info`/`lista`, `progreso`, and a `version` counter that increments after a successful download so lists of packs re-fetch.
 
 ## Persistence keys at a glance
@@ -200,17 +220,19 @@ Why a store: the things that can interrupt Design (changing view in `AppShell`, 
 | `localStorage` | `proxybuilder.paneles`, `proxybuilder.panel-lista`, `proxybuilder.paneles.disenar` | `react-resizable-panels` layouts |
 | `localStorage` | `proxybuilder.seccion.<id>` | `Seccion` collapsed state |
 | `localStorage` | `proxybuilder.disenar.coleccion` | last collection used for new design drafts (`features/disenar/use-borrador.ts`) |
+| `localStorage` | `proxybuilder.mesa.nombre` | the player name of the game table (`features/mesa/entrada.tsx`) |
+| Rust `app_settings` | `mesa.tapete.<deck id>`, `mesa.tapete` | the mats of the game table (`src-tauri/src/mesa/tapete.rs`) |
 
 Rule of thumb: anything a deck depends on goes in the deck (Rust); anything that is a per-machine convenience goes in `localStorage` wrapped in `try/catch`; anything Rust needs to remember across sessions (last deck, last folders) goes in `app_settings`.
 
 ## Tests that guard the stores
 
-`src/stores/__tests__/`: `deck-store.test.ts` (five rapid changes cause one save; undo three times and redo restore exact state; a failed save leaves `error` and retries on the next change; non-history changes are saved but not undoable), `deck-store-abrir.test.ts`, `plan-store.test.ts` (immediate first request, debounce, last-request-wins with mocked `call`), `ui-store.test.ts`, `trabajo-store.test.ts`, `actualizacion-store.test.ts`. The close guard that reads `useTrabajo`, `useActualizacion` and `useEdicion` is tested in `src/lib/__tests__/cierre.test.ts` (see [Testing and CI](Testing-and-CI)). They use fake timers and mock `@/lib/ipc`; `localStorage` is stubbed because Vitest runs in the `node` environment.
+`src/stores/__tests__/`: `deck-store.test.ts` (five rapid changes cause one save; undo three times and redo restore exact state; a failed save leaves `error` and retries on the next change; non-history changes are saved but not undoable), `deck-store-abrir.test.ts`, `plan-store.test.ts` (immediate first request, debounce, last-request-wins with mocked `call`), `ui-store.test.ts`, `trabajo-store.test.ts`, `actualizacion-store.test.ts`, `mesa-store.test.ts` (patches over the first view give the final view, a version gap asks for the view, untouched cards keep their identity, the selection loses removed cards). The close guard that reads `useTrabajo`, `useActualizacion`, `useEdicion` and `useMesa` is tested in `src/lib/__tests__/cierre.test.ts` (see [Testing and CI](Testing-and-CI)). They use fake timers and mock `@/lib/ipc`; `localStorage` is stubbed because Vitest runs in the `node` environment.
 
 ## Where to start when extending
 
 - New undoable deck change: call `useDeck.getState().setCartas(...)`/`setAjustes(...)` with a pure helper; do not mutate. If it is not a user edit, use `refrescarCartas`.
-- New preference: add the key to `Preferencias` and `PREDETERMINADAS`, and to the object built in `guardar()` of `ui-store.ts`; read with `useUi((s) => s.key)`.
+- New preference: add the key to `Preferencias` and `PREDETERMINADAS`, and to the object built in `guardar()` of `ui-store.ts`; read with `useUi((s) => s.key)`. A game table setting goes in `PreferenciasMesa` and `MESA_DE_FABRICA` instead.
 - New global dialog: add a `Dialogo` variant, mount the component in `src/App.tsx`.
 - New long job: use `lanzarTrabajo` and mirror progress into `useTrabajo` if the footer/export button should show it.
 
@@ -219,4 +241,4 @@ Rule of thumb: anything a deck depends on goes in the deck (Rust); anything that
 - [Frontend Architecture](Frontend-Architecture), [Settings and Shell](Settings-and-Shell)
 - [Deck Model](Deck-Model), [Storage and Blobs](Storage-and-Blobs), [Layout Engine](Layout-Engine)
 - [IPC and Error Handling](IPC-and-Error-Handling), [Live Preview](Live-Preview), [Export](Export)
-- [Designer UI](Designer-UI), [Testing and CI](Testing-and-CI)
+- [Designer UI](Designer-UI), [Game Table](Game-Table), [Testing and CI](Testing-and-CI)

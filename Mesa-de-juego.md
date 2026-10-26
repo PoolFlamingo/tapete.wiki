@@ -1,0 +1,247 @@
+# Mesa de juego
+
+[English](Game-Table) · **Español**
+
+La pestaña «Jugar» es una mesa de cocina virtual para jugar en solitario un deck de la biblioteca. La pantalla solo pinta y manda acciones: la partida vive en Rust, en una sesión que envuelve el motor puro del crate `mesa` ([Motor de la mesa](Motor-de-la-mesa)), y la pantalla recibe la vista y sus parches por un canal ordenado. Esta página cubre el lado de la app: preparar las imágenes, la sesión, guardar y seguir, el tapete, la geometría del tablero, el arrastre, los menús, los atajos, los diálogos, los ajustes y el rendimiento.
+
+Código: `src/features/mesa/` (pantalla), `src/stores/mesa-store.ts` (la vista), `src-tauri/src/mesa/` (`sesion.rs`, `preparar.rs`, `imagenes.rs`, `guardada.rs`, `tapete.rs`, `ejemplo.rs`) y `src-tauri/src/commands/mesa.rs` (comandos).
+
+## Qué es (y qué no)
+
+- **Sin motor de reglas.** Como en el motor, nada comprueba maná, fases ni legalidad. Quien juega mueve cartas, gira, cuenta vidas y contadores, tira dados; la mesa lo apunta y deja deshacer. Las ayudas (robar y enderezar al empezar el turno, impuesto del comandante, contadores al entrar, avisos de vida) se pueden apagar.
+- **De momento, solo solitario.** `mesa_accion` recibe `como: IdJugador | null` (actuar como otro jugador de una sesión local) y existe `ErrorCode::Server` para las salas en línea, pero la pantalla siempre manda `como: null`, empieza con un jugador y el tablero pinta un solo lado. El módulo de disposición (`disposicion.ts`) lo dice: «hoy hay uno».
+- **La pantalla no decide nada.** Las posiciones del campo son la `Pos` del motor (0–10.000 por eje); `disposicion.ts` solo las pasa a píxeles. Qué es una carta, si se ve, a dónde va tras una acción: todo sale de Rust.
+
+## Cómo fluye una acción
+
+```mermaid
+sequenceDiagram
+    participant UI as Tablero / menús / atajos
+    participant OP as operaciones.ts + acciones.ts
+    participant CMD as commands/mesa.rs
+    participant S as Sesion (mesa/sesion.rs)
+    participant M as crate mesa
+    participant ST as mesa-store
+    UI->>OP: p. ej. op.girar(id)
+    OP->>CMD: call("mesa_accion", { accion, como: null })
+    CMD->>S: con_sesion(|s| s.accion(accion, como))
+    S->>M: Registro::procesar(Intencion, &mut Azar, ahora)
+    M-->>S: Hecho { evento, tocado } o Rechazo
+    S->>M: parche(&Partida, &tocado, Mirador)
+    S-->>ST: Channel MensajeMesa::Parche { parche, evento }
+    ST->>ST: conParche (¿versión + 1?) si no, mesa_vista
+    CMD->>CMD: guardar_si_toca(state, false)
+    CMD-->>OP: Ok(()) o AppError Rejected { motivo }
+    OP-->>UI: aviso con el motivo (mensajeDeError)
+```
+
+- `hacer(accion)` (`acciones.ts`) es el único que manda. Devuelve `true`/`false`; un rechazo sale como aviso. El resultado de la acción **no** vuelve en lo que devuelve el comando: llega por el canal. Así hay un solo camino para todo cambio (las acciones propias, deshacer, reiniciar y, más adelante, las de los demás jugadores).
+- `operaciones.ts` reúne lo que se hace con las cartas (girar, boca abajo, transformar, contadores, mover a una zona, adjuntar, flechas, montones, lo de la biblioteca, deshacer/rehacer). Los menús, los atajos y el arrastre lo llaman, así cada comportamiento se escribe una vez. Cada operación actúa sobre la selección si la carta está en ella (`objetivo(id)`); si no, solo sobre esa carta.
+- El canal es un `tauri::ipc::Channel<MensajeMesa>` que abre `mesa_suscribir` (`conexion.ts::suscribir`). Entrega en orden, que es lo que necesita una ristra de parches. Mensajes: `Vista { vista }` (la vista entera: al suscribirse, al deshacer y al reiniciar), `Parche { parche, evento }` (lo que cambió y el evento, para el registro) y `Cerrada`.
+- `Sesion::accion` manda una `Vista` entera cuando el evento es un `Cambio::Restaurar` (deshacer y reiniciar sustituyen la partida entera) y un `Parche` en los demás casos.
+- `mesa-store.ts::conParche` solo acepta un parche cuya `version` sea la actual más uno; si no, devuelve `null` y `conexion.ts` pide la vista entera (`mesa_vista`). Copia solo lo que cambia: una carta que no se tocó sigue siendo el mismo objeto y su `CartaMesa` memorizada no se repinta.
+- Un rechazo (`mesa::Rechazo`) se convierte en `AppError` `Rejected` con `params.motivo` = el nombre de la variante (`impl From<Rechazo> for AppError`). `src/lib/errores.ts` tiene un texto por cada motivo conocido (`NoExiste`, `SinPermiso`, `ZonaVacia`, `FueraDeTurno`, `Limite`, `NoSePuede`) y el texto general de `Rejected` para uno desconocido, así un motivo nuevo del motor nunca sale como código en crudo.
+
+## Empezar una partida
+
+`EntradaMesa` (`entrada.tsx`) es la pestaña cuando no hay partida abierta:
+
+- La rejilla de decks sale de `deck_list` (portadas con `urlMiniatura`), filtrada por nombre; viene elegido el último deck abierto. Doble clic empieza.
+- El formato se deduce de `deck_details(...).kind` (`commander`, `limited` y, si no, `constructed`; «Libre» se elige a mano) y las opciones vuelven a `opcionesDeFabrica(formato, 1)`, una copia del `Opciones::de_fabrica` de Rust para un jugador (hay que mantener las dos iguales). Se pueden cambiar las vidas, el modo de mulligan (`londres`, `londresPrimeroGratis`, `amistoso`, `libre`), robar y enderezar al empezar el turno, «El primero no roba», el impuesto del comandante y los contadores al entrar.
+- El nombre del jugador se recuerda en `localStorage` (`proxybuilder.mesa.nombre`); el color es el primero de `COLORES_JUGADOR`. Las variantes van apagadas y la intensidad del sparring es `apagado`.
+- «Tapete de este deck…» abre el diálogo del tapete del deck elegido.
+- Con una partida guardada, una tarjeta «Partida a medias» enseña sus decks y el turno, con «Seguir la partida» y «Descartar». Empezar otra pregunta antes (`¿Empezar otra partida?`), porque la nueva sobrescribe el fichero guardado.
+
+`mesa_empezar(config: ConfigMesa)` es un trabajo largo (`state.jobs.alta()`, el guardián `AppState::trabajo()`) que devuelve en el acto el id del trabajo y emite `mesa://progress` (`MesaProgressEvent { jobId, mazo, mazos, hechas, total }`) y `mesa://done` (`MesaDoneEvent { jobId, error }`). En la pantalla, `conexion.ts::conProgreso` usa `lanzarTrabajo` con el tipo `"mesa"` del `trabajo-store`, junta varios decks en una sola escala de 0 a 1000 y se suscribe al acabar. Dentro, `abrir`, por cada jugador, abre el deck (`store::decks::open`), lo prepara (`deck_de_mesa`), le pone su tapete y después crea `Sesion::nueva`, la guarda una vez y la deja en `AppState::mesa`.
+
+## Preparar el deck y sus imágenes
+
+`preparar.rs::deck_de_mesa` convierte un `Deck` de la biblioteca en el `DeckDeMesa` del motor:
+
+1. `mesa::preparar::secciones_de_mesa` decide dónde empieza cada carta (mazo, comandante, banquillo, fichas…; véase [Motor de la mesa](Motor-de-la-mesa)).
+2. `datos_de` reúne las cartas de Scryfall del deck desde la caché; los ids que no están, o que están sin `keywords`, se piden por `/cards/collection` en lotes de 75. Un fallo de red se apunta en el registro y se juega con lo que haya.
+3. Cada cara recibe una `RefImagen`, probando en este orden:
+   - una carta diseñada: la pinta el motor del diseñador (`diseno::pintar`) a `ANCHO_MESA` con `Salida::Impresion`, con la clave `d-<huella del diseño>`;
+   - una impresión de Scryfall sin retocar (`CardSource::Scryfall`, sin diseño, retoques neutros, origen `ScryfallPng`/`ScryfallLarge`, una URL de `https://cards.scryfall.io/`): `RefImagen::Scryfall { id, cara, url }` y una copia local;
+   - lo demás: `render_rgba` del blob con los ajustes de impresión del deck (oscurecido del borde, tamaño de carta, esquinas) y sin sangrado, con la clave `r-<RenderSpec::key()>`. Los retoques valen solo para el frente, como en la hoja.
+   El dorso es la cara de atrás de una DFC, un reverso propio (blob) o el del deck (`default_back`, o `RefImagen::Generica`, el reverso de la app que pinta la pantalla).
+4. `info_de` rellena el `InfoCarta` del motor con la carta de Scryfall: tipo, cmc en décimas, coste, colores, tierra/criatura/legendaria (por la cara de delante de la línea de tipo), fuerza, resistencia, lealtad, palabras clave, las funciones de `proxy_core::stats::funciones` y `bono_fijo`. Sin datos de Scryfall, una carta diseñada usa su propio `CardData` (`info_de_diseno`, tipo y reglas en inglés); si no, solo la línea de tipo de `CardMeta`.
+5. Las cartas se preparan en paralelo (`rayon`) y se llama a `progreso(hechas, total)` por cada una.
+
+`bono_fijo` es una expresión regular para «equipped/enchanted creature gets +N/+N» que descarta la coincidencia si la misma frase dice «for each». Es solo una oferta (véase «Adjuntar» más abajo): muchas auras condicionan su bono y quien juega decide.
+
+Por qué la imagen final: la mesa enseña justo lo que se imprimiría (recorte, bordes, el marco diseñado) y la sesión nunca toca el almacén de blobs. Por qué las impresiones de Scryfall van aparte: en las partidas en línea los demás pueden bajarlas de `cards.scryfall.io` en vez de recibir los bytes; una imagen `Propia` se nombra por el SHA-256 de los bytes de su JPEG por lo mismo.
+
+### Dónde viven las imágenes (`imagenes.rs`)
+
+| Qué | Ruta (dentro de `app_cache_dir`) |
+|---|---|
+| Cara preparada (`Propia { sha256 }`), JPEG 85 a 745 px | `mesa/<2 hex>/<sha256>.jpg` |
+| Impresión de Scryfall (`Scryfall { id, cara }`) | `mesa/s/<id>-<cara>.jpg` |
+| Índice clave → `RefImagen` | `mesa/i/<clave>.json` |
+| Copias reducidas que se sirven a la pantalla | `renders/m/<sha256 o s-id-cara>-<ancho>.jpg` |
+
+El índice es lo que hace que la segunda partida con el mismo deck no pinte nada: una cara cuya clave ya está en el índice y cuyo JPEG existe se reutiliza (`de_indice`). `PINTADAS` cuenta las caras pintadas de verdad para el test `tres_cartas_tres_imagenes_y_la_segunda_vez_nada`. Todo es caché: si se borra, el siguiente arranque (o seguir la partida) lo vuelve a preparar.
+
+La pantalla las pide por `pbimg://` (`src/lib/image-url.ts::urlMesa`): `/m/<sha256>/<ancho>` y `/m/s/<id de Scryfall>/<cara>/<ancho>`, con los anchos de `protocol.rs::ANCHOS_MESA` (146, 244, 488, 672, 745, 1000, 1920). Con 745 o más se sirve el fichero guardado; los anchos menores se reducen una vez y se guardan en `renders/m/`. `protocol.rs::leer_ruta` solo acepta un SHA-256 de 64 hexadecimales, un id de Scryfall de 36 caracteres hexadecimales y guiones y la cara 0 o 1 (`las_rutas_de_la_mesa`), así una ruta no puede salirse de las carpetas. `RefImagen::Generica` no tiene URL: `imagen-carta.tsx` pinta `DorsoGenerico`.
+
+Anchos que se usan: las cartas del campo a la «calidad» de los ajustes (146/244/488), subida a 244 por encima de 120 px y a 488 por encima de 200 px en pantalla; mano y zonas, 244; la vista grande, 488; el tapete, 1920.
+
+## La sesión (`mesa/sesion.rs`)
+
+`Sesion` guarda la `ConfigMesa`, los decks preparados (`mazos`, para reiniciar con la misma lista), el `Registro` del motor (con `ModoDeshacer::SinLimite`), su propio `Azar`, el canal, `yo` (siempre `IdJugador(0)`), `sin_guardar` y `guardada_ms`. Vive en `AppState::mesa: Mutex<Option<Sesion>>`.
+
+- Las semillas salen de la entropía del sistema (`getrandom`; el reloj si falla): una para repartir la partida y otra para el `Azar` de la sesión.
+- `Accion::Reiniciar` («Otra partida») lo hace la sesión: una `Partida` nueva con la misma configuración y los mismos decks y una semilla nueva, y después `Registro::reemplazar`.
+- `AppState::ocupado()` es verdadero mientras hay una partida abierta (`hay_partida()`), aunque se esté en otra pestaña. Entonces la limpieza de blobs y `update_install` devuelven `Busy`: una actualización reinicia la app en mitad de la partida (test `con_partida_la_app_esta_ocupada`). `update_install` mira primero la partida y añade `motivo: partida`, que sale como «Hay una partida abierta: termínala o sal de la mesa para actualizar.» (`errores.ts::MOTIVOS.Busy`): la actualización espera a que acabe la partida o se salga de la mesa ([Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)).
+- `mesa_info_carta(carta)` («Inspeccionar») comprueba primero con `mesa::visibilidad::ve` que quien mira puede ver la carta (si no, `Rejected`/`SinPermiso`) y devuelve `ReglasCarta` de la caché de Scryfall (una `CaraReglas` por cara) o, sin ella, del `InfoCarta` de la carta (sin texto de reglas).
+- `mesa_origen_scryfall(scryfallId)` monta un `OrigenCarta` para una ficha o una carta de verdad que no está en el deck: la carta de la caché o de la red, sus imágenes bajadas a `mesa/s/` y `info_de`.
+
+## Guardar y seguir (`mesa/guardada.rs`)
+
+La partida en curso es un fichero: `app_data_dir/partidas/actual.json.gz`, un gzip (`flate2` con `zlib-rs`) de `PartidaGuardada { versionCatalogo, config, mazos, inicial, eventos, guardadaMs }`, escrito de forma atómica (`store::blobs::escribir_atomico`). Es el registro del motor, no una foto: al seguir se reproduce con `Registro::reconstruir`, así se conserva el historial de deshacer y la huella es la misma (`guardar_y_seguir_deja_la_misma_huella`).
+
+Cuándo se escribe:
+- al empezar cada partida;
+- tras una acción, si hay 50 eventos sin guardar (`CADA`) o si hay algo sin guardar y pasaron 20 s desde la última vez (`CADA_MS`). Lo de los 20 s se mira al llegar una acción (no hay temporizador), así el tiempo parado no añade nada que perder;
+- a la fuerza (`mesa_guardar`) cuando se desmonta la pestaña, antes de «Editar este deck» y al cerrar la ventana (`confirmar-cierre.tsx` llama a `conexion.ts::guardar` tanto al comprobar como al cerrar);
+- `mesa_salir(true)` («Dejarla para luego»).
+
+Un fallo al guardar se apunta en el registro y nunca para el juego. `mesa_salir(false)` («Terminarla», «Descartar», «Salir» tras el final) cierra la sesión y borra el fichero.
+
+`mesa_estado` devuelve `EstadoMesa { abierta, deckIds, guardada }`; `guardada` (`ResumenGuardada`: nombres de los decks, sus ids, turno, ronda y hora de guardado) solo si no hay partida abierta. Un fichero que no se entiende se apunta y se ignora, así nunca impide empezar otra. Un fichero de un catálogo más nuevo (`versionCatalogo` > `VERSION_CATALOGO`) se rechaza con `Unsupported`.
+
+`mesa_retomar` también es un trabajo: si falta en la caché alguna imagen de los decks guardados (`faltan_imagenes`), vuelve a preparar esos decks (mismas claves, mismas imágenes; los decks borrados desde entonces se saltan) y después reconstruye la sesión.
+
+La vida de una partida en la pantalla:
+- Cambiar de pestaña deja la sesión abierta en Rust. `MesaScreen` llama a `mesa_estado` al montarse y, si hay partida abierta y la pantalla no está suscrita, se vuelve a suscribir; el canal nuevo empieza con la vista entera.
+- «Salir de la mesa» pregunta: «Terminarla» o «Dejarla para luego». `Sesion::cerrar` manda `Cerrada` y el store se vacía.
+- Al volver a abrir la app no hay partida abierta: la guardada se ofrece en la entrada.
+- Cerrar la ventana con una partida abierta pregunta (motivo «Hay una partida en la mesa: se guarda y podrás seguirla al volver.», `Pendientes.partida` en `src/lib/cierre.ts`) y la guarda en cualquier caso.
+
+## El tapete (`mesa/tapete.rs`, `tapete-dialog.tsx`)
+
+Una imagen de fondo por deck, o una general para los decks sin tapete propio. Orígenes (`OrigenTapete`): un fichero (se importa al almacén de blobs), el `art_crop` de una carta de Scryfall (se baja al almacén como `ImageOrigin::Upload`) o un blob que ya está guardado. `Tapete { blob, velo (0–90 %), desenfoque (0–20 px) }` se guarda en JSON en `app_settings` (`mesa.tapete.<id del deck>` o `mesa.tapete`) y su blob se protege de la limpieza en `blob_refs` con `owner_kind = 'mesa'` y `owner_id` = el id del deck o `general`. Por qué no `owner_kind = 'deck'`: `store/decks.rs` reescribe las referencias `deck` de un deck cada vez que se guarda y la borraría. Borrar un deck borra las referencias y el ajuste de su tapete (`store::decks::delete`).
+
+Al empezar una partida, `tapete::de_deck` elige el tapete del deck o el general y `para_mesa` lo reduce a 1920 px de ancho como imagen preparada (`Propia`, clave `t-<blob>` en el índice), que viaja en `DeckDeMesa.tapete` y llega a la pantalla como `VistaJugador.tapete`. El diálogo enseña el velo y el desenfoque en la muestra. En el tablero (`tablero.tsx::Tapete`) la imagen se pinta bajo un velo negro fijo del 35 %; el `velo` y el `desenfoque` guardados no se aplican ahí, y un tapete cambiado a media partida se ve desde la siguiente, porque la imagen quedó fijada al empezar.
+
+## El tablero (`tablero.tsx`, `disposicion.ts`)
+
+```mermaid
+flowchart TB
+    subgraph Board["Tablero (un jugador)"]
+        F["Campo: posiciones libres 0–10.000"]
+        subgraph Strip["Franja de abajo: 22 % del alto, 90–220 px"]
+            H["Mano en abanico"]
+            Z["Mando · (Banquillo) · Biblioteca · Cementerio · Exilio"]
+        end
+    end
+    T["Tapete + velo"] -.-> Board
+    B["Barra (arriba en el centro)"] -.-> Board
+    L["Vida, ayudas del turno (abajo a la derecha)"] -.-> Board
+    P["Pila (izquierda), fantasma (arriba a la derecha)"] -.-> Board
+```
+
+- `disponer(w, h, tamano, conBanquillo)` reparte el tablero: la franja de abajo es el 22 % del alto, entre 90 y 220 px; las cartas pequeñas (mano, zonas) miden de alto la franja menos 26 px; las zonas van a la derecha y la mano ocupa el resto; el hueco del banquillo solo sale si tiene cartas. Una carta del campo mide `min(24 % del alto del campo, 240 px)` × el tamaño de los ajustes (25–200 %).
+- `posAPx` / `pxAPos` pasan del 0–10.000 del motor a píxeles del campo y al revés, recortando. Como las posiciones son relativas, una partida se ve igual tras cambiar el tamaño de la ventana.
+- `abanico` coloca la mano en abanico: solapadas si no caben y con un giro de hasta 8°.
+- La pila es una columna a la izquierda (la de arriba, la primera); las flechas son una capa SVG del color del jugador (continua para atacar, discontinua para objetivo; un jugador objetivo apunta arriba en el centro); las «bolitas» de colores se pintan en el campo y se quitan con doble clic.
+- El fantasma (`general.fantasma`) es la vida del rival imaginado del solitario: botones −/+, daño de comandante y objetivo de las flechas.
+
+Cambios del motor hechos para esta pantalla (`aplicar.rs`): una carta que entra al campo sin posición ocupa el primer hueco libre de su fila (11 huecos separados 900 desde x = 600, así una carta de un 8 % de ancho en una pantalla ancha nunca se corta en el borde), y las cartas robadas van al final de la mano.
+
+### Las cartas (`carta-mesa.tsx`, `insignias.tsx`, `pt.ts`, `imagen-carta.tsx`)
+
+`CartaMesa` va memorizada y solo lee su propia carta del store. Se coloca por su centro con un `transform` (girada 90° si está girada, más el ángulo del abanico en la mano). Insignias: etiquetas, contadores, contadores de palabra clave, fuerza/resistencia (en ámbar si cambió), tamaño del montón (`×N`), «Robada»/«Prestada» si quien la controla no es su dueño y el texto de una habilidad en la pila. En una carta girada las insignias se pintan en una caja girada −90°, así quedan derechas y se leen. Una carta boca abajo que quien mira conoce lleva un ojo; las que están fuera de fase salen desvaídas; las resaltadas brillan en uno de 16 colores (`colores.ts`).
+
+`pt.ts::ptDe` calcula la fuerza/resistencia que se enseña: la impresa (lo que no es número, como `*`, cuenta 0) más los contadores +1/+1 menos los −1/−1 más las filas «otros» y «hasta el final del turno»; un valor fijo lo tapa todo.
+
+`VistaGrande` (`vista-grande.tsx`) enseña en grande, a la derecha, la carta bajo el ratón (ancho de los ajustes, las dos caras si es de dos caras) con un panel de estado: texto de la habilidad, contadores, fuerza/resistencia y de dónde sale cada bono, palabras clave, etiquetas y «La controla X; es de Y».
+
+### Arrastrar y elegir (`arrastre.ts`)
+
+La mesa usa sus propios eventos de puntero en vez de una librería de arrastrar y soltar: el campo es posición libre con animación entre zonas, no listas ordenadas.
+- Un arrastre empieza a partir de 5 px (`UMBRAL_ARRASTRE`). Mientras se arrastra, `usePantalla.arrastre` mueve `Arrastrado`, una copia que sigue al puntero sin esperar a Rust; las originales se desvanecen.
+- Al soltar, `destinoDeSoltar` elige el destino: la biblioteca arriba o abajo según la mitad, cementerio/exilio/mando/banquillo arriba, la mano al final, el campo en esa posición. Las cartas arrastradas por el campo mantienen sus distancias (un `Mover` por carta). Soltar en la zona de la que salieron no hace nada (salvo en la biblioteca y el campo).
+- `flip.ts` anima una carta desde su último sitio en pantalla hasta el nuevo (FLIP), también con lo que mueve el motor (robar, moler, organizar); un sitio de hace más de 5 s no cuenta.
+- Clic elige; Ctrl/Cmd/Mayús+clic suma o quita; arrastrar en el campo vacío dibuja un recuadro de selección (las cartas cuyo centro queda dentro; con modificador, suma); Ctrl+A elige el campo, Esc suelta.
+- «Adjuntar a…» y «Atacar / objetivo» entran en un modo de elegir objetivo (`usePantalla.modo`): el siguiente clic en una carta (o en el fantasma, para las flechas) lo completa; Esc o un clic en el campo vacío lo cancela.
+- Doble clic: en el campo gira, en la mano juega la carta. Un clic en la biblioteca roba; con el ratón encima, las teclas 1–9 roban esas cartas.
+- Con «Mantener pulsado abre el menú de la carta», mantener el botón izquierdo 500 ms lanza un evento `contextmenu` y se traga el `pointerup` y el `click` siguientes, así soltar no elige la opción que quede debajo.
+
+## Menús, atajos y diálogos
+
+- Los menús (`menus/menu-carta.tsx`, `menus/menu-zonas.tsx`, el de la vida en `vida-jugador.tsx`) usan `ContenidoContextual` (véase [Vista previa en vivo](Vista-previa-en-vivo)). El de la carta cambia según la zona (campo, mano, pila, mando, cementerio, exilio) y enseña la tecla de cada opción. Menú de la biblioteca: robar, robar varias, moler, exiliar de arriba (boca arriba, boca abajo u oculta), mirar las de arriba o abajo, escrutar, vigilar, buscar una carta o una tierra, revelar y lanzar, manifestar, revelar la de arriba, jugar con la de arriba revelada, rueda y barajar. Menú de zona: ver, barajar todas en la biblioteca, todas al fondo en orden al azar, exiliarlas todas. Campo vacío: enderezar todo, organizar, crear ficha, poner una bolita aquí, elegir todo y quitar mis flechas.
+- Atajos (`atajos.ts`): una sola tabla `ATAJOS` con tres contextos, `carta` (el ratón sobre una carta, o la selección), `biblioteca` (el ratón sobre la biblioteca) y `mesa`. La carta gana a la biblioteca y la biblioteca a la mesa. Las teclas no cuentan dentro de un campo de texto ni con un diálogo o un menú abiertos. Ejemplos: T girar, R transformar, F boca abajo, C contador, +/= y − para +1/+1, X fuerza y resistencia, G cementerio, H mano, E exilio (Mayús+E boca abajo), S barajar dentro, B al fondo, I inspeccionar, P resaltar, A adjuntar, D atacar/objetivo, O sacar una del montón; sobre la biblioteca D robar, S escrutar, U vigilar, M moler, V ver, T buscar, L buscar una tierra, H barajar; en la mesa U enderezar todo, Ctrl+Z/Ctrl+Y deshacer/rehacer, Ctrl+Enter pasar el turno, ? la lista. Un test comprueba que ninguna tecla se repite en un contexto.
+- Diálogos (`dialogos/`, uno a la vez por `usePantalla.dialogo`): pedir un número o un texto; contador; filas de fuerza y resistencia; etiqueta; `mirar.tsx` (mirar, escrutar, vigilar: repartir las cartas entre arriba en orden, abajo, cementerio y exilio y confirmar con `Ordenar`; cerrar sin confirmar las deja donde estaban); `buscar.tsx` (buscar en la biblioteca con filtros de nombre, tipo y color, ofreciendo barajar al cerrar; ver el cementerio, el exilio, el mando o el banquillo con el separador «Antes»); `revelar.tsx` (revelar y lanzar: descubrir, cascada, revelar hasta, revelar N, Jodah, Sunbird's y una excavación a medida; primero todos ven lo revelado y después se decide qué hace cada carta y a dónde va el resto); `fichas.tsx` (las fichas del deck, las rápidas, las de ayuda como las mazmorras, The Monarch o The Ring, cualquier búsqueda en Scryfall o una carta de verdad para copiarla por `mesa_origen_scryfall`, una libre; cantidad y «Como un montón»); `azar.tsx` (monedas con «Lanzar la moneda», hasta perder, Pulgares de Krark, tiradas rápidas, N dados de X, el dado planar; el resultado lo decide Rust); `terminar.tsx` (quién queda fuera, quién gana y cómo; definitivo); `registro.tsx`; la lista de atajos; `InspeccionDialog` (`mesa_info_carta`).
+- Sin conexión una ficha rápida se crea igual, genérica y con su nombre (`crearFicha` con `OrigenFicha` `libre`).
+- Adjuntar (`operaciones.ts::adjuntar`): tras adjuntar, si «Ofrecer el bono…» está encendido, el aura o el equipo tiene `bonoFijo` y el objetivo es una criatura, un aviso ofrece «Sumar», que lo añade a la fila «otros» de la criatura (`MasXMasY`). El motor nunca lo suma solo.
+- `mulligan.tsx` tapa el tablero hasta quedarse la mano: la mano en grande, la regla del modo elegido y cuántas van al fondo (`alFondo`, la misma cuenta que el `QuedarseCon` del motor). Con varios jugadores dice quién empieza, sorteado con la semilla de la partida.
+- `ayudas-turno.tsx`: al empezar el turno del jugador, si las ayudas de robar o enderezar están apagadas, sus botones salen durante 10 s (con un recordatorio de moler por los contadores de rad); el monarca tiene siempre a mano su botón de robar; con `avisarVidaCero`, avisos al quedarse sin vidas, al llegar al límite de veneno y al límite de daño de comandante.
+- `vida-jugador.tsx`: − y + o la rueda; los clics que llegan en menos de 700 ms se juntan en un solo evento `Vida` y se enseñan como «40 + 2 = 42». Su menú: daño, ganar vida, drenar, vida a todos, veneno, daño de comandante, contadores de jugador, monarca, iniciativa, la bendición de la ciudad, día/noche y revelar la mano. «Pasar turno» va al lado.
+- `barra-mesa.tsx`: turno y ronda con su reloj (`turno.desdeMs`, parado durante la pausa), pausa, deshacer, rehacer, dados, fichas, registro, tapete, atajos, pantalla completa (`setFullscreen`, que necesita `core:window:allow-set-fullscreen` en `capabilities/default.json`), reiniciar, terminar, «Editar este deck» (guarda, abre el deck en la pestaña Deck y la partida queda guardada) y salir.
+- Al terminar (`general.fin`) una capa enseña quién ganó y cómo, con «Ver la mesa», «Salir» y «Otra partida».
+
+### El registro (`textos-eventos.ts`)
+
+Los eventos llegan a la pantalla como datos y `textoDeEvento` escribe cada uno con `t()` en el idioma de la interfaz; Rust nunca escribe prosa. Lo oculto se escribe según quien mira («roba 2 cartas», nunca cuáles). El store guarda los últimos 500 eventos recibidos (`MAX_REGISTRO`); en solitario cada línea tiene «Deshacer hasta aquí» (`Deshacer { hasta: seq }`).
+
+## Ajustes (Ajustes > «Mesa de juego»)
+
+`src/features/settings/mesa.tsx` edita `useUi().mesa` (`PreferenciasMesa`), que se guarda en `localStorage` con las demás preferencias (`proxybuilder.preferencias`, clave `mesa`) y al leerse se funde sobre `MESA_DE_FABRICA`, así un ajuste nuevo sale con su valor de fábrica.
+
+| Ajuste | Campo | De fábrica |
+|---|---|---|
+| Ofrecer el bono de auras y equipos al adjuntarlos | `ofrecerBono` | encendido |
+| Ver la vida del fantasma en solitario | `fantasma` | encendido |
+| Mantener pulsado abre el menú de la carta | `clicSostenido` | apagado |
+| Tamaño de las cartas del campo | `tamanoCartas` | 100 % (25–200) |
+| Tamaño de la vista grande | `vistaGrande` | 320 px (200–500) |
+| Panel de estado junto a la vista grande | `panelEstado` | encendido |
+| Calidad de las imágenes del campo | `calidad` | 244 (146 baja, 488 alta) |
+| Reducir animaciones | `reducirAnimaciones` | apagado |
+| Sombras | `sombras` | encendido |
+| Contador de fotogramas | `fps` | apagado |
+| Contadores de jugador junto a la vida | `trackers` | ninguno (se eligen en el menú de la vida) |
+
+«Modo rendimiento (todo al mínimo)» pone `MODO_RENDIMIENTO`: calidad 146, sin sombras, animaciones reducidas y sin panel de estado.
+
+## Rendimiento
+
+- Parches, no vistas: Rust manda solo las cartas y zonas tocadas y el store conserva la identidad de lo demás; `CartaMesa` va con `memo` y se suscribe a su propio id.
+- Los selectores nunca devuelven un array vacío nuevo (`NINGUNA`) ni una lista nueva sin `useShallow`, porque zustand vería un cambio en cada lectura y repintaría (o entraría en bucle).
+- Las imágenes se preparan una vez a su medida final y se piden al ancho al que se pintan, con `loading="lazy"` y `decoding="async"`.
+- `fps.tsx`: `ContadorFps` (ajuste) enseña los fotogramas por segundo. `VigiaFps` mide cada segundo y, tras 120 segundos seguidos por debajo de 30 fps (una ventana oculta no cuenta), ofrece una vez «Bajar la calidad», salvo que todo esté ya al mínimo. Las animaciones se saltan cuando lo pide el ajuste o el sistema (`prefers-reduced-motion`) (`useSinAnimaciones`).
+
+## Casos límite y decisiones
+
+- Las cartas que quien mira conoce viajan con su imagen; las ocultas, solo con su dorso (`caraVisible` cae en `dorso`). Mirar la de arriba de la biblioteca (escrutar) no la pone boca arriba en la mesa; solo «Jugar con la de arriba revelada».
+- Una carta elegida o bajo el ratón que desaparece en un parche (o que falta en una vista entera nueva) se quita del estado de pantalla, así un atajo posterior nunca actúa sobre una carta que ya no está.
+- Soltar cartas en la zona de la que salieron no hace nada (salvo en la biblioteca y el campo), así la mano no se reordena arrastrando.
+- El registro de la pantalla solo tiene los eventos recibidos desde la suscripción; al seguir una partida empieza vacío.
+- `src-tauri/src/mesa/ejemplo.rs` es un test ignorado que crea un deck de ejemplo con cartas diseñadas, sin red, para probar la mesa y sacar capturas en una máquina sin Scryfall (`PB_DATOS=… PB_CACHE=… cargo test --lib deck_de_ejemplo -- --ignored`).
+
+## Tests
+
+- Rust: `mesa::sesion::tests` (50 acciones al azar dan la misma vista por parches que entera, un rechazo llega con su motivo, reiniciar reparte otra vez con la misma lista, una partida abierta deja la app ocupada), `mesa::guardada::tests`, `mesa::preparar::tests` (tres cartas dan tres imágenes y la segunda vez ninguna), `protocol::tests::las_rutas_de_la_mesa`.
+- Datos del motor: `src-tauri/crates/mesa/tests/fixtures.rs` escribe `src/stores/__tests__/fixtures/mesa-parches.json` (una primera vista, 60 parches y la vista final; se rehace con `PB_FIXTURES=1 cargo test -p mesa --test fixtures`). `src/stores/__tests__/mesa-store.test.ts` los aplica y tiene que llegar a la vista final; también comprueba los saltos de versión, la identidad de los objetos y la limpieza de la selección. La carpeta de datos queda fuera de Biome.
+- Pantalla: `src/features/mesa/__tests__/` (`arrastre.test.ts` geometría y destinos al soltar, `atajos.test.ts`, `buscar.test.ts`, `pt.test.ts`), `src/lib/__tests__/errores.test.ts` (motivos de rechazo), `src/lib/__tests__/cierre.test.ts`, `src/stores/__tests__/ui-store.test.ts` (ajustes de la mesa fundidos con los de fábrica).
+
+## Por dónde empezar al ampliar
+
+- Una acción nueva en la pantalla: primero en el motor ([Motor de la mesa](Motor-de-la-mesa)), `pnpm bindings`, su operación en `operaciones.ts`, su opción de menú y, si la tiene, su tecla en `ATAJOS`, y su frase en `textos-eventos.ts::FRASES` (el tipo `Record<Accion["que"], string>` hace que falte una y no compile).
+- Un motivo de rechazo nuevo: su texto en `errores.ts::MOTIVOS.Rejected`.
+- Un ajuste nuevo: `PreferenciasMesa` y `MESA_DE_FABRICA` en `ui-store.ts`, y después `features/settings/mesa.tsx`.
+- Texto nuevo: por `t()` con la fuente en español en el área `mesa` de los diccionarios ([Internacionalización](Internacionalización)).
+
+## Véase también
+
+- [Motor de la mesa](Motor-de-la-mesa)
+- [Guía de usuario](Guía-de-usuario)
+- [Stores de estado](Stores-de-estado)
+- [IPC y manejo de errores](IPC-y-manejo-de-errores)
+- [Capa de aplicación Rust](Capa-de-aplicación-Rust)
+- [Almacenamiento y blobs](Almacenamiento-y-blobs)
+- [Ajustes y shell](Ajustes-y-shell)
+- [Tutoriales](Tutoriales)
+- [Índice de ficheros](Índice-de-ficheros)

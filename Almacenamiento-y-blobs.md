@@ -41,6 +41,7 @@ erDiagram
     blob_refs }o--|| blobs : "blob"
     decks ||--o{ blob_refs : "owner_kind=deck"
     presets ||--o{ blob_refs : "owner_kind=preset"
+    decks ||--o{ blob_refs : "owner_kind=mesa (tapete de la mesa)"
     decks {
         text id PK
         text name
@@ -135,7 +136,7 @@ Notas sobre las tablas:
 | `save(db, deck)` | Una transacción. Primero valida que **toda imagen referenciada existe en `blobs`** (anversos, reversos, reverso del mazo e imágenes del diseñador de `refs_del_deck`); si falta alguna, `InvalidInput`, `motivo = blob_missing`. Después hace upsert de la fila de `decks` (conserva `created_at` y las columnas de la biblioteca), **borra y vuelve a insertar todos los `deck_cards`** en orden, y reescribe los `blob_refs` del mazo. Devuelve la hora de guardado. |
 | `list(db)` | Un `DeckSummary` por mazo para la biblioteca: número de cartas, portada (la carta elegida si sigue presente y con imagen; si no, la primera carta con imagen), etiquetas. Ordenado por `updated_at DESC`. |
 | `duplicate(db, id, name)` | Lo abre, asigna uuids nuevos al mazo y a cada carta, lo guarda y después copia notas, portada (reasignada al id nuevo de la carta), idioma a mano y etiquetas (no el favorito). Las imágenes se comparten, no se copian. |
-| `delete(db, id)` | Borra el mazo (la cascada elimina cartas y etiquetas) y sus `blob_refs`. Los ficheros de imagen **no** se eliminan; lo hace después la recolección de basura. |
+| `delete(db, id)` | Borra el mazo (la cascada elimina cartas y etiquetas), sus `blob_refs` (`owner_kind = 'deck'`), la referencia de su tapete de la mesa de juego (`owner_kind = 'mesa'`) y el ajuste de ese tapete (`mesa.tapete.<id>`). Los ficheros de imagen **no** se eliminan; lo hace después la recolección de basura. |
 | `rellenar_refs(db)` | Relleno único de `blob_refs` a partir de los mazos existentes, protegido por la clave `blob_refs_v1` de `app_settings` (una tabla vacía no es un marcador válido porque un mazo sin diseños la deja vacía). |
 
 Tests: `guardar_y_reabrir_135_cartas_da_lo_mismo`, `no_se_guarda_una_carta_con_una_imagen_que_no_existe`, `dos_cartas_con_el_mismo_id_es_un_error_claro`, `duplicar_renombrar_y_borrar`, `la_limpieza_respeta_el_arte_de_los_disenos`, `el_relleno_de_referencias_se_hace_una_vez`.
@@ -165,13 +166,13 @@ Tests: `guardar_y_reabrir_135_cartas_da_lo_mismo`, `no_se_guarda_una_carta_con_u
 
 1. `deck_cards.front_blob` o `back_blob` es igual a su hash.
 2. `decks.default_back_blob` es igual a él.
-3. Una fila de `blob_refs` apunta a él (arte del diseñador, emblema del diseñador, imágenes «antes», emblemas de colecciones).
+3. Una fila de `blob_refs` apunta a él (arte del diseñador, emblema del diseñador, imágenes «antes», emblemas de colecciones, tapetes de la mesa de juego).
 4. Es el reverso genérico (`app_settings.generic_back_blob`).
 5. Se creó hace menos de 24 horas.
 
-Por qué el periodo de gracia: una imagen puede pertenecer a una descarga cuyo mazo aún no se ha guardado. Por qué `ocupado`: `gc` devuelve `ErrorCode::Busy` mientras hay un trabajo de resolución o exportación en marcha (`AppState::ocupado()`), porque el trabajo puede tener hashes que ninguna fila de mazo referencia todavía. El único que la llama es `blob_gc` (`commands/library.rs`), lanzado por la acción «Liberar espacio» de la pantalla de la biblioteca (`src/features/library/library-screen.tsx`); no hay recolección automática. Primero se elimina el fichero (si falta no pasa nada) y después la fila de `blobs`.
+Por qué el periodo de gracia: una imagen puede pertenecer a una descarga cuyo mazo aún no se ha guardado. Por qué `ocupado`: `gc` devuelve `ErrorCode::Busy` mientras hay un trabajo de resolución o exportación en marcha (`AppState::ocupado()`), porque el trabajo puede tener hashes que ninguna fila de mazo referencia todavía. `ocupado()` también es verdadero mientras hay una partida abierta en la mesa ([Mesa de juego](Mesa-de-juego)). El único que la llama es `blob_gc` (`commands/library.rs`), lanzado por la acción «Liberar espacio» de la pantalla de la biblioteca (`src/features/library/library-screen.tsx`); no hay recolección automática. Primero se elimina el fichero (si falta no pasa nada) y después la fila de `blobs`.
 
-Los propietarios de `blob_refs`: `owner_kind = 'deck'` (se reescribe en cada `decks::save` a partir de `CardDesign::blobs()`) y `'preset'` (el emblema de una colección, escrito en `colecciones::save` y eliminado en `colecciones::delete`). Test: `la_limpieza_solo_borra_lo_huerfano_y_viejo`.
+Los propietarios de `blob_refs`: `owner_kind = 'deck'` (se reescribe en cada `decks::save` a partir de `CardDesign::blobs()`), `'preset'` (el emblema de una colección, escrito en `colecciones::save` y eliminado en `colecciones::delete`) y `'mesa'` (el tapete de la mesa de juego: `owner_id` es el id del deck o `general`; lo escribe y lo quita `mesa/tapete.rs::guardar`, y se borra con su deck en `decks::delete`). El tapete no puede usar `'deck'` porque `decks::save` reescribe las referencias `'deck'` de un deck en cada guardado y lo borraría. Test: `la_limpieza_solo_borra_lo_huerfano_y_viejo`.
 
 Trampa conocida: cualquier lugar nuevo que guarde un hash de blob debe quedar reflejado en una de las cuatro protecciones anteriores, o la recolección acabará borrando la imagen y el mazo fallará al guardarse o imprimirse (`save` se niega a guardar una referencia a un blob inexistente, así que normalmente lo notarás en el siguiente guardado).
 
@@ -186,6 +187,7 @@ Trampa conocida: cualquier lugar nuevo que guarde un hash de blob debe quedar re
 | `d/<hash>-<width>.png` | Vistas previas de cartas del diseñador | `diseno/vista.rs` `imagen` |
 | `c/<hash>-<width>.png`, `c/<hash>.json` | «Capa sin ilustración» de la carta del diseñador y la información del hueco de la ilustración | `diseno/vista.rs` `capa` |
 | `b/<blob>-<side>.jpg` o `.png` | Ilustración reducida para el arrastre en vivo | `diseno/vista.rs` `arte_reducido` |
+| `m/<sha256 o s-<id>-<cara>>-<ancho>.jpg` | Imágenes de la mesa de juego reducidas al ancho que pide la pantalla | `mesa/imagenes.rs` `servir` |
 
 El renderizado del PDF no tiene caché en disco («pesa demasiado», `render_para_pdf`). Los comandos `cache_stats` / `cache_clear` (`commands/library.rs`) miden y hacen `remove_dir_all` exactamente de esta carpeta; se exponen en el panel de la lista (`src/features/decklist/decklist-panel.tsx`) con un texto de confirmación. Test: `vaciar_la_cache_no_toca_las_imagenes_de_los_decks`.
 
@@ -199,6 +201,7 @@ Se accede mediante `store/settings.rs` (`get`, `set`, upsert) y, desde la pantal
 | `generic_back_blob` | `BlobStore::generic_back` | Hash del reverso genérico; lo protege de la recolección. |
 | `blob_refs_v1` | `decks::rellenar_refs` | Marca que `blob_refs` ya se rellenó. |
 | `carpeta_importar`, `carpeta_exportar` | `commands/carpetas.rs` | Última carpeta usada por los diálogos de fichero de importar / exportar (se guardan por separado). |
+| `mesa.tapete.<id del deck>`, `mesa.tapete` | `mesa/tapete.rs` | El tapete de la mesa de juego de un deck, o el general: JSON `{ blob, velo, desenfoque }`. |
 
 Otras preferencias de la interfaz (tema, skin, idioma, tamaños de paneles, vista de la biblioteca) **no** están aquí; son claves de `localStorage` con el prefijo `proxybuilder.` (por ejemplo `proxybuilder.lang`, `proxybuilder.theme`, `proxybuilder.preferencias`, `proxybuilder.biblioteca`), véanse [Ajustes y shell](Ajustes-y-shell) y [Temas y skins](Temas-y-skins).
 
@@ -232,13 +235,15 @@ Todo lo que sigue es relativo al `app_data_dir` o `app_cache_dir` de la platafor
 | `fuentes/<sha256>.<ttf\|otf>`, `fuentes/licencias/` | Letras importadas por el usuario o del catálogo de letras libres, con sus licencias | `diseno/recursos.rs`, `diseno/letras_libres.rs` | Solo si aceptas que los diseños que las usan recurran a otra letra. Las letras importadas por el usuario no se pueden recuperar. |
 | `marcos/<id>/` | Packs de marcos: `original` (marcos de Card Conjurer, descargado), packs descargables como Balatro y packs importados por el usuario | `diseno/original.rs`, `diseno/descargables.rs`, `diseno/recursos.rs` | Los descargados: sí (se vuelven a descargar y se comprueba su SHA-256). Los packs importados por el usuario: no hay copia en ningún otro sitio. |
 | `packs-extras/<id>/` | Contenido extra de los packs descargables (reversos, fichas, cartas hechas), guardado aparte del pack | `diseno/descargables.rs` | Sí (se vuelve a descargar). |
+| `partidas/actual.json.gz` | La partida en curso de la mesa: el registro del motor (partida inicial + eventos), la configuración y los decks preparados, JSON en gzip escrito de forma atómica; se borra al terminar la partida | `mesa/guardada.rs` | Sí, pero se pierde la partida en curso. |
 | `letras-cjk/<código>.ttf`, `letras-cjk/Noto-CJK-OFL.txt` | Noto Sans JP/KR/SC/TC para las cartas diseñadas en japonés, coreano y chino (`ja`, `ko`, `zhs`, `zht`; unos 10–18 MB cada una) y su licencia OFL, bajadas la primera vez que un deck usa uno de esos idiomas de diseño | `diseno/letras_cjk.rs`, `diseno/recursos.rs` (`guardar_cjk`, `leer_cjk`) | Sí (se vuelven a bajar y se comprueba su SHA-256 al elegir otra vez el idioma; mientras, esas cartas enseñan el aviso de que faltan letras). |
 
 ### `app_cache_dir`
 
 | Ruta | Contenido | Lo crea | ¿Se puede borrar? |
 |---|---|---|---|
-| `renders/` (+ `t/`, `d/`, `c/`, `b/`) | Miniaturas derivadas y vistas previas del diseñador | `render.rs`, `protocol.rs`, `diseno/vista.rs` | Sí (botón en el panel de la lista). |
+| `renders/` (+ `t/`, `d/`, `c/`, `b/`, `m/`) | Miniaturas derivadas, vistas previas del diseñador e imágenes reducidas de la mesa de juego | `render.rs`, `protocol.rs`, `diseno/vista.rs`, `mesa/imagenes.rs` | Sí (botón en el panel de la lista). |
+| `mesa/` (`<xx>/<sha256>.jpg`, `s/<id>-<cara>.jpg`, `i/<clave>.json`) | Caras de las cartas de la mesa de juego preparadas a 745 px (JPEG 85), impresiones de Scryfall, tapetes y el índice de clave de preparación a imagen | `mesa/imagenes.rs`, `mesa/preparar.rs`, `mesa/tapete.rs` | Sí (se vuelven a preparar al empezar o seguir una partida). |
 | `scryfall-card-names.json`, `scryfall-set-codes.json` | Catálogo de nombres de cartas y códigos de sets de Scryfall para el reconocimiento local del OCR, renovado cada semana | `scryfall/nombres.rs` | Sí (se vuelve a descargar cuando hace falta; requiere red). |
 | `cockatrice-tokens.xml` | Base de datos de fichas de Cockatrice (solo se usan las fichas que Scryfall no tiene), renovada cada semana | `fuentes/cockatrice.rs` | Sí. |
 | `mtgjson/nombres.sqlite` | Nombres de cartas sin conexión en otros idiomas (opcional), construidos a partir de MTGJSON | `fuentes/mtgjson.rs` | Sí (una acción de Ajustes también lo elimina). |
@@ -257,7 +262,7 @@ Todo lo que sigue es relativo al `app_data_dir` o `app_cache_dir` de la platafor
 | Dos cartas con el mismo id en un mazo | `InvalidInput` (`motivo = duplicate_card_id`). |
 | Bytes de imagen no admitidos o corruptos | `Unsupported` / `Image` (`motivo = corrupt`). |
 | Imagen de más de 12000 px por lado | `Image` (`motivo = too_large`). |
-| `blob_gc` mientras corre un trabajo | `Busy`. |
+| `blob_gc` mientras corre un trabajo o hay una partida abierta | `Busy`. |
 | JSON guardado que ya no se deserializa | `Db` (con `detalle`). |
 | Mutex de la base de datos envenenado | `Internal`. |
 
@@ -279,3 +284,4 @@ Los códigos de error se definen en `src-tauri/src/error.rs`; véase [IPC y mane
 - [Stores de estado](Stores-de-estado)
 - [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador)
 - [Temas y skins](Temas-y-skins)
+- [Mesa de juego](Mesa-de-juego)

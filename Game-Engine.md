@@ -2,7 +2,7 @@
 
 **English** · [Español](Motor-de-la-mesa)
 
-The game table (solitaire, sparring and online games) runs on a pure, deterministic engine: the `mesa` crate. It keeps track of where every card is and what has been done to it, records every action as an event, decides randomness and tells each player what they may see. It is **not a judge**: there are no Magic rules (no mana, phases, legal targets or combat). It only checks that an action makes sense (the card exists, the actor may touch it) and offers helpers that can be turned off.
+The game table (solitaire, sparring and online games) runs on a pure, deterministic engine: the `mesa` crate. The screen and the app session around it are described in [Game Table](Game-Table). It keeps track of where every card is and what has been done to it, records every action as an event, decides randomness and tells each player what they may see. It is **not a judge**: there are no Magic rules (no mana, phases, legal targets or combat). It only checks that an action makes sense (the card exists, the actor may touch it) and offers helpers that can be turned off.
 
 Source: `src-tauri/crates/mesa/src/` (`lib.rs`, `ids.rs`, `error.rs`, `modelo.rs`, `formato.rs`, `preparar.rs`, `accion.rs`, `azar.rs`, `resolver.rs`, `aplicar.rs`, `visibilidad.rs`, `registro.rs`, `huella.rs`, `vista.rs`, `sparring/mod.rs`) and its tests in `src-tauri/crates/mesa/tests/`.
 
@@ -85,6 +85,7 @@ Rules applied on every move (`aplicar.rs::mover`):
 - Changing zone resets `vista_por` and face-down; hand, library, graveyard, exile, command zone and sideboard are always the **owner's** (a stolen card sent «to its hand» goes to its owner's hand); only the battlefield can be another player's.
 - With `contadores_al_entrar`, a planeswalker enters with its loyalty and a saga with one lore counter.
 - With `impuesto_automatico`, `ComoMover::Lanzar` from the command zone adds one to the commander's cast count; `Poner` does not.
+- A card entering the battlefield without a position takes the first free slot of its row (`pos_libre`: 11 slots 900 apart from x = 600, so a card about 8 % wide on a wide screen is never cut at the edge; when all are taken it goes on top of the last one, slightly shifted). Drawn cards go to the end of the hand (its «top»).
 - Passing the turn clears «until end of turn» P/T and arrows; extra turns go first; the round goes up when play wraps around the table; with the helpers on, the new active player untaps what they control (except `no_endereza`) and draws, except on the very first turn with `primero_no_roba`.
 - If the active player is eliminated the turn passes by itself; during the mulligan an eliminated player no longer blocks the start.
 
@@ -130,6 +131,7 @@ The rules live in one place. A card is seen if its zone says so or if someone wa
 
 ## See also
 
+- [Game Table](Game-Table)
 - [Architecture](Architecture)
 - [Deck Model](Deck-Model)
 - [Decklist Parsing](Decklist-Parsing)

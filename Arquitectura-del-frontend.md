@@ -22,12 +22,12 @@ El frontend es una interfaz de una sola página en React 19 + TypeScript servida
 | Ruta | Responsabilidad |
 |---|---|
 | `src/main.tsx` | Arranque: árbol de proveedores, tema previo al montaje, mostrar la ventana. |
-| `src/App.tsx` | Monta `AppShell` (tres vistas) y todos los diálogos globales; arranca los hooks de inicio. |
+| `src/App.tsx` | Monta `AppShell` (cuatro vistas) y todos los diálogos globales; arranca los hooks de inicio. |
 | `src/components/` | Componentes compartidos que no son de una feature (proveedores, `Confirmar`, `campos.tsx`, `LimiteError`, `TooltipsNativos`, `SelectorIdioma`, `Emoji`/`Bandera`). |
 | `src/components/ui/` | Primitivas al estilo shadcn sobre `radix-ui` (véase la tabla de abajo). |
 | `src/lib/` | Helpers puros y la capa de IPC (`ipc.ts`, `image-url.ts`, `deck-ops.ts`, `cartas.ts`, `trabajos.ts`, `dialogos.ts`, `imagen-viva.ts`, `errores.ts`, `idiomas.ts`, `por-idioma.ts`, `themes.ts`, `tema-inicial.ts`, `temas-instalados.ts`, `SmoothScroll.ts`, `utils.ts`). |
 | `src/stores/` | Stores de Zustand, véase [Stores de estado](Stores-de-estado). |
-| `src/features/<área>/` | Pantallas por área: `decklist`, `preview`, `export`, `variants`, `card-editor`, `library`, `stats`, `set-browser`, `shell`, `settings`, `disenar`, `tutorial` (los recorridos guiados, véase [Tutoriales](Tutoriales)). |
+| `src/features/<área>/` | Pantallas por área: `decklist`, `preview`, `export`, `variants`, `card-editor`, `library`, `stats`, `set-browser`, `shell`, `settings`, `disenar`, `tutorial` (los recorridos guiados, véase [Tutoriales](Tutoriales)), `mesa` (la mesa de juego, véase [Mesa de juego](Mesa-de-juego)). |
 | `src/i18n/` | Diccionarios de la interfaz, una carpeta por idioma (`<código>/`, un JSON por área, que funde el cargador), el traductor puro `traducir.ts`, el cargador perezoso `cargar.ts`, los tipos `tipos.ts` y el glosario de los traductores `GLOSARIO.md`. Véase [Internacionalización](Internacionalización). |
 | `src/assets/emoji/` | Las imágenes de Noto Color Emoji que usa la interfaz (las banderas del selector de idioma), con `fuentes.json` y `LICENSE.md`. Véase «Emoji y banderas» más abajo. |
 | `src/bindings/` | Tipos TS generados desde Rust (no se editan). |
@@ -71,13 +71,14 @@ Por qué este orden:
 - `useDeckInicial()` (`src/features/shell/use-deck-inicial.ts`): arranca `iniciarAutoguardado()` e `iniciarPlan()`, abre el último mazo (o crea uno), vuelve a renderizar las miniaturas de diseño obsoletas al abrir un mazo (`rehacerMiniaturas`) e instala el deshacer/rehacer global `Ctrl/Cmd+Z` / `Ctrl/Cmd+Shift+Z` (se ignora dentro de inputs, textareas y `contenteditable`).
 - `useActualizacionAutomatica()` y `useAvisosActualizacion()`: el bucle de actualización automática y sus avisos (véase [Ajustes y shell](Ajustes-y-shell)).
 
-**No hay router.** `AppShell` (`src/features/shell/app-shell.tsx`) conmuta según `useUi().vista` (`"deck" | "biblioteca" | "disenar"`, tipo `Vista` en `src/stores/ui-store.ts`):
+**No hay router.** `AppShell` (`src/features/shell/app-shell.tsx`) conmuta según `useUi().vista` (`"deck" | "biblioteca" | "disenar" | "mesa"`, tipo `Vista` en `src/stores/ui-store.ts`):
 
 | `vista` | Contenido |
 |---|---|
 | `deck` | Tres paneles redimensionables: `DecklistPanel` (izquierda, [Panel de la lista del mazo](Panel-de-la-lista-del-mazo)), `PreviewPane` (centro, [Vista previa en vivo](Vista-previa-en-vivo)), `ExportPanel` (derecha, [Exportación](Exportación)). |
 | `disenar` | `DisenarScreen` ([Interfaz del diseñador](Interfaz-del-diseñador)). |
 | `biblioteca` | `LibraryScreen` ([Biblioteca de mazos](Biblioteca-de-mazos)). |
+| `mesa` | `MesaScreen` ([Mesa de juego](Mesa-de-juego)): la entrada o la mesa. En esta vista la cabecera no enseña el nombre del deck, como en la Biblioteca. Salir de ella deja la partida abierta en Rust y la guarda. |
 
 Los diálogos (`AddCardDialog`, `VariantDialog`, `VincularDialog`, `VincularLoteDialog`, `CardEditorDialog`, `MoverADialog`, `FichasDialog`, `StatsDialog`, `SetBrowserDialog`, `ColeccionesDialog`, `RecursosDialog`, `LoteDialog`, `PngDialog`) se montan una sola vez en `App` y los gobierna `useUi().dialogo` (una unión discriminada `Dialogo` con `tipo`), que se abre con `useUi.getState().abrir({ tipo: ... })`. `SincronizarTemas` también se monta aquí (carga los temas instalados desde Rust). El diálogo de Ajustes es estado local de `AppShell`.
 
@@ -117,7 +118,7 @@ Componentes compartidos que no son de `ui`:
 | Componente | Propósito |
 |---|---|
 | `src/components/campos.tsx` | Controles compactos de panel con la densidad de la casa: `Seccion` (plegable, recuerda si está abierta en `proxybuilder.seccion.<id>`), `Fila`, `CampoNumero` (escritura libre, confirma al perder el foco/Enter, limita y redondea al paso, flechas del teclado, Shift = x10), `FilaInterruptor`, `Selector`, `FilaDeslizador` (`onSoltar` se dispara al confirmar, para repintados costosos). |
-| `src/components/contenido-contextual.tsx` | `ContenidoContextual`: `ContextMenuContent` que ignora `pointerup`/`click` durante 250 ms tras abrirse, para que soltar el botón derecho que abrió el menú no active la opción que queda bajo el cursor. Lo usan el menú de casilla y el de deck. |
+| `src/components/contenido-contextual.tsx` | `ContenidoContextual`: `ContextMenuContent` que ignora `pointerup`/`click` durante 250 ms tras abrirse, para que soltar el botón derecho que abrió el menú no active la opción que queda bajo el cursor. La hora de apertura la marca una referencia estable de callback cuando Radix monta el nodo del contenido, no al pintarse el envoltorio (que se pinta con el menú cerrado). Lo usan el menú de casilla, el de deck y los menús de la mesa de juego. |
 | `src/components/confirmar.tsx` | `Confirmar`: diálogo corto de confirmación (variante `destructiva`, se cierra solo antes de llamar a `onConfirmar`). El opcional `accionAlternativa: { texto, onClick }` añade un tercer botón seguro a la derecha («Guardar y continuar»): es el que tiene el foco, variante por defecto, y la acción principal se queda en medio (contorno salvo que sea `destructiva`). `onClick` devuelve `Promise<boolean> | boolean`, «si salió bien»: con `true` el diálogo se cierra, con `false` sigue abierto (quien falló ya avisó). Mientras corre, todos los botones están desactivados (con un spinner en la alternativa) y el diálogo no se puede cerrar, así que un segundo clic o Esc no pueden interrumpir un guardado. Lo usan la vista Diseñar y el shell ([Interfaz del diseñador](Interfaz-del-diseñador), [Ajustes y shell](Ajustes-y-shell)). |
 | `src/components/limite-error.tsx` | Límite de errores como clase, con «Volver» / «Recargar la ventana». Avisa al usuario de que los mazos están a salvo en la biblioteca local. |
 | `src/components/tooltips-nativos.tsx` | Red de seguridad en ejecución para el `title` nativo (abajo). |
@@ -142,12 +143,12 @@ El protocolo de salida solo cubre cerrar **un diálogo**. Cerrar **toda la app**
 | Fichero | Exports y papel |
 |---|---|
 | `ipc.ts` | Interfaz `Commands` (nombre del comando a `{ args, result }`, una entrada por cada `#[tauri::command]`), `call<C>()`, interfaz `Events` (nombre del evento a payload, p. ej. `"resolve://progress"`, `"export://done"`, `"update://progress"`) y `on(event, handler)`, que importa `@tauri-apps/api/event` de forma diferida y devuelve la función para dejar de escuchar. Añadir un comando de Rust significa añadir aquí su fila; entonces el compilador comprueba nombre y tipos en cada punto de llamada. |
-| `errores.ts` | `esAppError`, `mensajeDeError(e, t)`: texto en español por cada `ErrorCode`, traducido con `t()` e interpolado con `AppError.params`. Véase [IPC y manejo de errores](IPC-y-manejo-de-errores). |
-| `image-url.ts` | Constructores de URL para el protocolo `pbimg://` que sirve `src-tauri/src/protocol.rs`: `urlMiniatura` (`r/<blob>/<b64url(PreviewParams)>/<ancho>`), `urlBusqueda` (`t/`), `urlDiseno` (`d/`), `urlCapa` (`c/`), `urlArte` (`b/`), `urlExtra` (`x/`), `raizProtocolo()` (base que usan las letras de los temas, `f/`). `ANCHOS = [146, 244, 488, 672, 745, 1000]`. La base sale de `convertFileSrc("", "pbimg")`, así que es correcta en cada plataforma (`pbimg://localhost/` en Linux/macOS, `http://pbimg.localhost/` en Windows). `parametros()` convierte `PrintSettings` + `CardEdits` en `PreviewParams`. |
+| `errores.ts` | `esAppError`, `mensajeDeError(e, t)`: texto en español por cada `ErrorCode`, traducido con `t()` e interpolado con `AppError.params`; `MOTIVOS` da un texto propio a cada `params.motivo` conocido de `Rejected` (mesa de juego) y `params.code` de `Server`. Véase [IPC y manejo de errores](IPC-y-manejo-de-errores). |
+| `image-url.ts` | Constructores de URL para el protocolo `pbimg://` que sirve `src-tauri/src/protocol.rs`: `urlMiniatura` (`r/<blob>/<b64url(PreviewParams)>/<ancho>`), `urlBusqueda` (`t/`), `urlDiseno` (`d/`), `urlCapa` (`c/`), `urlArte` (`b/`), `urlExtra` (`x/`), `urlMesa` (`m/`, imágenes de la mesa de juego; `null` para el reverso genérico, que pinta la pantalla), `raizProtocolo()` (base que usan las letras de los temas, `f/`). `ANCHOS = [146, 244, 488, 672, 745, 1000]`. La base sale de `convertFileSrc("", "pbimg")`, así que es correcta en cada plataforma (`pbimg://localhost/` en Linux/macOS, `http://pbimg.localhost/` en Windows). `parametros()` convierte `PrintSettings` + `CardEdits` en `PreviewParams`. |
 | `deck-ops.ts` | Operaciones puras de lista sobre `DeckCard[]`: `nuevoId`, `mover`, `moverGrupo`, `duplicar`, `quitar`, `insertar`, `actualizar`, `huecos` (cartas en blanco para «Añadir página»). Sin React/Tauri, así que se prueban directamente con tests unitarios. |
 | `cartas.ts` | Helpers de carta: `imagenDorso`, `cartaPropia`, `nombreDeFichero` (quita carpeta, extensión, numeración como `0001 - `, marcas de copia como `(1)`/`~2`), `MARCAS` (etiquetas de `DeckCard.marca`), `insignias(card)` (insignias CUSTOM, `↩ EN`, LOWRES, PLACEHOLDER, MISSING, PROXY/BORRADOR del diseño), `listaParaReaplicar` / `aplicarReaplicado` («Reaplicar idioma»). |
 | `trabajos.ts` | `lanzarTrabajo(progressEvent, doneEvent, launch, onProgress)`: lanza un trabajo largo de Rust y conecta sus eventos (véase abajo). |
-| `cierre.ts` | `pendientes(deckSinGuardar)` / `hayPendientes(p)`: qué se perdería o interrumpiría al cerrar la ventana (trabajo en marcha, actualización en curso, diálogo ocupado o sin guardar, carta sin guardar, mazo que no se pudo guardar). Lee los stores; lo usa `ConfirmarCierre`. Véase [Ajustes y shell](Ajustes-y-shell). |
+| `cierre.ts` | `pendientes(deckSinGuardar)` / `hayPendientes(p)`: qué se perdería o interrumpiría al cerrar la ventana (trabajo en marcha, actualización en curso, diálogo ocupado o sin guardar, carta sin guardar, mazo que no se pudo guardar, una partida abierta en la mesa). Lee los stores; lo usa `ConfirmarCierre`. Véase [Ajustes y shell](Ajustes-y-shell). |
 | `dialogos-abiertos.ts` | Registro del estado propio de los diálogos abiertos para la guarda de cierre: `registrarDialogo`, `estadoDeLosDialogos`, hook `useEstadoParaCerrar({ enCurso, sinGuardar })`. |
 | `dialogos.ts` | Diálogos de ficheros que recuerdan carpetas: `abrirParaImportar`, `guardarParaExportar`, `elegirCarpetaParaExportar`, `recordar`. Único punto de entrada para los diálogos de ficheros. Véase [Ajustes y shell](Ajustes-y-shell). |
 | `imagen-viva.ts` | Helpers de vista previa en tiempo real: `CargaUltima` (carga una imagen cada vez, solo sobrevive la última pedida), `useImagenViva`, `useRafaga` (¿un valor cambia más rápido que cada 250 ms?), `useAlRitmo` (throttle con valor final). Véase [Vista previa en vivo](Vista-previa-en-vivo). |
@@ -159,7 +160,7 @@ El protocolo de salida solo cubre cerrar **un diálogo**. Cerrar **toda la app**
 
 ### Trabajos largos: `lanzarTrabajo`
 
-`src/lib/trabajos.ts` resuelve una condición de carrera: un trabajo corto de Rust puede emitir su evento final **antes** de que el `invoke` que lo lanza devuelva su `jobId`. Por eso el helper (1) se suscribe primero a los eventos de progreso y de fin, (2) lanza, (3) guarda en un búfer los eventos que llegan mientras `jobId` aún es desconocido, y luego los reproduce/filtra por `jobId`, y (4) devuelve `{ jobId, fin }`, donde `fin` se resuelve con el payload de fin (también cuando lleva un error). Quienes lo llaman (`resolver` en `src/features/decklist/acciones.ts`, `src/features/export/acciones.ts`, `png-dialog.tsx`, `lote-dialog.tsx`, `vincular-lote.tsx`, `completarIdioma` en `src/features/disenar/renumerar.ts`) reflejan el progreso en `useTrabajo` (véase [Stores de estado](Stores-de-estado)) y cancelan con `job_cancel` o `export_cancel`.
+`src/lib/trabajos.ts` resuelve una condición de carrera: un trabajo corto de Rust puede emitir su evento final **antes** de que el `invoke` que lo lanza devuelva su `jobId`. Por eso el helper (1) se suscribe primero a los eventos de progreso y de fin, (2) lanza, (3) guarda en un búfer los eventos que llegan mientras `jobId` aún es desconocido, y luego los reproduce/filtra por `jobId`, y (4) devuelve `{ jobId, fin }`, donde `fin` se resuelve con el payload de fin (también cuando lleva un error). Quienes lo llaman (`resolver` en `src/features/decklist/acciones.ts`, `src/features/export/acciones.ts`, `png-dialog.tsx`, `lote-dialog.tsx`, `vincular-lote.tsx`, `completarIdioma` en `src/features/disenar/renumerar.ts`, `conProgreso` en `src/features/mesa/conexion.ts`) reflejan el progreso en `useTrabajo` (véase [Stores de estado](Stores-de-estado)) y cancelan con `job_cancel` o `export_cancel`.
 
 ## Emoji y banderas
 
@@ -236,4 +237,4 @@ Véase [Tests y CI](Tests-y-CI) para saber cómo se ejecutan en CI, y [Preparaci
 
 - [Arquitectura](Arquitectura), [IPC y manejo de errores](IPC-y-manejo-de-errores)
 - [Stores de estado](Stores-de-estado), [Internacionalización](Internacionalización), [Temas y skins](Temas-y-skins), [Ajustes y shell](Ajustes-y-shell), [Tutoriales](Tutoriales)
-- [Vista previa en vivo](Vista-previa-en-vivo), [Convenciones](Convenciones), [Tests y CI](Tests-y-CI)
+- [Vista previa en vivo](Vista-previa-en-vivo), [Mesa de juego](Mesa-de-juego), [Convenciones](Convenciones), [Tests y CI](Tests-y-CI)

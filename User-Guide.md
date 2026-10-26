@@ -22,6 +22,7 @@ Everything heavy (Scryfall lookups, downloads, image processing, PDF, statistics
 - [Statistics](#statistics)
 - [The deck library](#the-deck-library)
 - [The card editor (Design tab)](#the-card-editor-design-tab)
+- [Playing a deck (Play tab)](#playing-a-deck-play-tab)
 - [Settings](#settings)
 - [Where your data lives](#where-your-data-lives)
 - [Keyboard shortcuts and mouse](#keyboard-shortcuts-and-mouse)
@@ -48,26 +49,27 @@ Building from source is covered in [Development Setup](Development-Setup).
 
 ## The main window
 
-The top bar has three tabs and a few buttons:
+The top bar has four tabs and a few buttons:
 
 | Part | What it is |
 |---|---|
 | **Deck** tab | The working view: three resizable panels (widths are remembered). Left: the card list (`features/decklist`). Centre: the sheets preview (`features/preview`). Right: export settings (`features/export`). |
 | **Design** tab | The card editor's "Design" view for creating your own version of a card (`features/disenar`). |
 | **Library** tab | All your saved decks (`features/library`). |
+| **Play** tab | The game table: play a deck of the library in solitaire (`features/mesa`). See [Playing a deck](#playing-a-deck-play-tab). |
 | Deck name | Editable in place (Enter confirms, Escape cancels). |
 | Save indicator | Decks **save automatically** while you work (`features/shell/save-indicator.tsx`). |
 | Update button | Appears only when a new version has been downloaded and is waiting for a restart. |
 | Help (question mark) | Opens the [tutorial](#tutorials) of the screen you are on. |
 | Settings (gear) | Opens the [Settings](#settings) dialog. A small dot on it shows an update downloading (amber) or ready (accent colour). |
 
-**Closing the app.** Your deck is saved the moment you close, so a change made a split second before is not lost. If nothing is at risk the window just closes. If something would be lost or interrupted, a "Close Proxy Builder?" dialog lists what: a long job running (with its phase), an update downloading or installing, a window with a running process or unsaved changes (designing the whole deck, exporting images, linking in bulk, editing collections), unsaved changes in the card you are designing, or a deck that could not be saved. **Cancel** stays in the app; **Close anyway** cancels the running job and closes; when the card you are designing is unsaved there is also **Save and close**, which saves it first (if saving fails the window stays open). The same happens if you leave the Design tab for another tab with the card unsaved: you can discard or "Save and continue".
+**Closing the app.** Your deck is saved the moment you close, so a change made a split second before is not lost. If nothing is at risk the window just closes. If something would be lost or interrupted, a "Close Proxy Builder?" dialog lists what: a long job running (with its phase), an update downloading or installing, a window with a running process or unsaved changes (designing the whole deck, exporting images, linking in bulk, editing collections), unsaved changes in the card you are designing, a deck that could not be saved, or a game open on the table (it is saved either way and you can continue it later). **Cancel** stays in the app; **Close anyway** cancels the running job and closes; when the card you are designing is unsaved there is also **Save and close**, which saves it first (if saving fails the window stays open). The same happens if you leave the Design tab for another tab with the card unsaved: you can discard or "Save and continue".
 
 The layout is defined in `src/features/shell/app-shell.tsx` (`AppShell`). See [Settings and Shell](Settings-and-Shell) and [Frontend Architecture](Frontend-Architecture).
 
 ## Tutorials
 
-Each screen (Deck, Design, Library) has a short guided tour. It opens by itself the first time you enter that screen (unless a dialog is open) and the **help button** (question mark, "Tutorial for this screen") next to Settings replays it at any time. Each step darkens everything except one area, outlines it, and explains it in a card beside it: the deck tour covers the tabs, the deck name, the list box and its options, the preview toolbar and sheets, export and its settings, Settings and the help button; the Design tour, the card list, the toolbar, the preview, the warnings, the editing tabs and the save footer; the Library tour, search and sort, the new/import/space actions, tags and favourites, and the decks.
+Each screen (Deck, Design, Library, Play) has a short guided tour. It opens by itself the first time you enter that screen (unless a dialog is open) and the **help button** (question mark, "Tutorial for this screen") next to Settings replays it at any time. Each step darkens everything except one area, outlines it, and explains it in a card beside it: the deck tour covers the tabs, the deck name, the list box and its options, the preview toolbar and sheets, export and its settings, Settings and the help button; the Design tour, the card list, the toolbar, the preview, the warnings, the editing tabs and the save footer; the Library tour, search and sort, the new/import/space actions, tags and favourites, and the decks; the Play tour, choosing deck and format, the Solitaire button, the table bar, the battlefield, the hand, the library, your life and the shortcuts.
 
 Move with **Next** / **Back** or the Left/Right arrow keys (Enter also presses Next); **Finish**, the X or Escape closes it. Which screens you have already seen is remembered. See [Tutorials](Tutorials).
 
@@ -265,9 +267,24 @@ The **Design** tab (and "Diseñar proxy" in each card's menu) creates your own v
 
 See [Designer Overview](Designer-Overview), [Designer UI](Designer-UI), [Designer Engine](Designer-Engine).
 
+## Playing a deck (Play tab)
+
+The **Play** tab is a kitchen table for trying a deck in solitaire. There are no programmed rules: you move the cards, tap them, count life and counters, roll dice, and the table keeps a log you can undo without limit.
+
+1. **Choose a deck** from the library (the last one you opened comes selected), the format (Commander, 60 cards, Limited, Free; deduced from the deck), the starting life, the mulligan rule (London, London with a free first mulligan, Friendly, Free) and the helpers (draw and untap at the start of your turn, the first player does not draw, commander tax, counters on entering). «Tapete de este deck…» picks a background mat: an image of yours or the art of a Scryfall card, per deck or a general one.
+2. **Solitaire** prepares the images (the first time it takes a moment with designed cards; the next times it is instant) and deals your opening hand. Keep it or take a mulligan; with London you then choose which cards go to the bottom.
+3. **Play.** Drag cards anywhere on the battlefield or to another zone; double click taps a card on the battlefield or plays one from the hand. Right click on a card shows everything you can do to it (counters, power/toughness, labels, attach, arrows, transform, face down, piles…); on the empty battlefield, untap all, organise, create tokens or a marker. Drag on the empty battlefield to select several. Hover any card to see it large with its status. A click on the library draws; its right-click menu mills, scries, surveils, searches, reveals and casts (discover, cascade…) and shuffles. Next to your life (− and +, or the wheel) are the pass-turn button and the counters you choose. The phantom at the top right is the imagined opponent's life.
+4. The bar at the top has the turn and its clock, pause, undo/redo, dice and coins, tokens, the game log, the mat, the shortcut list, full screen, restart (same list, new game), end the game, edit this deck and leave.
+
+Almost everything has a key: T taps, G graveyard, H hand, E exile, C counter; over the library D draws and 1–9 draws that many; Ctrl+Z undoes, Ctrl+Enter passes the turn. Press **?** for the full list.
+
+**Your game is kept.** Switching to another tab leaves the game open; leaving the table asks whether to end it or keep it for later; closing the app saves it. Next time, the Play tab offers «Seguir la partida». While a game is open the app does not install updates (it would restart in the middle of the game).
+
+Settings › «Mesa de juego» adjusts card size, the large view, image quality, animations, shadows, a frame counter and a performance mode (if the table runs slowly for two minutes, the app offers it). See [Game Table](Game-Table).
+
 ## Settings
 
-The gear opens a dialog (`src/features/settings/settings-dialog.tsx`, `SettingsDialog`) with four cards, top to bottom:
+The gear opens a dialog (`src/features/settings/settings-dialog.tsx`, `SettingsDialog`) with five cards, top to bottom:
 
 | Section | Component | What it does |
 |---|---|---|
@@ -275,6 +292,7 @@ The gear opens a dialog (`src/features/settings/settings-dialog.tsx`, `SettingsD
 | Updates | `settings/actualizaciones.tsx` (`Actualizaciones`) | "Buscar ahora" (check now); a switch to look for and download new versions automatically (on by default; `ui-store` preference `actualizarSola`); shows notes, progress, and "Reiniciar y actualizar". On a copy that did not come from an installer (for example `pnpm tauri dev`) it says updates are only available in the installed app. See [Releases and Auto-Updates](Releases-and-Auto-Updates). |
 | Names in other languages | `settings/nombres-idiomas.tsx` (`NombresIdiomas`) | Downloads (the size is shown on the button) an MTGJSON-derived index of card names in every language into a local SQLite database, so foreign-language names resolve offline. Can be updated or removed. |
 | Appearance | `settings/appearance.tsx` (`Appearance`) | Light/dark/system; interface size; smooth scrolling; surface style (Flat, Zeus embossed 3D, Hera floating glass) with optional filigree; background (plain or gradient) for the Flat style; card material (solid, glass, matte with grain); effects (blur, grain, shadow strength, whether side panels are included); colour theme (more than forty built in). |
+| Game table | `settings/mesa.tsx` (`AjustesMesa`) | Play: offer the bonus of auras and equipment when attaching, show the phantom's life, hold the button to open the card menu. Board: size of battlefield cards, size of the large view, status panel. Performance: image quality, reduce animations, shadows, frame counter, «Modo rendimiento». See [Game Table](Game-Table). |
 
 **"Más temas…" (More themes…)** in Appearance opens `settings/temas-tweakcn.tsx`: paste a link from the tweakcn community (`tweakcn.com/r/themes/<id>` or a theme id) and Rust (`src-tauri/src/temas.rs`) downloads it, converts it to CSS, and downloads its Google Fonts to the app data folder. Installed themes are appended to the theme list at startup. See [Themes and Skins](Themes-and-Skins).
 
@@ -288,21 +306,22 @@ The app uses the OS-standard per-app folders for the identifier `com.estigio.pro
 
 | Folder | Contents | Safe to delete? |
 |---|---|---|
-| App data dir | `library.db` (SQLite: decks, tags, presets, settings), `blobs/` (deck images by SHA-256), fonts (including the downloaded Japanese/Korean/Chinese ones), packs, installed themes, OCR models | No: decks depend on `blobs/` |
-| App cache dir | `renders/` (thumbnails and derivatives), Scryfall name catalogue | Yes: it is rebuilt |
+| App data dir | `library.db` (SQLite: decks, tags, presets, settings), `blobs/` (deck images by SHA-256), fonts (including the downloaded Japanese/Korean/Chinese ones), packs, installed themes, OCR models, `partidas/actual.json.gz` (the game in progress) | No: decks depend on `blobs/` |
+| App cache dir | `renders/` (thumbnails and derivatives), `mesa/` (the card images of the game table), Scryfall name catalogue | Yes: it is rebuilt |
 | App log dir | `proxy-builder.log` (every network request is logged, which lets you verify a saved deck downloads nothing) | Yes |
 
 Decks are local and private. Moving a deck between computers: export `.pbdeck` from the library or the export menu, import it on the other machine. See [Storage and Blobs](Storage-and-Blobs).
 
 ## Keyboard shortcuts and mouse
 
-Found in the code (`features/preview/preview-pane.tsx`, `features/shell/use-deck-inicial.ts`, `features/library/library-screen.tsx`, `features/disenar/disenar-screen.tsx`, `features/tutorial/tutorial.tsx`):
+Found in the code (`features/preview/preview-pane.tsx`, `features/shell/use-deck-inicial.ts`, `features/library/library-screen.tsx`, `features/disenar/disenar-screen.tsx`, `features/tutorial/tutorial.tsx`, `features/mesa/atajos.ts`):
 
 | Where | Keys |
 |---|---|
 | Deck sheets | Ctrl+Z undo, Ctrl+Shift+Z redo, Ctrl+A select all, Ctrl+D duplicate selection, Delete remove selection, Escape clear selection, Ctrl+wheel zoom |
 | Library | Ctrl+F focus search, Ctrl+A select all, Delete delete selection, Escape clear search or selection |
 | Design tab | Alt+Left/Alt+Right move between cards |
+| Play tab | A card under the pointer (or the selection): T tap, R transform, F face down, C counter, +/− +1/+1, X power/toughness, G graveyard, H hand, E exile (Shift+E face down), S shuffle into the library, B bottom, I inspect, P highlight, A attach, D attack/target. Over the library: D draw, 1–9 draw that many, S scry, U surveil, M mill, V view, T search, L search a land, H shuffle. Anywhere: U untap all, Ctrl+Z / Ctrl+Y undo/redo, Ctrl+Enter pass the turn, Ctrl+A select the battlefield, Escape clear, ? the list |
 | Tutorial open | Left/Right arrows (and Enter) move between steps, Escape closes; those keys do not reach the screen underneath |
 | Deck name | Enter confirms, Escape reverts |
 
@@ -314,7 +333,7 @@ On macOS the Command key acts as Ctrl (the code checks `metaKey`). Interface tex
 - **Update says it is unsupported**: you are running a build that did not come from an installer (dev build), or from a bare binary.
 - **Update asks for a password on Linux**: expected for `.deb`/`.rpm` (installed with `pkexec`).
 - **"Close Proxy Builder?" appears when closing**: something would be lost or interrupted (a running job, an update downloading, unsaved changes in the card or in a window). Read the list: cancel to go back and finish or save, or "Close anyway".
-- **"Hay un trabajo en marcha" (a job is running)**: installing an update or freeing space is refused while a long job (export, resolving, OCR) runs; wait or cancel it.
+- **"Hay un trabajo en marcha" (a job is running)**: installing an update or freeing space is refused while a long job (export, resolving, OCR) runs or, for freeing space, while a game is open; wait or cancel it. With a game open on the table the update says «Hay una partida abierta: termínala o sal de la mesa para actualizar.»: end the game or leave the table (keeping it for later) and install.
 - **Dialog animations invisible in a VM or on a GPU-less screen**: run with `WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1` (see [Development Setup](Development-Setup)).
 - **Log file**: `proxy-builder.log` in the app log dir lists what the app did and each request it made.
 
@@ -324,4 +343,5 @@ On macOS the Command key acts as Ctrl (the code checks `metaKey`). Interface tex
 - [Architecture](Architecture), [Frontend Architecture](Frontend-Architecture)
 - [Decklist Panel](Decklist-Panel), [Export](Export), [Statistics](Statistics), [Deck Library](Deck-Library)
 - [Designer Overview](Designer-Overview), [Frame Packs](Frame-Packs)
+- [Game Table](Game-Table), [Game Engine](Game-Engine)
 - [Releases and Auto-Updates](Releases-and-Auto-Updates), [Development Setup](Development-Setup)

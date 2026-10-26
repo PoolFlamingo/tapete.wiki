@@ -2,7 +2,7 @@
 
 **English** · [Español](Tutoriales)
 
-Each of the three screens (Deck, Design, Library) has a short guided tour: it darkens the window except one area, outlines that area and explains it in a card beside it, step by step. It opens by itself the first time the user enters a screen and the help button in the top bar replays it. It is pure frontend (`src/features/tutorial/`): no Rust command, no network, nothing stored in the deck.
+Each of the four screens (Deck, Design, Library, Play) has a short guided tour: it darkens the window except one area, outlines that area and explains it in a card beside it, step by step. It opens by itself the first time the user enters a screen and the help button in the top bar replays it. It is pure frontend (`src/features/tutorial/`): no Rust command, no network, nothing stored in the deck.
 
 ## Files
 
@@ -22,7 +22,7 @@ A step points at an area through an **anchor**: the value of a `data-tutorial` a
 | Screen (`Vista`) | Anchor | Title (English UI) | Element (file) |
 |---|---|---|---|
 | `deck` | none | Welcome to Proxy Builder | |
-| | `pestanas` | Three screens | the view `ToggleGroup` (`shell/app-shell.tsx`) |
+| | `pestanas` | Four screens | the view `ToggleGroup` (`shell/app-shell.tsx`) |
 | | `nombre-deck` | The deck's name | `NombreDeck` input (`shell/app-shell.tsx`) |
 | | `lista-cuadro` | The card list | list editor panel (`decklist/decklist-panel.tsx`) |
 | | `lista-opciones` | Import and options | options panel (`decklist/decklist-panel.tsx`) |
@@ -44,8 +44,19 @@ A step points at an area through an **anchor**: the value of a `data-tutorial` a
 | | `biblioteca-acciones` | New, import and space | its actions slot (`library/barra-herramientas.tsx`) |
 | | `biblioteca-lateral` | Tags and favourites | `BarraLateral` (`library/barra-lateral.tsx`) |
 | | `biblioteca-decks` | Your decks | deck area (`library/library-screen.tsx`) |
+| `mesa` | none | The game table | |
+| | `mesa-entrada` | Choose deck and format | the entrance (`mesa/entrada.tsx`) |
+| | `mesa-solitario` | Solitaire | the «Solitario» button (`mesa/entrada.tsx`) |
+| | `mesa-barra` | The table bar | `BarraMesa` (`mesa/barra-mesa.tsx`) |
+| | `mesa-campo` | The battlefield | the battlefield layer (`mesa/tablero.tsx`) |
+| | `mesa-mano` | The hand | the hand label (`mesa/tablero.tsx`) |
+| | `mesa-biblioteca` | The library | the library zone (`mesa/tablero.tsx`) |
+| | `mesa-vida` | Your life | `VidaJugador` (`mesa/vida-jugador.tsx`) |
+| | `mesa-tablero` | Shortcuts | the whole board (`mesa/tablero.tsx`) |
 
 The texts describe what each area does in the current version (for example the card sizes in "How the paper comes out", or that split, aftermath and double-faced cards have one artwork per part in the Design preview step), so a feature change that alters an area should also update its step.
+
+The Play tour mixes two screens: the entrance (no game open) and the table (a game open). Only the anchors of the one on screen exist, so the others show centred; the tour opens by itself the first time «Jugar» is entered, which is normally the entrance. Other table anchors exist for future steps or reuse (`mesa-pila`, `mesa-fantasma`, `mesa-pasar`, `mesa-cementerio`, `mesa-exilio`, `mesa-mando`, `mesa-banquillo`). The table elements are described in [Game-Table](Game-Table).
 
 ## The overlay (`Recorrido`)
 
@@ -93,3 +104,4 @@ flowchart LR
 - [Internationalization](Internationalization)
 - [Themes-and-Skins](Themes-and-Skins)
 - [Frontend-Architecture](Frontend-Architecture)
+- [Game-Table](Game-Table)

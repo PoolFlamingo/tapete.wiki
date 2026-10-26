@@ -123,7 +123,7 @@ Método de instalación por tipo de instalador: el módulo documenta que descarg
 | `update_status` | Devuelve `ActualizacionEstado` |
 | `update_check` | Devuelve `Option<ActualizacionInfo>` |
 | `update_download(version)` | Emite `update://progress` con `ActualizacionProgressEvent { hecho, total }` (`total` es 0 cuando el servidor no lo dice) |
-| `update_install(version)` | **Guarda de ocupado**: si `AppState::ocupado()` devuelve `AppError` `Busy` antes de hacer nada. `ocupado()` es true mientras esté vivo cualquier guarda `TrabajoEnMarcha` de `AppState::trabajo()` (exportar, resolver una lista, lote de OCR, lote de diseño, descargas; véanse `commands/export.rs`, `cards.rs`, `identify.rs`, `diseno.rs`, `fuentes.rs`). Motivo: reiniciar en mitad de una exportación de PDF la perdería |
+| `update_install(version)` | **Guarda de ocupado**: si `AppState::ocupado()` devuelve `AppError` `Busy` antes de hacer nada. `ocupado()` es true mientras esté vivo cualquier guarda `TrabajoEnMarcha` de `AppState::trabajo()` (exportar, resolver una lista, lote de OCR, lote de diseño, descargas; véanse `commands/export.rs`, `cards.rs`, `identify.rs`, `diseno.rs`, `fuentes.rs`, `mesa.rs`), **y mientras hay una partida abierta en la mesa** (`AppState::hay_partida()`, aunque se esté en otra pestaña; test `con_partida_la_app_esta_ocupada`). La partida se mira primero y su `Busy` lleva `params.motivo = "partida"`, que `src/lib/errores.ts` (`MOTIVOS.Busy.partida`) enseña como «Hay una partida abierta: termínala o sal de la mesa para actualizar.»: la actualización espera a que acabe la partida o se salga de la mesa. Motivo: reiniciar en mitad de una exportación de PDF la perdería, y en mitad de una partida la cerraría bajo quien juega (queda guardada, pero la sesión se acaba) |
 
 Los cuatro comandos están registrados en `src-tauri/src/lib.rs` y tipados en `src/lib/ipc.ts` (`update_status`, `update_check`, `update_download`, `update_install`; evento `update://progress`). `ActualizacionInfo`, `ActualizacionEstado` y `ActualizacionProgressEvent` los exporta ts-rs a `src/bindings/`.
 
@@ -183,7 +183,7 @@ Cerrar la ventana mientras una actualización está `bajando` o `instalando` pid
 | Falta `latest.json` en el borrador | Falta el secreto `TAURI_SIGNING_PRIVATE_KEY` o falló la compilación; `release.mjs` aborta en el paso 7 |
 | Borrador sin publicar | Las apps instaladas no ven nada (el «latest» de GitHub ignora los borradores) |
 | Actualizar con paquetes de Linux | `.deb`/`.rpm` necesitan `pkexec` y muestran el aviso de contraseña al reiniciar |
-| Actualizar durante una exportación | `update_install` devuelve `Busy`; la interfaz muestra el mensaje traducido en un toast y se queda en `lista` |
+| Actualizar durante una exportación o con una partida abierta | `update_install` devuelve `Busy` (con partida, `motivo: partida` y su mensaje propio); la interfaz muestra el mensaje traducido en un toast y se queda en `lista`. Salir de la mesa («Dejarla para luego» o «Terminarla») lo libera ([Mesa de juego](Mesa-de-juego)) |
 | Compilaciones de desarrollo | `soportada` es false; Ajustes dice que las actualizaciones solo están disponibles en la app instalada |
 | Cambiar la clave o el endpoint | Rompe todas las copias instaladas; el test de guarda falla primero |
 | Cuatro ficheros de versión | Mantenlos sincronizados; solo `release.mjs` debería cambiarlos |
@@ -195,4 +195,4 @@ Cerrar la ventana mientras una actualización está `bajando` o `instalando` pid
 - [Tests y CI](Tests-y-CI), [Preparación del entorno de desarrollo](Preparación-del-entorno-de-desarrollo)
 - [Ajustes y shell](Ajustes-y-shell), [Stores de estado](Stores-de-estado)
 - [IPC y manejo de errores](IPC-y-manejo-de-errores), [Capa de aplicación Rust](Capa-de-aplicación-Rust)
-- [Guía de usuario](Guía-de-usuario)
+- [Guía de usuario](Guía-de-usuario), [Mesa de juego](Mesa-de-juego)

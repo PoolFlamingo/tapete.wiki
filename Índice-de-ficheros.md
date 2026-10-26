@@ -24,7 +24,7 @@ Dónde vive cada área del repositorio y qué página de la wiki la documenta. L
 | `src-tauri/src/main.rs`, `src-tauri/src/lib.rs`, `src-tauri/src/state.rs` | Arranque, registro de comandos, `AppState` | [Capa de aplicación Rust](Capa-de-aplicación-Rust) |
 | `src-tauri/src/error.rs`, `src-tauri/src/jobs.rs`, `src-tauri/src/registro.rs` | `AppError`, trabajos largos, registro | [IPC y manejo de errores](IPC-y-manejo-de-errores), [Capa de aplicación Rust](Capa-de-aplicación-Rust) |
 | `src-tauri/src/protocol.rs`, `src-tauri/src/render.rs` | Protocolo `pbimg://`, miniaturas y caché de renderizado | [Capa de aplicación Rust](Capa-de-aplicación-Rust), [Vista previa en vivo](Vista-previa-en-vivo) |
-| `src-tauri/src/commands/` (`cards`, `carpetas`, `decklist`, `diseno`, `export`, `fuentes`, `identify`, `layout`, `library`, `sistema`, `stats`, `temas`, `actualizar`) | Comandos de Tauri por área | [IPC y manejo de errores](IPC-y-manejo-de-errores) |
+| `src-tauri/src/commands/` (`cards`, `carpetas`, `decklist`, `diseno`, `export`, `fuentes`, `identify`, `layout`, `library`, `mesa`, `sistema`, `stats`, `temas`, `actualizar`) | Comandos de Tauri por área | [IPC y manejo de errores](IPC-y-manejo-de-errores) |
 | `src-tauri/src/store/` (`db`, `decks`, `blobs`, `colecciones`, `etiquetas`, `presets`, `settings`, `migrations/0001…0004`) | Persistencia SQLite y almacén de blobs | [Almacenamiento y blobs](Almacenamiento-y-blobs) |
 | `src-tauri/src/package.rs` | Importación/exportación de `.pbdeck` | [Formato del paquete de mazo](Formato-del-paquete-de-mazo) |
 | `src-tauri/src/biblioteca.rs` | Detalles de los mazos sin conexión para la biblioteca | [Biblioteca de mazos](Biblioteca-de-mazos) |
@@ -35,6 +35,7 @@ Dónde vive cada área del repositorio y qué página de la wiki la documenta. L
 | `src-tauri/src/diseno/` (`borrador`, `recursos`, `pintar`, `vista`, `arte`, `lote`, `png`, `traduccion`, `portapapeles`, `original`, `descargables`, `letras_libres`, `idioma`, `letras_cjk`) | Lado de aplicación del diseñador (`idioma`: completar un idioma de diseño en un deck; `letras_cjk`: bajar las letras de japonés, coreano y chino) | [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador), [Packs de marcos](Packs-de-marcos) |
 | `src-tauri/src/temas.rs` | Instalación de temas de tweakcn | [Temas y skins](Temas-y-skins) |
 | `src-tauri/src/actualizar.rs` | Actualizador dentro de la app | [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas) |
+| `src-tauri/src/mesa/` (`sesion`, `preparar`, `imagenes`, `guardada`, `tapete`, `ejemplo`) y `src-tauri/src/commands/mesa.rs` | La sesión de la mesa de juego alrededor del crate `mesa`, la preparación de decks e imágenes, la partida guardada, el tapete y los comandos `mesa_*` | [Mesa de juego](Mesa-de-juego) |
 | `src-tauri/tauri.conf.json`, `src-tauri/capabilities/`, `src-tauri/build.rs` | Configuración de Tauri | [Capa de aplicación Rust](Capa-de-aplicación-Rust) |
 | `src-tauri/assets/` (`letras-libres.json`, `packs-descargables.json`, `letras-cjk.json`, `reverso-generico.png`) | Catálogos fijados (letras libres, packs descargables, Noto Sans JP/KR/SC/TC) y el reverso genérico de carta | [Packs de marcos](Packs-de-marcos), [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador) |
 
@@ -65,7 +66,7 @@ Dónde vive cada área del repositorio y qué página de la wiki la documenta. L
 | `src-tauri/crates/mesa/src/visibilidad.rs`, `vista.rs` | Quién ve qué; vistas y parches para la pantalla | [Motor de la mesa](Motor-de-la-mesa) |
 | `src-tauri/crates/mesa/src/registro.rs`, `huella.rs` | Registro de eventos, deshacer, rehacer, repetición; huella de la partida | [Motor de la mesa](Motor-de-la-mesa) |
 | `src-tauri/crates/mesa/src/sparring/` | Los datos del rival fantasma | [Motor de la mesa](Motor-de-la-mesa) |
-| `src-tauri/crates/mesa/tests/` (`acciones.rs`, `propiedad.rs`, `registro.rs`, `preparar.rs`, `catalogo.rs`, `comun/`, `catalogo/v1.json`) | Tests por acción, de propiedad, de visibilidad, de deshacer y de compatibilidad | [Motor de la mesa](Motor-de-la-mesa), [Tests y CI](Tests-y-CI) |
+| `src-tauri/crates/mesa/tests/` (`acciones.rs`, `propiedad.rs`, `registro.rs`, `preparar.rs`, `catalogo.rs`, `fixtures.rs`, `comun/`, `catalogo/v1.json`) | Tests por acción, de propiedad, de visibilidad, de deshacer y de compatibilidad; `fixtures.rs` escribe los datos de vista y parches del test del store de la pantalla | [Motor de la mesa](Motor-de-la-mesa), [Mesa de juego](Mesa-de-juego), [Tests y CI](Tests-y-CI) |
 
 ## Frontend: `src/`
 
@@ -74,7 +75,7 @@ Dónde vive cada área del repositorio y qué página de la wiki la documenta. L
 | `main.tsx`, `App.tsx` | Entrada, proveedores, mostrar la ventana | [Arquitectura del frontend](Arquitectura-del-frontend), [Ajustes y shell](Ajustes-y-shell) |
 | `bindings/` | Tipos de TypeScript generados (no editar) | [IPC y manejo de errores](IPC-y-manejo-de-errores) |
 | `lib/` (`ipc`, `errores`, `trabajos`, `dialogos`, `dialogos-abiertos`, `cierre`, `image-url`, `imagen-viva`, `deck-ops`, `cartas`, `idiomas`, `por-idioma`, `themes`, `tema-inicial`, `temas-instalados`, `SmoothScroll`, `utils`) | Ayudantes compartidos (`idiomas`: la tabla de los 15 idiomas; `por-idioma`: `ByLang` más allá de `es`/`en`; `cierre` y `dialogos-abiertos`: lo que impide cerrar la app) | [Arquitectura del frontend](Arquitectura-del-frontend), [IPC y manejo de errores](IPC-y-manejo-de-errores) |
-| `stores/` (`deck-store`, `plan-store`, `ui-store`, `trabajo-store`, `actualizacion-store`, `edicion-store`) | Estado de la pantalla | [Stores de estado](Stores-de-estado) |
+| `stores/` (`deck-store`, `plan-store`, `ui-store`, `trabajo-store`, `actualizacion-store`, `edicion-store`, `mesa-store`; `__tests__/fixtures/mesa-parches.json`) | Estado de la pantalla | [Stores de estado](Stores-de-estado) |
 | `components/`, `components/ui/` | Componentes compartidos y base (entre ellos `selector-idioma.tsx`, `emoji.tsx` y `contenido-contextual.tsx`) | [Arquitectura del frontend](Arquitectura-del-frontend), [Ajustes y shell](Ajustes-y-shell) |
 | `assets/emoji/` | Imágenes de Noto Color Emoji para la interfaz, `fuentes.json`, `LICENSE.md` | [Arquitectura del frontend](Arquitectura-del-frontend) |
 | `i18n/` (`<código>/` por idioma, `cargar.ts`, `traducir.ts`, `tipos.ts`, `GLOSARIO.md`) | Diccionarios de la interfaz por idioma y área, carga perezosa, traducción con plurales, glosario de los traductores | [Internacionalización](Internacionalización) |
@@ -88,7 +89,8 @@ Dónde vive cada área del repositorio y qué página de la wiki la documenta. L
 | `features/library/` | Pantalla de la biblioteca de mazos | [Biblioteca de mazos](Biblioteca-de-mazos) |
 | `features/card-editor/` | «Editar carta» | [Diálogo Editar carta](Diálogo-Editar-carta) |
 | `features/disenar/` | Vista «Diseñar» | [Interfaz del diseñador](Interfaz-del-diseñador) |
-| `features/settings/`, `features/shell/` (`app-shell`, `confirmar-cierre`, `save-indicator`, `scroll-por-vista`, `use-deck-inicial`, `actualizacion-automatica`) | Diálogo de Ajustes, shell, guarda de cierre, interfaz de actualizaciones | [Ajustes y shell](Ajustes-y-shell), [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas) |
+| `features/mesa/` (`mesa-screen`, `entrada`, `tablero`, `disposicion`, `arrastre`, `carta-mesa`, `insignias`, `pt`, `imagen-carta`, `vista-grande`, `mulligan`, `vida-jugador`, `ayudas-turno`, `barra-mesa`, `menus/`, `dialogos/`, `acciones`, `operaciones`, `atajos`, `textos-eventos`, `conexion`, `pantalla`, `fps`, `tapete-dialog`, `colores`, `flip`) | La pestaña «Jugar»: entrada, tablero, menús, diálogos, atajos y registro de la partida | [Mesa de juego](Mesa-de-juego) |
+| `features/settings/` (con `mesa.tsx`, Ajustes > «Mesa de juego»), `features/shell/` (`app-shell`, `confirmar-cierre`, `save-indicator`, `scroll-por-vista`, `use-deck-inicial`, `actualizacion-automatica`) | Diálogo de Ajustes, shell, guarda de cierre, interfaz de actualizaciones | [Ajustes y shell](Ajustes-y-shell), [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas) |
 | `features/tutorial/` (`pasos.ts`, `tutorial.tsx`) | Recorrido guiado de cada pantalla, lo que abre el botón de ayuda | [Tutoriales](Tutoriales) |
 
 ## Véase también

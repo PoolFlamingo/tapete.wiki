@@ -76,7 +76,8 @@ El registro se inicializa en `setup` con `registro::iniciar(&app_log_dir)`: aña
 | `imagenes` | `CacheImagenes` | Ilustraciones decodificadas para pintar diseños. |
 | `detalles` | `biblioteca::CacheDetalles` | Detalles de la biblioteca por mazo, en memoria con clave `updated_at`. |
 | `renders` | `tokio::sync::Semaphore` | Limita los renders de miniaturas simultáneos a `available_parallelism()` (4 si falla). |
-| `trabajos` (privado) | `AtomicUsize` | Número de trabajos largos en marcha; véanse `trabajo()` / `ocupado()`. |
+| `mesa` | `Mutex<Option<mesa::sesion::Sesion>>` | La sesión de la mesa de juego, si hay una partida abierta ([Mesa de juego](Mesa-de-juego)). |
+| `trabajos` (privado) | `AtomicUsize` | Número de trabajos largos en marcha; véanse `trabajo()` / `ocupado()`. `ocupado()` es verdadero mientras corre un trabajo **o** hay una partida abierta (`hay_partida()`), así no corren ni la limpieza de blobs ni una actualización (que reinicia la app). |
 
 `AppState::open(paths)` crea ambos directorios, abre `library.db`, ejecuta una vez `store::decks::rellenar_refs` (rellena `blob_refs` para que la GC proteja las imágenes diseñadas), construye el almacén de blobs y los recursos del diseñador, y los dos clientes HTTP. Los tests construyen un `AppState` sobre directorios de `tempfile` (véanse los ayudantes `estado()` en `render.rs`, `commands/cards.rs`, `diseno/*.rs`).
 
@@ -101,6 +102,8 @@ En el lado del WebView la base es `convertFileSrc("", "pbimg")`: `pbimg://localh
 | `/b/<sha256>/<side>` | `Arte { blob, lado }` | Ilustración del almacén de blobs, reducida para que su lado largo sea de 1000 o 2000 px (JPEG, o PNG si tiene transparencia) | `urlArte(blob, 1000 \| 2000)` |
 | `/x/<pack>/<n>` | `Extra { pack, indice }` | Imagen PNG extra de un pack de marcos descargable | `urlExtra(pack, n)` |
 | `/f/<sha256>.woff2` | `Letra { huella }` | Fichero de letra de un tema de tweakcn instalado | `raizProtocolo()` usado por `src/lib/temas-instalados.ts` |
+| `/m/<sha256>/<ancho>` | `Mesa { imagen: ImagenMesa::Propia, ancho }` | JPEG de una cara de la mesa de juego preparada por la app (o de un tapete) | `urlMesa({ tipo: "propia" }, ancho)` |
+| `/m/s/<id de Scryfall>/<cara>/<ancho>` | `Mesa { imagen: ImagenMesa::Scryfall, ancho }` | JPEG de una impresión de Scryfall sin retocar usada en la mesa | `urlMesa({ tipo: "scryfall" }, ancho)` |
 
 Validación, aplicada y probada con tests unitarios (los tests de `protocol.rs` `las_rutas_raras_se_rechazan` y otros):
 
@@ -108,6 +111,7 @@ Validación, aplicada y probada con tests unitarios (los tests de `protocol.rs` 
 - `<width>` debe ser uno de `ANCHOS = [146, 244, 488, 672, 745, 1000]` (reflejado por `ANCHOS` en `image-url.ts`); `<side>` uno de `LADOS_ARTE = [1000, 2000]` (`diseno/vista.rs`).
 - `<params>` es el base64url (sin relleno) del JSON de `PreviewParams` (`render.rs`): `edits`, `edge` (oscurecido de bordes), `back`, `bleedMm`, `bleedMode`, `fillCorners`, `card` (`CardSize`). Máximo 2048 caracteres (`MAX_PARAMS`); debe decodificarse y deserializarse.
 - `<pack>` son 1–40 caracteres de `[A-Za-z0-9_-]`; `<n>` un entero no negativo.
+- Los anchos de `/m/` tienen que ser de `ANCHOS_MESA` (los seis de `ANCHOS` más 1920, para el tapete); `<id de Scryfall>` tiene que pasar `mesa::imagenes::es_id_scryfall` (36 caracteres, dígitos hexadecimales y guiones) y `<cara>` es 0 o 1 (test `las_rutas_de_la_mesa`). Los ficheros salen de `app_cache_dir/mesa/`; con 745 o más se sirven tal cual y los anchos menores se reducen una vez en `renders/m/` (`mesa/imagenes.rs::servir`). Véase [Mesa de juego](Mesa-de-juego).
 - Códigos de estado: una forma reconocida pero no parseable es `400`, una forma desconocida `404`, un blob/diseño que falta `404`, otro fallo de renderizado `500`, una descarga remota fallida para `/t/` `502`.
 - Toda respuesta pone `X-Content-Type-Options: nosniff` y `Access-Control-Allow-Origin: *`; las correctas añaden `Cache-Control: max-age=31536000, immutable`, porque la URL contiene todo lo que cambia la imagen.
 
@@ -115,7 +119,7 @@ Por qué URLs en lugar de bytes por IPC: ningún byte de imagen cruza el IPC y W
 
 ### Concurrencia
 
-Las rutas `/r/`, `/d/`, `/c/`, `/b/` primero hacen `await estado.renders.acquire()` (semáforo dimensionado al número de núcleos) y luego ejecutan el trabajo de CPU en `tauri::async_runtime::spawn_blocking`. `/x/` y `/f/` son lecturas pequeñas de fichero y se saltan el semáforo. Como el frontend solo monta `<img>` para las páginas visibles (`useVisible`, véase [Vista previa en vivo](Vista-previa-en-vivo)), la cola del semáforo se mantiene corta.
+Las rutas `/r/`, `/d/`, `/c/`, `/b/` primero hacen `await estado.renders.acquire()` (semáforo dimensionado al número de núcleos) y luego ejecutan el trabajo de CPU en `tauri::async_runtime::spawn_blocking`. `/x/` y `/f/` son lecturas pequeñas de fichero y se saltan el semáforo. `/m/` corre en `spawn_blocking` sin el semáforo: las imágenes de la mesa se preparan antes, así una petición es leer un fichero o, una vez por ancho, reducirlo. Como el frontend solo monta `<img>` para las páginas visibles (`useVisible`, véase [Vista previa en vivo](Vista-previa-en-vivo)), la cola del semáforo se mantiene corta.
 
 ### La ruta `/t/`
 
@@ -174,7 +178,7 @@ Consecuencias de la CSP: el WebView no puede hacer `fetch` de nada fuera del IPC
 
 ### `src-tauri/capabilities/default.json`
 
-Se aplica a la ventana `main` y concede únicamente: `core:default`, `core:window:allow-show`, `core:window:allow-destroy`, `opener:default`, `dialog:default`, `window-state:default`. La descripción enuncia la regla: **ningún permiso `fs`; todo el acceso a disco pasa por comandos de Rust.** `core:window:allow-show` deja que `main.tsx` muestre la ventana; `core:window:allow-destroy` deja que la guarda de cierre (`ConfirmarCierre`, [Ajustes y shell](Ajustes-y-shell)) la cierre: con un escuchante de JavaScript en `onCloseRequested`, Tauri deja de cerrar la ventana por su cuenta y lo hace `destroy()`, y ese permiso no está incluido en `core:default` ni en `core:window:default`, así que sin la entrada explícita la ventana no se podría cerrar (la compilación valida el identificador). El plugin del actualizador no tiene entrada de capability porque solo se usa desde Rust (`actualizar.rs`, `commands/actualizar.rs`). Los comandos propios registrados con `generate_handler!` no están limitados por una lista de permisos por comando en esta configuración (la app no define un conjunto de permisos propio; **Deducido** de que el fichero de capabilities solo contiene permisos de plugins y del core).
+Se aplica a la ventana `main` y concede únicamente: `core:default`, `core:window:allow-show`, `core:window:allow-destroy`, `core:window:allow-set-fullscreen`, `opener:default`, `dialog:default`, `window-state:default`. La descripción enuncia la regla: **ningún permiso `fs`; todo el acceso a disco pasa por comandos de Rust.** `core:window:allow-show` deja que `main.tsx` muestre la ventana; `core:window:allow-destroy` deja que la guarda de cierre (`ConfirmarCierre`, [Ajustes y shell](Ajustes-y-shell)) la cierre: con un escuchante de JavaScript en `onCloseRequested`, Tauri deja de cerrar la ventana por su cuenta y lo hace `destroy()`, y ese permiso no está incluido en `core:default` ni en `core:window:default`, así que sin la entrada explícita la ventana no se podría cerrar (la compilación valida el identificador). `core:window:allow-set-fullscreen` es para el botón de pantalla completa de la mesa de juego (`src/features/mesa/barra-mesa.tsx`). El plugin del actualizador no tiene entrada de capability porque solo se usa desde Rust (`actualizar.rs`, `commands/actualizar.rs`). Los comandos propios registrados con `generate_handler!` no están limitados por una lista de permisos por comando en esta configuración (la app no define un conjunto de permisos propio; **Deducido** de que el fichero de capabilities solo contiene permisos de plugins y del core).
 
 ### Plugins
 
@@ -192,6 +196,7 @@ Otras dependencias de plataforma: `gtk` en Linux y `arboard` en el resto, ambas 
 - `[profile.dev] debug = "line-tables-only"`, `split-debuginfo = "packed"`, dependencias con `debug = false`: mantiene `target/` pequeño.
 - `[profile.dev.package."*"] opt-level = 2`: las dependencias (image, resize, PDF) se compilan optimizadas incluso en desarrollo, porque el procesado de imagen sin optimizar vuelve inutilizable la vista previa bajo `pnpm tauri dev`.
 - `reqwest` usa `rustls` con `default-features = false`; el CI falla si aparece OpenSSL en `cargo tree`.
+- Dependencias de la mesa de juego: `getrandom` (la semilla de cada partida, de la entropía del sistema), `regex` (el «+N/+N» fijo de auras y equipos) y `flate2` con el motor `zlib-rs` (la partida guardada; el mismo zlib-rs que ya trae `zip`).
 
 ## Mapa de módulos del crate de la app
 
@@ -211,11 +216,12 @@ Otras dependencias de plataforma: `gtk` en Linux y `arboard` en el resto, ambas 
 | `diseno/` | Parte de la app del diseñador de cartas (borradores, renderizado con recursos, vista previa en vivo, ilustración, exportación a PNG, lote, descarga de packs y letras, portapapeles) | [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador) |
 | `temas.rs` | Temas y letras de tweakcn | [Temas y skins](Temas-y-skins) |
 | `actualizar.rs` | Envoltorio del actualizador | [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas) |
+| `mesa/` (`sesion`, `preparar`, `imagenes`, `guardada`, `tapete`, `ejemplo`) | La sesión de la mesa de juego alrededor del crate `mesa`, la preparación de decks e imágenes, la partida guardada y el tapete | [Mesa de juego](Mesa-de-juego) |
 
 ## Invariantes y trampas conocidas
 
 - **Nunca bloquees el runtime asíncrono con trabajo de CPU.** Usa `spawn_blocking` (como hacen `export_pdf`, los manejadores del protocolo y `en_hilo` en `commands/diseno.rs`).
-- **Mantén `state.trabajo()` en cada trabajo largo** o `blob_gc` y `update_install` podrían ejecutarse bajo él.
+- **Mantén `state.trabajo()` en cada trabajo largo** o `blob_gc` y `update_install` podrían ejecutarse bajo él. Una partida abierta cuenta como ocupado por sí sola (`hay_partida()`).
 - **`cache_clear` solo debe tocar `renders/`.** Una nueva ubicación de caché para datos críticos del mazo rompería esta garantía; ponlos en `app_data_dir` y en el almacén de blobs.
 - **Añade las rutas nuevas del protocolo con un test** en `protocol.rs` tanto de aceptación como de rechazo (el path traversal, las longitudes de hash incorrectas, el hexadecimal en mayúsculas y los anchos incorrectos ya están cubiertos).
 - **No edites migraciones ya publicadas**; añade `0005_*.sql` y añádelo a `MIGRACIONES` en `store/db.rs`.
@@ -226,7 +232,8 @@ Otras dependencias de plataforma: `gtk` en Linux y `arboard` en el resto, ambas 
 
 | Dónde | Qué |
 |---|---|
-| `src-tauri/src/protocol.rs` (`mod tests`) | Las rutas válidas se parsean; se rechazan las malformadas, el traversal, los anchos/lados incorrectos, los nombres de pack incorrectos y `.ttf` en lugar de `.woff2` |
+| `src-tauri/src/protocol.rs` (`mod tests`) | Las rutas válidas se parsean; se rechazan las malformadas, el traversal, los anchos/lados incorrectos, los nombres de pack incorrectos y `.ttf` en lugar de `.woff2`; las rutas de la mesa de juego (`las_rutas_de_la_mesa`) |
+| `src-tauri/src/mesa/` (`sesion.rs`, `guardada.rs`, `preparar.rs`) | Los parches dan la vista entera, los rechazos llevan su motivo, reiniciar, una partida abierta deja la app ocupada, guardar y seguir conserva la huella, la segunda preparación no pinta nada |
 | `src-tauri/src/render.rs` (`mod tests`) | Construcción de `RenderSpec` a partir de casillas, conversión de errores |
 | `src-tauri/src/jobs.rs` | `alta_cancelar_y_baja` |
 | `src-tauri/src/error.rs` | Serialización de errores |
@@ -248,5 +255,6 @@ Otras dependencias de plataforma: `gtk` en Linux y `arboard` en el resto, ambas 
 - [Vista previa en vivo](Vista-previa-en-vivo)
 - [Imagen y PDF](Imagen-y-PDF)
 - [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador)
+- [Mesa de juego](Mesa-de-juego)
 - [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)
 - [Preparación del entorno de desarrollo](Preparación-del-entorno-de-desarrollo)

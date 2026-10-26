@@ -22,12 +22,12 @@ The frontend is a React 19 + TypeScript single-page UI served inside the Tauri 2
 | Path | Responsibility |
 |---|---|
 | `src/main.tsx` | Bootstrap: provider tree, pre-mount theme, window show. |
-| `src/App.tsx` | Mounts `AppShell` (three views) plus every global dialog; starts the boot hooks. |
+| `src/App.tsx` | Mounts `AppShell` (four views) plus every global dialog; starts the boot hooks. |
 | `src/components/` | Shared, non-feature components (providers, `Confirmar`, `campos.tsx`, `LimiteError`, `TooltipsNativos`, `SelectorIdioma`, `Emoji`/`Bandera`). |
 | `src/components/ui/` | shadcn-style primitives on top of `radix-ui` (see table below). |
 | `src/lib/` | Pure helpers and the IPC layer (`ipc.ts`, `image-url.ts`, `deck-ops.ts`, `cartas.ts`, `trabajos.ts`, `dialogos.ts`, `imagen-viva.ts`, `errores.ts`, `idiomas.ts`, `por-idioma.ts`, `themes.ts`, `tema-inicial.ts`, `temas-instalados.ts`, `SmoothScroll.ts`, `utils.ts`). |
 | `src/stores/` | Zustand stores, see [State Stores](State-Stores). |
-| `src/features/<area>/` | Screens per area: `decklist`, `preview`, `export`, `variants`, `card-editor`, `library`, `stats`, `set-browser`, `shell`, `settings`, `disenar`, `tutorial` (the guided tours, see [Tutorials](Tutorials)). |
+| `src/features/<area>/` | Screens per area: `decklist`, `preview`, `export`, `variants`, `card-editor`, `library`, `stats`, `set-browser`, `shell`, `settings`, `disenar`, `tutorial` (the guided tours, see [Tutorials](Tutorials)), `mesa` (the game table, see [Game Table](Game-Table)). |
 | `src/i18n/` | Interface dictionaries, one folder per language (`<code>/`, one JSON file per area, merged by the loader), the pure translator `traducir.ts`, the lazy loader `cargar.ts`, the types `tipos.ts` and the translators' glossary `GLOSARIO.md`. See [Internationalization](Internationalization). |
 | `src/assets/emoji/` | The Noto Color Emoji images the UI uses (flags of the language picker), with `fuentes.json` and `LICENSE.md`. See "Emoji and flags" below. |
 | `src/bindings/` | Generated TS types from Rust (do not edit). |
@@ -71,13 +71,14 @@ Why this order:
 - `useDeckInicial()` (`src/features/shell/use-deck-inicial.ts`): starts `iniciarAutoguardado()` and `iniciarPlan()`, opens the last deck (or creates one), re-renders stale design thumbnails when a deck opens (`rehacerMiniaturas`), and installs the global `Ctrl/Cmd+Z` / `Ctrl/Cmd+Shift+Z` undo/redo (ignored inside inputs, textareas and `contenteditable`).
 - `useActualizacionAutomatica()` and `useAvisosActualizacion()`: auto-update loop and its toasts (see [Settings and Shell](Settings-and-Shell)).
 
-There is **no router**. `AppShell` (`src/features/shell/app-shell.tsx`) switches on `useUi().vista` (`"deck" | "biblioteca" | "disenar"`, type `Vista` in `src/stores/ui-store.ts`):
+There is **no router**. `AppShell` (`src/features/shell/app-shell.tsx`) switches on `useUi().vista` (`"deck" | "biblioteca" | "disenar" | "mesa"`, type `Vista` in `src/stores/ui-store.ts`):
 
 | `vista` | Content |
 |---|---|
 | `deck` | Three resizable panels: `DecklistPanel` (left, [Decklist Panel](Decklist-Panel)), `PreviewPane` (centre, [Live Preview](Live-Preview)), `ExportPanel` (right, [Export](Export)). |
 | `disenar` | `DisenarScreen` ([Designer UI](Designer-UI)). |
 | `biblioteca` | `LibraryScreen` ([Deck Library](Deck-Library)). |
+| `mesa` | `MesaScreen` ([Game Table](Game-Table)): the entrance or the table. The deck name is hidden in the header on this view, as on the Library. Leaving it keeps the game open in Rust and saves it. |
 
 Dialogs (`AddCardDialog`, `VariantDialog`, `VincularDialog`, `VincularLoteDialog`, `CardEditorDialog`, `MoverADialog`, `FichasDialog`, `StatsDialog`, `SetBrowserDialog`, `ColeccionesDialog`, `RecursosDialog`, `LoteDialog`, `PngDialog`) are mounted once in `App` and driven by `useUi().dialogo` (a discriminated union `Dialogo` with `tipo`), opened with `useUi.getState().abrir({ tipo: ... })`. `SincronizarTemas` is also mounted here (loads installed themes from Rust). The Settings dialog is local state in `AppShell`.
 
@@ -117,7 +118,7 @@ Non-`ui` shared components:
 | Component | Purpose |
 |---|---|
 | `src/components/campos.tsx` | Compact panel controls in house density: `Seccion` (collapsible, remembers open state in `proxybuilder.seccion.<id>`), `Fila`, `CampoNumero` (free typing, commit on blur/Enter, clamp + step rounding, arrow keys, Shift = x10), `FilaInterruptor`, `Selector`, `FilaDeslizador` (`onSoltar` fires on commit for expensive re-renders). |
-| `src/components/contenido-contextual.tsx` | `ContenidoContextual`: `ContextMenuContent` that ignores `pointerup`/`click` for 250 ms after opening, so the right-click release that opened the menu does not trigger the item under the cursor. Used by the slot menu and the deck menu. |
+| `src/components/contenido-contextual.tsx` | `ContenidoContextual`: `ContextMenuContent` that ignores `pointerup`/`click` for 250 ms after opening, so the right-click release that opened the menu does not trigger the item under the cursor. The opening time is set by a stable ref callback when Radix mounts the content node, not when the wrapper renders (the wrapper renders with the menu closed). Used by the slot menu, the deck menu and the game table menus. |
 | `src/components/confirmar.tsx` | `Confirmar`: short confirmation dialog (`destructiva` variant, closes itself before calling `onConfirmar`). Optional `accionAlternativa: { texto, onClick }` adds a third, safe button on the right ("Save and continue"): it is the focused one, variant default, and the main action stays in the middle (outline unless `destructiva`). `onClick` returns `Promise<boolean> | boolean`, "did it work": on `true` the dialog closes, on `false` it stays open (whoever failed already showed the error). While it runs every button is disabled (spinner on the alternative) and the dialog cannot be dismissed, so a second click or Esc cannot interrupt a save. Used by the Design view and the shell ([Designer UI](Designer-UI), [Settings and Shell](Settings-and-Shell)). |
 | `src/components/limite-error.tsx` | Class error boundary with "Back" / "Reload window". Tells the user decks are safe in the local library. |
 | `src/components/tooltips-nativos.tsx` | Runtime net for native `title` (below). |
@@ -142,12 +143,12 @@ The exit protocol only covers closing **one dialog**. Closing the **whole app** 
 | File | Exports and role |
 |---|---|
 | `ipc.ts` | `Commands` interface (command name to `{ args, result }`, one entry per `#[tauri::command]`), `call<C>()`, `Events` interface (event name to payload, e.g. `"resolve://progress"`, `"export://done"`, `"update://progress"`) and `on(event, handler)` which lazily imports `@tauri-apps/api/event` and returns the unlisten function. Adding a Rust command means adding its row here; the compiler then checks name and types at every call site. |
-| `errores.ts` | `esAppError`, `mensajeDeError(e, t)`: Spanish text per `ErrorCode`, translated with `t()` and interpolated with `AppError.params`. See [IPC and Error Handling](IPC-and-Error-Handling). |
-| `image-url.ts` | URL builders for the `pbimg://` protocol served by `src-tauri/src/protocol.rs`: `urlMiniatura` (`r/<blob>/<b64url(PreviewParams)>/<width>`), `urlBusqueda` (`t/`), `urlDiseno` (`d/`), `urlCapa` (`c/`), `urlArte` (`b/`), `urlExtra` (`x/`), `raizProtocolo()` (base used by theme fonts, `f/`). `ANCHOS = [146, 244, 488, 672, 745, 1000]`. The base comes from `convertFileSrc("", "pbimg")` so it is right per platform (`pbimg://localhost/` on Linux/macOS, `http://pbimg.localhost/` on Windows). `parametros()` turns `PrintSettings` + `CardEdits` into `PreviewParams`. |
+| `errores.ts` | `esAppError`, `mensajeDeError(e, t)`: Spanish text per `ErrorCode`, translated with `t()` and interpolated with `AppError.params`; `MOTIVOS` gives a text of its own to each known `params.motivo` of `Rejected` (game table) and `params.code` of `Server`. See [IPC and Error Handling](IPC-and-Error-Handling). |
+| `image-url.ts` | URL builders for the `pbimg://` protocol served by `src-tauri/src/protocol.rs`: `urlMiniatura` (`r/<blob>/<b64url(PreviewParams)>/<width>`), `urlBusqueda` (`t/`), `urlDiseno` (`d/`), `urlCapa` (`c/`), `urlArte` (`b/`), `urlExtra` (`x/`), `urlMesa` (`m/`, game table images; `null` for the generic back, which the screen paints), `raizProtocolo()` (base used by theme fonts, `f/`). `ANCHOS = [146, 244, 488, 672, 745, 1000]`. The base comes from `convertFileSrc("", "pbimg")` so it is right per platform (`pbimg://localhost/` on Linux/macOS, `http://pbimg.localhost/` on Windows). `parametros()` turns `PrintSettings` + `CardEdits` into `PreviewParams`. |
 | `deck-ops.ts` | Pure list operations on `DeckCard[]`: `nuevoId`, `mover`, `moverGrupo`, `duplicar`, `quitar`, `insertar`, `actualizar`, `huecos` (blank cards for "Add page"). No React/Tauri so they are unit-tested directly. |
 | `cartas.ts` | Card helpers: `imagenDorso`, `cartaPropia`, `nombreDeFichero` (strips folder, extension, numbering like `0001 - `, copy marks like `(1)`/`~2`), `MARCAS` (labels of `DeckCard.marca`), `insignias(card)` (CUSTOM, `↩ EN`, LOWRES, PLACEHOLDER, MISSING, PROXY/BORRADOR design badges), `listaParaReaplicar` / `aplicarReaplicado` ("Reapply language"). |
 | `trabajos.ts` | `lanzarTrabajo(progressEvent, doneEvent, launch, onProgress)`: starts a long Rust job and wires its events (see below). |
-| `cierre.ts` | `pendientes(deckSinGuardar)` / `hayPendientes(p)`: what would be lost or interrupted by closing the window (running job, update in progress, busy or unsaved dialog, unsaved card, deck that failed to save). Reads the stores; used by `ConfirmarCierre`. See [Settings and Shell](Settings-and-Shell). |
+| `cierre.ts` | `pendientes(deckSinGuardar)` / `hayPendientes(p)`: what would be lost or interrupted by closing the window (running job, update in progress, busy or unsaved dialog, unsaved card, deck that failed to save, a game open on the table). Reads the stores; used by `ConfirmarCierre`. See [Settings and Shell](Settings-and-Shell). |
 | `dialogos-abiertos.ts` | Registry of open dialogs' own state for the close guard: `registrarDialogo`, `estadoDeLosDialogos`, hook `useEstadoParaCerrar({ enCurso, sinGuardar })`. |
 | `dialogos.ts` | File dialogs that remember folders: `abrirParaImportar`, `guardarParaExportar`, `elegirCarpetaParaExportar`, `recordar`. Only entry point for file dialogs. See [Settings and Shell](Settings-and-Shell). |
 | `imagen-viva.ts` | Real-time preview helpers: `CargaUltima` (load one image at a time, only the last requested survives), `useImagenViva`, `useRafaga` (is a value changing faster than every 250 ms?), `useAlRitmo` (throttle with trailing value). See [Live Preview](Live-Preview). |
@@ -159,7 +160,7 @@ The exit protocol only covers closing **one dialog**. Closing the **whole app** 
 
 ### Long jobs: `lanzarTrabajo`
 
-`src/lib/trabajos.ts` solves a race: a short Rust job can emit its final event **before** the `invoke` that launches it returns its `jobId`. So the helper (1) subscribes to both progress and done events first, (2) launches, (3) buffers any events that arrive while `jobId` is still unknown, then replays/filters them by `jobId`, and (4) returns `{ jobId, fin }` where `fin` resolves with the done payload (also when it carries an error). Callers (`src/features/decklist/acciones.ts` `resolver`, `src/features/export/acciones.ts`, `png-dialog.tsx`, `lote-dialog.tsx`, `vincular-lote.tsx`, `completarIdioma` in `src/features/disenar/renumerar.ts`) mirror progress into `useTrabajo` (see [State Stores](State-Stores)) and cancel with `job_cancel` or `export_cancel`.
+`src/lib/trabajos.ts` solves a race: a short Rust job can emit its final event **before** the `invoke` that launches it returns its `jobId`. So the helper (1) subscribes to both progress and done events first, (2) launches, (3) buffers any events that arrive while `jobId` is still unknown, then replays/filters them by `jobId`, and (4) returns `{ jobId, fin }` where `fin` resolves with the done payload (also when it carries an error). Callers (`src/features/decklist/acciones.ts` `resolver`, `src/features/export/acciones.ts`, `png-dialog.tsx`, `lote-dialog.tsx`, `vincular-lote.tsx`, `completarIdioma` in `src/features/disenar/renumerar.ts`, `conProgreso` in `src/features/mesa/conexion.ts`) mirror progress into `useTrabajo` (see [State Stores](State-Stores)) and cancel with `job_cancel` or `export_cancel`.
 
 ## Emoji and flags
 
@@ -236,4 +237,4 @@ See [Testing and CI](Testing-and-CI) for how these run in CI, and [Development S
 
 - [Architecture](Architecture), [IPC and Error Handling](IPC-and-Error-Handling)
 - [State Stores](State-Stores), [Internationalization](Internationalization), [Themes and Skins](Themes-and-Skins), [Settings and Shell](Settings-and-Shell), [Tutorials](Tutorials)
-- [Live Preview](Live-Preview), [Conventions](Conventions), [Testing and CI](Testing-and-CI)
+- [Live Preview](Live-Preview), [Game Table](Game-Table), [Conventions](Conventions), [Testing and CI](Testing-and-CI)

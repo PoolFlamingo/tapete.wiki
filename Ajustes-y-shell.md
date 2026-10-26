@@ -22,8 +22,8 @@ Código: `src/features/shell/` y `src/features/settings/`.
 De izquierda a derecha:
 
 1. Logo y título («Proxy Builder», subtítulo «Scryfall · listo para imprimir»).
-2. Un `ToggleGroup` de selección única ligado a `useUi().vista`: **Deck**, **Diseñar**, **Biblioteca**. `onValueChange` solo acepta estos tres valores (pulsar el elemento activo devuelve un valor vacío que se ignora, así que siempre hay uno seleccionado).
-3. `NombreDeck` (oculto en la vista Biblioteca): un `Input` que edita `deck.name`. Confirma al perder el foco o con Enter, Escape revierte; un valor vacío revierte; los cambios pasan por `useDeck.setSinHistorial({ name })` (se guarda, no se puede deshacer).
+2. Un `ToggleGroup` de selección única ligado a `useUi().vista`: **Deck**, **Diseñar**, **Biblioteca**, **Jugar** (icono `Swords`, la mesa de juego). `onValueChange` solo acepta estos cuatro valores (pulsar el elemento activo devuelve un valor vacío que se ignora, así que siempre hay uno seleccionado).
+3. `NombreDeck` (oculto en las vistas Biblioteca y Jugar): un `Input` que edita `deck.name`. Confirma al perder el foco o con Enter, Escape revierte; un valor vacío revierte; los cambios pasan por `useDeck.setSinHistorial({ name })` (se guarda, no se puede deshacer).
 4. A la derecha: `SaveIndicator`, `BotonActualizar`, el botón de **ayuda** (botón de icono `CircleHelp`, con tooltip y `aria-label` «Tutorial de esta pantalla»; llama a `useUi().abrirTutorial(vista)` con la pantalla actual, véase [Tutoriales](Tutoriales)) y el botón de **Ajustes**.
 
 Varios de estos elementos llevan un atributo `data-tutorial` (`pestanas`, `nombre-deck`, `ayuda`, `ajustes`): son las anclas que rodea el recorrido del deck.
@@ -32,7 +32,7 @@ Varios de estos elementos llevan un atributo `data-tutorial` (`pestanas`, `nombr
 
 ### Área principal
 
-`vista === "deck"`: `ResizablePanelGroup` horizontal con `izquierda` (lista, 22 % por defecto, mín. 260 px), `centro` (vista previa, mín. 360 px), `derecha` (exportar, 22 % por defecto, mín. 260 px) y dos asas con agarraderas. Los tamaños se persisten en `localStorage["proxybuilder.paneles"]` mediante `useDefaultLayout`. `disenar` y `biblioteca` renderizan su pantalla directamente. La ventana tiene un mínimo de 960 x 640 y un tamaño por defecto de 1440 x 900 (`src-tauri/tauri.conf.json`).
+`vista === "deck"`: `ResizablePanelGroup` horizontal con `izquierda` (lista, 22 % por defecto, mín. 260 px), `centro` (vista previa, mín. 360 px), `derecha` (exportar, 22 % por defecto, mín. 260 px) y dos asas con agarraderas. Los tamaños se persisten en `localStorage["proxybuilder.paneles"]` mediante `useDefaultLayout`. `disenar`, `biblioteca` y `mesa` renderizan su pantalla directamente (`mesa` es `MesaScreen`, [Mesa de juego](Mesa-de-juego); salir de ella deja la partida abierta en Rust y la guarda). La ventana tiene un mínimo de 960 x 640 y un tamaño por defecto de 1440 x 900 (`src-tauri/tauri.conf.json`).
 
 ### Scroll por vista (`scroll-por-vista.ts`)
 
@@ -68,7 +68,8 @@ flowchart TD
 Decisiones e invariantes:
 
 - **Primero se vuelca el mazo.** El autoguardado espera 800 ms tras el último cambio ([Stores de estado](Stores-de-estado)), así que un cambio hecho justo antes de cerrar se perdía. `guardarAhora()` corre en cada petición de cierre; si lanza, «No se ha podido guardar el deck: se perderán sus últimos cambios.» pasa a ser una razón más para preguntar (`pendientes(true)`).
-- **Razones** (`src/lib/cierre.ts`, `pendientes()` / `hayPendientes()`; cada una es un campo de `Pendientes` y el diálogo lista solo las que se cumplen): un trabajo largo (`useTrabajo.actual`, con el texto de su fase: resolver, exportar, idioma), una actualización bajando o instalando (`useActualizacion.paso` es `bajando` o `instalando`; una actualización solo disponible o ya lista no cuenta), un diálogo abierto con un proceso en marcha o texto sin guardar (`lib/dialogos-abiertos.ts`, más abajo), la carta que se diseña con cambios sin guardar (`useEdicion.pendiente`) y el mazo que no se pudo guardar.
+- **Razones** (`src/lib/cierre.ts`, `pendientes()` / `hayPendientes()`; cada una es un campo de `Pendientes` y el diálogo lista solo las que se cumplen): un trabajo largo (`useTrabajo.actual`, con el texto de su fase: resolver, exportar, idioma), una actualización bajando o instalando (`useActualizacion.paso` es `bajando` o `instalando`; una actualización solo disponible o ya lista no cuenta), un diálogo abierto con un proceso en marcha o texto sin guardar (`lib/dialogos-abiertos.ts`, más abajo), la carta que se diseña con cambios sin guardar (`useEdicion.pendiente`), el mazo que no se pudo guardar y una partida abierta en la mesa (`useMesa.activa`, motivo «Hay una partida en la mesa: se guarda y podrás seguirla al volver.»).
+- **La partida se guarda en cada petición de cierre.** Justo después de guardar el mazo, el manejador llama a `guardar()` de `src/features/mesa/conexion.ts` (`mesa_guardar`), y «Cerrar igualmente» lo vuelve a llamar antes de `destroy()`. Una partida abierta sigue contando como razón para que quien juega sepa que la tendrá esperando en «Jugar» ([Mesa de juego](Mesa-de-juego)).
 - **Sin ninguna razón no sale diálogo.** El manejador vuelve sin `preventDefault()` y la ventana se cierra como siempre.
 - **«Cerrar igualmente»** es destructiva: cancela el trabajo en marcha con `cancelarTrabajo()` (`export_cancel` o `job_cancel`), intenta guardar el mazo una vez más y llama a `destroy()`. Las exportaciones escriben de forma atómica, así que cerrar a mitad de una exportación nunca deja un PDF a medias con su nombre final. Si `destroy()` falla, un toast dice «No se ha podido cerrar la ventana.».
 - **Un segundo intento de cierre con el diálogo abierto se ignora** (ref `abierto`): se le hace `preventDefault` y no se apila otro diálogo.
@@ -121,6 +122,7 @@ Cuerpo, de arriba abajo:
 | Actualizaciones | `Actualizaciones` (`actualizaciones.tsx`) | Buscar ahora, descargar, reiniciar; el interruptor de actualización automática. | Interruptor: `useUi().actualizarSola` en `proxybuilder.preferencias`. La máquina de estados, en memoria. |
 | Nombres en otros idiomas | `NombresIdiomas` (`nombres-idiomas.tsx`) | Descarga opcional del índice de nombres de MTGJSON. | En disco, por Rust (véase abajo). |
 | Apariencia | `Appearance` (`appearance.tsx`) | Modo, escala, scroll suave, skin, filigrana, fondo, material, efectos, tema de color, «Más temas…». | Claves de `localStorage` listadas en [Temas y skins](Temas-y-skins). |
+| Mesa de juego (cerrada al principio) | `AjustesMesa` (`mesa.tsx`) | Jugar (ofrecer el bono, vida del fantasma, mantener pulsado para el menú de la carta), tablero (tamaño de las cartas, tamaño de la vista grande, panel de estado) y rendimiento (calidad de las imágenes, reducir animaciones, sombras, contador de fotogramas, «Modo rendimiento»). | `useUi().mesa` en `proxybuilder.preferencias`; véase [Mesa de juego](Mesa-de-juego). |
 
 ### Sección de actualizaciones (`Actualizaciones`)
 
@@ -164,6 +166,9 @@ Los textos de los toasts leen el idioma actual a través de una ref (`textos.cur
 | Tema, modo, skin, fondo, material, desenfoque, grano, sombra, escala, flags, scroll suave | Ajustes > Apariencia | `localStorage` `proxybuilder.theme` / `.mode` / `.skin` / `.bg` / `.material` / `.blur` / `.noise` / `.shadow` / `.scale` / `.fxSidebar` / `.heraFiligree` / `.smoothScroll` |
 | Temas de tweakcn instalados | Ajustes > Más temas | Ficheros de Rust en la carpeta de datos de la app `temas/`, con espejo en `proxybuilder.temasInstalados` |
 | Actualización automática | Ajustes > Actualizaciones | `useUi().actualizarSola` (`proxybuilder.preferencias`) |
+| Ajustes de la mesa de juego | Ajustes > Mesa de juego | `useUi().mesa` (`proxybuilder.preferencias`) |
+| Nombre del jugador en la mesa | Entrada de la pestaña Jugar | `localStorage` `proxybuilder.mesa.nombre` |
+| Tapete de la mesa (por deck y general) | Pestaña Jugar: «Tapete de este deck…» y la barra de la mesa | `app_settings` de Rust, claves `mesa.tapete.<id del deck>` y `mesa.tapete` (blob protegido en `blob_refs`) |
 | Pantallas cuyo tutorial ya salió | automático (primera visita) | `useUi().tutorialesVistos` (`proxybuilder.preferencias`) |
 | Índice de nombres de MTGJSON | Ajustes | Rust (fichero descargado, índice SQLite) |
 | Idioma de las cartas, política de imagen, añadir fichas, calidad de la vista previa, preguntar antes de sustituir | Panel de la lista > Opciones | `useUi()` (`proxybuilder.preferencias`) |
@@ -208,8 +213,8 @@ Motivo: las imágenes de los mazos viven en el almacén de blobs (son datos), la
 | Falla `getVersion()` | Simplemente no se muestra la etiqueta de versión. |
 | Falla la comprobación de actualización (sin conexión, sin release, sin paquete para este instalador) | Silencioso en segundo plano; el «Buscar ahora» manual muestra el error traducido (`Network`, `NotFound`...). |
 | Falla la instalación (p. ej. se cancela la petición de contraseña) | El estado vuelve a `lista`, toast de error; se puede reintentar sin volver a descargar. |
-| Actualizar mientras se exporta un PDF | Rust devuelve `Busy`. |
-| Cerrar la ventana con un trabajo, una descarga, una carta sin guardar, un diálogo ocupado o el mazo sin poder guardarse | `ConfirmarCierre` pregunta; «Cerrar igualmente» cancela el trabajo y cierra. |
+| Actualizar mientras se exporta un PDF o hay una partida abierta en la mesa | Rust devuelve `Busy`. |
+| Cerrar la ventana con un trabajo, una descarga, una carta sin guardar, un diálogo ocupado, el mazo sin poder guardarse o una partida abierta | `ConfirmarCierre` pregunta; «Cerrar igualmente» cancela el trabajo, guarda la partida y cierra. |
 | Cerrar la ventana sin nada pendiente | Se vuelca el mazo y la ventana se cierra sin diálogo. |
 | `destroy()` falla | Toast «No se ha podido cerrar la ventana.». |
 | El tema instalado seleccionado ya no existe | `SincronizarTemas` restablece Amber Minimal. |
@@ -223,5 +228,5 @@ Motivo: las imágenes de los mazos viven en el almacén de blobs (son datos), la
 
 - [Arquitectura del frontend](Arquitectura-del-frontend), [Stores de estado](Stores-de-estado), [Temas y skins](Temas-y-skins), [Internacionalización](Internacionalización), [Tutoriales](Tutoriales)
 - [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas), [Almacenamiento y blobs](Almacenamiento-y-blobs), [Fuentes externas](Fuentes-externas)
-- [Interfaz del diseñador](Interfaz-del-diseñador), [Capa de aplicación Rust](Capa-de-aplicación-Rust), [Tests y CI](Tests-y-CI)
+- [Interfaz del diseñador](Interfaz-del-diseñador), [Mesa de juego](Mesa-de-juego), [Capa de aplicación Rust](Capa-de-aplicación-Rust), [Tests y CI](Tests-y-CI)
 - [Guía de usuario](Guía-de-usuario), [Exportación](Exportación)

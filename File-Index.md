@@ -24,7 +24,7 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `src-tauri/src/main.rs`, `src-tauri/src/lib.rs`, `src-tauri/src/state.rs` | Startup, command registration, `AppState` | [Rust-App-Layer](Rust-App-Layer) |
 | `src-tauri/src/error.rs`, `src-tauri/src/jobs.rs`, `src-tauri/src/registro.rs` | `AppError`, long jobs, logging | [IPC-and-Error-Handling](IPC-and-Error-Handling), [Rust-App-Layer](Rust-App-Layer) |
 | `src-tauri/src/protocol.rs`, `src-tauri/src/render.rs` | `pbimg://` protocol, thumbnails and render cache | [Rust-App-Layer](Rust-App-Layer), [Live-Preview](Live-Preview) |
-| `src-tauri/src/commands/` (`cards`, `carpetas`, `decklist`, `diseno`, `export`, `fuentes`, `identify`, `layout`, `library`, `sistema`, `stats`, `temas`, `actualizar`) | Tauri commands by area | [IPC-and-Error-Handling](IPC-and-Error-Handling) |
+| `src-tauri/src/commands/` (`cards`, `carpetas`, `decklist`, `diseno`, `export`, `fuentes`, `identify`, `layout`, `library`, `mesa`, `sistema`, `stats`, `temas`, `actualizar`) | Tauri commands by area | [IPC-and-Error-Handling](IPC-and-Error-Handling) |
 | `src-tauri/src/store/` (`db`, `decks`, `blobs`, `colecciones`, `etiquetas`, `presets`, `settings`, `migrations/0001…0004`) | SQLite persistence and blob store | [Storage-and-Blobs](Storage-and-Blobs) |
 | `src-tauri/src/package.rs` | `.pbdeck` import/export | [Deck-Package-Format](Deck-Package-Format) |
 | `src-tauri/src/biblioteca.rs` | Offline deck details for the library | [Deck-Library](Deck-Library) |
@@ -35,6 +35,7 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `src-tauri/src/diseno/` (`borrador`, `recursos`, `pintar`, `vista`, `arte`, `lote`, `png`, `traduccion`, `portapapeles`, `original`, `descargables`, `letras_libres`, `idioma`, `letras_cjk`) | Designer application side (`idioma`: complete a design language in a deck; `letras_cjk`: download the Japanese, Korean and Chinese fonts) | [Designer-App-Layer](Designer-App-Layer), [Frame-Packs](Frame-Packs) |
 | `src-tauri/src/temas.rs` | tweakcn theme install | [Themes-and-Skins](Themes-and-Skins) |
 | `src-tauri/src/actualizar.rs` | In-app updater | [Releases-and-Auto-Updates](Releases-and-Auto-Updates) |
+| `src-tauri/src/mesa/` (`sesion`, `preparar`, `imagenes`, `guardada`, `tapete`, `ejemplo`) and `src-tauri/src/commands/mesa.rs` | Game table session around the `mesa` crate, deck and image preparation, saved game, mat, `mesa_*` commands | [Game-Table](Game-Table) |
 | `src-tauri/tauri.conf.json`, `src-tauri/capabilities/`, `src-tauri/build.rs` | Tauri configuration | [Rust-App-Layer](Rust-App-Layer) |
 | `src-tauri/assets/` (`letras-libres.json`, `packs-descargables.json`, `letras-cjk.json`, `reverso-generico.png`) | Pinned catalogues (free fonts, downloadable packs, Noto Sans JP/KR/SC/TC) and the generic card back | [Frame-Packs](Frame-Packs), [Designer-App-Layer](Designer-App-Layer) |
 
@@ -65,7 +66,7 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `src-tauri/crates/mesa/src/visibilidad.rs`, `vista.rs` | Who sees what; views and patches for the screen | [Game-Engine](Game-Engine) |
 | `src-tauri/crates/mesa/src/registro.rs`, `huella.rs` | Event log, undo, redo, replay; game fingerprint | [Game-Engine](Game-Engine) |
 | `src-tauri/crates/mesa/src/sparring/` | The sparring phantom's data | [Game-Engine](Game-Engine) |
-| `src-tauri/crates/mesa/tests/` (`acciones.rs`, `propiedad.rs`, `registro.rs`, `preparar.rs`, `catalogo.rs`, `comun/`, `catalogo/v1.json`) | Per-action, property, visibility, undo and compatibility tests | [Game-Engine](Game-Engine), [Testing-and-CI](Testing-and-CI) |
+| `src-tauri/crates/mesa/tests/` (`acciones.rs`, `propiedad.rs`, `registro.rs`, `preparar.rs`, `catalogo.rs`, `fixtures.rs`, `comun/`, `catalogo/v1.json`) | Per-action, property, visibility, undo and compatibility tests; `fixtures.rs` writes the view-and-patches fixture of the screen store test | [Game-Engine](Game-Engine), [Game-Table](Game-Table), [Testing-and-CI](Testing-and-CI) |
 
 ## Frontend: `src/`
 
@@ -74,7 +75,7 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `main.tsx`, `App.tsx` | Entry, providers, window reveal | [Frontend-Architecture](Frontend-Architecture), [Settings-and-Shell](Settings-and-Shell) |
 | `bindings/` | Generated TypeScript types (do not edit) | [IPC-and-Error-Handling](IPC-and-Error-Handling) |
 | `lib/` (`ipc`, `errores`, `trabajos`, `dialogos`, `dialogos-abiertos`, `cierre`, `image-url`, `imagen-viva`, `deck-ops`, `cartas`, `idiomas`, `por-idioma`, `themes`, `tema-inicial`, `temas-instalados`, `SmoothScroll`, `utils`) | Shared helpers (`idiomas`: the table of the 15 languages; `por-idioma`: `ByLang` beyond `es`/`en`; `cierre` and `dialogos-abiertos`: what blocks closing the app) | [Frontend-Architecture](Frontend-Architecture), [IPC-and-Error-Handling](IPC-and-Error-Handling) |
-| `stores/` (`deck-store`, `plan-store`, `ui-store`, `trabajo-store`, `actualizacion-store`, `edicion-store`) | Screen state | [State-Stores](State-Stores) |
+| `stores/` (`deck-store`, `plan-store`, `ui-store`, `trabajo-store`, `actualizacion-store`, `edicion-store`, `mesa-store`; `__tests__/fixtures/mesa-parches.json`) | Screen state | [State-Stores](State-Stores) |
 | `components/`, `components/ui/` | Shared and base components (including `selector-idioma.tsx`, `emoji.tsx` and `contenido-contextual.tsx`) | [Frontend-Architecture](Frontend-Architecture), [Settings-and-Shell](Settings-and-Shell) |
 | `assets/emoji/` | Noto Color Emoji images for the UI, `fuentes.json`, `LICENSE.md` | [Frontend-Architecture](Frontend-Architecture) |
 | `i18n/` (`<code>/` per language, `cargar.ts`, `traducir.ts`, `tipos.ts`, `GLOSARIO.md`) | Interface dictionaries by language and area, lazy loading, translation with plurals, translators' glossary | [Internationalization](Internationalization) |
@@ -88,7 +89,8 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `features/library/` | Deck library screen | [Deck-Library](Deck-Library) |
 | `features/card-editor/` | «Editar carta» | [Card-Editor-Dialog](Card-Editor-Dialog) |
 | `features/disenar/` | «Diseñar» view | [Designer-UI](Designer-UI) |
-| `features/settings/`, `features/shell/` (`app-shell`, `confirmar-cierre`, `save-indicator`, `scroll-por-vista`, `use-deck-inicial`, `actualizacion-automatica`) | Settings dialog, shell, close guard, updates UI | [Settings-and-Shell](Settings-and-Shell), [Releases-and-Auto-Updates](Releases-and-Auto-Updates) |
+| `features/mesa/` (`mesa-screen`, `entrada`, `tablero`, `disposicion`, `arrastre`, `carta-mesa`, `insignias`, `pt`, `imagen-carta`, `vista-grande`, `mulligan`, `vida-jugador`, `ayudas-turno`, `barra-mesa`, `menus/`, `dialogos/`, `acciones`, `operaciones`, `atajos`, `textos-eventos`, `conexion`, `pantalla`, `fps`, `tapete-dialog`, `colores`, `flip`) | The «Jugar» tab: entrance, board, menus, dialogs, shortcuts, game log | [Game-Table](Game-Table) |
+| `features/settings/` (including `mesa.tsx`, Settings > «Mesa de juego»), `features/shell/` (`app-shell`, `confirmar-cierre`, `save-indicator`, `scroll-por-vista`, `use-deck-inicial`, `actualizacion-automatica`) | Settings dialog, shell, close guard, updates UI | [Settings-and-Shell](Settings-and-Shell), [Releases-and-Auto-Updates](Releases-and-Auto-Updates) |
 | `features/tutorial/` (`pasos.ts`, `tutorial.tsx`) | Guided tour of each screen, help button target | [Tutorials](Tutorials) |
 
 ## See also

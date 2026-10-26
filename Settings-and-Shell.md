@@ -22,8 +22,8 @@ Code: `src/features/shell/` and `src/features/settings/`.
 Left to right:
 
 1. Logo and title ("Proxy Builder", subtitle "Scryfall . print-ready").
-2. A single-select `ToggleGroup` bound to `useUi().vista`: **Deck**, **Design** ("Diseñar"), **Library** ("Biblioteca"). Only these three values are accepted by `onValueChange` (clicking the active item returns an empty value that is ignored, so one is always selected).
-3. `NombreDeck` (hidden in Library view): an `Input` that edits `deck.name`. Commit on blur or Enter, Escape reverts; an empty value reverts; changes go through `useDeck.setSinHistorial({ name })` (saved, not undoable).
+2. A single-select `ToggleGroup` bound to `useUi().vista`: **Deck**, **Design** ("Diseñar"), **Library** ("Biblioteca"), **Play** ("Jugar", `Swords` icon, the game table). Only these four values are accepted by `onValueChange` (clicking the active item returns an empty value that is ignored, so one is always selected).
+3. `NombreDeck` (hidden in the Library and Play views): an `Input` that edits `deck.name`. Commit on blur or Enter, Escape reverts; an empty value reverts; changes go through `useDeck.setSinHistorial({ name })` (saved, not undoable).
 4. Right side: `SaveIndicator`, `BotonActualizar`, the **help** button (ghost icon button with `CircleHelp`, tooltip and `aria-label` "Tutorial for this screen"; it calls `useUi().abrirTutorial(vista)` for the current screen, see [Tutorials](Tutorials)) and the **Settings** button.
 
 Several of these elements carry a `data-tutorial` attribute (`pestanas`, `nombre-deck`, `ayuda`, `ajustes`): they are the anchors the deck tour outlines.
@@ -32,7 +32,7 @@ Several of these elements carry a `data-tutorial` attribute (`pestanas`, `nombre
 
 ### Main area
 
-`vista === "deck"`: `ResizablePanelGroup` horizontal with `izquierda` (decklist, default 22 %, min 260 px), `centro` (preview, min 360 px), `derecha` (export, default 22 %, min 260 px) and two handles with grips. Sizes persist in `localStorage["proxybuilder.paneles"]` through `useDefaultLayout`. `disenar` and `biblioteca` render their screen directly. The window minimum is 960 x 640 and the default 1440 x 900 (`src-tauri/tauri.conf.json`).
+`vista === "deck"`: `ResizablePanelGroup` horizontal with `izquierda` (decklist, default 22 %, min 260 px), `centro` (preview, min 360 px), `derecha` (export, default 22 %, min 260 px) and two handles with grips. Sizes persist in `localStorage["proxybuilder.paneles"]` through `useDefaultLayout`. `disenar`, `biblioteca` and `mesa` render their screen directly (`mesa` is `MesaScreen`, [Game Table](Game-Table); leaving it keeps the game open in Rust and saves it). The window minimum is 960 x 640 and the default 1440 x 900 (`src-tauri/tauri.conf.json`).
 
 ### Scroll per view (`scroll-por-vista.ts`)
 
@@ -68,7 +68,8 @@ flowchart TD
 Decisions and invariants:
 
 - **The deck is flushed first.** Autosave waits 800 ms after the last change ([State Stores](State-Stores)), so a change made right before closing used to be lost. `guardarAhora()` runs on every close request; if it throws, "the deck could not be saved" becomes one more reason to ask (`pendientes(true)`).
-- **Reasons** (`src/lib/cierre.ts`, `pendientes()` / `hayPendientes()`; each is a field of `Pendientes`, and the dialog lists only those that apply): a long job (`useTrabajo.actual`, with its phase text: resolve, export, design language), an update downloading or installing (`useActualizacion.paso` is `bajando` or `instalando`; an update that is merely available or ready does not count), an open dialog with a running process or unsaved typing (`lib/dialogos-abiertos.ts`, below), the card being designed with unsaved changes (`useEdicion.pendiente`), and the deck failing to save.
+- **Reasons** (`src/lib/cierre.ts`, `pendientes()` / `hayPendientes()`; each is a field of `Pendientes`, and the dialog lists only those that apply): a long job (`useTrabajo.actual`, with its phase text: resolve, export, design language), an update downloading or installing (`useActualizacion.paso` is `bajando` or `instalando`; an update that is merely available or ready does not count), an open dialog with a running process or unsaved typing (`lib/dialogos-abiertos.ts`, below), the card being designed with unsaved changes (`useEdicion.pendiente`), the deck failing to save, and a game open on the table (`useMesa.activa`, reason «Hay una partida en la mesa: se guarda y podrás seguirla al volver.»).
+- **The game is saved on every close request.** Right after flushing the deck, the handler calls `guardar()` of `src/features/mesa/conexion.ts` (`mesa_guardar`), and «Close anyway» calls it again before `destroy()`. An open game still counts as a reason so the user knows it will be waiting in «Jugar» ([Game Table](Game-Table)).
 - **With no reason the dialog never appears.** The handler returns without `preventDefault()` and the window closes as usual.
 - **"Close anyway"** is destructive: it cancels the running job through `cancelarTrabajo()` (`export_cancel` or `job_cancel`), tries to save the deck once more and calls `destroy()`. Exports write atomically, so closing in the middle of an export never leaves a half-written PDF under its final name. If `destroy()` fails, a toast says the window could not be closed.
 - **A second close attempt while the dialog is open is ignored** (`abierto` ref): it is `preventDefault`ed and no second dialog stacks up.
@@ -121,6 +122,7 @@ Body, top to bottom:
 | Updates | `Actualizaciones` (`actualizaciones.tsx`) | Check now, download, restart; the auto-update switch. | Switch: `useUi().actualizarSola` in `proxybuilder.preferencias`. State machine in memory. |
 | Names in other languages | `NombresIdiomas` (`nombres-idiomas.tsx`) | Optional download of the MTGJSON name index. | On disk by Rust (see below). |
 | Appearance | `Appearance` (`appearance.tsx`) | Mode, scale, smooth scroll, skin, filigree, background, material, effects, colour theme, "More themes...". | `localStorage` keys listed in [Themes and Skins](Themes-and-Skins). |
+| Game table («Mesa de juego», closed at first) | `AjustesMesa` (`mesa.tsx`) | Play (bonus offer, phantom life, hold to open the card menu), board (card size, large view size, status panel) and performance (image quality, reduce animations, shadows, frame counter, «Modo rendimiento»). | `useUi().mesa` in `proxybuilder.preferencias`; see [Game Table](Game-Table). |
 
 ### Updates section (`Actualizaciones`)
 
@@ -164,6 +166,9 @@ The toast strings read the current language through a ref (`textos.current = lan
 | Theme, mode, skin, background, material, blur, noise, shadow, scale, flags, smooth scroll | Settings > Appearance | `localStorage` `proxybuilder.theme` / `.mode` / `.skin` / `.bg` / `.material` / `.blur` / `.noise` / `.shadow` / `.scale` / `.fxSidebar` / `.heraFiligree` / `.smoothScroll` |
 | Installed tweakcn themes | Settings > More themes | Rust files under the app data folder `temas/`, mirrored in `proxybuilder.temasInstalados` |
 | Auto-update | Settings > Updates | `useUi().actualizarSola` (`proxybuilder.preferencias`) |
+| Game table settings | Settings > Mesa de juego | `useUi().mesa` (`proxybuilder.preferencias`) |
+| Game table player name | Play tab entrance | `localStorage` `proxybuilder.mesa.nombre` |
+| Game table mat (per deck and general) | Play tab: «Tapete de este deck…» and the table bar | Rust `app_settings` keys `mesa.tapete.<deck id>`, `mesa.tapete` (blob protected in `blob_refs`) |
 | Screens whose tutorial was already shown | automatic (first visit) | `useUi().tutorialesVistos` (`proxybuilder.preferencias`) |
 | MTGJSON names index | Settings | Rust (downloaded file, SQLite index) |
 | Card language, image policy, add tokens, preview quality, ask before replacing | Decklist panel > Options | `useUi()` (`proxybuilder.preferencias`) |
@@ -208,8 +213,8 @@ Rationale: deck images live in the blob store (they are data), the cache only ho
 | `getVersion()` fails | The version chip is simply not shown. |
 | Update check fails (offline, no release, no package for this installer) | Silent in the background; manual "Check now" shows the mapped error (`Network`, `NotFound`...). |
 | Install fails (e.g. password prompt cancelled) | State returns to `lista`, error toast; can retry without re-downloading. |
-| Update while a PDF export runs | Rust returns `Busy`. |
-| Closing the window with a job, a download, an unsaved card, a busy dialog or a failed deck save | `ConfirmarCierre` asks; "Close anyway" cancels the job and closes. |
+| Update while a PDF export runs or a game is open on the table | Rust returns `Busy`. |
+| Closing the window with a job, a download, an unsaved card, a busy dialog, a failed deck save or a game open | `ConfirmarCierre` asks; "Close anyway" cancels the job, saves the game and closes. |
 | Closing the window with nothing pending | The deck is flushed and the window closes without a dialog. |
 | `destroy()` fails | Toast "The window could not be closed." |
 | Selected installed theme no longer exists | `SincronizarTemas` resets to Amber Minimal. |
@@ -223,5 +228,5 @@ Rationale: deck images live in the blob store (they are data), the cache only ho
 
 - [Frontend Architecture](Frontend-Architecture), [State Stores](State-Stores), [Themes and Skins](Themes-and-Skins), [Internationalization](Internationalization), [Tutorials](Tutorials)
 - [Releases and Auto Updates](Releases-and-Auto-Updates), [Storage and Blobs](Storage-and-Blobs), [External Sources](External-Sources)
-- [Designer UI](Designer-UI), [Rust App Layer](Rust-App-Layer), [Testing and CI](Testing-and-CI)
+- [Designer UI](Designer-UI), [Game Table](Game-Table), [Rust App Layer](Rust-App-Layer), [Testing and CI](Testing-and-CI)
 - [User Guide](User-Guide), [Export](Export)

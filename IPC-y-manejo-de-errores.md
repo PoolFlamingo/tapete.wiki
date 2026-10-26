@@ -12,15 +12,15 @@ Todo lo que la pantalla le pide a Rust pasa por una sola función tipada, `call(
 |---|---|
 | `interface Commands` | Una entrada por cada comando de Rust: `name: { args: {...}; result: T }`. El compilador comprueba cada `call()` contra ella. |
 | `call<C extends keyof Commands>(cmd, args?)` | Envoltorio fino sobre `invoke` de `@tauri-apps/api/core`. Es el único sitio donde se importa `invoke` (comprobado con grep: ningún otro fichero de `src/` llama a `invoke`). |
-| `interface Events` | Nombre de evento a tipo de payload para cada evento que emite Rust (14 entradas). |
+| `interface Events` | Nombre de evento a tipo de payload para cada evento que emite Rust (18 entradas). |
 | `on(evento, f)` | Importa `listen` de `@tauri-apps/api/event` de forma dinámica; devuelve la función para dejar de escuchar (como promesa). |
 
 Convenciones que dan problemas:
 
 - **Los nombres de los argumentos van en camelCase en el lado de JS.** Los parámetros de Rust van en snake_case; Tauri los traduce: `job_id` es `jobId`, `scryfall_id` es `scryfallId`, `type_filter` es `typeFilter`, `highres_only` es `highresOnly`. Los campos de struct dentro de los payloads siguen el `#[serde(rename_all = "camelCase")]` de cada struct.
 - **Los resultados unitarios pasan a ser `null`** (`result: null` en `Commands`), y `Option<T>` pasa a ser `T | null`.
-- **`Commands` se mantiene a mano.** Los tipos de argumentos y resultado a los que hace referencia están generados (véase [Bindings de ts-rs](#bindings-de-ts-rs)), pero la lista en sí no. Añadir un comando de Rust sin entrada en `Commands` compila sin problema y simplemente no se puede llamar desde código tipado. En la v2.5.3 los 108 nombres de `generate_handler!` y las 108 claves de `Commands` coinciden exactamente (comprobado comparando ambas listas).
-- **Las importaciones directas de Tauri fuera de `ipc.ts`** existen solo para APIs que no son comandos: `@tauri-apps/plugin-dialog` (`src/lib/dialogos.ts`), `getCurrentWindow().show()` (`src/main.tsx`), `getCurrentWebview()` para soltar ficheros (`src/features/preview/arrastrar-ficheros.ts`), `getVersion()` (`src/features/settings/settings-dialog.tsx`), `convertFileSrc` (`src/lib/image-url.ts`).
+- **`Commands` se mantiene a mano.** Los tipos de argumentos y resultado a los que hace referencia están generados (véase [Bindings de ts-rs](#bindings-de-ts-rs)), pero la lista en sí no. Añadir un comando de Rust sin entrada en `Commands` compila sin problema y simplemente no se puede llamar desde código tipado. Con los comandos de la mesa de juego, los 123 nombres de `generate_handler!` y las 123 claves de `Commands` coinciden exactamente (comprobado comparando ambas listas).
+- **Las importaciones directas de Tauri fuera de `ipc.ts`** existen solo para APIs que no son comandos: `@tauri-apps/plugin-dialog` (`src/lib/dialogos.ts`), `getCurrentWindow().show()` (`src/main.tsx`), `getCurrentWebview()` para soltar ficheros (`src/features/preview/arrastrar-ficheros.ts`), `getVersion()` (`src/features/settings/settings-dialog.tsx`), `convertFileSrc` (`src/lib/image-url.ts`), `getCurrentWindow()` para la guarda de cierre (`src/features/shell/confirmar-cierre.tsx`) y la pantalla completa (`src/features/mesa/barra-mesa.tsx`), y la clase `Channel` de `@tauri-apps/api/core` (`src/features/mesa/conexion.ts`, véase [Canales](#canales-la-mesa-de-juego)).
 
 ## Registro en el lado de Rust
 
@@ -29,11 +29,11 @@ Convenciones que dan problemas:
 .invoke_handler(tauri::generate_handler![
     commands::sistema::ping,
     commands::carpetas::carpeta_recordar,
-    // ... 108 entries
+    // ... 123 entries
 ])
 ```
 
-Cada área es un módulo en `src-tauri/src/commands/` (`mod.rs` los lista): `actualizar`, `cards`, `carpetas`, `decklist`, `diseno`, `export`, `fuentes`, `identify`, `layout`, `library`, `sistema`, `stats`, `temas`. Los comandos reciben `State<'_, AppState>` (véase [Capa de aplicación Rust](Capa-de-aplicación-Rust)), a veces un `AppHandle` (para emitir eventos o usar plugins), y devuelven `AppResult<T>` (`Result<T, AppError>`). Unos pocos, baratos e infalibles, devuelven `T` directamente (`parse_decklist`, `arrange_cards`, `cache_stats`, `themes_installed`, `ocr_ready`, `names_index_info`, `design_remove`, `job_cancel`, `export_cancel`, `update_status`).
+Cada área es un módulo en `src-tauri/src/commands/` (`mod.rs` los lista): `actualizar`, `cards`, `carpetas`, `decklist`, `diseno`, `export`, `fuentes`, `identify`, `layout`, `library`, `mesa`, `sistema`, `stats`, `temas`. Los comandos reciben `State<'_, AppState>` (véase [Capa de aplicación Rust](Capa-de-aplicación-Rust)), a veces un `AppHandle` (para emitir eventos o usar plugins), y devuelven `AppResult<T>` (`Result<T, AppError>`). Unos pocos, baratos e infalibles, devuelven `T` directamente (`parse_decklist`, `arrange_cards`, `cache_stats`, `themes_installed`, `ocr_ready`, `names_index_info`, `design_remove`, `job_cancel`, `export_cancel`, `update_status`).
 
 ### Referencia de comandos
 
@@ -178,6 +178,22 @@ Los ficheros están bajo `src-tauri/src/commands/`. «Trabajo» significa que el
 | `design_rerender` / `design_renumber` | Refrescar miniaturas caducadas / renumerar los diseños según el orden del mazo; devuelven las cartas que han cambiado. |
 | `art_from_clipboard` / `art_from_blob` / `art_from_scryfall` / `art_from_card` | Obtener la ilustración: portapapeles del sistema, fichero guardado, `art_crop` de Scryfall, recorte de una carta existente (fracciones 0–1). |
 
+**Mesa de juego** (`mesa.rs`; la lógica en `src-tauri/src/mesa/`, véase [Mesa de juego](Mesa-de-juego))
+
+| Comando | Para qué |
+|---|---|
+| `mesa_empezar` | Trabajo. Prepara los decks de una `ConfigMesa` y abre la partida. Eventos `mesa://progress`, `mesa://done`. |
+| `mesa_retomar` | Trabajo. Sigue la partida guardada y vuelve a preparar las imágenes que falten en la caché. Mismos eventos. |
+| `mesa_estado` | `EstadoMesa { abierta, deckIds, guardada }`: si hay una partida abierta y, si no, el resumen de la guardada. |
+| `mesa_suscribir` | Recibe un `Channel<MensajeMesa>`; manda la vista entera y, desde ahí, un parche por evento. |
+| `mesa_vista` | La `VistaMesa` entera (cuando un parche llega fuera de orden). |
+| `mesa_accion` | Manda una `Accion` (opcionalmente `como` otro jugador local); el cambio llega por el canal y un rechazo es `Rejected`. |
+| `mesa_guardar` | Guarda la partida ya (al salir de la pestaña, al cerrar la ventana). |
+| `mesa_salir` | Sale de la mesa: con `guardar` la partida queda guardada; sin él, se borra el fichero. |
+| `mesa_info_carta` | El texto de reglas de una carta que quien mira puede ver («Inspeccionar»). |
+| `mesa_origen_scryfall` | Un `OrigenCarta` para una carta o ficha de Scryfall que no está en el deck (baja sus imágenes). |
+| `mesa_tapete_get` / `mesa_tapete_set` / `mesa_tapete_ajustes` | El tapete de un deck (`deck: null` = el general): leerlo, ponerlo o quitarlo, cambiar solo el velo y el desenfoque. |
+
 ### Síncrono frente a asíncrono
 
 Los comandos `fn` normales son síncronos y deben ser baratos (consultas a SQLite, `layout::plan`). Los comandos `async fn` esperan la red o delegan el trabajo. El trabajo pesado de CPU se delega de forma explícita: `export_pdf` usa `tauri::async_runtime::spawn_blocking`; el diseñador envuelve los renders en un ayudante que se ejecuta en un hilo aparte (`commands/diseno.rs`, «Corre `f` en un hilo aparte»). **Deducido:** como Tauri ejecuta los comandos síncronos normales en el hilo principal, mantenerlos baratos importa para la capacidad de respuesta de la interfaz; consulta la documentación de Tauri al añadir un comando síncrono pesado.
@@ -196,7 +212,7 @@ pub type AppResult<T> = Result<T, AppError>;
 
 Deriva `Serialize` y `TS`, así que un `invoke` fallido se rechaza con el objeto JSON `{ code: "InvalidInput", params: { motivo: "…" } }`. Rust nunca escribe prosa para el usuario: `params` lleva datos para la frase, no un mensaje.
 
-`ErrorCode` tiene 12 variantes:
+`ErrorCode` tiene 14 variantes:
 
 | Código | Significado | Orígenes típicos |
 |---|---|---|
@@ -210,8 +226,10 @@ Deriva `Serialize` y `TS`, así que un `invoke` fallido se rechaza con el objeto
 | `Pdf` | No se pudo construir el PDF | `From<PdfError>`, errores de imagen de krilla en `exportar` |
 | `Image` | Imagen ilegible o demasiado grande | `From<ImagingError>`, `From<ProbeError>` |
 | `Unsupported` | Formato de fichero no aceptado | `ImagingError::Unsupported`, `ProbeError::Unsupported` |
-| `Busy` | Un trabajo impide esto ahora | `blob_gc`, `update_install` y las guardas del lado de JS |
+| `Busy` | Un trabajo, o una partida abierta en la mesa, impide esto ahora (`update_install` añade `motivo: partida` por la partida) | `blob_gc`, `update_install` y las guardas del lado de JS |
 | `Internal` | Inesperado (error de programación, pool de hilos fallido, lock envenenado) | varios `map_err` |
+| `Rejected` | La mesa de juego no acepta esa acción; `params.motivo` es el `Rechazo` del motor (`NoExiste`, `SinPermiso`, `ZonaVacia`, `FueraDeTurno`, `Limite`, `NoSePuede`) | `mesa/sesion.rs` (`impl From<Rechazo> for AppError`), `mesa_info_carta` |
+| `Server` | El servidor de salas en línea ha dicho que no (`params.code`); reservado, nada lo emite todavía | ninguno aún |
 
 Claves de parámetros usadas en toda la app (contadas con grep): `detalle` (detalle técnico libre, la más común), `motivo` (motivo para máquinas como `card_does_not_fit`, `invalid_settings`, `too_large`, `corrupt`), `estado` (estado HTTP), `blob`, `url`, `fichero`, `deck`, `carta`, `ficha`, además de las claves de la carga de packs (`estilo`, `hueco`, `falta`, `color`, `version`). **Trampa conocida:** las frases en español de `src/lib/errores.ts` no contienen `{placeholders}`, así que estos parámetros hoy no se muestran al usuario; son para registros, tests y textos futuros.
 
@@ -239,7 +257,8 @@ Ambos crates prohíben `unwrap()`/`expect()` fuera de los tests (`#![cfg_attr(no
 
 - `TEXTOS: Record<ErrorCode, string>` tiene una frase fuente en español por código, envuelta en `paraTraducir(...)` para que las herramientas de i18n (`pnpm idiomas`) la vean; el inglés sale de `src/i18n/en/`. El tipo `Record<ErrorCode, …>` hace que el compilador falle si Rust añade un código que la pantalla no cubre (tras `pnpm bindings`).
 - `esAppError(e)`: objeto cuyo `code` es una clave de `TEXTOS`. Los rechazos de `invoke` son `unknown`, y un objeto JS plano como `{ code: "Busy", params: {} }` cumple, que es como el frontend lanza `Busy` por su cuenta.
-- `mensajeDeError(e, t)`: `AppError` → `t(TEXTOS[code], params)`; `Error` → su mensaje; cualquier otra cosa → `String(e)`.
+- `MOTIVOS: Partial<Record<ErrorCode, Record<string, string>>>`: una frase propia para los motivos conocidos de un código, buscada por `params.motivo` o, si no hay, por `params.code`. Hoy `Rejected` tiene una por variante de `Rechazo`, `Busy` tiene `partida` (una actualización rechazada porque hay una partida abierta: «Hay una partida abierta: termínala o sal de la mesa para actualizar.») y `Server` está vacío. Un motivo desconocido cae en la frase general del código, así un motor más nuevo nunca enseña un motivo en crudo.
+- `mensajeDeError(e, t)`: `AppError` → `t(MOTIVOS[code][motivo] ?? TEXTOS[code], params)`; `Error` → su mensaje; cualquier otra cosa → `String(e)`.
 - `useLang().mensaje(e)` (`src/components/language-provider.tsx`) es `mensajeDeError` ligada al `t` activo. Las pantallas llaman a `mensaje(e)` en los bloques `catch` y lo muestran en un toast o en línea.
 
 Lo vigilan `src/lib/__tests__/errores.test.ts` y el test de Rust `el_error_viaja_como_codigo_y_datos` en `error.rs`.
@@ -250,7 +269,7 @@ Un comando de trabajo nunca se rechaza por fallos del trabajo; su evento `done` 
 
 ## Bindings de ts-rs
 
-Los tipos compartidos derivan `TS` y llevan `#[ts(export)]`; algunos también `#[serde(rename_all = "camelCase")]`. Hay 156 ficheros generados en `src/bindings/` (no se editan; la cabecera lo dice).
+Los tipos compartidos derivan `TS` y llevan `#[ts(export)]`; algunos también `#[serde(rename_all = "camelCase")]`. Hay 243 ficheros generados en `src/bindings/` (no se editan; la cabecera lo dice).
 
 - `pnpm bindings` ejecuta `cargo test --manifest-path src-tauri/Cargo.toml --workspace export_bindings`. ts-rs genera un test `export_bindings_<Type>` por cada tipo exportado, y al ejecutar los tests se escriben los ficheros.
 - El directorio de salida lo fija `.cargo/config.toml` en la **raíz del repo**: `TS_RS_EXPORT_DIR = { value = "src/bindings", relative = true }`. Tiene que estar en la raíz, no en `src-tauri/.cargo/`, porque Cargo lee la configuración del directorio desde el que se lanza, y los scripts de pnpm se lanzan desde la raíz.
@@ -271,7 +290,7 @@ Los tipos compartidos derivan `TS` y llevan `#[ts(export)]`; algunos también `#
 | `cancelar(id)` | Activa el flag; `false` si el trabajo ya no existe. |
 | `baja(id)` | Quita el trabajo; el trabajo la llama al terminar. |
 
-Por separado, `AppState::trabajo()` devuelve una guarda `TrabajoEnMarcha` (RAII, contador `trabajos`); `AppState::ocupado()` es verdadero mientras viva alguna guarda. Sirve para que la GC de blobs y las instalaciones del actualizador nunca se ejecuten bajo un trabajo largo. Las guardas las mantienen `resolve_decklist`, `export_pdf`, `identify_batch`, `design_drafts_for_deck`, `design_export_png`, `names_index_download`, `card_fetch`, `card_fetch_externa`, `deck_tokens_detect` (busca `.trabajo()` con grep).
+Por separado, `AppState::trabajo()` devuelve una guarda `TrabajoEnMarcha` (RAII, contador `trabajos`); `AppState::ocupado()` es verdadero mientras viva alguna guarda. Sirve para que la GC de blobs y las instalaciones del actualizador nunca se ejecuten bajo un trabajo largo. Las guardas las mantienen `resolve_decklist`, `export_pdf`, `identify_batch`, `design_drafts_for_deck`, `design_export_png`, `names_index_download`, `card_fetch`, `card_fetch_externa`, `deck_tokens_detect`, `mesa_empezar`, `mesa_retomar` (busca `.trabajo()` con grep). `ocupado()` también es verdadero mientras hay una partida abierta en la mesa (`AppState::hay_partida()`), porque una actualización reiniciaría la app en mitad de ella.
 
 Forma canónica de un comando de trabajo (de `resolve_decklist` y `export_pdf`):
 
@@ -292,12 +311,17 @@ La cancelación es cooperativa: no se mata nada; el trabajador comprueba el flag
 | `identify://progress` / `identify://done` | `IdentifyProgressEvent { jobId, done, total, blob, … }` / `IdentifyDoneEvent { jobId, error }` | `identify_batch` | `features/variants/vincular-lote.tsx` |
 | `design://progress` / `design://done` | `DesignProgressEvent { jobId, done, total, … }` / `DesignDoneEvent { jobId, error }` | `design_drafts_for_deck` (`diseno/lote.rs`) | `features/disenar/lote-dialog.tsx` |
 | `designpng://progress` / `designpng://done` | `DesignPngProgressEvent`, `DesignPngDoneEvent` | `design_export_png` (`diseno/png.rs`) | `features/disenar/png-dialog.tsx` |
+| `mesa://progress` / `mesa://done` | `MesaProgressEvent { jobId, mazo, mazos, hechas, total }` / `MesaDoneEvent { jobId, error }` | `mesa_empezar`, `mesa_retomar` | `features/mesa/conexion.ts` (`conProgreso`) |
 | `original://progress` | `{ done, total }` | `original_download` | `features/disenar/marcos-originales.ts` |
 | `packs://progress` | `{ id, done, total }` | `pack_downloadable_download` | `features/disenar/packs-descargables.ts` |
 | `names://progress` | `{ fase, hecho, total }` | `names_index_download` | `features/settings/nombres-idiomas.tsx` |
 | `update://progress` | `{ hecho, total }` | `update_download` | `stores/actualizacion-store.ts` |
 
 Los cuatro últimos no tienen id de trabajo: pertenecen a un único comando que se espera (el propio `invoke` se resuelve cuando termina la descarga), no se pueden cancelar y se escuchan directamente con `on()`.
+
+### Canales: la mesa de juego
+
+La mesa de juego no usa eventos para su estado: `mesa_suscribir` recibe un `tauri::ipc::Channel<MensajeMesa>` creado en la pantalla (`new Channel()` en `src/features/mesa/conexion.ts`, con el tipo `Channel<MensajeMesa>` en `Commands`). Un canal es de un solo suscriptor y entrega en orden, que es lo que necesita una ristra de parches (un parche perdido o desordenado desincronizaría la vista). La sesión lo guarda y manda `Vista`, `Parche { parche, evento }` o `Cerrada`; un parche cuya versión no sigue a la anterior hace que la pantalla pida `mesa_vista`. Volver a suscribirse (tras cambiar de pestaña) sustituye el canal y empieza con la vista entera. Véase [Mesa de juego](Mesa-de-juego).
 
 ### Frontend: `lanzarTrabajo`
 
@@ -318,7 +342,7 @@ Probado en `src/lib/__tests__/trabajos.test.ts`.
 
 ### `trabajo-store` y la regla de uno a la vez
 
-`src/stores/trabajo-store.ts` → `useTrabajo` guarda el resolver o exportar en marcha (`TipoTrabajo = "resolver" | "exportar"`): `{ tipo, jobId, fase, hechas, total }` con `empezar`, `setId`, `avanzar`, `terminar`. El pie del panel izquierdo y el botón de exportar lo leen. `resolver()` y `exportarA()` lanzan `{ code: "Busy", params: {} }` si `actual` está definido: **la regla de un solo trabajo a la vez se hace cumplir en el frontend** (Rust solo cuenta los trabajos en marcha para `ocupado()`; `resolve_decklist` por sí mismo no rechaza una segunda llamada). `cancelarTrabajo()` en `acciones.ts` llama a `export_cancel` para las exportaciones y a `job_cancel` en los demás casos. El lote del diseñador, la exportación a PNG y la vinculación en bloque usan `lanzarTrabajo` desde sus propios diálogos sin `useTrabajo`.
+`src/stores/trabajo-store.ts` → `useTrabajo` guarda el resolver, el exportar, el trabajo de idioma de diseño o la preparación de la mesa en marcha (`TipoTrabajo = "resolver" | "exportar" | "idioma" | "mesa"`): `{ tipo, jobId, fase, hechas, total }` con `empezar`, `setId`, `avanzar`, `terminar`. El pie del panel izquierdo y el botón de exportar lo leen. `resolver()` y `exportarA()` lanzan `{ code: "Busy", params: {} }` si `actual` está definido: **la regla de un solo trabajo a la vez se hace cumplir en el frontend** (Rust solo cuenta los trabajos en marcha para `ocupado()`; `resolve_decklist` por sí mismo no rechaza una segunda llamada). `cancelarTrabajo()` en `acciones.ts` llama a `export_cancel` para las exportaciones y a `job_cancel` en los demás casos. El lote del diseñador, la exportación a PNG y la vinculación en bloque usan `lanzarTrabajo` desde sus propios diálogos sin `useTrabajo`.
 
 ## Diálogos de ficheros
 
@@ -355,3 +379,4 @@ Las rutas vuelven a la pantalla como cadenas simples y van a los comandos de Rus
 - [Exportación](Exportación)
 - [Integración con Scryfall](Integración-con-Scryfall)
 - [Tests y CI](Tests-y-CI)
+- [Mesa de juego](Mesa-de-juego)

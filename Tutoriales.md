@@ -2,7 +2,7 @@
 
 [English](Tutorials) · **Español**
 
-Cada una de las tres pantallas (Deck, Diseñar, Biblioteca) tiene un recorrido guiado corto: oscurece la ventana menos una zona, la rodea y la explica en una tarjeta a su lado, paso a paso. Se abre solo la primera vez que el usuario entra en una pantalla y el botón de ayuda de la barra superior lo repite. Es solo de la pantalla (`src/features/tutorial/`): ni comandos de Rust, ni red, ni nada guardado en el deck.
+Cada una de las cuatro pantallas (Deck, Diseñar, Biblioteca, Jugar) tiene un recorrido guiado corto: oscurece la ventana menos una zona, la rodea y la explica en una tarjeta a su lado, paso a paso. Se abre solo la primera vez que el usuario entra en una pantalla y el botón de ayuda de la barra superior lo repite. Es solo de la pantalla (`src/features/tutorial/`): ni comandos de Rust, ni red, ni nada guardado en el deck.
 
 ## Ficheros
 
@@ -22,7 +22,7 @@ Un paso señala una zona con un **ancla**: el valor de un atributo `data-tutoria
 | Pantalla (`Vista`) | Ancla | Título | Elemento (fichero) |
 |---|---|---|---|
 | `deck` | ninguna | Te damos la bienvenida a Proxy Builder | |
-| | `pestanas` | Tres pantallas | el `ToggleGroup` de vistas (`shell/app-shell.tsx`) |
+| | `pestanas` | Cuatro pantallas | el `ToggleGroup` de vistas (`shell/app-shell.tsx`) |
 | | `nombre-deck` | El nombre del deck | el campo `NombreDeck` (`shell/app-shell.tsx`) |
 | | `lista-cuadro` | La lista de cartas | el panel del editor de la lista (`decklist/decklist-panel.tsx`) |
 | | `lista-opciones` | Importar y opciones | el panel de opciones (`decklist/decklist-panel.tsx`) |
@@ -44,8 +44,19 @@ Un paso señala una zona con un **ancla**: el valor de un atributo `data-tutoria
 | | `biblioteca-acciones` | Nuevo, importar y espacio | su hueco de acciones (`library/barra-herramientas.tsx`) |
 | | `biblioteca-lateral` | Etiquetas y favoritos | `BarraLateral` (`library/barra-lateral.tsx`) |
 | | `biblioteca-decks` | Tus decks | la zona de los decks (`library/library-screen.tsx`) |
+| `mesa` | ninguna | La mesa de juego | |
+| | `mesa-entrada` | Elige deck y formato | la entrada (`mesa/entrada.tsx`) |
+| | `mesa-solitario` | Solitario | el botón «Solitario» (`mesa/entrada.tsx`) |
+| | `mesa-barra` | La barra de la mesa | `BarraMesa` (`mesa/barra-mesa.tsx`) |
+| | `mesa-campo` | El campo | la capa del campo (`mesa/tablero.tsx`) |
+| | `mesa-mano` | La mano | el rótulo de la mano (`mesa/tablero.tsx`) |
+| | `mesa-biblioteca` | La biblioteca | la zona de la biblioteca (`mesa/tablero.tsx`) |
+| | `mesa-vida` | Tu vida | `VidaJugador` (`mesa/vida-jugador.tsx`) |
+| | `mesa-tablero` | Atajos | el tablero entero (`mesa/tablero.tsx`) |
 
 Los textos cuentan lo que hace cada zona en la versión actual (por ejemplo los tamaños de carta en «Cómo sale el papel», o que las partidas, las Secuelas y las de doble cara tienen una ilustración por parte en el paso de la vista previa de Diseñar), así que un cambio que altere una zona también debe poner al día su paso.
+
+El recorrido de Jugar mezcla dos pantallas: la entrada (sin partida abierta) y la mesa (con una partida abierta). Solo existen las anclas de la que se ve, así que las demás salen centradas; el recorrido se abre solo la primera vez que se entra en «Jugar», que normalmente es la entrada. Hay más anclas en la mesa para pasos futuros o para reutilizarlas (`mesa-pila`, `mesa-fantasma`, `mesa-pasar`, `mesa-cementerio`, `mesa-exilio`, `mesa-mando`, `mesa-banquillo`). Las piezas de la mesa se describen en [Mesa de juego](Mesa-de-juego).
 
 ## La capa (`Recorrido`)
 
@@ -93,3 +104,4 @@ flowchart LR
 - [Internacionalización](Internacionalización)
 - [Temas y skins](Temas-y-skins)
 - [Arquitectura del frontend](Arquitectura-del-frontend)
+- [Mesa de juego](Mesa-de-juego)

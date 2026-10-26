@@ -53,7 +53,7 @@ A `Carta` carries its state on the table: `cara`, `girada`, `boca_abajo`, `fase_
 - `MarcaCarta::Opcional` and the Maybeboard → out; `MarcaCarta::Banquillo` and Sideboard → `Banquillo`; of the design variants, one (same rule as `model::cuentan`);
 - Commander → `Comandante`, Companion → `Companero`, the rest → `Mazo`; blank slots → out.
 
-With a game list (below), tokens, planes and schemes are decided as above, but of the other cards only the chosen ones go: its `comandantes` → `Comandante`, its `cartas` → `Mazo`, an unchosen copy marked sideboard → `Banquillo`, everything else stays out (marks and the written sections no longer matter for them). `candidatas_de_lista(&Deck)` returns the copies a list may choose from: all but blank slots, tokens, planes and schemes, marked or not.
+With a game list (below), tokens, planes and schemes are decided as above, but of the other cards only the chosen ones go: its `comandantes` → `Comandante`, its `cartas` → `Mazo` (or `Companero` if the written list has them in the Companion section, so a chosen companion still starts apart), an unchosen copy marked sideboard → `Banquillo`, everything else stays out (marks and the written sections no longer matter for them). `candidatas_de_lista(&Deck)` returns the copies a list may choose from: all but blank slots, tokens, planes and schemes, marked or not.
 
 The `Seccion` enum lives in `mesa` (not in `proxy-core`) because `mesa` depends on `proxy-core`; the other way round would be circular.
 

@@ -148,7 +148,7 @@ Trampas conocidas:
 | `deck_open` | `id` | `Deck` | También llama a `decks::marcar_abierto` (`opened_at = now`) |
 | `deck_create` | `name` | `Deck` | Mazo vacío con el reverso genérico |
 | `deck_save`, `deck_rename`, `deck_delete` | | | |
-| `deck_duplicate` | `id`, `name` | `Deck` | Ids de carta nuevos; copia etiquetas, notas, portada (reasignada al id de la carta nueva) e idioma manual; **no** el favorito ni las listas para jugar de la mesa de juego |
+| `deck_duplicate` | `id`, `name` | `Deck` | Ids de carta nuevos; copia etiquetas, notas, portada (reasignada al id de la carta nueva) e idioma manual, y las listas para jugar de la mesa de juego (con los ids de carta reasignados); **no** el favorito |
 | `tag_list` | ninguno | `Tag[]` | Ordenado por nombre, sin distinguir mayúsculas |
 | `tag_create` | `name`, `color` | `Tag` | Si ya existe una etiqueta con ese nombre (con cualquier capitalización), la devuelve sin cambios |
 | `tag_update` | `id`, `name`, `color` | `Tag` | `InvalidInput` (`motivo = "tag_repetido"`) si otra etiqueta tiene el nombre; `NotFound` si el id es desconocido |

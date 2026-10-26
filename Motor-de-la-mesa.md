@@ -53,7 +53,7 @@ Una `Carta` lleva su estado en la mesa: `cara`, `girada`, `boca_abajo`, `fase_fu
 - `MarcaCarta::Opcional` y la Maybeboard → fuera; `MarcaCarta::Banquillo` y Sideboard → `Banquillo`; de las variantes de diseño, una (la misma regla que `model::cuentan`);
 - Commander → `Comandante`, Companion → `Companero`, el resto → `Mazo`; los huecos en blanco, fuera.
 
-Con una lista para jugar (más abajo), las fichas, los planos y los planes se deciden como arriba, pero de las demás cartas solo van las elegidas: sus `comandantes` → `Comandante`, sus `cartas` → `Mazo`, una copia no elegida marcada como banquillo → `Banquillo`, y todo lo demás se queda fuera (para ellas ya no cuentan ni las marcas ni las secciones de la lista escrita). `candidatas_de_lista(&Deck)` da las copias que una lista puede elegir: todas menos los huecos en blanco, las fichas, los planos y los planes, marcadas o no.
+Con una lista para jugar (más abajo), las fichas, los planos y los planes se deciden como arriba, pero de las demás cartas solo van las elegidas: sus `comandantes` → `Comandante`, sus `cartas` → `Mazo` (o `Companero` si la lista escrita la tiene en la sección Companion: un compañero elegido sigue empezando aparte), una copia no elegida marcada como banquillo → `Banquillo`, y todo lo demás se queda fuera (para ellas ya no cuentan ni las marcas ni las secciones de la lista escrita). `candidatas_de_lista(&Deck)` da las copias que una lista puede elegir: todas menos los huecos en blanco, las fichas, los planos y los planes, marcadas o no.
 
 `Seccion` vive en `mesa` (no en `proxy-core`) porque `mesa` depende de `proxy-core`; al revés sería circular.
 

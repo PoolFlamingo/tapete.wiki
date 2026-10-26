@@ -11,8 +11,9 @@ Proxy Builder es una aplicación de escritorio Tauri 2: un frontend React/TypeSc
 | Frontend React | `src/` | Pintado, estado de pantalla (stores de Zustand), i18n, temas | Calcular geometría, hablar con la red, llamar a `invoke` directamente |
 | Crate de la app `proxy-builder` (lib `proxy_builder_lib`) | `src-tauri/src/` | Cableado de Tauri, comandos, biblioteca SQLite, almacén de blobs, Scryfall y otras fuentes, cachés, trabajos, protocolo `pbimg://`, actualizador | Contener lógica pura que podría probarse sin Tauri |
 | Crate core `proxy-core` | `src-tauri/crates/proxy-core/src/` | `model`, `decklist`, `layout`, `imaging`, `pdf`, `stats`, `diseno` (motor del diseñador de cartas), `paper`, `units` | Conocer Tauri, la red, la base de datos ni `AppError` |
+| Crate del motor de la mesa `mesa` | `src-tauri/crates/mesa/src/` | La mesa de juego: modelo, catálogo de acciones, azar determinista, visibilidad, deshacer y repetición (véase [Motor de la mesa](Motor-de-la-mesa)) | Lo mismo que `proxy-core`, y además reloj o azar de fuera |
 
-Los dos crates de Rust son miembros de un mismo workspace de Cargo declarado en `src-tauri/Cargo.toml` (`members = [".", "crates/proxy-core"]`). `proxy-core` tiene sus propios enums de error (`LayoutError`, `ImagingError`, `PdfError`, `ProbeError`, `DisenoError`, `PackError`, `LineError`) y la app los convierte a `AppError` con implementaciones de `From` (véase [IPC y manejo de errores](IPC-y-manejo-de-errores)).
+Los crates de Rust son miembros de un mismo workspace de Cargo declarado en `src-tauri/Cargo.toml` (`members = [".", "crates/proxy-core", "crates/mesa"]`). `proxy-core` tiene sus propios enums de error (`LayoutError`, `ImagingError`, `PdfError`, `ProbeError`, `DisenoError`, `PackError`, `LineError`) y la app los convierte a `AppError` con implementaciones de `From` (véase [IPC y manejo de errores](IPC-y-manejo-de-errores)).
 
 ```mermaid
 flowchart TB

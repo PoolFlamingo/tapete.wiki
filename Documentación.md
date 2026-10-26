@@ -58,6 +58,9 @@ Cada página describe el código tal como está ahora, con rutas y símbolos rea
 - [Interfaz del diseñador](Interfaz-del-diseñador): la vista «Diseñar».
 - [Diálogo Editar carta](Diálogo-Editar-carta): «Editar carta».
 
+### Mesa de juego
+- [Motor de la mesa](Motor-de-la-mesa): el motor puro de la mesa de juego (`crates/mesa`): modelo, acciones, azar, visibilidad, deshacer y repetición.
+
 ### Frontend
 - [Arquitectura del frontend](Arquitectura-del-frontend): estructura, componentes compartidos, configuración de compilación.
 - [Stores de estado](Stores-de-estado): los stores de zustand y su flujo de datos.

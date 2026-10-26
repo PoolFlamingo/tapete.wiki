@@ -53,6 +53,20 @@ Dónde vive cada área del repositorio y qué página de la wiki la documenta. L
 | `src-tauri/crates/proxy-core/assets/marcos/builtin/`, `src-tauri/crates/proxy-core/assets/marcos/original/imagenes.json`, `src-tauri/crates/proxy-core/assets/fuentes/` | Pack incluido, manifiesto de hashes de Original, letras incluidas (Spectral, Montserrat, Caladea y `Noto-COLRv1.ttf` con `Noto-COLRv1-LICENSE.txt` para los emoji en color) | [Packs de marcos](Packs-de-marcos), [Motor del diseñador](Motor-del-diseñador) |
 | `src-tauri/crates/proxy-core/tests/` (`dorados.rs`, `layouts.rs`, `dorados/`, `comun/`, `compatibilidad/diseno-2.5.9.json`) | Tests dorados y de layouts, y el diseño guardado por la 2.5.9 para los tests de compatibilidad | [Tests y CI](Tests-y-CI), [Motor del diseñador](Motor-del-diseñador) |
 
+## Rust: `src-tauri/crates/mesa/` (motor de la mesa de juego)
+
+| Ruta | Responsabilidad | Página |
+|---|---|---|
+| `src-tauri/crates/mesa/src/modelo.rs`, `formato.rs`, `ids.rs`, `error.rs` | El modelo de la partida (`Partida`, `Carta`, zonas, jugadores), formatos y opciones, ids, `Rechazo` | [Motor de la mesa](Motor-de-la-mesa) |
+| `src-tauri/crates/mesa/src/preparar.rs` | Secciones del deck para la mesa y el reparto (`secciones_de_mesa`, `iniciar`) | [Motor de la mesa](Motor-de-la-mesa) |
+| `src-tauri/crates/mesa/src/accion.rs` | El catálogo de acciones (`Accion`, `Cambio`, `Evento`, `VERSION_CATALOGO`) | [Motor de la mesa](Motor-de-la-mesa) |
+| `src-tauri/crates/mesa/src/azar.rs` | Azar xoshiro256** | [Motor de la mesa](Motor-de-la-mesa) |
+| `src-tauri/crates/mesa/src/resolver.rs`, `aplicar.rs` | Permisos y azar; aplicar eventos | [Motor de la mesa](Motor-de-la-mesa) |
+| `src-tauri/crates/mesa/src/visibilidad.rs`, `vista.rs` | Quién ve qué; vistas y parches para la pantalla | [Motor de la mesa](Motor-de-la-mesa) |
+| `src-tauri/crates/mesa/src/registro.rs`, `huella.rs` | Registro de eventos, deshacer, rehacer, repetición; huella de la partida | [Motor de la mesa](Motor-de-la-mesa) |
+| `src-tauri/crates/mesa/src/sparring/` | Los datos del rival fantasma | [Motor de la mesa](Motor-de-la-mesa) |
+| `src-tauri/crates/mesa/tests/` (`acciones.rs`, `propiedad.rs`, `registro.rs`, `preparar.rs`, `catalogo.rs`, `comun/`, `catalogo/v1.json`) | Tests por acción, de propiedad, de visibilidad, de deshacer y de compatibilidad | [Motor de la mesa](Motor-de-la-mesa), [Tests y CI](Tests-y-CI) |
+
 ## Frontend: `src/`
 
 | Ruta | Responsabilidad | Página |

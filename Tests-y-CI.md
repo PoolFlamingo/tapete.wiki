@@ -135,6 +135,21 @@ Otros ejemplos de `#[ignore]`: descargas en vivo (`diseno/original.rs` `en_vivo`
 
 `src-tauri/crates/proxy-core/examples/` (`disenar.rs`, `prototipo.rs`) son visores ejecutables, no tests: `cargo run --release -p proxy-core --example disenar -- <symbols> <arts> <out> [width]`.
 
+## Tests del motor de la mesa (`crates/mesa`)
+
+Ubicación: `src-tauri/crates/mesa/tests/`, con `cargo test -p mesa` (también entra en `pnpm test:rust`). El crate se compila con `opt-level = 2` en desarrollo para que los tests de propiedad tarden segundos.
+
+| Fichero | Qué es |
+|---|---|
+| `acciones.rs` | Cada acción del catálogo (antes → evento → después). Un `match` exhaustivo (`nombre`) y la lista `TODAS` fallan si una variante nueva de `Accion` no tiene test |
+| `propiedad.rs` | 1.000 intenciones al azar (misma semilla → misma huella, las rechazadas no cambian nada), la visibilidad para cada mirador tras cada acción con los parches iguales a la vista entera, 2.000 eventos arbitrarios que nunca hacen `panic` |
+| `registro.rs` | Deshacer, rehacer, deshacer hasta una línea, permisos de deshacer en línea, invitados que entran tarde, repetición en cualquier `seq`, mulligan, huella; además busca en el código `HashMap<`, `SystemTime`, `Instant::`, `rand::` |
+| `preparar.rs` | Secciones del deck para la mesa y el reparto |
+| `catalogo.rs` | Los eventos guardados con cada `VERSION_CATALOGO` (`catalogo/v<N>.json`) se siguen leyendo; `PB_CATALOGO_ESCRIBIR=1` escribe una vez el fichero de la versión actual |
+| `comun/mod.rs` | Decks y partidas de ejemplo, un generador de intenciones al azar y `sin_fugas` (las reglas de visibilidad escritas otra vez a mano) |
+
+`catalogo/` queda fuera de Biome (`biome.json`), como `proxy-core/tests/compatibilidad`.
+
 ## Los scripts de comprobación
 
 ### `scripts/idiomas.mjs` (`pnpm idiomas`)

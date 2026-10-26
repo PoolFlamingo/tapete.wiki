@@ -11,8 +11,9 @@ Proxy Builder is a Tauri 2 desktop app: a React/TypeScript front end that only d
 | React front end | `src/` | Rendering, screen state (Zustand stores), i18n, themes | Compute geometry, talk to the network, call `invoke` directly |
 | App crate `proxy-builder` (lib `proxy_builder_lib`) | `src-tauri/src/` | Tauri wiring, commands, SQLite library, blob store, Scryfall and other sources, caches, jobs, `pbimg://` protocol, updater | Hold pure logic that could be tested without Tauri |
 | Core crate `proxy-core` | `src-tauri/crates/proxy-core/src/` | `model`, `decklist`, `layout`, `imaging`, `pdf`, `stats`, `diseno` (card designer engine), `paper`, `units` | Know about Tauri, the network, the database, or `AppError` |
+| Game engine crate `mesa` | `src-tauri/crates/mesa/src/` | The game table: model, action catalogue, deterministic randomness, visibility, undo and replay (see [Game Engine](Game-Engine)) | Same as `proxy-core`, plus any clock or outside randomness |
 
-The two Rust crates are members of one Cargo workspace declared in `src-tauri/Cargo.toml` (`members = [".", "crates/proxy-core"]`). `proxy-core` has its own error enums (`LayoutError`, `ImagingError`, `PdfError`, `ProbeError`, `DisenoError`, `PackError`, `LineError`) and the app converts them to `AppError` with `From` impls (see [IPC and Error Handling](IPC-and-Error-Handling)).
+The Rust crates are members of one Cargo workspace declared in `src-tauri/Cargo.toml` (`members = [".", "crates/proxy-core", "crates/mesa"]`). `proxy-core` has its own error enums (`LayoutError`, `ImagingError`, `PdfError`, `ProbeError`, `DisenoError`, `PackError`, `LineError`) and the app converts them to `AppError` with `From` impls (see [IPC and Error Handling](IPC-and-Error-Handling)).
 
 ```mermaid
 flowchart TB

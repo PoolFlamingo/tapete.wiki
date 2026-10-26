@@ -58,6 +58,9 @@ Every page describes the code as it is now, with real file paths and symbols, an
 - [Designer-UI](Designer-UI): the «Diseñar» view.
 - [Card-Editor-Dialog](Card-Editor-Dialog): «Editar carta».
 
+### Game table
+- [Game-Engine](Game-Engine): the pure engine of the game table (`crates/mesa`): model, actions, randomness, visibility, undo and replay.
+
 ### Frontend
 - [Frontend-Architecture](Frontend-Architecture): structure, shared components, build config.
 - [State-Stores](State-Stores): the zustand stores and their data flow.

@@ -42,6 +42,9 @@
 - [Designer-UI](Designer-UI) · [Interfaz del diseñador](Interfaz-del-diseñador)
 - [Card-Editor-Dialog](Card-Editor-Dialog) · [Diálogo Editar carta](Diálogo-Editar-carta)
 
+**Game table** · *Mesa de juego*
+- [Game-Engine](Game-Engine) · [Motor de la mesa](Motor-de-la-mesa)
+
 **Frontend** · *Frontend*
 - [Frontend-Architecture](Frontend-Architecture) · [Arquitectura del frontend](Arquitectura-del-frontend)
 - [State-Stores](State-Stores) · [Stores de estado](Stores-de-estado)

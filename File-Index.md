@@ -53,6 +53,20 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `src-tauri/crates/proxy-core/assets/marcos/builtin/`, `src-tauri/crates/proxy-core/assets/marcos/original/imagenes.json`, `src-tauri/crates/proxy-core/assets/fuentes/` | Built-in pack, Original hash manifest, bundled fonts (Spectral, Montserrat, Caladea, and `Noto-COLRv1.ttf` with `Noto-COLRv1-LICENSE.txt` for colour emoji) | [Frame-Packs](Frame-Packs), [Designer-Engine](Designer-Engine) |
 | `src-tauri/crates/proxy-core/tests/` (`dorados.rs`, `layouts.rs`, `dorados/`, `comun/`, `compatibilidad/diseno-2.5.9.json`) | Golden and layout tests, and the saved 2.5.9 design for compatibility tests | [Testing-and-CI](Testing-and-CI), [Designer-Engine](Designer-Engine) |
 
+## Rust: `src-tauri/crates/mesa/` (game table engine)
+
+| Path | Responsibility | Page |
+|---|---|---|
+| `src-tauri/crates/mesa/src/modelo.rs`, `formato.rs`, `ids.rs`, `error.rs` | The game model (`Partida`, `Carta`, zones, players), formats and options, ids, `Rechazo` | [Game-Engine](Game-Engine) |
+| `src-tauri/crates/mesa/src/preparar.rs` | Deck sections for the table and dealing a game (`secciones_de_mesa`, `iniciar`) | [Game-Engine](Game-Engine) |
+| `src-tauri/crates/mesa/src/accion.rs` | The action catalogue (`Accion`, `Cambio`, `Evento`, `VERSION_CATALOGO`) | [Game-Engine](Game-Engine) |
+| `src-tauri/crates/mesa/src/azar.rs` | xoshiro256** randomness | [Game-Engine](Game-Engine) |
+| `src-tauri/crates/mesa/src/resolver.rs`, `aplicar.rs` | Permissions and randomness; applying events | [Game-Engine](Game-Engine) |
+| `src-tauri/crates/mesa/src/visibilidad.rs`, `vista.rs` | Who sees what; views and patches for the screen | [Game-Engine](Game-Engine) |
+| `src-tauri/crates/mesa/src/registro.rs`, `huella.rs` | Event log, undo, redo, replay; game fingerprint | [Game-Engine](Game-Engine) |
+| `src-tauri/crates/mesa/src/sparring/` | The sparring phantom's data | [Game-Engine](Game-Engine) |
+| `src-tauri/crates/mesa/tests/` (`acciones.rs`, `propiedad.rs`, `registro.rs`, `preparar.rs`, `catalogo.rs`, `comun/`, `catalogo/v1.json`) | Per-action, property, visibility, undo and compatibility tests | [Game-Engine](Game-Engine), [Testing-and-CI](Testing-and-CI) |
+
 ## Frontend: `src/`
 
 | Path | Responsibility | Page |

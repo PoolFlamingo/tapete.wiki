@@ -135,6 +135,21 @@ Other `#[ignore]` examples: live downloads (`diseno/original.rs` `en_vivo`, `des
 
 `src-tauri/crates/proxy-core/examples/` (`disenar.rs`, `prototipo.rs`) are runnable viewers, not tests: `cargo run --release -p proxy-core --example disenar -- <symbols> <arts> <out> [width]`.
 
+## Game engine tests (`crates/mesa`)
+
+Location: `src-tauri/crates/mesa/tests/`, run with `cargo test -p mesa` (also part of `pnpm test:rust`). The crate is compiled with `opt-level = 2` in dev so the property tests take seconds.
+
+| File | What |
+|---|---|
+| `acciones.rs` | Every action of the catalogue (before → event → after). An exhaustive `match` (`nombre`) plus the `TODAS` list fail when a new `Accion` variant has no test |
+| `propiedad.rs` | 1,000 random intentions (same seed → same fingerprint, rejected ones change nothing), visibility for every viewer after every action with patches equal to the full view, 2,000 arbitrary events that never panic |
+| `registro.rs` | Undo, redo, undo up to a line, online undo permissions, late guests, replay at any `seq`, mulligan, fingerprint; also greps the sources for `HashMap<`, `SystemTime`, `Instant::`, `rand::` |
+| `preparar.rs` | Deck sections for the table and dealing |
+| `catalogo.rs` | Events saved with each `VERSION_CATALOGO` (`catalogo/v<N>.json`) still parse; `PB_CATALOGO_ESCRIBIR=1` writes the current version's file once |
+| `comun/mod.rs` | Sample decks and games, a random intention generator and `sin_fugas` (the visibility rules written again by hand) |
+
+`catalogo/` is excluded from Biome (`biome.json`), like `proxy-core/tests/compatibilidad`.
+
 ## The check scripts
 
 ### `scripts/idiomas.mjs` (`pnpm idiomas`)

@@ -4,7 +4,7 @@
 
 La mesa de juego (solitario, sparring y partidas en línea) funciona sobre un motor puro y determinista: el crate `mesa`. La pantalla y la sesión de la app que lo rodean se describen en [Mesa de juego](Mesa-de-juego). Lleva la cuenta de dónde está cada carta y qué se le ha hecho, apunta cada acción como un evento, decide el azar y le dice a cada jugador qué puede ver. **No es un juez**: no hay reglas de Magic (ni maná, ni fases, ni objetivos legales, ni combate). Solo comprueba que la acción tenga sentido (la carta existe, el actor puede tocarla) y ofrece ayudas que se pueden apagar.
 
-Código: `src-tauri/crates/mesa/src/` (`lib.rs`, `ids.rs`, `error.rs`, `modelo.rs`, `formato.rs`, `preparar.rs`, `lista.rs`, `accion.rs`, `azar.rs`, `resolver.rs`, `aplicar.rs`, `visibilidad.rs`, `registro.rs`, `huella.rs`, `vista.rs`, `sparring/mod.rs`) y sus tests en `src-tauri/crates/mesa/tests/`.
+Código: `src-tauri/crates/mesa/src/` (`lib.rs`, `ids.rs`, `error.rs`, `modelo.rs`, `formato.rs`, `preparar.rs`, `lista.rs`, `accion.rs`, `azar.rs`, `resolver.rs`, `aplicar.rs`, `visibilidad.rs`, `registro.rs`, `huella.rs`, `vista.rs`, `sparring/{mod,reacciones,amenaza,cartas}.rs`, `assets/sparring/cartas.json`) y sus tests en `src-tauri/crates/mesa/tests/`.
 
 ## Por qué un crate aparte
 
@@ -128,6 +128,18 @@ Las reglas están en un solo sitio. Una carta se ve si lo dice su zona o si algu
 
 `huella(&Partida)`: SHA-256 del JSON de la partida, los 16 primeros caracteres hexadecimales. El `seq` no cuenta: una partida deshecha tiene que ser igual a la que nunca hizo esas acciones, aunque el contador de eventos siga subiendo.
 
+## Sparring (`sparring/`)
+
+El rival fantasma del solitario, a la manera del de Playgroup: sin IA y sin reglas, tablas y un juego de cartas de interacción reales. `reaccionar(antes, despues, evento, azar) -> Option<ReaccionSparring>` mira la partida antes y después de cada evento del jugador y puede responderle; la sesión de la app convierte la respuesta en un `Cambio::Sparring` con `Actor::Mesa` (véase [Mesa de juego](Mesa-de-juego)), así se deshace, se guarda y se repite como todo lo demás. El jugador decide con `Accion::DecidirSparring { reaccion, decision, eleccion }`: `Aceptar` la aplica (lo contrarrestado, al cementerio, desde la pila o desde el campo si se jugó sin pasar por ella; lo eliminado o barrido, al cementerio o al exilio si la carta del fantasma exilia; lo devuelto, a la mano; en un sacrificio, la criatura que elige el jugador), `TeniaRespuesta` y `NoAplica` solo lo apuntan.
+
+- **Ocasiones** (`reacciones.rs`, comparando `antes` y `despues`): el jugador **lanza** algo (de la mano o el mando a la pila, o un permanente que no es tierra directo al campo) → contrahechizo; **llega** a su campo un permanente que no es tierra (al resolverse o puesto a mano) → eliminar, devolver o sacrificio (58 : 7 : 3); **pasa el turno** con criaturas → barrido. Las fichas y las habilidades nunca lo disparan.
+- **Probabilidad** = base × ritmo de la ronda × intensidad × peso, con un tope del 90 %. Bases: `BASE_LLEGA` 0,42, `BASE_LANZA` 0,072, `BASE_PASA` 0,052. Ritmo (`RITMO`, 1 = el pico): 0,15, 0,35, 0,6, 0,85, 1, 1, 0,95… desde la ronda 1; los barridos (`RITMO_BARRIDO`) empiezan hacia la ronda 4 y tienen el pico en la 7–8. Intensidad (`factor`): `Apagado` 0, `Suave` 0,45, `Realista` 1, `Despiadado` 1,8. Peso: el de la amenaza (`amenaza.rs`) o, en los barridos, el de cuántas criaturas hay (0–1 → 1, 2 → 1,3, 3 o más → 2,5). Como mucho una reacción por ronda (tres en `Despiadado`) y ninguna con otra sin decidir, durante el mulligan, tras el final o con más de un jugador.
+- Las bases se ajustaron para que la mezcla de una partida simulada sea la de Playgroup (eliminar 58 %, contrarrestar 19 %, barrer 13 %, devolver 7 %, sacrificio 3 %): `tests/sparring.rs` juega 500 partidas con un guion por intensidad (una tierra por ronda, los hechizos que dé el maná, pasar) y comprueba el reparto con ±5 puntos y las reacciones por partida de 10 rondas (`Suave` 1–3, `Realista` 2,5–5, `Despiadado` 4,5–8,5; hoy unas 1,6, 3,2 y 5,2). Son números de partida para afinar jugando, no medidos en partidas reales.
+- **Peso de la amenaza** (`amenaza::peso`; Playgroup lo mide con eliminaciones reales y aquí no hay esos datos): `0,55 + 0,15 × valor de maná` (hasta 7), ×1,7 el comandante, ×1,2 los planeswalkers, ×1,1–1,4 por cada función de `InfoCarta.funciones` (`extraTurn`, `tutor`, `draw`, `wipe`, `anthem`, `protection`, `removal`, `tokens`, `recursion`), ×0,6 las fichas, como mucho 2,5. Las tierras y lo que solo da maná (un `ramp` que no es criatura o una criatura `ramp` de valor de maná ≤ 2: rocas y elfos) pesan 0 y nunca son objetivo.
+- **Límites**: en la ronda N el fantasma tiene N manás, salvo las cartas gratis (Force of Will, Deadly Rollick) y las que se abaratan solas (`paga`, Blasphemous Act); respeta el antimaleficio y el velo (busca el siguiente objetivo por peso o se espera; los sacrificios, los barridos y las cartas `noApunta` como Council's Judgment no apuntan); no destruye lo indestructible (sí puede exiliarlo); un contrahechizo solo responde a los tipos que puede (`responde`).
+- **Las cartas del fantasma** (`assets/sparring/cartas.json`, `cartas.rs`, leídas una vez con `include_str!`; si el fichero no se pudiera leer, el fantasma se calla, nunca un pánico): 122 cartas habituales de Commander (53 eliminaciones, 29 contrahechizos, 22 barridos, 9 devoluciones, 9 sacrificios), cada una con nombre, coste, valor de maná, tipo, a qué responde (`criatura`, `artefacto`, `encantamiento`, `planeswalker`, `batalla`, `instantaneo`, `conjuro`, `permanente`, `noCriatura`, `todo`) y las marcas `exilia`, `gratis`, `noApunta`, `monocolor`, `mvMin`, `mvMax` y `paga`. Van por nombre (`CartaFantasma.scryfall_id` va vacío): la app las busca en Scryfall al enseñarlas.
+- **Explicaciones**: `por_que` (clave = el tipo de reacción, con `ronda`, `ritmo` y `carta` + `peso` o `criaturas`) y `base` (`reparto`, `ritmo`, `amenaza`, `criaturas`, `intensidad`, `probabilidad`, `modelo`), siempre clave + parámetros; los textos los pone la pantalla (`features/mesa/sparring/textos.ts`).
+
 ## Tests
 
 `cargo test -p mesa`:
@@ -137,11 +149,13 @@ Las reglas están en un solo sitio. Una carta se ve si lo dice su zona o si algu
 - `tests/preparar.rs`: secciones de la lista escrita, marcas como `cuentan`, con una lista solo lo elegido (`con_una_lista_solo_va_lo_elegido`), un plano diseñado al mazo de planos, el reparto y la ida y vuelta en JSON.
 - Tests unitarios de `lista.rs`: una variante del comandante más 99 vale; de más, sin comandante, dos variantes de la misma carta cuentan como repetidas; la identidad y los demás avisos.
 - `tests/catalogo.rs`: las versiones viejas del catálogo se siguen leyendo.
+- `tests/sparring.rs`: 500 partidas con guion por intensidad (reacciones por partida dentro de su banda y el reparto de Playgroup con ±5 puntos), cada reacción dentro de los límites del fantasma (pagable, nunca a una tierra, respeta el antimaleficio, el objetivo donde debe estar), `Apagado` nunca reacciona, con la misma semilla las mismas reacciones y deshacer una eliminación resuelta devuelve la carta. Tests unitarios en `sparring/amenaza.rs` (tierras, rocas y elfos pesan 0; el comandante y las funciones pesan más) y `sparring/cartas.rs` (el JSON se lee entero, sin repetidas, los sacrificios nunca apuntan).
 
 ## Por dónde empezar para ampliarlo
 
 - Acción nueva: la variante al final de su grupo en `Accion` (con `TS`), su caso en `aplicar.rs::accion_` y en `resolver.rs::permisos` si toca cartas, en `necesita_azar` si es al azar, subir `VERSION_CATALOGO` y escribir `tests/catalogo/v<N>.json`, añadirla a `nombre` y `TODAS` en `tests/acciones.rs` con su test, y al generador al azar de `tests/comun/mod.rs`. `pnpm bindings`.
 - Estado nuevo de carta o de jugador: en `Carta`/`Jugador` y en `VistaCarta`/`VistaJugador`; decidir si se borra al salir del campo (`Carta::limpiar_de_campo`).
+- Afinar el sparring: las constantes de arriba de `sparring/reacciones.rs` y las bandas de `tests/sparring.rs` (con `-- --nocapture` se ve el reparto). Una carta nueva del fantasma: una entrada en `assets/sparring/cartas.json` con su nombre real (se busca en Scryfall por el nombre).
 - Nunca `HashMap` en el modelo, ni reloj ni azar de fuera en el crate.
 
 ## Véase también

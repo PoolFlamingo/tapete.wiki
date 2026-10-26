@@ -48,7 +48,7 @@ sequenceDiagram
 
 - La rejilla de decks sale de `deck_list` (portadas con `urlMiniatura`), filtrada por nombre; viene elegido el último deck abierto. Doble clic empieza.
 - El formato se deduce de `deck_details(...).kind` (`commander`, `limited` y, si no, `constructed`; «Libre» se elige a mano) y las opciones vuelven a `opcionesDeFabrica(formato, 1)`, una copia del `Opciones::de_fabrica` de Rust para un jugador (hay que mantener las dos iguales). Se pueden cambiar las vidas, el modo de mulligan (`londres`, `londresPrimeroGratis`, `amistoso`, `libre`), robar y enderezar al empezar el turno, «El primero no roba», el impuesto del comandante y los contadores al entrar.
-- El nombre del jugador se recuerda en `localStorage` (`proxybuilder.mesa.nombre`); el color es el primero de `COLORES_JUGADOR`. Las variantes van apagadas y la intensidad del sparring es `apagado`.
+- El nombre del jugador se recuerda en `localStorage` (`proxybuilder.mesa.nombre`); el color es el primero de `COLORES_JUGADOR`. Las variantes van apagadas. «Sparring (rival fantasma)» elige la intensidad con la que empieza la partida (se recuerda como `mesa.sparring`, también en Ajustes).
 - «Lista para jugar» elige qué cartas del deck van a la partida (véase [Listas para jugar](#listas-para-jugar) más abajo).
 - «Tapete de este deck…» abre el diálogo del tapete del deck elegido.
 - Con una partida guardada, una tarjeta «Partida a medias» enseña sus decks y el turno, con «Seguir la partida» y «Descartar». Empezar otra pregunta antes (`¿Empezar otra partida?`), porque la nueva sobrescribe el fichero guardado.
@@ -110,6 +110,7 @@ Anchos que se usan: las cartas del campo a la «calidad» de los ajustes (146/24
 - `Accion::Reiniciar` («Otra partida») lo hace la sesión: una `Partida` nueva con la misma configuración y los mismos decks y una semilla nueva, y después `Registro::reemplazar`.
 - `AppState::ocupado()` es verdadero mientras hay una partida abierta (`hay_partida()`), aunque se esté en otra pestaña. Entonces la limpieza de blobs y `update_install` devuelven `Busy`: una actualización reinicia la app en mitad de la partida (test `con_partida_la_app_esta_ocupada`). `update_install` mira primero la partida y añade `motivo: partida`, que sale como «Hay una partida abierta: termínala o sal de la mesa para actualizar.» (`errores.ts::MOTIVOS.Busy`): la actualización espera a que acabe la partida o se salga de la mesa ([Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)).
 - `mesa_info_carta(carta)` («Inspeccionar») comprueba primero con `mesa::visibilidad::ve` que quien mira puede ver la carta (si no, `Rejected`/`SinPermiso`) y devuelve `ReglasCarta` de la caché de Scryfall (una `CaraReglas` por cara) o, sin ella, del `InfoCarta` de la carta (sin texto de reglas).
+- Tras cada evento del jugador, el sparring (véase «El sparring en pantalla» más abajo).
 - `mesa_origen_scryfall(scryfallId)` monta un `OrigenCarta` para una ficha o una carta de verdad que no está en el deck: la carta de la caché o de la red, sus imágenes bajadas a `mesa/s/` y `info_de`.
 
 ## Guardar y seguir (`mesa/guardada.rs`)
@@ -201,6 +202,15 @@ La mesa usa sus propios eventos de puntero en vez de una librería de arrastrar 
 
 Los eventos llegan a la pantalla como datos y `textoDeEvento` escribe cada uno con `t()` en el idioma de la interfaz; Rust nunca escribe prosa. Lo oculto se escribe según quien mira («roba 2 cartas», nunca cuáles). El store guarda los últimos 500 eventos (`MAX_REGISTRO`). Los parches añaden su evento; una `Vista` entera por el canal trae `registro`, los últimos 500 (`REGISTRO_EN_VISTA`) de `Registro::vigentes()` (los eventos que siguen contando: sin lo deshecho, sin lo de antes de reiniciar y sin los propios `Restaurar`), y `recibirVista(v, registro)` sustituye la lista por él. Así, al deshacer desaparecen las líneas deshechas, tras «Otra partida» se va el registro de la anterior y al seguir una partida guardada se ve su registro. `mesa_vista` (que se pide tras saltarse un parche) no trae registro y se queda el que había. En solitario cada línea tiene «Deshacer hasta aquí» (`Deshacer { hasta: seq }`).
 
+## El sparring en pantalla (`sparring/`)
+
+En solitario, el rival fantasma de [Motor de la mesa](Motor-de-la-mesa) (su sección «Sparring» tiene el modelo). La sesión le pregunta tras cada evento del jugador (`Sesion::accion`: guarda una copia de la partida de antes de la acción, solo si la intensidad no es `apagado`, llama a `mesa::sparring::reaccionar` y, si hay respuesta, la mete justo detrás como evento de la mesa con `Registro::de_la_mesa`), así la pantalla recibe dos parches seguidos.
+
+- `boton.tsx` (`BotonSparring`, en la barra, solo con un asiento): «Sparring» y la intensidad; abre un panel con la intensidad («Desactivado», «Ligero», «Realista», «Despiadado», que se manda como `Accion::IntensidadSparring` y vale desde la siguiente ocasión), «Reacciones de esta partida» (carta, `R<ronda>`, qué hizo y qué se decidió) y «Cómo funciona». La primera vez que se elige una intensidad que no es la apagada, se abre `como-funciona.tsx` con «Empezar el sparring» (`mesa.sparringVisto`).
+- `reaccion.tsx` (`ReaccionPendiente`): mientras una reacción no tiene decisión, una tarjeta en el centro de la mesa (`role="dialog"`, así los atajos de la mesa no van) con lo que hace («Exilia tu Metallic Mimic»), la carta del fantasma y su coste, «¿Por qué ahora?», «Ver el porqué» (las líneas de `base`) y «Resolverla» (Intro), «Tengo respuesta» (A) y «No aplica» (Esc), recogidas en la fase de captura. En un sacrificio, «Resolverla» enseña antes las criaturas del jugador para elegir la que se sacrifica.
+- `carta-fantasma.tsx`: las cartas del fantasma van por nombre; `mesa_sparring_carta(nombre)` (Rust) comprueba que el nombre esté en la lista, lo busca una vez en Scryfall con `/cards/collection` por nombre, recuerda su id en `app_settings` (`mesa.sparring.<nombre>`) y devuelve un `OrigenCarta` con la imagen preparada como cualquier carta de Scryfall de la mesa (`origen_de_scryfall`, compartido con `mesa_origen_scryfall`). Sin red, el nombre sobre el reverso genérico.
+- `textos.ts` escribe con `t()` las claves de `Explicacion` y las líneas del registro («El fantasma contrarresta Rhystic Study con Counterspell»; la decisión, como «… resuelve la reacción del fantasma» y parecidas). Los nombres de las intensidades evitan «Apagado» y «Suave», que ya existen en el área de ajustes con otro sentido.
+
 ## Dados y monedas (`dados/`)
 
 Rust decide cada resultado (`Cambio::Dados`, `Monedas`, `DadoPlanar`, cada uno con una `semilla_animacion` sacada de la semilla del evento); la pantalla solo lo enseña. `conexion.ts` pasa cada evento de los parches a `useDados.encolar` (`cola.ts`) y `tiradaDe` convierte el cambio en piezas: un dado por dado tirado (un d100 son dos d10, decenas y unidades, `dadosDeTirada`), la última tanda de monedas (con «hasta perder», la que perdió) o el dado planar; se pintan como mucho `MAX_PIEZAS` = 20 y el resultado sale entero igualmente. La cola deja la tirada que se ve y como mucho dos en espera: si se tira muy deprisa, las de en medio sobran. `azar.tsx` se cierra al tirar, para que la tirada se vea sobre la mesa.
@@ -241,6 +251,8 @@ Cada jugador elige cómo son sus dados y su moneda (Ajustes > «Mesa de juego» 
 | Ajuste | Campo | De fábrica |
 |---|---|---|
 | Ofrecer el bono de auras y equipos al adjuntarlos | `ofrecerBono` | encendido |
+| Sparring al empezar en solitario | `sparring` | `apagado` |
+| Ya se enseñó la explicación del sparring | `sparringVisto` | apagado |
 | Ver la vida del fantasma en solitario | `fantasma` | encendido |
 | Mantener pulsado abre el menú de la carta | `clicSostenido` | apagado |
 | Tamaño de las cartas del campo | `tamanoCartas` | 100 % (25–200) |

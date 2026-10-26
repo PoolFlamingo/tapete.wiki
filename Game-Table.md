@@ -48,7 +48,7 @@ sequenceDiagram
 
 - The deck grid comes from `deck_list` (covers with `urlMiniatura`), filtered by name; the most recently opened deck is preselected. Double click starts.
 - The format is deduced from `deck_details(...).kind` (`commander`, `limited`, otherwise `constructed`; «Libre» can be chosen by hand) and the options reset to `opcionesDeFabrica(formato, 1)`, a copy of Rust's `Opciones::de_fabrica` for one player (keep both in step). The player can change life, mulligan mode (`londres`, `londresPrimeroGratis`, `amistoso`, `libre`), draw/untap at the start of the turn, «the first player does not draw», commander tax and counters on entering.
-- The player name is remembered in `localStorage` (`proxybuilder.mesa.nombre`); the colour is the first of `COLORES_JUGADOR`. Variants are off and the sparring intensity is `apagado`.
+- The player name is remembered in `localStorage` (`proxybuilder.mesa.nombre`); the colour is the first of `COLORES_JUGADOR`. Variants are off. «Sparring (rival fantasma)» chooses the intensity the game starts with (remembered as `mesa.sparring`, also in Settings).
 - «Lista para jugar» («Game list» in the English UI) picks which cards of the deck go to the game (see [Game lists](#game-lists) below).
 - «Tapete de este deck…» opens the mat dialog for the chosen deck.
 - With a saved game, a «Partida a medias» card shows its decks and turn with «Seguir la partida» and «Descartar». Starting another game first asks (`¿Empezar otra partida?`), because the new game overwrites the saved file.
@@ -110,6 +110,7 @@ Widths used: battlefield cards at the «quality» setting (146/244/488), raised 
 - `Accion::Reiniciar` («Otra partida») is done by the session: a new `Partida` with the same config and decks and a fresh seed, then `Registro::reemplazar`.
 - `AppState::ocupado()` is true while a game is open (`hay_partida()`), even if the user is on another tab. Then blob garbage collection and `update_install` return `Busy`: an update restarts the app in the middle of a game (test `con_partida_la_app_esta_ocupada`). `update_install` checks the game first and adds `motivo: partida`, shown as «Hay una partida abierta: termínala o sal de la mesa para actualizar.» (`errores.ts::MOTIVOS.Busy`): the update waits until the game ends or the player leaves the table ([Releases and Auto-Updates](Releases-and-Auto-Updates)).
 - `mesa_info_carta(carta)` («Inspeccionar») first checks with `mesa::visibilidad::ve` that the viewer may see the card (`Rejected`/`SinPermiso` otherwise), then returns `ReglasCarta` from the Scryfall cache (one `CaraReglas` per face) or, without it, from the card's `InfoCarta` (no rules text).
+- After every event of the player, the sparring (see «Sparring on screen» below).
 - `mesa_origen_scryfall(scryfallId)` builds an `OrigenCarta` for a token or a real card that is not in the deck: the card from the cache or the network, its images downloaded to `mesa/s/`, and `info_de`.
 
 ## Saving and resuming (`mesa/guardada.rs`)
@@ -201,6 +202,15 @@ The table uses its own pointer events instead of a drag-and-drop library: the ba
 
 Events reach the screen as data and `textoDeEvento` writes each one with `t()` in the interface language; Rust never writes prose. Hidden information is written from the viewer's side («draws 2 cards», never which). The store keeps the last 500 events (`MAX_REGISTRO`). Patches append their event; a full `Vista` from the channel brings `registro`, the last 500 (`REGISTRO_EN_VISTA`) of `Registro::vigentes()` (the events that still count: without what was undone, without what came before a restart and without the `Restaurar` events themselves), and `recibirVista(v, registro)` replaces the list with it. So after undo the undone lines disappear, after «Otra partida» the old game's log is gone, and resuming a saved game shows its log. `mesa_vista` (asked after a skipped patch) brings no log and the current one stays. In solitaire each line has «Deshacer hasta aquí» (`Deshacer { hasta: seq }`).
 
+## Sparring on screen (`sparring/`)
+
+In solitaire, the phantom opponent of [Game Engine](Game-Engine) (the «Sparring» section there has the model). The session asks it after every event of the player (`Sesion::accion`: it keeps a copy of the game before the action, only when the intensity is not `apagado`, calls `mesa::sparring::reaccionar` and, if there is an answer, puts it right behind as an event of the table with `Registro::de_la_mesa`), so the screen receives two patches in a row.
+
+- `boton.tsx` (`BotonSparring`, in the bar, only with one seat): «Sparring» and the intensity; it opens a popover with the intensity («Desactivado», «Ligero», «Realista», «Despiadado», sent as `Accion::IntensidadSparring`, valid from the next occasion), «Reacciones de esta partida» (card, `R<round>`, what it did and what was decided) and «Cómo funciona». The first time an intensity other than off is chosen, `como-funciona.tsx` opens with «Empezar el sparring» (`mesa.sparringVisto`).
+- `reaccion.tsx` (`ReaccionPendiente`): while a reaction has no decision, a card in the middle of the table (`role="dialog"`, so the table shortcuts stop) with what it does («Exilia tu Metallic Mimic»), the phantom's card and its cost, «¿Por qué ahora?», «Ver el porqué» (the `base` lines) and «Resolverla» (Enter), «Tengo respuesta» (A) and «No aplica» (Esc), caught in the capture phase. In an edict, «Resolverla» first lists the player's creatures to choose the one sacrificed.
+- `carta-fantasma.tsx`: the phantom's cards go by name; `mesa_sparring_carta(nombre)` (Rust) checks the name is in the pool, looks it up once in Scryfall with `/cards/collection` by name, remembers its id in `app_settings` (`mesa.sparring.<name>`) and returns an `OrigenCarta` with the image prepared like any other Scryfall card on the table (`origen_de_scryfall`, shared with `mesa_origen_scryfall`). Offline, the name over the generic back.
+- `textos.ts` writes the keys of `Explicacion` with `t()` and the log lines («El fantasma contrarresta Rhystic Study con Counterspell»; the decision as «… resuelve la reacción del fantasma» and the like). The intensity names avoid «Apagado» and «Suave», which already exist in the settings area with another meaning.
+
 ## Dice and coins (`dados/`)
 
 Rust decides every result (`Cambio::Dados`, `Monedas`, `DadoPlanar`, each with a `semilla_animacion` drawn from the event's seed); the screen only shows it. `conexion.ts` hands every patch event to `useDados.encolar` (`cola.ts`), and `tiradaDe` turns the change into pieces: one die per die rolled (a d100 is two d10, tens and units, `dadosDeTirada`), the last batch of coins (with «until losing», the one that lost) or the planar die; at most `MAX_PIEZAS` = 20 are drawn, the full result is shown anyway. The queue keeps the roll on screen and at most two waiting: rolling very fast drops the ones in between. `azar.tsx` closes on rolling, so the roll is seen on the table.
@@ -241,6 +251,8 @@ Each player chooses how their dice and coin look (Settings > «Mesa de juego» >
 | Setting | Field | Default |
 |---|---|---|
 | Offer the bonus of auras and equipment when attaching | `ofrecerBono` | on |
+| Sparring when starting a solitaire game | `sparring` | `apagado` |
+| The sparring explanation was already shown | `sparringVisto` | off |
 | Show the phantom's life in solitaire | `fantasma` | on |
 | Holding the button opens the card menu | `clicSostenido` | off |
 | Size of battlefield cards | `tamanoCartas` | 100 % (25–200) |

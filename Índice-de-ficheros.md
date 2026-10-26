@@ -66,7 +66,7 @@ Dónde vive cada área del repositorio y qué página de la wiki la documenta. L
 | `src-tauri/crates/mesa/src/resolver.rs`, `aplicar.rs` | Permisos y azar; aplicar eventos | [Motor de la mesa](Motor-de-la-mesa) |
 | `src-tauri/crates/mesa/src/visibilidad.rs`, `vista.rs` | Quién ve qué; vistas y parches para la pantalla | [Motor de la mesa](Motor-de-la-mesa) |
 | `src-tauri/crates/mesa/src/registro.rs`, `huella.rs` | Registro de eventos, deshacer, rehacer, repetición; huella de la partida | [Motor de la mesa](Motor-de-la-mesa) |
-| `src-tauri/crates/mesa/src/sparring/` | Los datos del rival fantasma | [Motor de la mesa](Motor-de-la-mesa) |
+| `src-tauri/crates/mesa/src/sparring/` (`mod`, `reacciones`, `amenaza`, `cartas`) y `src-tauri/crates/mesa/assets/sparring/cartas.json` | El rival fantasma del sparring: sus datos, cuándo y cómo reacciona, el peso de las amenazas y sus 122 cartas | [Motor de la mesa](Motor-de-la-mesa) |
 | `src-tauri/crates/mesa/tests/` (`acciones.rs`, `propiedad.rs`, `registro.rs`, `preparar.rs`, `catalogo.rs`, `fixtures.rs`, `comun/`, `catalogo/v1.json`) | Tests por acción, de propiedad, de visibilidad, de deshacer y de compatibilidad; `fixtures.rs` escribe los datos de vista y parches del test del store de la pantalla | [Motor de la mesa](Motor-de-la-mesa), [Mesa de juego](Mesa-de-juego), [Tests y CI](Tests-y-CI) |
 
 ## Frontend: `src/`
@@ -92,6 +92,7 @@ Dónde vive cada área del repositorio y qué página de la wiki la documenta. L
 | `features/disenar/` | Vista «Diseñar» | [Interfaz del diseñador](Interfaz-del-diseñador) |
 | `features/mesa/` (`listas/` con `eleccion` y `lista-dialog`, `mesa-screen`, `entrada`, `tablero`, `disposicion`, `arrastre`, `carta-mesa`, `insignias`, `pt`, `imagen-carta`, `vista-grande`, `mulligan`, `vida-jugador`, `ayudas-turno`, `barra-mesa`, `menus/`, `dialogos/`, `acciones`, `operaciones`, `atajos`, `textos-eventos`, `conexion`, `pantalla`, `fps`, `tapete-dialog`, `colores`, `flip`) | La pestaña «Jugar»: entrada, tablero, menús, diálogos, atajos y registro de la partida | [Mesa de juego](Mesa-de-juego) |
 | `features/mesa/dados/` (`geometria`, `azar`, `fisica`, `escena3d`, `css3d`, `plano`, `piezas`, `simbolos`, `cola`, `capa`, `aspecto`, `texturas`, `sonidos`) | Dados y monedas en la mesa: los sólidos, la física de Rapier, la escena de three.js, los niveles CSS 3D y 2D, la cola de tiradas y su capa, el aspecto de los dados (estilos y fondos de las caras) y su sonido sintetizado | [Mesa de juego](Mesa-de-juego) |
+| `features/mesa/sparring/` (`boton`, `reaccion`, `como-funciona`, `carta-fantasma`, `textos`) | El sparring en pantalla: el botón y el panel de la barra, la reacción, la explicación y los textos | [Mesa de juego](Mesa-de-juego) |
 | `features/settings/` (con `mesa.tsx`, Ajustes > «Mesa de juego»), `features/shell/` (`app-shell`, `confirmar-cierre`, `save-indicator`, `scroll-por-vista`, `use-deck-inicial`, `actualizacion-automatica`) | Diálogo de Ajustes, shell, guarda de cierre, interfaz de actualizaciones | [Ajustes y shell](Ajustes-y-shell), [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas) |
 | `features/tutorial/` (`pasos.ts`, `tutorial.tsx`) | Recorrido guiado de cada pantalla, lo que abre el botón de ayuda | [Tutoriales](Tutoriales) |
 

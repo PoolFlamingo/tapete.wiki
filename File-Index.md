@@ -66,7 +66,7 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `src-tauri/crates/mesa/src/resolver.rs`, `aplicar.rs` | Permissions and randomness; applying events | [Game-Engine](Game-Engine) |
 | `src-tauri/crates/mesa/src/visibilidad.rs`, `vista.rs` | Who sees what; views and patches for the screen | [Game-Engine](Game-Engine) |
 | `src-tauri/crates/mesa/src/registro.rs`, `huella.rs` | Event log, undo, redo, replay; game fingerprint | [Game-Engine](Game-Engine) |
-| `src-tauri/crates/mesa/src/sparring/` | The sparring phantom's data | [Game-Engine](Game-Engine) |
+| `src-tauri/crates/mesa/src/sparring/` (`mod`, `reacciones`, `amenaza`, `cartas`) and `src-tauri/crates/mesa/assets/sparring/cartas.json` | The sparring phantom: its data, when and how it reacts, threat weights and its 122 cards | [Game-Engine](Game-Engine) |
 | `src-tauri/crates/mesa/tests/` (`acciones.rs`, `propiedad.rs`, `registro.rs`, `preparar.rs`, `catalogo.rs`, `fixtures.rs`, `comun/`, `catalogo/v1.json`) | Per-action, property, visibility, undo and compatibility tests; `fixtures.rs` writes the view-and-patches fixture of the screen store test | [Game-Engine](Game-Engine), [Game-Table](Game-Table), [Testing-and-CI](Testing-and-CI) |
 
 ## Frontend: `src/`
@@ -92,6 +92,7 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `features/disenar/` | «Diseñar» view | [Designer-UI](Designer-UI) |
 | `features/mesa/` (`listas/` with `eleccion` and `lista-dialog`, `mesa-screen`, `entrada`, `tablero`, `disposicion`, `arrastre`, `carta-mesa`, `insignias`, `pt`, `imagen-carta`, `vista-grande`, `mulligan`, `vida-jugador`, `ayudas-turno`, `barra-mesa`, `menus/`, `dialogos/`, `acciones`, `operaciones`, `atajos`, `textos-eventos`, `conexion`, `pantalla`, `fps`, `tapete-dialog`, `colores`, `flip`) | The «Jugar» tab: entrance, board, menus, dialogs, shortcuts, game log | [Game-Table](Game-Table) |
 | `features/mesa/dados/` (`geometria`, `azar`, `fisica`, `escena3d`, `css3d`, `plano`, `piezas`, `simbolos`, `cola`, `capa`, `aspecto`, `texturas`, `sonidos`) | Dice and coins on the table: the solids, the Rapier physics, the three.js scene, the CSS 3D and 2D levels, the roll queue and its layer, the look of the dice (styles and face backgrounds) and their synthesised sound | [Game-Table](Game-Table) |
+| `features/mesa/sparring/` (`boton`, `reaccion`, `como-funciona`, `carta-fantasma`, `textos`) | The sparring on screen: the bar button and panel, the reaction prompt, the explanation and the texts | [Game-Table](Game-Table) |
 | `features/settings/` (including `mesa.tsx`, Settings > «Mesa de juego»), `features/shell/` (`app-shell`, `confirmar-cierre`, `save-indicator`, `scroll-por-vista`, `use-deck-inicial`, `actualizacion-automatica`) | Settings dialog, shell, close guard, updates UI | [Settings-and-Shell](Settings-and-Shell), [Releases-and-Auto-Updates](Releases-and-Auto-Updates) |
 | `features/tutorial/` (`pasos.ts`, `tutorial.tsx`) | Guided tour of each screen, help button target | [Tutorials](Tutorials) |
 

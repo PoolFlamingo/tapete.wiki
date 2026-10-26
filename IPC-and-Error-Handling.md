@@ -192,6 +192,7 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 | `mesa_salir` | Leaves the table: with `guardar` the game stays saved, without it the file is deleted. |
 | `mesa_info_carta` | Rules text of a card the viewer may see («Inspeccionar»). |
 | `mesa_origen_scryfall` | An `OrigenCarta` for a Scryfall card or token not in the deck (downloads its images). |
+| `mesa_sparring_carta` | The `OrigenCarta` of one of the sparring phantom's cards, by name (only names in its pool; `InvalidInput` otherwise). |
 | `mesa_listas` | `ListasDeDeck { listas, cuentan }` of a deck: its game lists and how many cards count without one. |
 | `mesa_lista_cartas` | The deck's eligible copies with their data (`CartaDeLista`, from Scryfall or the design) for the editor. |
 | `mesa_lista_comprobar` | `AvisoLista[]` of a list for a format (only warnings or blocking ones, see [Game Table](Game-Table)). |

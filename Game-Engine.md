@@ -4,7 +4,7 @@
 
 The game table (solitaire, sparring and online games) runs on a pure, deterministic engine: the `mesa` crate. The screen and the app session around it are described in [Game Table](Game-Table). It keeps track of where every card is and what has been done to it, records every action as an event, decides randomness and tells each player what they may see. It is **not a judge**: there are no Magic rules (no mana, phases, legal targets or combat). It only checks that an action makes sense (the card exists, the actor may touch it) and offers helpers that can be turned off.
 
-Source: `src-tauri/crates/mesa/src/` (`lib.rs`, `ids.rs`, `error.rs`, `modelo.rs`, `formato.rs`, `preparar.rs`, `lista.rs`, `accion.rs`, `azar.rs`, `resolver.rs`, `aplicar.rs`, `visibilidad.rs`, `registro.rs`, `huella.rs`, `vista.rs`, `sparring/mod.rs`) and its tests in `src-tauri/crates/mesa/tests/`.
+Source: `src-tauri/crates/mesa/src/` (`lib.rs`, `ids.rs`, `error.rs`, `modelo.rs`, `formato.rs`, `preparar.rs`, `lista.rs`, `accion.rs`, `azar.rs`, `resolver.rs`, `aplicar.rs`, `visibilidad.rs`, `registro.rs`, `huella.rs`, `vista.rs`, `sparring/{mod,reacciones,amenaza,cartas}.rs`, `assets/sparring/cartas.json`) and its tests in `src-tauri/crates/mesa/tests/`.
 
 ## Why a separate crate
 
@@ -128,6 +128,18 @@ The rules live in one place. A card is seen if its zone says so or if someone wa
 
 `huella(&Partida)`: SHA-256 of the game's JSON, first 16 hex characters. `seq` is excluded: an undone game must equal the game that never did those actions, even though the event counter keeps rising.
 
+## Sparring (`sparring/`)
+
+The phantom opponent of solitaire, modelled on Playgroup's: no AI and no rules, just tables and a pool of real interaction cards. `reaccionar(antes, despues, evento, azar) -> Option<ReaccionSparring>` looks at the game before and after each event of the player and may answer it; the app session turns the answer into a `Cambio::Sparring` with `Actor::Mesa` (see [Game Table](Game-Table)), so it is undone, saved and replayed like everything else. The player decides with `Accion::DecidirSparring { reaccion, decision, eleccion }`: `Aceptar` applies it (countered → graveyard, from the stack or from the battlefield if it was played without the stack; removed/swept → graveyard, or exile when the phantom's card exiles; bounced → hand; edict → the creature the player chooses), `TeniaRespuesta` and `NoAplica` only record it.
+
+- **Occasions** (`reacciones.rs`, by comparing `antes` and `despues`): the player **casts** something (hand or command zone → stack, or a nonland permanent straight to the battlefield) → counter; a nonland permanent **lands** on their battlefield (resolving or put there) → removal, bounce or edict (58 : 7 : 3); they **pass the turn** with creatures → wipe. Tokens and abilities never trigger it.
+- **Probability** = base × rhythm of the round × intensity × weight, capped at 90 %. Bases: `BASE_LLEGA` 0.42, `BASE_LANZA` 0.072, `BASE_PASA` 0.052. Rhythm (`RITMO`, 1 = peak): 0.15, 0.35, 0.6, 0.85, 1, 1, 0.95… from round 1; wipes (`RITMO_BARRIDO`) start around round 4 and peak at 7–8. Intensity (`factor`): `Apagado` 0, `Suave` 0.45, `Realista` 1, `Despiadado` 1.8. Weight: the threat's (`amenaza.rs`), or for wipes the creature count (0–1 → 1, 2 → 1.3, 3+ → 2.5). At most one reaction per round (three with `Despiadado`), none while one is undecided, during the mulligan, after the end or with more than one player.
+- The bases were tuned so the mix of a simulated game matches Playgroup's (removal 58 %, counter 19 %, wipe 13 %, bounce 7 %, edict 3 %): `tests/sparring.rs` plays 500 scripted games per intensity (a land per round, the spells the mana allows, pass) and checks the mix within ±5 points and the reactions per 10-round game (`Suave` 1–3, `Realista` 2.5–5, `Despiadado` 4.5–8.5; today about 1.6, 3.2 and 5.2). They are starting numbers to be tuned by playing, not measured from real games.
+- **Threat weight** (`amenaza::peso`, Playgroup measures it from real removals; there is no such data here): `0.55 + 0.15 × mana value` (capped at 7), ×1.7 for the commander, ×1.2 planeswalkers, ×1.1–1.4 per function from `InfoCarta.funciones` (`extraTurn`, `tutor`, `draw`, `wipe`, `anthem`, `protection`, `removal`, `tokens`, `recursion`), ×0.6 tokens, at most 2.5. Lands and anything that only makes mana (a `ramp` noncreature, or a `ramp` creature of mana value ≤ 2: rocks and dorks) weigh 0 and are never targeted.
+- **Limits**: on round N the phantom has N mana, except free cards (Force of Will, Deadly Rollick) and cards that discount themselves (`paga`, Blasphemous Act); it respects hexproof and shroud (it picks the next target by weight or holds; edicts, wipes and `noApunta` cards such as Council's Judgment ignore them); it does not destroy indestructible permanents (it may exile them); a counter only answers the types it can (`responde`).
+- **The phantom's cards** (`assets/sparring/cartas.json`, `cartas.rs`, read once with `include_str!`; an unreadable file means a silent phantom, never a panic): 122 real Commander staples (53 removal, 29 counters, 22 wipes, 9 bounce, 9 edicts), each with name, cost, mana value, type, what it answers (`criatura`, `artefacto`, `encantamiento`, `planeswalker`, `batalla`, `instantaneo`, `conjuro`, `permanente`, `noCriatura`, `todo`) and the flags `exilia`, `gratis`, `noApunta`, `monocolor`, `mvMin`, `mvMax`, `paga`. They go by name (`CartaFantasma.scryfall_id` is empty): the app looks them up on Scryfall when it shows one.
+- **Explanations**: `por_que` (key = the reaction type, with `ronda`, `ritmo`, and `carta` + `peso` or `criaturas`) and `base` (`reparto`, `ritmo`, `amenaza`, `criaturas`, `intensidad`, `probabilidad`, `modelo`), always key + parameters; the screen writes them (`features/mesa/sparring/textos.ts`).
+
 ## Tests
 
 `cargo test -p mesa`:
@@ -137,11 +149,13 @@ The rules live in one place. A card is seen if its zone says so or if someone wa
 - `tests/preparar.rs`: sections from the written list, marks as `cuentan`, with a list only what it chose (`con_una_lista_solo_va_lo_elegido`), a designed plane to the planes deck, dealing and JSON round trip.
 - `lista.rs` unit tests: one variant of the commander plus 99 is valid; too many, no commander, two variants of the same card counted as repeats; identity and the other warnings.
 - `tests/catalogo.rs`: old catalogue versions still parse.
+- `tests/sparring.rs`: 500 scripted games per intensity (reactions per game in its band, the Playgroup mix within ±5 points), every reaction within the phantom's limits (affordable, never a land, hexproof respected, the target where it should be), `Apagado` never reacts, same seed same reactions, and undoing a resolved removal brings the card back. Unit tests in `sparring/amenaza.rs` (lands, rocks and dorks weigh 0; commander and functions weigh more) and `sparring/cartas.rs` (the JSON reads whole, no repeats, edicts never target).
 
 ## Where to start when extending
 
 - New action: add the variant at the end of its group in `Accion` (with `TS`), its case in `aplicar.rs::accion_` and in `resolver.rs::permisos` if it touches cards, `necesita_azar` if it is random, raise `VERSION_CATALOGO` and write `tests/catalogo/v<N>.json`, add it to `nombre` and `TODAS` in `tests/acciones.rs` with its test, and to the random generator in `tests/comun/mod.rs`. Run `pnpm bindings`.
 - New per-card or per-player state: add it to `Carta`/`Jugador` and to `VistaCarta`/`VistaJugador`; decide whether it is cleared on leaving the battlefield (`Carta::limpiar_de_campo`).
+- Tuning the sparring: the constants at the top of `sparring/reacciones.rs` and the bands of `tests/sparring.rs` (run it with `-- --nocapture` to see the mix). A new phantom card: an entry in `assets/sparring/cartas.json` with its real name (it is looked up on Scryfall by name).
 - Never use `HashMap` in the model, the clock or outside randomness in the crate.
 
 ## See also

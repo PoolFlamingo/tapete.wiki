@@ -235,7 +235,7 @@ Los equipos son del motor: `ModoEquipos::Equipos { fuego_amigo }` y `DosCabezas`
 
 ### Formatos: daño de comandante y planos
 
-- **Daño de comandante** (`dialogos/dano-comandante.tsx`, `dano-comandante.ts`): una tabla con una fila por jugador y una columna por comandante de la mesa y, bajo cada comandante, sus lanzamientos y su impuesto (`impuestoDe`). Es solo apuntar: `Accion::DanoComandante` baja la vida punto a punto y `Lanzamientos` cuenta los lanzamientos. `deltaSeguro` evita que la pantalla pida quitar más de lo apuntado (el motor devolvería vida). El aviso al llegar a 21 es la ayuda `avisarVidaCero`.
+- **Daño de comandante** (`dialogos/dano-comandante.tsx`, `dano-comandante.ts`): una tabla con una fila por jugador y una columna por comandante de la mesa y, bajo cada comandante, sus lanzamientos y su impuesto (`impuestoDe`). Es solo apuntar: `Accion::DanoComandante` baja la vida punto a punto y `Lanzamientos` cuenta los lanzamientos. Quitar más de lo apuntado deja el contador en 0 y devuelve solo la vida que de verdad se había quitado (el motor mueve la vida lo que el contador cambió de verdad, tanto en el jugador como en el fantasma del sparring); `deltaSeguro` evita igualmente que la pantalla lo pida. El aviso al llegar a 21 es la ayuda `avisarVidaCero`.
 - **Planechase** (`plano-activo.tsx`, `planar.ts`): el plano activo en el centro, «Planeswalk» y el dado planar con lo que cuesta la siguiente tirada (`tiradas_planar`: una más cada vez y a cero con el turno). El mazo de planos es común (`Comun { Planos }`).
 - **Archenemy** (`planes.tsx`): el mazo de planes es del archienemigo; «Poner en marcha» y «Abandonar» son solo suyos y, al empezar su turno, un aviso se lo recuerda.
 

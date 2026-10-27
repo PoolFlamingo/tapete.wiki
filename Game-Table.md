@@ -235,7 +235,7 @@ Teams are the engine's: `ModoEquipos::Equipos { fuego_amigo }` and `DosCabezas` 
 
 ### Formats: commander damage and planes
 
-- **Commander damage** (`dialogos/dano-comandante.tsx`, `dano-comandante.ts`): a table with a row per player and a column per commander on the table, and under each commander its casts and its tax (`impuestoDe`). It is only a record: `Accion::DanoComandante` lowers life point by point and `Lanzamientos` counts the casts. `deltaSeguro` stops the screen from asking to remove more than recorded (the engine would give life back). The warning at 21 is the helper `avisarVidaCero`.
+- **Commander damage** (`dialogos/dano-comandante.tsx`, `dano-comandante.ts`): a table with a row per player and a column per commander on the table, and under each commander its casts and its tax (`impuestoDe`). It is only a record: `Accion::DanoComandante` lowers life point by point and `Lanzamientos` counts the casts. Removing more than is recorded leaves the count at 0 and gives back only the life that was actually taken (the engine moves life by what the counter really changed, for the player and for the sparring ghost); `deltaSeguro` keeps the screen from asking for it anyway. The warning at 21 is the helper `avisarVidaCero`.
 - **Planechase** (`plano-activo.tsx`, `planar.ts`): the active plane in the middle, «Planeswalk» and the planar die with what the next roll costs (`tiradas_planar`, one more each time and back to zero with the turn). The plane deck is common (`Comun { Planos }`).
 - **Archenemy** (`planes.tsx`): the scheme deck is the archenemy's; «Poner en marcha» and «Abandonar» are only theirs, and at the start of their turn a notice reminds them.
 

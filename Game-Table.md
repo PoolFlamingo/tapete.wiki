@@ -412,7 +412,7 @@ The card sounds (shuffle, draw, turn a card, put a card into play, move it) are 
 | Frame counter | `fps` | off |
 | Player counters shown next to life | `trackers` | none (chosen from the life menu) |
 | Online: see how the others move and show them my cursor | `movimientoEnVivo` | on |
-| In a local game, switch to the player whose turn it is | `seguirTurno` | off |
+| In a local game, switch to the player whose turn it is | `seguirTurnoLocal` (was `seguirTurno`, renamed so everyone gets the new default) | **on** |
 | How the boards are laid out (per number of players: `unico`, `dividido`, `foco`, `rejilla`, `equipos`) | `disposicion` | none stored: `dividido` with 2, `foco` with more |
 
 «Modo rendimiento» sets `MODO_RENDIMIENTO`: quality 146, no shadows, reduced animations, no status panel.

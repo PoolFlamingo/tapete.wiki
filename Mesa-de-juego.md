@@ -412,7 +412,7 @@ Los sonidos de las cartas (barajar, robar, girar una carta, ponerla en juego, mo
 | Contador de fotogramas | `fps` | apagado |
 | Contadores de jugador junto a la vida | `trackers` | ninguno (se eligen en el menú de la vida) |
 | En red, ver cómo mueven los demás y mostrarles mi cursor | `movimientoEnVivo` | encendido |
-| En partida local, pasar a mirar al jugador del turno | `seguirTurno` | apagado |
+| En partida local, pasar a mirar al jugador del turno | `seguirTurnoLocal` (antes `seguirTurno`, renombrado para que todos reciban el valor nuevo) | **encendido** |
 | Cómo se reparten los tableros (por número de jugadores: `unico`, `dividido`, `foco`, `rejilla`, `equipos`) | `disposicion` | ninguna guardada: `dividido` con 2, `foco` con más |
 
 «Modo rendimiento (todo al mínimo)» pone `MODO_RENDIMIENTO`: calidad 146, sin sombras, animaciones reducidas y sin panel de estado.

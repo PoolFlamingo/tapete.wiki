@@ -123,6 +123,7 @@ With the direct code nobody watches the game from outside, so the players do it 
 - **Screen.** `AvisoRed::BuscandoAnfitrion { candidato }` shows «El anfitrión no vuelve: probando con …», `NuevoAnfitrion { jugador, soyYo }` a toast and a fresh `red_estado`, and `Mayoria { activa, conectados, total }` the notice that nobody plays until more than half are back (`estado-red.tsx::AvisoConexion`, `red-store`).
 - **What can be lost:** events the old host made in its last seconds that the new host never received. Everyone is put back on the new host's game, because joining always brings the whole game.
 - Tests in `red/pruebas.rs`: the host drops and B carries on with C; with two players the one left waits; the host loses its network, stops, the others choose B, and the old host joins B as a guest; a spectator keeps watching with the new host. In tests the time unit is 40 ms instead of 1 s (`sucesion::UNIDAD`).
+- Real processes, `red/pruebas_procesos.rs` (`#[ignore]`, run with `--ignored`): the test binary relaunches itself as a host and two guests (real iroh nodes, no relay), they play for a few seconds, the host is killed with `SIGKILL` (no clean QUIC close, unlike the in-process tests) and it checks that one guest becomes host, the other follows it in epoch 2, play goes on and both end with the same game. A killed host is noticed after the QUIC idle timeout, about **30 s** (measured 30.7 s, three runs), so the table is frozen for that long.
 
 ## Identity: export and import
 

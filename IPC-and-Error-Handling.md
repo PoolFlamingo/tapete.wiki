@@ -192,6 +192,7 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 | `mesa_encuentro`, `mesa_banquillo`, `mesa_banquillo_cambiar`, `mesa_siguiente_partida` | The best-of scoreboard, a player's deck and sideboard, swapping cards between games and opening the next game. |
 | `mesa_resumen` | The `ResumenPartida` of the open game (places, rounds, duration); `Rejected` `sin_terminar` if the game has not ended. |
 | `partidas_de_deck` | `HistorialDeck` of a deck: its finished games (`FilaPartida`), wins and the games' ids. |
+| `partidas_todas` | `HistorialGeneral`: a page of every finished game of every deck (`limite`, `desde`), with the total and the wins. |
 | `partida_borrar` | Deletes a game from the history together with its replay. |
 | `repeticion_abrir` | Opens a game of the history as a replay in its own session (`VistaRepeticion`); `Rejected` `partida_abierta` with a game open, `sin_registro` without a record, `Unsupported` with `version` if it comes from a newer catalogue. |
 | `repeticion_actual`, `repeticion_ir`, `repeticion_salir` | The state of the replay, going to a point (`pos`, `como`) and leaving it (closes a session opened for the history). While replaying, `mesa_accion` is `Rejected` `repeticion`. |

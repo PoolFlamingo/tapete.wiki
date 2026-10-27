@@ -192,6 +192,7 @@ Los ficheros están bajo `src-tauri/src/commands/`. «Trabajo» significa que el
 | `mesa_encuentro`, `mesa_banquillo`, `mesa_banquillo_cambiar`, `mesa_siguiente_partida` | El marcador del «al mejor de», el mazo y el banquillo de un jugador, el cambio de cartas entre partidas y abrir la siguiente. |
 | `mesa_resumen` | El `ResumenPartida` de la partida abierta (puestos, rondas, duración); `Rejected` `sin_terminar` si la partida no ha acabado. |
 | `partidas_de_deck` | `HistorialDeck` de un deck: sus partidas terminadas (`FilaPartida`), las victorias y los ids de las partidas. |
+| `partidas_todas` | `HistorialGeneral`: una página de todas las partidas terminadas de todos los decks (`limite`, `desde`), con el total y las victorias. |
 | `partida_borrar` | Borra una partida del historial junto con su repetición. |
 | `repeticion_abrir` | Abre una partida del historial como repetición en su propia sesión (`VistaRepeticion`); `Rejected` `partida_abierta` con una partida abierta, `sin_registro` sin registro, `Unsupported` con `version` si viene de un catálogo más nuevo. |
 | `repeticion_actual`, `repeticion_ir`, `repeticion_salir` | El estado de la repetición, ir a un punto (`pos`, `como`) y salir (cierra la sesión abierta para el historial). Mientras se repite, `mesa_accion` es `Rejected` `repeticion`. |

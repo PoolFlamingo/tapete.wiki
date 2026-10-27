@@ -48,11 +48,13 @@ Decision: filtering, sorting and grouping happen in the web view (pure functions
 | `src-tauri/src/store/migrations/0003_biblioteca.sql`, `0004_idioma_deck.sql` | Schema for the library features |
 | `src-tauri/src/commands/library.rs` | The Tauri commands (below) |
 | `src-tauri/src/package.rs` | `.pbdeck` export/import carrying tags, notes and language |
-| `src/features/library/library-screen.tsx` | `LibraryScreen`: composition, selection, keyboard, dialogs, group headers, selection bar, footer totals |
+| `src/features/library/library-screen.tsx` | `LibraryScreen`: composition, selection, keyboard, dialogs, selection bar |
+| `src/features/library/zona-decks.tsx` | `useOrganizados` (filter → sort → group, folded groups) and `ZonaDecks` (active-filter chips, grouped views, empty states, footer totals), shared by the Library and the Play tab |
+| `src/features/library/etiquetas-ui.tsx` | `useEtiquetasUi`: state and dialogs for creating, editing and deleting tags, shared by both screens |
 | `src/features/library/store.ts` | `useBiblioteca` (zustand): decks, details, tags and the actions |
-| `src/features/library/preferencias.ts` | `usePrefsBiblioteca` (persisted view prefs), `useFiltrosBiblioteca` (not persisted) |
+| `src/features/library/preferencias.ts` | `usePrefsBiblioteca` / `usePrefsJugar` (persisted view prefs) and `useFiltrosBiblioteca` / `useFiltrosJugar` (not persisted); `OrganizadorContexto` says which pair the shared pieces use |
 | `src/features/library/organizar.ts` | Pure filter/sort/group/selection logic |
-| `src/features/library/barra-herramientas.tsx` | Search, sort, group, filters popover (`PanelFiltros`), view toggle, active-filter chips (`FiltrosActivos`) |
+| `src/features/library/barra-herramientas.tsx` | Search, sort, group, filters popover (`PanelFiltros`), view toggle (takes the screen `titulo`), active-filter chips (`FiltrosActivos`) |
 | `src/features/library/barra-lateral.tsx` | Tag sidebar (`BarraLateral`) |
 | `src/features/library/vista-cuadricula.tsx`, `vista-lista.tsx` | Grid (`VistaCuadricula`, `TarjetaDeck`) and table (`VistaLista`) views |
 | `src/features/library/menu-deck.tsx` | Shared deck menu: `MenuDeck` (dropdown) and `MenuContextualDeck` (right click) over one `Items` component; the right-click one is rendered with `ContenidoContextual`, which ignores the pointer for 250 ms after opening ([Live Preview](Live-Preview)) |
@@ -178,6 +180,10 @@ Holds `decks` (null until loaded), `detalles` (record by id), `etiquetas`, `cont
 ### Preferences (`preferencias.ts`)
 
 `usePrefsBiblioteca` persists in `localStorage` key `proxybuilder.biblioteca` (reads and writes wrapped in try/catch): `vista` (`cuadricula` | `lista`), `orden`, `ascendente`, `agrupar`, `tamano` (`s` | `m` | `l`), `lateral` (sidebar shown), `favoritosArriba` (default true). `useFiltrosBiblioteca` holds the filters and is **not** persisted: each visit starts unfiltered. `ascendentePorDefecto(orden)` picks the natural direction (ascending for name, colours, cost; descending for the rest).
+
+**One toolbar, two screens.** The Play tab's deck picker reuses the Library's toolbar, tag sidebar, filters, sort, grouping and grid/list views. The pieces do not name a store: they read the pair of stores from `OrganizadorContexto` through `usePrefs`, `usePrefsSel` and `useFiltros` (default: the Library's). `EntradaMesa` wraps itself in `ORGANIZADOR_JUGAR`, whose stores (`usePrefsJugar`, key `proxybuilder.jugar`, and `useFiltrosJugar`) are separate, so each screen remembers its own view, sort and grouping and a filter set in one does not hide decks in the other. The data (`useBiblioteca`: decks, details, tags) is shared. Tutorial anchors (`biblioteca-barra`…) come from `useAncla`, which returns nothing when the context has no `ancla`, so the Play tab does not repeat them. Deleting a tag removes it from the filters of both screens.
+
+What changes in the Play tab is the `SeleccionDecks` context it provides: `casillas: false` hides the checkboxes (the grid and the list drop the column), `pulsar` picks the deck, `alDobleClic` starts a solo game (only if the click lands on the deck already picked, no job is running and no list is missing), and `abierto` is the picked deck (drawn with the ring). `AccionesDeck` there only offers Open (in the Deck tab), Properties and the tag/language/favourite submenus: `Acciones` makes `renombrar`, `duplicar`, `exportar` and `borrar` optional and `menu-deck.tsx` hides the items whose action is missing.
 
 ## Filter, sort and group (`organizar.ts`)
 

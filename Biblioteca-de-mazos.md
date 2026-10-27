@@ -48,11 +48,13 @@ Decisión: filtrar, ordenar y agrupar ocurre en la vista web (funciones puras en
 | `src-tauri/src/store/migrations/0003_biblioteca.sql`, `0004_idioma_deck.sql` | Esquema de las funciones de la biblioteca |
 | `src-tauri/src/commands/library.rs` | Los comandos de Tauri (abajo) |
 | `src-tauri/src/package.rs` | Exportación/importación de `.pbdeck` con etiquetas, notas e idioma |
-| `src/features/library/library-screen.tsx` | `LibraryScreen`: composición, selección, teclado, diálogos, cabeceras de grupo, barra de selección, totales del pie |
+| `src/features/library/library-screen.tsx` | `LibraryScreen`: composición, selección, teclado, diálogos, barra de selección |
+| `src/features/library/zona-decks.tsx` | `useOrganizados` (filtrar → ordenar → agrupar, grupos plegados) y `ZonaDecks` (chips de filtros activos, vistas con grupos, estados vacíos, totales del pie), compartidos por la Biblioteca y la pestaña Jugar |
+| `src/features/library/etiquetas-ui.tsx` | `useEtiquetasUi`: estado y diálogos para crear, editar y borrar etiquetas, compartidos por las dos pantallas |
 | `src/features/library/store.ts` | `useBiblioteca` (zustand): mazos, detalles, etiquetas y las acciones |
-| `src/features/library/preferencias.ts` | `usePrefsBiblioteca` (preferencias de vista persistidas), `useFiltrosBiblioteca` (sin persistir) |
+| `src/features/library/preferencias.ts` | `usePrefsBiblioteca` / `usePrefsJugar` (preferencias de vista persistidas) y `useFiltrosBiblioteca` / `useFiltrosJugar` (sin persistir); `OrganizadorContexto` dice qué pareja usan las piezas compartidas |
 | `src/features/library/organizar.ts` | Lógica pura de filtrar/ordenar/agrupar/seleccionar |
-| `src/features/library/barra-herramientas.tsx` | Búsqueda, ordenación, agrupación, popover de filtros (`PanelFiltros`), alternador de vista, chips de filtros activos (`FiltrosActivos`) |
+| `src/features/library/barra-herramientas.tsx` | Búsqueda, ordenación, agrupación, popover de filtros (`PanelFiltros`), alternador de vista (recibe el `titulo` de la pantalla), chips de filtros activos (`FiltrosActivos`) |
 | `src/features/library/barra-lateral.tsx` | Barra lateral de etiquetas (`BarraLateral`) |
 | `src/features/library/vista-cuadricula.tsx`, `vista-lista.tsx` | Vistas de cuadrícula (`VistaCuadricula`, `TarjetaDeck`) y de tabla (`VistaLista`) |
 | `src/features/library/menu-deck.tsx` | Menú de mazo compartido: `MenuDeck` (desplegable) y `MenuContextualDeck` (clic derecho) sobre un único componente `Items`; el de clic derecho se pinta con `ContenidoContextual`, que ignora el puntero 250 ms tras abrirse ([Vista previa en vivo](Vista-previa-en-vivo)) |
@@ -178,6 +180,10 @@ Contiene `decks` (null hasta cargar), `detalles` (registro por id), `etiquetas`,
 ### Preferencias (`preferencias.ts`)
 
 `usePrefsBiblioteca` persiste en `localStorage` con la clave `proxybuilder.biblioteca` (lecturas y escrituras envueltas en try/catch): `vista` (`cuadricula` | `lista`), `orden`, `ascendente`, `agrupar`, `tamano` (`s` | `m` | `l`), `lateral` (barra lateral visible), `favoritosArriba` (por defecto true). `useFiltrosBiblioteca` guarda los filtros y **no** se persiste: cada visita empieza sin filtros. `ascendentePorDefecto(orden)` elige la dirección natural (ascendente para nombre, colores, coste; descendente para el resto).
+
+**Una barra, dos pantallas.** El selector de decks de la pestaña Jugar reutiliza la barra de herramientas de la Biblioteca, la barra lateral de etiquetas, los filtros, la ordenación, la agrupación y las vistas de cuadrícula y lista. Las piezas no nombran un store: leen la pareja de stores de `OrganizadorContexto` con `usePrefs`, `usePrefsSel` y `useFiltros` (por defecto, los de la Biblioteca). `EntradaMesa` se envuelve en `ORGANIZADOR_JUGAR`, cuyos stores (`usePrefsJugar`, clave `proxybuilder.jugar`, y `useFiltrosJugar`) son aparte: cada pantalla recuerda su vista, orden y agrupación, y un filtro puesto en una no esconde decks en la otra. Los datos (`useBiblioteca`: decks, detalles, etiquetas) son los mismos. Las anclas del tutorial (`biblioteca-barra`…) salen de `useAncla`, que no devuelve nada si el contexto no trae `ancla`, así que la pestaña Jugar no las repite. Borrar una etiqueta la quita de los filtros de las dos pantallas.
+
+Lo que cambia en la pestaña Jugar es el contexto `SeleccionDecks` que da: `casillas: false` esconde las casillas (la cuadrícula y la lista quitan la columna), `pulsar` elige el deck, `alDobleClic` empieza en solitario (solo si el clic cae sobre el deck ya elegido, no hay un trabajo en marcha y no falta una lista) y `abierto` es el deck elegido (con el anillo). `AccionesDeck` solo ofrece ahí Abrir (en la pestaña Deck), Propiedades y los submenús de etiquetas, idioma y favorito: en `Acciones`, `renombrar`, `duplicar`, `exportar` y `borrar` son opcionales y `menu-deck.tsx` esconde las entradas cuya acción falta.
 
 ## Filtrar, ordenar y agrupar (`organizar.ts`)
 

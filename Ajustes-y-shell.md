@@ -22,7 +22,7 @@ Código: `src/features/shell/` y `src/features/settings/`.
 De izquierda a derecha:
 
 1. Logo y título («Proxy Builder», subtítulo «Scryfall · listo para imprimir»).
-2. Un `ToggleGroup` de selección única ligado a `useUi().vista`: **Deck**, **Diseñar**, **Biblioteca**, **Jugar** (icono `Swords`, la mesa de juego). `onValueChange` solo acepta estos cuatro valores (pulsar el elemento activo devuelve un valor vacío que se ignora, así que siempre hay uno seleccionado).
+2. Un `ToggleGroup` de selección única ligado a `useUi().vista`: **Deck**, **Diseñar**, **Biblioteca**, **Jugar** (icono `Swords`, la mesa de juego; lleva una pequeña etiqueta «Beta», `t("Beta")` en `shell.json`, mientras la mesa siga en beta). `onValueChange` solo acepta estos cuatro valores (pulsar el elemento activo devuelve un valor vacío que se ignora, así que siempre hay uno seleccionado).
 3. `NombreDeck` (oculto en las vistas Biblioteca y Jugar): un `Input` que edita `deck.name`. Confirma al perder el foco o con Enter, Escape revierte; un valor vacío revierte; los cambios pasan por `useDeck.setSinHistorial({ name })` (se guarda, no se puede deshacer).
 4. A la derecha: `SaveIndicator`, `BotonActualizar`, el botón de **ayuda** (botón de icono `CircleHelp`, con tooltip y `aria-label` «Tutorial de esta pantalla»; llama a `useUi().abrirTutorial(vista)` con la pantalla actual, véase [Tutoriales](Tutoriales)) y el botón de **Ajustes**.
 

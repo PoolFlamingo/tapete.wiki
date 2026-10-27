@@ -79,7 +79,7 @@ Un deck puede tener más cartas de las que se juegan: variantes de diseño de un
    - una carta diseñada: la pinta el motor del diseñador (`diseno::pintar`) a `ANCHO_MESA` con `Salida::Impresion`, con la clave `d-<huella del diseño>`;
    - una impresión de Scryfall sin retocar (`CardSource::Scryfall`, sin diseño, retoques neutros, origen `ScryfallPng`/`ScryfallLarge`, una URL de `https://cards.scryfall.io/`): `RefImagen::Scryfall { id, cara, url }` y una copia local;
    - lo demás: `render_rgba` del blob con los ajustes de impresión del deck (oscurecido del borde, tamaño de carta, esquinas) y sin sangrado, con la clave `r-<RenderSpec::key()>`. Los retoques valen solo para el frente, como en la hoja.
-   El dorso es la cara de atrás de una DFC, un reverso propio (blob) o el del deck (`default_back`, o `RefImagen::Generica`, el reverso de la app que pinta la pantalla).
+   El dorso es la cara de atrás de una DFC, un reverso propio (blob) o el del deck (`default_back`; si no tiene, el reverso genérico de la app de `Blobs::generic_back`, el mismo que sale en las hojas, preparado como cualquier otra imagen). `RefImagen::Generica`, un reverso que dibuja la pantalla (`DorsoGenerico`), solo queda por si esa imagen no se puede leer.
 4. `info_de` rellena el `InfoCarta` del motor con la carta de Scryfall: tipo, cmc en décimas, coste, colores, tierra/criatura/legendaria (por la cara de delante de la línea de tipo), fuerza, resistencia, lealtad, palabras clave, las funciones de `proxy_core::stats::funciones` y `bono_fijo`. Sin datos de Scryfall, una carta diseñada usa su propio `CardData` (`info_de_diseno`, tipo y reglas en inglés); si no, solo la línea de tipo de `CardMeta`.
 5. Las cartas se preparan en paralelo (`rayon`) y se llama a `progreso(hechas, total)` por cada una.
 
@@ -224,6 +224,8 @@ Una miniatura enseña el color del jugador y el aro de su equipo, el nombre, la 
 ![Miniaturas con la mano de cada jugador: la del compañero boca arriba, la de los rivales con el reverso](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/mesa-manos.jpg)
 
 La **mano siempre se ve** en una miniatura, igual que en el tablero grande cuando miras a otro jugador: una franja en el borde de abajo (`ManoMini`, hasta `MAX_MANO_MINI` = 20) en el mismo abanico sutil que la mano grande (`abanico`, con el arco y el giro reducidos al tamaño de la carta), dibujada con el reverso del deck de ese jugador (el elegido o el genérico) incluso en las cartas de doble cara, para que nadie sepa qué lleva. Solo las cartas que el motor dice que este mirador puede ver (la mano de un compañero, véase «Equipos») salen boca arriba (`DatosMini.manoVista`). Las capas propias de la miniatura (`isolate`) quedan por debajo de los diálogos, los paneles laterales y la pantalla de la mano inicial.
+
+Las demás zonas también se ven siempre, como en tu tablero (`ZonasMini`): el mando (si tiene cartas), la biblioteca con el reverso de ese deck, y el cementerio y el exilio con la carta de arriba (la última de la lista) boca arriba si quien mira puede verla, cada una con cuántas cartas tiene. En una miniatura de al menos `FILA_ZONAS` = 400 px de ancho van en fila abajo a la derecha, con su nombre; en una más estrecha, en columna a la derecha. Pasar el ratón por la de arriba enseña la vista grande.
 
 ### Equipos (`equipos.ts`)
 

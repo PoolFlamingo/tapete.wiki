@@ -232,7 +232,7 @@ No hay tests de componente para el formulario ni para la vista previa; el compor
 
 ## Por dónde empezar para ampliarlo
 
-- Campo nuevo del formulario: añade el campo al modelo de Rust (`CardDesign`/`DesignOptions`/`FooterOptions`, `#[derive(TS)]`), regenera los bindings (`pnpm bindings`), añade un control en la función `Pestana…` adecuada usando `cambiar`, asegúrate de que el motor lo lee (si no, el hash no cambiará de forma visible) y escribe las cadenas fuente en español y añade su traducción al `disenar.ts` de cada idioma (si no, falla `pnpm idiomas`).
+- Campo nuevo del formulario: añade el campo al modelo de Rust (`CardDesign`/`DesignOptions`/`FooterOptions`, `#[derive(TS)]`), regenera los bindings (`pnpm bindings`), añade un control en la función `Pestana…` adecuada usando `cambiar`, asegúrate de que el motor lo lee (si no, el hash no cambiará de forma visible) y escribe las cadenas fuente en español y añade su traducción al `disenar.json` de cada idioma (si no, falla `pnpm idiomas`).
 - Diálogo nuevo: añade un tipo de `Dialogo` en `ui-store.ts`, móntalo en `src/App.tsx` y reutiliza `lanzarTrabajo` para los trabajos.
 - Aviso nuevo: añade la variante de `Aviso` en Rust, un caso en `textoAviso` (**Deducido:** el `switch` no tiene `default`, así que el compilador debería señalar el caso que falte) y una línea de test en `textos.test.ts`.
 

@@ -231,7 +231,7 @@ There are no component tests for the form or the preview; the live behaviour is 
 
 ## Where to start when extending
 
-- New form field: add the field to the Rust model (`CardDesign`/`DesignOptions`/`FooterOptions`, `#[derive(TS)]`), regenerate bindings (`pnpm bindings`), add a control in the right `Pestana…` function using `cambiar`, make sure the engine reads it (otherwise the hash will not change visibly), write the Spanish source strings and add their translation to every language's `disenar.ts` (`pnpm idiomas` fails otherwise).
+- New form field: add the field to the Rust model (`CardDesign`/`DesignOptions`/`FooterOptions`, `#[derive(TS)]`), regenerate bindings (`pnpm bindings`), add a control in the right `Pestana…` function using `cambiar`, make sure the engine reads it (otherwise the hash will not change visibly), write the Spanish source strings and add their translation to every language's `disenar.json` (`pnpm idiomas` fails otherwise).
 - New dialog: add a `Dialogo` kind in `ui-store.ts`, mount it in `src/App.tsx`, reuse `lanzarTrabajo` for jobs.
 - New warning: add the `Aviso` variant in Rust, a case in `textoAviso` (**Inferred:** the `switch` has no `default`, so the compiler should flag the missing case), and a test line in `textos.test.ts`.
 

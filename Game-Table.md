@@ -79,7 +79,7 @@ A deck can hold more cards than are played: design variants of the same card, al
    - a designed card: painted by the designer engine (`diseno::pintar`) at `ANCHO_MESA` with `Salida::Impresion`, keyed `d-<design fingerprint>`;
    - an untouched Scryfall print (`CardSource::Scryfall`, no design, identity edits, `ScryfallPng`/`ScryfallLarge` origin, a `https://cards.scryfall.io/` URL): `RefImagen::Scryfall { id, cara, url }` plus a local copy;
    - anything else: `render_rgba` of the blob with the deck's print settings (edge darkening, card size, corners) and no bleed, keyed `r-<RenderSpec::key()>`. Edits apply to the front only, as on the sheet.
-   The back is the DFC back face, a custom back (blob) or the deck back (`default_back`, or `RefImagen::Generica`, the app's back painted by the screen).
+   The back is the DFC back face, a custom back (blob) or the deck back (`default_back`; without one, the app's generic back from `Blobs::generic_back`, the same one the sheets print, prepared like any other image). `RefImagen::Generica`, a back drawn by the screen (`DorsoGenerico`), is only the fallback if that image cannot be read.
 4. `info_de` fills the engine's `InfoCarta` from the Scryfall card: type, cmc in tenths, cost, colours, land/creature/legendary (from the front face of the type line), power, toughness, loyalty, keywords, the functions of `proxy_core::stats::funciones` and `bono_fijo`. Without Scryfall data a designed card uses its own `CardData` (`info_de_diseno`, English type and rules); otherwise only the type line of `CardMeta`.
 5. Cards are prepared in parallel (`rayon`) and `progreso(hechas, total)` is called per card.
 
@@ -224,6 +224,8 @@ A thumbnail shows the player's colour and team ring, name, life, the number of c
 ![Thumbnails with each player's hand: the teammate's hand face up, the rivals' as card backs](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/mesa-manos.jpg)
 
 The **hand is always visible** in a thumbnail, as in the large board when you look at another player: a strip along the bottom edge (`ManoMini`, up to `MAX_MANO_MINI` = 20) in the same subtle fan as the large hand (`abanico`, with the arc and the turn scaled down to the card size), drawn with the back of that player's deck (the chosen one or the generic one) even for double-faced cards, so nobody can tell what is in it. Only the cards the engine says this viewer may see (a teammate's hand, see «Teams») are drawn face up (`DatosMini.manoVista`). The thumbnail's own layers (`isolate`) stay below dialogs and side panels, and below the opening-hand screen.
+
+The other zones are always visible too, as on your own board (`ZonasMini`): the command zone (if it has cards), the library with that deck's back, and the graveyard and exile with their top card (the last in the list) face up when the viewer may see it, each with how many cards it holds. In a thumbnail at least `FILA_ZONAS` = 400 px wide they go in a row at the bottom right with their names; in a narrower one, in a column on the right. Hovering the top card shows the large view.
 
 ### Teams (`equipos.ts`)
 

@@ -4,7 +4,7 @@
 
 The game table (solitaire, sparring and online games) runs on a pure, deterministic engine: the `mesa` crate. The screen and the app session around it are described in [Game Table](Game-Table). It keeps track of where every card is and what has been done to it, records every action as an event, decides randomness and tells each player what they may see. It is **not a judge**: there are no Magic rules (no mana, phases, legal targets or combat). It only checks that an action makes sense (the card exists, the actor may touch it) and offers helpers that can be turned off.
 
-Source: `src-tauri/crates/mesa/src/` (`lib.rs`, `ids.rs`, `error.rs`, `modelo.rs`, `formato.rs`, `preparar.rs`, `lista.rs`, `accion.rs`, `azar.rs`, `resolver.rs`, `aplicar.rs`, `visibilidad.rs`, `registro.rs`, `huella.rs`, `vista.rs`, `muerte.rs`, `ausencia.rs`, `encuentro.rs`, `sparring/{mod,reacciones,amenaza,cartas}.rs`, `assets/sparring/cartas.json`) and its tests in `src-tauri/crates/mesa/tests/`.
+Source: `src-tauri/crates/mesa/src/` (`lib.rs`, `ids.rs`, `error.rs`, `modelo.rs`, `formato.rs`, `preparar.rs`, `lista.rs`, `accion.rs`, `azar.rs`, `resolver.rs`, `aplicar.rs`, `visibilidad.rs`, `registro.rs`, `resumen.rs`, `huella.rs`, `vista.rs`, `muerte.rs`, `ausencia.rs`, `encuentro.rs`, `sparring/{mod,reacciones,amenaza,cartas}.rs`, `assets/sparring/cartas.json`) and its tests in `src-tauri/crates/mesa/tests/`.
 
 ## Why a separate crate
 
@@ -28,7 +28,7 @@ flowchart LR
 
 ## The model (`modelo.rs`)
 
-`Partida` holds everything on the table: `jugadores` (seat order = turn order), `equipos`, `cartas: BTreeMap<IdCarta, Carta>`, `zonas: BTreeMap<RefZona, Vec<IdCarta>>`, `turno`, `flechas`, `bolitas`, `designaciones`, `pausada`, `fantasma`, `sparring`, `mulligan`, `seq`, `siguiente_id` and `fin`.
+`Partida` holds everything on the table: `id`, `formato`, `variantes`, `opciones`, `jugadores` (seat order = turn order), `equipos`, `cartas: BTreeMap<IdCarta, Carta>`, `zonas: BTreeMap<RefZona, Vec<IdCarta>>`, `turno`, `flechas`, `bolitas`, `designaciones`, `pausada`, `fantasma`, `sparring`, `mulligan`, `seq`, `siguiente_id` and `fin`.
 
 Invariants and why:
 - Only `BTreeMap`, `BTreeSet` and `Vec`, never `HashMap`: the JSON of a game is always byte-identical, so its fingerprint can be compared across machines.
@@ -72,7 +72,7 @@ A deck can hold more cards than are played (design variants of one card, alterna
 
 ## The action catalogue (`accion.rs`)
 
-Every action is data. The module doc comment has a table of every `Accion` with the Playgroup screenshot or inventory section it comes from. Groups: moving (`Mover` with a `Destino { zona, jugador, sitio }`; `Sitio` = `Arriba`, `Abajo`, `Indice`, `XDesdeArriba`, `EnCampo(Pos)`, `AlAzar`, `BarajarDentro`; `ComoMover::{Lanzar, Poner}` for the commander), card state, library (draw, mill, manifest, exile from top, look + order for scry/surveil, reveal, excavate + resolve the excavation with the presets' `Filtro`, search, top revealed, shuffle, wheel), whole battlefield (untap all, organize, create token), mulligan, players (life, drain, extort, poison, commander damage, trackers, designations, cast count, reveal), turn, randomness (dice, coins with Krark's Thumbs, planar die), Planechase/Archenemy, stack (`Resolver`, `ApilarDespues`), piles, grouping, graveyard/exile bulk actions, sparring, chat, quick notices and signals (`Chat`, `Aviso`, `Senal`: pure communication, `es_comunicacion`; after the game ends only `Chat` and `Aviso` are accepted), end of game, undo/redo.
+Every action is data. The module doc comment has a table of every `Accion` with the Playgroup screenshot or inventory section it comes from. Groups: moving (`Mover` with a `Destino { zona, jugador, sitio }`; `Sitio` = `Arriba`, `Abajo`, `Indice`, `XDesdeArriba`, `EnCampo(Pos)`, `AlAzar`, `BarajarDentro`; `ComoMover::{Lanzar, Poner}` for the commander), card state, library (draw, mill, manifest, exile from top, look + order for scry/surveil, reveal, excavate + resolve the excavation with the presets' `Filtro`, search, top revealed, shuffle, wheel), whole battlefield (untap all, organize, create token), mulligan, players (life, drain, extort, poison, commander damage, trackers, designations, cast count, reveal), turn, randomness (dice, coins with Krark's Thumbs, planar die), Planechase/Archenemy, stack (`Resolver`, `ApilarDespues`), piles, grouping, graveyard/exile bulk actions, sparring, chat and quick notices (`Chat`, `Aviso`: pure communication, `es_comunicacion`; after the game ends they are the only actions accepted), end of game, undo/redo. Priority signals (`Senal`) sit in the players group and are not communication for the engine: they can be undone and count as play.
 
 Serialisation: `Accion` is tagged with `"que"` (not `"tipo"`, because several variants have a field called `tipo`), `Cambio` with `"tipo"`, both with camelCase fields.
 
@@ -154,7 +154,7 @@ All of this is engine, pure and tested; the screen only paints it ([Game Table](
 
 ## The summary of a game (`resumen.rs`, phase H)
 
-`resumir(&Registro) -> ResumenPartida` counts a game from its log, because the exact order in which players fell is only there (`Eliminacion` keeps just the round). `Puesto { jugador, puesto, ronda, por }`: 1 is a win (shared by a tie or by a team), the rest are ordered by the last to fall first; whoever is still standing without a result goes after the winners. It also gives rounds, turns and the time from the first to the last event that still counts (`vigentes()`). It is pure and takes no clock. The app uses it for the end screen, for the dialog «Terminar» and for the history ([Game Table](Game-Table#end-of-the-game-history-and-replay)). `Chat`, `Aviso` and `Senal` are communication, not play: they do not count as «something done after» for the online undo.
+`resumir(&Registro) -> ResumenPartida` counts a game from its log, because the exact order in which players fell is only there (`Eliminacion` keeps just the round). `Puesto { jugador, puesto, ronda, por }`: 1 is a win (shared by a tie or by a team), the rest are ordered by the last to fall first; whoever is still standing without a result goes after the winners. It also gives rounds, turns and the time from the first to the last event that still counts (`vigentes()`). It is pure and takes no clock. The app uses it for the end screen, for the dialog «Terminar» and for the history ([Game Table](Game-Table#end-of-the-game-history-and-replay)). `Chat` and `Aviso` are communication, not play (`es_comunicacion`): they cannot be undone and do not count as «something done after» for the online undo. `Senal` does count.
 
 ## Tests
 
@@ -166,6 +166,7 @@ All of this is engine, pure and tested; the screen only paints it ([Game Table](
 - `lista.rs` unit tests: one variant of the commander plus 99 is valid; too many, no commander, two variants of the same card counted as repeats; identity and the other warnings.
 - `tests/resumen.rs`: the last to fall ranks best even in the same round, conceding counts as falling, the result decides the winners and a tie shares first place, teammates share a place, losing to the solitaire rival is not winning, an unfinished game.
 - `tests/catalogo.rs`: old catalogue versions still parse.
+- `tests/fixtures.rs`: writes an example view and its patches for the screen store's test (`src/stores/__tests__/mesa-store.test.ts`); rewritten with `PB_FIXTURES=1 cargo test -p mesa --test fixtures`.
 - `tests/sparring.rs`: 500 scripted games per intensity (reactions per game in its band, the Playgroup mix within ±5 points), every reaction within the phantom's limits (affordable, never a basic or ordinary land, hexproof respected, the target where it should be), `Apagado` never reacts, same seed same reactions, undoing a resolved removal brings the card back, and Gaea's Cradle is sometimes targeted while basics never are. Unit tests in `sparring/amenaza.rs` (only strong lands weigh something; rocks and dorks weigh less; commander and functions weigh more) and `sparring/cartas.rs` (the JSON reads whole, no repeats, edicts never target).
 - `tests/equipos.rs`, `tests/formatos.rs`, `tests/turnos.rs`, `tests/encuentro.rs`, `tests/muerte.rs`: friendly fire and shared life, the factory values and rules of each format, the round rule with eliminated seats, the scoreboard and the sideboard swap, and every cause of «out» with its `por`, shared team life and the keep-by-default of an absent player.
 

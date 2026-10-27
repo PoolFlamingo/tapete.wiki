@@ -206,7 +206,7 @@ Todos los trabajos largos usan `lanzarTrabajo` (`src/lib/trabajos.ts`): se suscr
 
 ## Internacionalización
 
-Reglas del proyecto: todo texto pasa por `t("cadena fuente en español")`; la traducción de cada idioma va en `src/i18n/<código>/disenar.ts` (registro indexado por la cadena en español); las tablas de etiquetas que viven fuera de los componentes usan `paraTraducir("…")` (una marca sin efecto para que `pnpm idiomas` vea el literal) y se traducen con `t()` donde se pintan (`textos.ts`, `GROSORES`, `TIPOS_EXTRA`). `pnpm idiomas` (`scripts/idiomas.mjs`) falla cuando falta una cadena pedida, y una cadena no debe aparecer en dos ficheros de área. Rust nunca escribe prosa para el usuario: los avisos llegan como variantes de `Aviso` y los convierte en texto `textoAviso`; los errores, `useLang().mensaje(e)`. Véase [Internacionalización](Internacionalización).
+Reglas del proyecto: todo texto pasa por `t("cadena fuente en español")`; la traducción de cada idioma va en `src/i18n/<código>/disenar.json` (un objeto indexado por la cadena en español); las tablas de etiquetas que viven fuera de los componentes usan `paraTraducir("…")` (una marca sin efecto para que `pnpm idiomas` vea el literal) y se traducen con `t()` donde se pintan (`textos.ts`, `GROSORES`, `TIPOS_EXTRA`). `pnpm idiomas` (`scripts/idiomas.mjs`) falla cuando falta una cadena pedida, y una cadena no debe aparecer en dos ficheros de área. Rust nunca escribe prosa para el usuario: los avisos llegan como variantes de `Aviso` y los convierte en texto `textoAviso`; los errores, `useLang().mensaje(e)`. Véase [Internacionalización](Internacionalización).
 
 ## Tests
 

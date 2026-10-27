@@ -12,7 +12,8 @@ Para saber qué hacen las comprobaciones en CI véase [Tests y CI](Tests-y-CI); 
 |---|---|---|
 | Node.js | 22 o posterior | `engines.node` de `package.json`; CI usa Node 22 |
 | pnpm | 12 o posterior; la versión exacta está fijada en `packageManager` (`pnpm@12.14.0`) | `package.json`; npm **no** está soportado |
-| Rust (stable) | 1.92 o posterior (`rust-version` en `src-tauri/Cargo.toml` y `crates/proxy-core/Cargo.toml`) | CI usa la última stable con `clippy` y `rustfmt` |
+| Rust (stable) | 1.92 o posterior (`rust-version` en `src-tauri/Cargo.toml`, `crates/proxy-core/Cargo.toml` y `crates/mesa/Cargo.toml`) | CI usa la última stable con `clippy` y `rustfmt` |
+| Node.js para el servidor de salas (opcional) | 22.13 o posterior (usa `node:sqlite`) | `engines.node` de `server/package.json`; solo hace falta para ejecutar el servidor o sus tests (véase abajo) |
 | Bibliotecas del sistema de Tauri (Linux) | WebKitGTK 4.1 y compañía | véase abajo |
 | Requisitos de Tauri (Windows, macOS) | los estándar de Tauri 2 (WebView2, herramientas de compilación MSVC / herramientas de línea de comandos de Xcode) | Deducido de los valores por defecto de Tauri 2; el repositorio no los fija |
 
@@ -23,7 +24,7 @@ sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev
   libssl-dev libayatana-appindicator3-dev librsvg2-dev
 ```
 
-CI (`.github/workflows/ci.yml`) instala `libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf` en `ubuntu-22.04`. El crate de la app enlaza GTK/WebKit, así que `cargo test`/`clippy` de todo el workspace necesitan esas bibliotecas aunque nunca abras una ventana; `proxy-core` por sí solo (`cargo test -p proxy-core`) no.
+CI (`.github/workflows/ci.yml`) instala `libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf` en `ubuntu-22.04` (con caché, véase [Tests y CI](Tests-y-CI)). El crate de la app enlaza GTK/WebKit, así que `cargo test`/`clippy` de todo el workspace necesitan esas bibliotecas aunque nunca abras una ventana; los crates puros por sí solos (`cargo test -p proxy-core`, `cargo test -p mesa`) no.
 
 Nota: aunque `libssl-dev` está en la lista del README (el conjunto habitual de Tauri), el árbol de dependencias no debe contener **nada de OpenSSL**: `reqwest` se compila con `default-features = false` y `rustls`, y CI falla si `cargo tree -i openssl` encuentra algo (véase [Tests y CI](Tests-y-CI)).
 
@@ -73,7 +74,7 @@ Todos de `package.json`:
 | `pnpm check:knip` | `knip` | Ficheros y dependencias sin usar |
 | `pnpm check:clippy` | `cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings` | Lints de Rust; los avisos son errores |
 | `pnpm check:rust-fmt` | `cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check` | Comprobación del formato de Rust |
-| `pnpm test:rust` | `cargo test --manifest-path src-tauri/Cargo.toml --workspace` | Todos los tests de Rust |
+| `pnpm test:rust` | `cargo test --manifest-path src-tauri/Cargo.toml --workspace` | Todos los tests de Rust (app, `proxy-core`, `mesa`) |
 | `pnpm format` | `biome format --write .` | Reformatea los ficheros del frontend |
 | `pnpm release` | `node scripts/release.mjs` | Saca una versión (véase [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)) |
 | `pnpm prepare` | `husky` | Instala los git hooks con `pnpm install` |
@@ -87,29 +88,33 @@ flowchart LR
     root --> sc["scripts/ (herramientas de Node)"]
     root --> gh[".github/workflows"]
     root --> dc["docs/"]
+    root --> sv["server/ (servidor de salas, repo aparte, ignorado por git)"]
     st --> app["src/ (crate de la app: proxy_builder_lib)"]
     st --> core["crates/proxy-core (crate puro)"]
+    st --> mesa["crates/mesa (motor puro de la mesa)"]
     st --> as["assets/ (pack de marcos de la casa, letras, manifiestos JSON)"]
 ```
 
 | Ruta | Responsabilidad |
 |---|---|
-| `src/features/<área>/` | Una carpeta por área de la interfaz: `decklist`, `preview`, `export`, `variants`, `card-editor`, `library`, `stats`, `set-browser`, `settings`, `shell`, `disenar` (véase [Arquitectura del frontend](Arquitectura-del-frontend)) |
-| `src/stores/` | Stores de Zustand: `deck-store`, `plan-store`, `ui-store`, `trabajo-store`, `actualizacion-store`, `edicion-store` (véase [Stores de estado](Stores-de-estado)) |
+| `src/features/<área>/` | Una carpeta por área de la interfaz: `decklist`, `preview`, `export`, `variants`, `card-editor`, `library`, `stats`, `set-browser`, `settings`, `shell`, `disenar`, `tutorial`, `mesa` (mesa de juego), `salas` (salas y playgroups) (véase [Arquitectura del frontend](Arquitectura-del-frontend)) |
+| `src/stores/` | Stores de Zustand: `deck-store`, `plan-store`, `ui-store`, `trabajo-store`, `actualizacion-store`, `edicion-store`, `originales-store`, y para la mesa de juego y el juego en línea `mesa-store`, `vivo-store`, `chat-store`, `repeticion-store`, `red-store`, `salas-store` (véase [Stores de estado](Stores-de-estado)) |
 | `src/lib/` | `ipc.ts` (la única puerta hacia Rust), `trabajos.ts`, `image-url.ts`, `dialogos.ts`, `errores.ts`, utilidades de temas |
 | `src/components/` | Componentes compartidos y las primitivas de `ui/` (estilo shadcn, Radix) |
 | `src/i18n/` | Diccionarios de la interfaz, una carpeta por código de idioma con un fichero por área, más el traductor y el cargador perezoso (véase [Internacionalización](Internacionalización)) |
 | `src/bindings/` | Tipos de TypeScript **generados** desde Rust (no se editan; excluidos de Biome y de Knip) |
 | `src/themes.css`, `src/index.css`, `src/styles/`, `src/fonts.css` | Tokens de temas y CSS global (excluidos de Biome) |
-| `src-tauri/src/` | Crate de la app: `lib.rs` (solo arranque y registro de comandos), `commands/<área>.rs`, `store/`, `scryfall/`, `fuentes/`, `diseno/`, `ocr.rs`, `actualizar.rs`, `temas.rs`, `error.rs`, `state.rs`, `jobs.rs`, `protocol.rs`, `registro.rs` (véase [Capa de aplicación Rust](Capa-de-aplicación-Rust)) |
+| `src-tauri/src/` | Crate de la app: `lib.rs` (solo arranque y registro de comandos), `commands/<área>.rs`, `store/`, `scryfall/`, `fuentes/`, `diseno/`, `mesa/` (la capa de la app de la mesa de juego), `red/` (juego en línea: nodo de iroh, protocolo, identidad, perfiles, cliente del servidor de salas), `enlace.rs` (enlaces `proxybuilder://`), `ocr.rs`, `actualizar.rs`, `temas.rs`, `error.rs`, `state.rs`, `jobs.rs`, `protocol.rs`, `registro.rs` (véase [Capa de aplicación Rust](Capa-de-aplicación-Rust)) |
 | `src-tauri/crates/proxy-core/` | Núcleo puro: `decklist`, `layout`, `imaging`, `pdf`, `stats`, `diseno`, `model.rs`, `paper.rs`, `units.rs`. Sin Tauri, sin red, sin base de datos. Tiene los tests dorados en `tests/` |
+| `src-tauri/crates/mesa/` | Motor puro de la mesa de juego: la partida, sus acciones, el azar y lo que ve cada jugador. Sin Tauri, sin red. Tests en `tests/` (véase [Tests y CI](Tests-y-CI)) |
+| `server/` | El servidor de salas, un repositorio aparte clonado aquí e ignorado por el git de la app (véase abajo) |
 | `src-tauri/assets/` | Recursos incluidos y manifiestos, p. ej. `letras-libres.json`, `packs-descargables.json`, `letras-cjk.json` |
 | `src-tauri/capabilities/default.json` | Permisos de Tauri de la ventana principal (incluido `core:window:allow-destroy`, que necesita la guarda de cierre); sin permiso `fs`, todo el acceso a disco pasa por comandos de Rust |
 | `scripts/` | `idiomas.mjs`, `sin-title-nativo.mjs`, `release.mjs`, `release-notas.mjs`, `tipos-impresos.mjs` (regenera `crates/proxy-core/assets/tipos-impresos.json` desde Scryfall, las líneas de tipo impresas por idioma; se ejecuta a mano cuando un set añade tipos, necesita red y tarda unos diez minutos por idioma por el límite de ritmo de Scryfall), `emoji-noto.mjs` (copia a `src/assets/emoji/` las imágenes de Noto Color Emoji que usa la interfaz; se ejecuta a mano, con red o con `--desde <clon>`, y pide `inkscape` en el `PATH` solo cuando un SVG pasa de 64 KB y hay que pasarlo a PNG), `__tests__/`, `icono.py` y `reverso.py` (generan el icono de la app y el reverso genérico de carta con Pillow; se ejecutan a mano) |
 | `docs/` | `packs-de-marcos.md` (formato de los packs de marcos) y `presentacion/` (capturas del README; `en/` para las inglesas) |
 | `.github/workflows/` | `ci.yml`, `release.yml` |
 
-`src-tauri/Cargo.toml` define el workspace (`members = [".", "crates/proxy-core"]`) y los perfiles. La biblioteca de la app se llama `proxy_builder_lib` (el sufijo `_lib` evita un choque de nombres con el binario en Windows).
+`src-tauri/Cargo.toml` define el workspace (`members = [".", "crates/proxy-core", "crates/mesa"]`) y los perfiles. La biblioteca de la app se llama `proxy_builder_lib` (el sufijo `_lib` evita un choque de nombres con el binario en Windows).
 
 ## El flujo de bindings (ts-rs)
 
@@ -136,15 +141,31 @@ flowchart LR
 
 ## Varias instancias y juego en línea
 
-Las compilaciones de debug leen tres variables (release no las mira):
+Las compilaciones de debug leen tres variables; una compilación release no las mira (cada comprobación va tras `cfg!(debug_assertions)`):
 
-| Variable | Qué hace |
-|---|---|
-| `PB_PERFIL=<nombre>` | Otra instancia: sus propios datos (`app_data_dir/perfiles/<nombre>`), caché, datos de la vista web (así, su propio `localStorage`) e identidad de iroh, sin window-state y con el perfil en el título. Copia `library.db*` y `blobs/` al perfil para tener decks ahí. |
-| `PB_RELAY` | `none` (sin relés: red local y pruebas) o la URL de un relé; sin ella, los relés públicos de n0. |
-| `PB_SERVIDOR` | El servidor de salas, p. ej. `ws://127.0.0.1:8787/v1/ws`. |
+| Variable | Dónde se lee | Qué hace |
+|---|---|---|
+| `PB_PERFIL=<nombre>` | `src-tauri/src/red/perfil.rs`, `lib.rs` | Otra instancia en el mismo equipo. El nombre tiene que ser letras, números, `-` o `_`, hasta 32 caracteres, y se pasa a minúsculas; cualquier otra cosa se ignora. El perfil tiene sus propias carpetas de datos, caché y registro (`perfiles/<nombre>` dentro de cada carpeta de la app), así que su propia biblioteca e identidad de iroh (`identidad/clave` vive en la carpeta de datos); su propia carpeta de datos de la vista web (`webview` en su caché, así que su propio `localStorage`: idioma, preferencias, tutoriales vistos); el perfil en el título de la ventana; y sin el plugin de window-state (las instancias se pisarían la posición). Con perfil también se quita el plugin de instancia única, para poder tener varias ventanas abiertas a la vez; entonces un enlace `proxybuilder://` no se pasa a una copia ya abierta. Copia `library.db*` y `blobs/` a la carpeta de datos del perfil para tener decks ahí. |
+| `PB_RELAY` | `src-tauri/src/red/nodo.rs` (`relay_de_entorno`) | `none` (sin distinguir mayúsculas): sin relés, solo direcciones directas (red local y pruebas). La URL de un relé: solo ese relé (para probar uno propio). Cualquier otro valor deja un aviso en el registro y se usa lo de siempre. Sin ella: lo de producción, que por ahora son los relés públicos de n0 (`RELE_PROPIO` es `None` mientras no haya dominio; cuando se ponga, el propio y detrás los de n0). |
+| `PB_SERVIDOR` | `src-tauri/src/red/servidor/mod.rs` (`url`) | La URL del servidor de salas, p. ej. `ws://127.0.0.1:8787/v1/ws`; vacía cuenta como no puesta. Sin ella se usa la URL de producción, que por ahora es `None`, así que sin `PB_SERVIDOR` la pantalla de salas dice que no hay servidor. |
 
-El servidor de salas es un repositorio aparte clonado en `server/` (ignorado por la app): `cd server && pnpm install && pnpm dev`. Una prueba típica: la instancia principal con `pnpm tauri dev` y las variables, más `PB_PERFIL=b` y `PB_PERFIL=c` lanzando `src-tauri/target/debug/proxy-builder` con las mismas variables, todas en la misma pantalla de `Xvfb`. Ver [Juego en línea](Juego-en-línea).
+Las demás variables `PB_*` son solo de tests y están en [Tests y CI](Tests-y-CI), salvo `PB_PACKS_LOCAL` (en debug carga los packs de marcos descargables desde una carpeta local, véase [Packs de marcos](Packs-de-marcos)).
+
+### Ejecutar el servidor de salas en local
+
+El servidor de salas es un repositorio aparte clonado en `server/` (ignorado por el git de la app; Node 22.13 o posterior):
+
+```bash
+cd server
+pnpm install
+pnpm dev        # tsx watch src/index.ts; GET /healthz contesta ok
+```
+
+Lee sus propias variables (`server/src/index.ts`): `PB_PUERTO` (puerto, por defecto `8787`), `PB_ESCUCHA` (dirección en la que escucha, por defecto `127.0.0.1`; en un despliegue va nginx delante), `PB_DB` (fichero de SQLite, por defecto `datos/servidor.db`; `:memory:` para pruebas) y `PB_RELAY_TOKEN` (el token que manda `iroh-relay` en su callout). Sus otros scripts: `pnpm check` (tsc, vitest, biome), `pnpm test`, `pnpm protocolo:comprobar` (solo el test de contrato), `pnpm build` y `pnpm start`. Con `server/node_modules` presente, el `pnpm test:rust` de la app también arranca el servidor para una prueba de verdad; véase [Tests y CI](Tests-y-CI).
+
+### Varias instancias
+
+Una prueba en línea típica en un solo equipo: el servidor en marcha como arriba, la instancia principal con `PB_SERVIDOR=ws://127.0.0.1:8787/v1/ws pnpm tauri dev` (añade `PB_RELAY=none` para quedarte en direcciones locales), y más instancias lanzadas desde el binario de debug con las mismas variables más un perfil, p. ej. `PB_PERFIL=b src-tauri/target/debug/proxy-builder` y `PB_PERFIL=c …`. En una máquina sin pantalla, todas en la misma pantalla de `Xvfb` con las variables de WebKit de arriba. **Deducido:** las instancias de más cargan el frontend del servidor de desarrollo de Vite (`devUrl`, puerto 1420), así que `pnpm tauri dev` (o `pnpm dev`) tiene que estar en marcha para que enseñen algo. Ver [Juego en línea](Juego-en-línea).
 
 ## Git hooks y arreglos automáticos
 
@@ -171,11 +192,11 @@ Trampas conocidas:
 | Rust | **Cuatro espacios** (por defecto de rustfmt) | `.editorconfig` `[*.rs]` |
 | Markdown/YAML | Dos espacios | `.editorconfig` |
 | Reglas de Biome | `recommended` más una lista de relajaciones explícitas (p. ej. `noNonNullAssertion`, `useExhaustiveDependencies`, muchas reglas de `a11y` desactivadas) | `biome.json` |
-| Ignorados por Biome | `dist`, `tmp`, `src-tauri/target`, `src-tauri/gen`, `pnpm-lock.yaml`, `public`, `src/bindings`, `src/index.css`, `src/themes.css`, `src/fonts.css`, `src/styles` | `files.includes` de `biome.json` |
-| Lints de Rust | Clippy con `-D warnings`; `#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]` tanto en `src-tauri/src/lib.rs` como en `crates/proxy-core/src/lib.rs` | Los tests pueden usar `unwrap`; los ficheros de test añaden `#![allow(clippy::unwrap_used, clippy::expect_used)]` |
+| Ignorados por Biome | `node_modules`, `dist`, `dist-ssr`, `tmp`, `src-tauri/target`, `src-tauri/gen`, `pnpm-lock.yaml`, `public`, `src/bindings`, datos guardados de tests (`src-tauri/crates/proxy-core/tests/compatibilidad`, `src-tauri/crates/mesa/tests/catalogo`, `src/stores/__tests__/fixtures`), `src/index.css`, `src/themes.css`, `src/fonts.css`, `src/styles` y un par de carpetas de herramientas locales; además, todo lo de `.gitignore` (`vcs.useIgnoreFile`), y así queda fuera `server/` | `files.includes` y `vcs` de `biome.json` |
+| Lints de Rust | Clippy con `-D warnings`; `#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]` en `src-tauri/src/lib.rs`, `crates/proxy-core/src/lib.rs` y `crates/mesa/src/lib.rs` | Los tests pueden usar `unwrap`; los ficheros de test añaden `#![allow(clippy::unwrap_used, clippy::expect_used)]` |
 | TypeScript | `strict`, `noUnusedLocals`, `noUnusedParameters`, alias `@/*` a `src/*` | `tsconfig.json` |
 
-Particularidades del perfil de desarrollo de Rust (`src-tauri/Cargo.toml`): `debug = "line-tables-only"` con `split-debuginfo = "packed"` para mantener pequeño `target/` (la información de depuración sin empaquetar llegó a hacer crecer el `target` de un proyecto hermano por encima de 100 GB; ejecuta `cargo clean` tras tocarlo), y las dependencias se compilan con `opt-level = 2` incluso en desarrollo porque procesar imágenes a 600 PPP sin optimizar tarda segundos y haría inservible la vista previa en vivo bajo `tauri dev`.
+Particularidades del perfil de desarrollo de Rust (`src-tauri/Cargo.toml`): `debug = "line-tables-only"` con `split-debuginfo = "packed"` para mantener pequeño `target/` (la información de depuración sin empaquetar llegó a hacer crecer el `target` de un proyecto hermano por encima de 100 GB; ejecuta `cargo clean` tras tocarlo), y las dependencias se compilan con `opt-level = 2` incluso en desarrollo porque procesar imágenes a 600 PPP sin optimizar tarda segundos y haría inservible la vista previa en vivo bajo `tauri dev`. El crate `mesa` también va con `opt-level = 2` en desarrollo: cada acción copia y compara la partida entera, y sus tests de propiedad juegan miles.
 
 ## Dónde mirar cuando algo no arranca
 
@@ -186,6 +207,7 @@ Particularidades del perfil de desarrollo de Rust (`src-tauri/Cargo.toml`): `deb
 | Tipos de `src/bindings` desactualizados o ausentes | `pnpm bindings`; confirma que `.cargo/config.toml` está en la raíz del repo |
 | `cargo` no encuentra GTK/WebKit | Instala los paquetes de Linux de arriba |
 | Diálogos invisibles en una pantalla sin GPU | Las variables de entorno de WebKit de arriba |
+| Las salas dicen que no hay servidor | Compilación de debug con `PB_SERVIDOR` puesta y el servidor en marcha (véase arriba) |
 | Registro de lo que hizo la app | `proxy-builder.log` en la carpeta de registros de la app (`src-tauri/src/registro.rs`) |
 
 ## Colaboradores automáticos

@@ -31,9 +31,25 @@ flowchart LR
 ```
 
 - **Star around the host.** Guests send *intentions* (`Accion` with an id); the host resolves them with the engine (permissions, randomness), applies them and broadcasts the resulting *events* in `seq` order. There is no client prediction: with 20–100 ms between friends it is not noticeable, dragging is local anyway, and prediction would complicate randomness and undo.
-- **Every player keeps the whole game**, hidden zones included; Rust only shows the screen what that player may see (`mesa::vista` with `Mirador::Jugador`). That makes host migration trivial (anyone can carry on) and keeps one code path. Cheating is out of scope: a player could read their own copy. **Spectators** never receive the game, only their view (`Mirador::Espectador`) and its patches: hidden identities never travel to them.
+- **Every player keeps the whole game**, hidden zones included; Rust only shows the screen what that player may see (`mesa::vista` with `Mirador::Jugador`). That makes host migration trivial (anyone can carry on) and keeps one code path. Cheating is out of scope: a player could read their own copy. **Spectators** never receive the game, only their view (`Mirador::Espectador`) and its patches, each with its event for the log (`ParcheEspectador.evento`) **only when every card the event names is (or was, until this event) in their view** (`anfitrion.rs::evento_visible`, which reads the card fields of the event's JSON with `cartas_nombradas`); otherwise the patch goes alone. So not even the id of a hidden card reaches them, and an undo (`Restaurar`, which carries the whole game) never does.
 - **The server is not in the game path.** If it goes down, games continue; only host migration waits until it is back.
 - **Identity = the installation's iroh key** (`app_data_dir/identidad/clave`, ed25519). The same key identifies the player in P2P and on the server; nickname and avatar go in `app_settings` (`red.apodo`, `red.avatar`).
+
+## Security
+
+What protects a game, all checked in the code:
+
+- **Encrypted end to end.** iroh runs QUIC with TLS 1.3 and each endpoint is identified by its ed25519 key. Relays only forward encrypted bytes: they cannot read or change the game.
+- **The direct code is a password.** It carries a 16-byte random secret (`red/codigo.rs::secreto_nuevo`, from the system's entropy) that the host compares in constant time (`mismo_secreto`). Without it nobody gets in. The host can expel a node, which cannot come back (`Anfitrion::expulsar`).
+- **Only data travels, never code.** Guests send intentions; the host's engine checks each one against the permissions (a guest cannot move another player's cards or look into hidden zones).
+- **Limits.** Frame sizes (`TOPE_HOLA` 4 KiB, `TOPE_GENERAL` 64 KiB, `TOPE_PREPARACION` 2 MiB, `TOPE_PARTIDA` 4 MiB), 30 intentions per second per player with repeated ids dropped, `MAX_CARTAS_DECK` = 500, 10 players and 20 spectators, 5 s to say hello.
+- **Other players' images** are requested by SHA-256, checked against that hash, refused above 4 MiB (8 MiB for a mat) or with huge sides, and **re-encoded** to JPEG before the screen shows them (`red/imagenes.rs::guardar`, `fuentes::limpiar_imagen_con`).
+- **Chat** is rendered as text by React (no HTML), at most 500 characters. **`proxybuilder://` links** only fill in the code field; joining is always the person's click.
+
+Limits of the design, said plainly:
+
+- **Whoever has the code can join**: share it privately. It also contains the host's direct addresses (its IPs), as any direct P2P connection does.
+- **Cheating with a modified app is possible.** Every player keeps the whole game (that is what lets anyone carry on), and the host decides the randomness. A modified client could read hidden cards, and a modified host could rig shuffles. This is cheating against the game, not an attack on anyone's computer; closing it would need cryptographic shuffling.
 
 ## The node (`red/nodo.rs`, `red/mod.rs`)
 
@@ -60,11 +76,11 @@ A detail that bit: the engine's ids (`IdCarta`, `IdJugador`, `IdEquipo`) are map
 
 ## Host and guest (`red/anfitrion.rs`, `red/invitado.rs`, `mesa/sesion.rs`)
 
-- **Host** (`Anfitrion`): admits whoever brings the secret (direct code) or whose node is in the server room (`permitir_solo`); keeps the room (nickname, role, deck); limits intentions to 30 per second and drops repeated ids; `difundir` sends each event to players (with `confirma` for the sender's intention and the state hash every 50 events) and its patch to spectators (the whole view after an undo). The host is player 0 and its session is a normal one with `ModoDeshacer::UltimaPropia` (undo only your own last action, if nobody acted after).
+- **Host** (`Anfitrion`): admits whoever brings the secret (direct code) or whose node is in the server room (`permitir_solo`); takes at most 10 players (itself included; `llena` beyond that) and 20 spectators; once the game has started a player only gets back in with the node it played with (anyone new gets `empezada`), while spectators can join at any time; keeps the room (nickname, role, deck); limits intentions to 30 per second and drops repeated ids; `difundir` sends each event to players (with `confirma` for the sender's intention and the state hash every 50 events) and its patch to spectators (the whole view after an undo). The host is player 0, the others take their seats in order of arrival, and its session is a normal one with `ModoDeshacer::UltimaPropia` (undo only your own last action, if nobody acted after).
 - **Guest** (`Invitado`): keeps the whole game from the `Bienvenida` and applies events in `seq` order (`Sesion::recibir`): a gap asks for the missing events (`Pide`), an event that does not fit or a different hash asks for the whole game. Pending intentions are resent after reconnecting (the host drops the ones it already applied). If the connection drops it retries 5 times (1, 2, 4, 8, 16 s) and the screen shows «Reconectando…»; it does not save the game (the host does).
-- **Spectator** (`red/mirada.rs`, `AppState.mirada`): no session, only the view and its patches; `mesa_accion` answers `Rejected {motivo: "espectador"}`.
+- **Spectator** (`red/mirada.rs`, `AppState.mirada`): no session, only the view and its patches; `mesa_accion` answers `Rejected {motivo: "espectador"}` (and the host answers `espectador` to any intention from them). They read the chat, since the events reach them, but cannot write in it: they have no seat.
 
-The screen does not know whether it is local or online: it subscribes to the same channel (`MensajeMesa`), plus `Rechazo {motivo}` for an intention the host refused. Network notices (`AvisoRed`: lobby, started, reconnecting, connected, lost, closed, rejected) arrive as `red://aviso`.
+The screen does not know whether it is local or online: it subscribes to the same channel (`MensajeMesa`), plus `Rechazo {motivo}` for an intention the host refused. Network notices (`AvisoRed`: lobby, started, reconnecting, connected, lost, closed, rejected, plus `Enlaces`, `Ausentes`, `Fantasma` and `Senal`, below) arrive as `red://aviso`.
 
 ## Latency, clock and live movement
 
@@ -93,7 +109,7 @@ Per player, **screen only**: nothing is sent to anyone. It is switched from the 
 
 ## Direct code (no server)
 
-«En red…» in the «Jugar» entry (`red-dialog.tsx`): create a game (`red_crear`) and share the code, or paste one to play or watch (`red_unirse`, a job that prepares the deck first). The code `PB1-<base64url>` carries the host's `EndpointAddr` and a 16-byte secret (`red/codigo.rs`, constant-time comparison). The host starts with those who sent a deck (`red_empezar`; players without a deck are rejected with `sin_deck`; sparring is off online). Leaving the table leaves the game; when the host leaves, it closes for everyone.
+«En red…» in the «Jugar» entry (`red-dialog.tsx`): create a game (`red_crear`) and share the code, or paste one to play or watch (`red_unirse`, a job that prepares the deck first). The code `PB1-<base64url>` carries the host's `EndpointAddr` and a 16-byte secret (`red/codigo.rs`, constant-time comparison). The host starts with those who sent a deck (`red_empezar`; players without a deck are rejected with `sin_deck`; sparring is off online). The guest chooses whether to play or only watch («Solo mirar») and, to play, the deck and game list picked in its own «Jugar» entry; the list is checked with that entry's format. The game itself takes the host's format and options from the host's entry; the variants (teams, Archenemy, Planechase) stay off, there is no «al mejor de» and the first player is drawn. Leaving the table leaves the game; when the host leaves, it closes for everyone.
 
 ## Identity: export and import
 
@@ -115,7 +131,7 @@ Separate repository `proxy-builder-server`, cloned inside the app checkout at `s
 
 - **Identity without accounts:** the server sends a 32-byte `reto`; the app signs `proxy-builder/v1/<nonce>` with its iroh key (`hola`). At most 3 connections per key.
 - **Playgroups**, invitation only: owner, admins and members; owner and admins invite (7 days by default, with optional use cap) and kick; the owner hands the role over before leaving (the last one leaving deletes the group). Limits: 100 members, 50 playgroups per key, 20 live invitations. Codes are 10 Crockford base32 characters (case, dashes, `I/L/O` forgiven).
-- **Rooms:** created from a playgroup (members join by id) or loose (only by a room invitation); up to 10 players and 10 spectators; each member sends its iroh address (`sala_direccion`) and the name of its prepared deck (`sala_deck`), and everyone receives `sala_estado`; the creator can expel a member (`sala_expulsar`, see [Absentees and expelling](#absentees-and-expelling-phase-g)).
+- **Rooms:** created from a playgroup (members join by id) or loose (only by a room invitation). The creator chooses the format, the maximum of players (2–10) and whether spectators are allowed (`sala_crear`); without them, joining as a spectator gives `sin_permiso`, and there are at most 10 spectators. Each member joins as a player or a spectator (`como`); once the game is under way only those who were playing come back as players (`ya_empezada`). Only the creator starts (`sala_empezar`; the lobby enables it with at least 2 players, all with a deck), and a waiting room ends when its creator leaves. Each member sends its iroh address (`sala_direccion`) and the name of its prepared deck (`sala_deck`), and everyone receives `sala_estado`; the creator can expel a member (`sala_expulsar`, see [Absentees and expelling](#absentees-and-expelling-phase-g)).
 - **Choosing the host** (`eleccion.ts`, pure): each candidate's cost is its **worst** RTT to the others; relay paths ×1.5, missing pairs 1,000 ms, mobile ×3. Lowest cost wins; ties by mean, then by arrival. It runs when the creator starts, with every latency row or 5 s later.
 - **Host migration** (`salas.ts`): only the server raises the `epoch`. The host changes if (a) its WebSocket closes and does not come back within 4 s; (b) at least half of the other players report `sala_host_caido` for the current epoch and the host does not answer a probe within 3 s; (c) that half keeps reporting for 10 s although the host answers the server (it lost iroh but not its WebSocket). The next online player in the succession becomes host; the old one goes to the end.
 - **Restarts:** rooms are re-registered by the apps (`sala_unirse` with `registro`), and the server adopts the highest `epoch` brought, never lowering it.
@@ -127,11 +143,11 @@ Contract tests keep both sides aligned: the app writes its client messages to `s
 
 - `cliente.rs`: the WebSocket (tokio-tungstenite with rustls and the system verifier), the signed challenge, reconnection (1, 2, 4… up to 30 s), a `ping` every 20 s (nginx cuts 120 s of silence), `pedir` with a 10 s timeout (server errors as `ErrorCode::Server` with `params.code`, no connection as `ErrorCode::Network` `sin_servidor`) and `al_volver` (what to resend after reconnecting: re-register the room, address, deck).
 - `sala.rs` (`Salon`): while in a room the node runs its own **acceptor** (mesh, images and, if host, the game), a **mesh** task that every 10 s opens a light `ping` connection with each other member and reports RTT and path (`sala_latencias`, and `salas://enlaces` to the screen), and a **watcher** that, while the guest has lost the host, sends `sala_host_caido` every 2 s.
-- On `sala_host`: the elected host opens the `Anfitrion` (only the room's nodes may enter) and starts the game when every player is connected with a deck, or after 20 s; the others connect to it with their deck. With a game already running (a new `epoch`), the new host continues with its copy (`Anfitrion::desde` with the players' nodes) and the others reconnect with their last `seq`. Known limit: if the old host had sent an event to some players only, the new host's copy wins.
+- On `sala_host`: the elected host opens the `Anfitrion` (only the room's nodes may enter) and starts the game, with the room's format, that format's factory options and the default variants, when every player is connected with a deck, or after 20 s; the others connect to it with their deck. With a game already running (a new `epoch`), the new host continues with its copy (`Anfitrion::desde` with the players' nodes) and the others reconnect with their last `seq`. Known limit: if the old host had sent an event to some players only, the new host's copy wins.
 - Screen: «Con amigos…» opens «Jugar con amigos» (`salas-dialog.tsx`): playgroups with online dots, invite, join with a code, new room; the lobby (`sala-espera.tsx`) shows each member's deck and this app's link to them (ms, direct or relay). Events: `salas://conexion`, `salas://playgroups`, `salas://sala`, `salas://host`, `salas://fuera`, `salas://enlaces`.
 - Server URL: `red::servidor::url()`: `PRODUCCION` (none yet: the dialog says there is no server and points to the direct code); in debug `PB_SERVIDOR` overrides it.
 
-On the table, the player chips (`estado-red.tsx::SelectorTablero`) switch between boards (`mesa-store.mirando`, `tableroDe`); a rival's hand shows as backs. The bar hides sparring, and restart/finish for non-hosts; spectators only get the log, shortcuts, full screen and exit.
+On the table, the player chips (`estado-red.tsx::SelectorTablero`) switch between boards (`mesa-store.mirando`, `tableroDe`); a rival's hand shows as backs. The bar hides sparring, and restart/finish for non-hosts; spectators get the log, the chat (read only: «Los espectadores no pueden escribir.»), shortcuts, the board layout, full screen and exit.
 
 ## Deployment
 
@@ -144,7 +160,7 @@ Debug only: `PB_PERFIL=<name>` gives the instance its own data (`app_data_dir/pe
 ## Not done yet
 
 - Full mesh image requests between guests (they go through the host).
-- Seat order, teams, «al mejor de» and who starts for an **online** room: the lobby uses the defaults (Planechase, Archenemy, best of and first player are only chosen in a local game), and a guest cannot swap their own sideboard between games (the host manages it).
+- Seat order, teams, Planechase, Archenemy, «al mejor de» and who starts in an **online** game: seats go by order of arrival, the variants stay off, it is always a single game (`al_mejor_de: None`, so there is no sideboarding between games) and the first player is drawn. All of that is only chosen in a local game.
 
 ## See also
 

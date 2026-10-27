@@ -123,7 +123,7 @@ Install method per installer type: the module documents that it downloads the pa
 | `update_status` | Returns `ActualizacionEstado` |
 | `update_check` | Returns `Option<ActualizacionInfo>` |
 | `update_download(version)` | Emits `update://progress` with `ActualizacionProgressEvent { hecho, total }` (`total` is 0 when the server does not say) |
-| `update_install(version)` | **Busy guard**: if `AppState::ocupado()` it returns `AppError` `Busy` before doing anything. `ocupado()` is true while any `TrabajoEnMarcha` guard from `AppState::trabajo()` is alive (export, resolving a list, OCR batch, design batch, downloads; see `commands/export.rs`, `cards.rs`, `identify.rs`, `diseno.rs`, `fuentes.rs`, `mesa.rs`), **and while a game is open on the table** (`AppState::hay_partida()`, even if the user is on another tab; test `con_partida_la_app_esta_ocupada`). The game is checked first and its `Busy` carries `params.motivo = "partida"`, which `src/lib/errores.ts` (`MOTIVOS.Busy.partida`) shows as «Hay una partida abierta: termínala o sal de la mesa para actualizar.»: the update waits until the game ends or the player leaves the table. Why: restarting in the middle of a PDF export would lose it, and in the middle of a game would close it under the player (it is saved, but the session ends) |
+| `update_install(version)` | **Busy guards**, both before doing anything. First the game: if `AppState::hay_partida()` (a session in `AppState.mesa`, even if the user is on another tab) it returns `Busy` with `params.motivo = "partida"`, which `src/lib/errores.ts` (`MOTIVOS.Busy.partida`) shows as «Hay una partida abierta: termínala o sal de la mesa para actualizar.». Then `AppState::ocupado()`: true while any `TrabajoEnMarcha` guard from `AppState::trabajo()` is alive (export, resolving a list, OCR batch, design batch, downloads, game and room preparation; see `commands/export.rs`, `cards.rs`, `identify.rs`, `diseno.rs`, `fuentes.rs`, `mesa.rs`, `red.rs`, `salas.rs`) or a game is open; that `Busy` has no `motivo` and shows the general «Hay un trabajo en marcha; espera a que termine.». Test `con_partida_la_app_esta_ocupada`. Why: restarting in the middle of a PDF export would lose it, and in the middle of a game would close it under the player (it is saved, but the session ends) |
 
 The four commands are registered in `src-tauri/src/lib.rs` and typed in `src/lib/ipc.ts` (`update_status`, `update_check`, `update_download`, `update_install`; event `update://progress`). `ActualizacionInfo`, `ActualizacionEstado` and `ActualizacionProgressEvent` are exported to `src/bindings/` by ts-rs.
 
@@ -171,6 +171,15 @@ State: `soportada: boolean | null`, `actual`, `paso` (`"inactiva" | "buscando" |
 
 Closing the window while an update is `bajando` or `instalando` asks for confirmation (`ConfirmarCierre`, reason "An update is being downloaded or installed."; an update that is only available or already `lista` does not count). In the other direction, the close guard does not block updating: "Restart and update" saves the deck itself and restarts from Rust with `request_restart`, which does not go through the window close request. Inferred: from Tauri's behaviour; not exercised end to end. See [Settings and Shell](Settings-and-Shell).
 
+### Updating with a game open
+
+The update does not wait in the sense of queuing: `update_install` refuses and nothing retries by itself.
+
+- `instalar()` has already saved the deck (`guardarAhora()`) when the refusal comes back; the step returns to `lista` and the error is thrown. Whoever pressed the button (the success toast's «Reiniciar», `BotonActualizar`, the Settings card or `ReiniciarParaActualizar`) toasts `mensaje(e)`. The «Update to X» button stays in the top bar, and the user presses it again after leaving the table. Nothing watches the table to install when the game ends.
+- Checking and downloading are not blocked: with auto-update on, the new version is downloaded during the game and only the install waits.
+- What frees it is `AppState.mesa` becoming empty: `mesa_salir` (both «Dejarla para luego» and «Terminarla» of «¿Salir de la mesa?» call it) and, for an online guest, the host closing the game (`cerrar` in `src-tauri/src/red/invitado.rs`). Inferred: a game that has just ended but is still on the table keeps blocking, because no other code path empties `AppState.mesa`.
+- A replay opened from the history also lives in `AppState.mesa`, so it blocks too. Watching an online game as a spectator lives in `AppState.mirada`, which `hay_partida()` does not look at, so it does not block.
+
 ### `src/features/settings/actualizaciones.tsx`
 
 `Actualizaciones` (card in the Settings dialog): "Buscar ahora" (manual check; if `actualizarSola` is on it also downloads), the auto-update switch, a status line, "Descargar la X" when `disponible`, "Reiniciar y actualizar" when `lista`, a progress bar, the translated error, and the release notes in a `ScrollArea`. If `soportada === false` it explains that updates exist only in the installed app. `ReiniciarParaActualizar` repeats the restart button in the dialog header. Tested by `src/stores/__tests__/actualizacion-store.test.ts`.
@@ -183,7 +192,7 @@ Closing the window while an update is `bajando` or `instalando` asks for confirm
 | `latest.json` missing from the draft | Secrets `TAURI_SIGNING_PRIVATE_KEY` absent or the build failed; `release.mjs` aborts at step 7 |
 | Draft not published | Installed apps see nothing (GitHub "latest" ignores drafts) |
 | Update on Linux packages | `.deb`/`.rpm` need `pkexec` and show the password prompt on restart |
-| Updating during an export or with a game open | `update_install` returns `Busy` (with a game, `motivo: partida` and its own message); the UI toasts the translated message and stays in `lista`. Leaving the table («Dejarla para luego» or «Terminarla») frees it ([Game Table](Game-Table)) |
+| Updating during an export or with a game open | `update_install` returns `Busy` (with a game, `motivo: partida` and its own message); the UI toasts the translated message and stays in `lista`; nothing retries by itself. Leaving the table («Dejarla para luego» or «Terminarla») frees it, then press restart again (see "Updating with a game open" above, [Game Table](Game-Table)) |
 | Dev builds | `soportada` is false; Settings says updates are available only in the installed app |
 | Changing the key or endpoint | Breaks all installed copies; the guard test fails first |
 | Four version files | Keep them in sync; only `release.mjs` should change them |
@@ -195,4 +204,4 @@ Closing the window while an update is `bajando` or `instalando` asks for confirm
 - [Testing and CI](Testing-and-CI), [Development Setup](Development-Setup)
 - [Settings and Shell](Settings-and-Shell), [State Stores](State-Stores)
 - [IPC and Error Handling](IPC-and-Error-Handling), [Rust App Layer](Rust-App-Layer)
-- [User Guide](User-Guide), [Game Table](Game-Table)
+- [User Guide](User-Guide), [Game Table](Game-Table), [Online Play](Online-Play)

@@ -10,7 +10,7 @@ Código: `src/features/shell/` y `src/features/settings/`.
 
 | Fichero | Responsabilidad |
 |---|---|
-| `app-shell.tsx` | `AppShell`: cabecera + área principal; `NombreDeck` (input en línea del nombre del mazo); monta `<Tutorial />` y llama a `useTutorialInicial()` ([Tutoriales](Tutoriales)); monta `<ConfirmarCierre />`; `cambiarVista` pregunta antes de salir de Diseñar con la carta sin guardar (más abajo). |
+| `app-shell.tsx` | `AppShell`: cabecera + área principal; `NombreDeck` (input en línea del nombre del mazo); monta `<Tutorial />` y llama a `useTutorialInicial()` ([Tutoriales](Tutoriales)); monta `<ConfirmarCierre />`; `cambiarVista` pregunta antes de salir de Diseñar con la carta sin guardar (más abajo); `useEnlacesEntrantes` (`src/features/salas/enlaces-entrantes.ts`) pasa a Jugar cuando llega y se acepta un enlace de invitación `proxybuilder://unirse/<código>` (con una partida en marcha se rechaza con un toast; [Juego en línea](Juego-en-línea)). |
 | `scroll-por-vista.ts` | `useScrollPorVista(vista, raiz)`: recuerda el scroll de cada vista y lo devuelve al volver a ella (más abajo). |
 | `confirmar-cierre.tsx` | `ConfirmarCierre`: la guarda que pregunta antes de cerrar la ventana cuando se perdería algo (más abajo). |
 | `use-deck-inicial.ts` | `useDeckInicial()`: arranque del mazo, el autoguardado, el plan y las teclas de deshacer/rehacer. |
@@ -32,7 +32,9 @@ Varios de estos elementos llevan un atributo `data-tutorial` (`pestanas`, `nombr
 
 ### Área principal
 
-`vista === "deck"`: `ResizablePanelGroup` horizontal con `izquierda` (lista, 22 % por defecto, mín. 260 px), `centro` (vista previa, mín. 360 px), `derecha` (exportar, 22 % por defecto, mín. 260 px) y dos asas con agarraderas. Los tamaños se persisten en `localStorage["proxybuilder.paneles"]` mediante `useDefaultLayout`. `disenar`, `biblioteca` y `mesa` renderizan su pantalla directamente (`mesa` es `MesaScreen`, [Mesa de juego](Mesa-de-juego); salir de ella deja la partida abierta en Rust y la guarda). La ventana tiene un mínimo de 960 x 640 y un tamaño por defecto de 1440 x 900 (`src-tauri/tauri.conf.json`).
+`vista === "deck"`: `ResizablePanelGroup` horizontal con `izquierda` (lista, 22 % por defecto, mín. 260 px), `centro` (vista previa, mín. 360 px), `derecha` (exportar, 22 % por defecto, mín. 260 px) y dos asas con agarraderas. Los tamaños se persisten en `localStorage["proxybuilder.paneles"]` mediante `useDefaultLayout`. Las demás vistas son un simple cambio según `vista`: `disenar`, `mesa` y, para cualquier otro valor, `biblioteca` pintan la pantalla que les pasa `App`. `mesa` es `MesaScreen` (`src/features/mesa/mesa-screen.tsx`, [Mesa de juego](Mesa-de-juego)): pregunta una vez a Rust con `mesa_estado` y, hasta saberlo, no pinta nada; sin partida abierta enseña la entrada `EntradaMesa` y, si la hay, la mesa. Salir de la pestaña deja la partida abierta en Rust y la guarda (`guardar()` al desmontarse); al volver se retoma tal cual.
+
+La entrada (`src/features/mesa/entrada.tsx`) tiene la lista de decks de la biblioteca (buscador, «Historial» de las partidas terminadas, el deck abierto más recientemente ya elegido), la tarjeta «Partida a medias» cuando hay una partida guardada («Seguir la partida» / «Descartar»), el nombre del jugador, el formato, la lista para jugar (obligatoria en Commander si el deck pasa de 100 cartas), las vidas, el mulligan, las ayudas del turno, la intensidad del sparring y «Tapete de este deck…», y cuatro formas de empezar: «Solitario» (pregunta antes si sustituiría la partida guardada), «Con amigos…» (servidor de salas), «Partida local…» y «En red…» («Con amigos…» y «En red…» pasan a «Volver a la sala» mientras haya una sala suya abierta). La ventana tiene un mínimo de 960 x 640 y un tamaño por defecto de 1440 x 900 (`src-tauri/tauri.conf.json`).
 
 ### Scroll por vista (`scroll-por-vista.ts`)
 
@@ -122,7 +124,7 @@ Cuerpo, de arriba abajo:
 | Actualizaciones | `Actualizaciones` (`actualizaciones.tsx`) | Buscar ahora, descargar, reiniciar; el interruptor de actualización automática. | Interruptor: `useUi().actualizarSola` en `proxybuilder.preferencias`. La máquina de estados, en memoria. |
 | Nombres en otros idiomas | `NombresIdiomas` (`nombres-idiomas.tsx`) | Descarga opcional del índice de nombres de MTGJSON. | En disco, por Rust (véase abajo). |
 | Apariencia | `Appearance` (`appearance.tsx`) | Modo, escala, scroll suave, skin, filigrana, fondo, material, efectos, tema de color, «Más temas…». | Claves de `localStorage` listadas en [Temas y skins](Temas-y-skins). |
-| Mesa de juego (cerrada al principio) | `AjustesMesa` (`mesa.tsx`) | Jugar (ofrecer el bono, vida del fantasma, mantener pulsado para el menú de la carta), tablero (tamaño de las cartas, tamaño de la vista grande, panel de estado), dados y monedas (`aspecto-dados.tsx`: aspecto con una muestra, sonido de los dados y volumen), sonidos de la mesa (cartas, turno y chat, cada uno con su interruptor) en red (movimiento en vivo de los demás y tu cursor; `identidad-red.tsx`: exportar o importar la identidad en red) y rendimiento (calidad de las imágenes, dados y monedas, reducir animaciones, sombras, contador de fotogramas, «Modo rendimiento»). | `useUi().mesa` en `proxybuilder.preferencias`; véase [Mesa de juego](Mesa-de-juego). |
+| Mesa de juego (cerrada al principio) | `AjustesMesa` (`mesa.tsx`) | Seis grupos, más abajo. | `useUi().mesa` en `proxybuilder.preferencias`, salvo el aspecto de los dados (Rust) y la identidad en red (Rust); véase [Mesa de juego](Mesa-de-juego). |
 
 ### Sección de actualizaciones (`Actualizaciones`)
 
@@ -132,7 +134,7 @@ Cuerpo, de arriba abajo:
 - Aparece una barra `Progress` durante la descarga; el último error se imprime con `mensaje(error)`; las notas de la release (texto Markdown, en inglés) aparecen en un `ScrollArea` cuando existen; «Tienes la última versión ({version}).» cuando está al día.
 - La línea de estado dice que, en las instalaciones `.deb`/`.rpm`, el sistema pedirá la contraseña al reiniciar (`ActualizacionInfo.pidePermiso`).
 
-Los detalles de la máquina de estados están en [Stores de estado](Stores-de-estado); el actualizador de Rust, las comprobaciones de firma y el formato de las releases, en [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas). La actualización se rechaza con `Busy` mientras corre un trabajo largo, y el mazo se guarda antes (`guardarAhora()`).
+Los detalles de la máquina de estados están en [Stores de estado](Stores-de-estado); el actualizador de Rust, las comprobaciones de firma y el formato de las releases, en [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas). La instalación se rechaza con `Busy` mientras corre un trabajo largo o hay una partida abierta en la mesa (entonces con `motivo: partida` y su propio mensaje, «Hay una partida abierta: termínala o sal de la mesa para actualizar.»); el mazo se guarda antes (`guardarAhora()`), el paso vuelve a `lista` y nada lo reintenta solo: hay que volver a pulsar reiniciar después de salir de la mesa. Buscar y bajar no se bloquean.
 
 El mismo `SelectorIdioma` elige el **idioma de diseño** en el panel de exportar y en la vista previa de Diseñar (`src/features/export/export-panel.tsx`, `src/features/disenar/vista-previa.tsx`): los idiomas de la interfaz, del diseño y del deck comparten los códigos de Scryfall de `src/lib/idiomas.ts`, así que un solo componente sirve para los tres. Las banderas son imágenes de Noto Color Emoji (`Bandera` en `src/components/emoji.tsx`), no la letra de emoji del sistema, porque la Segoe UI Emoji de Windows no tiene banderas; véase [Arquitectura del frontend](Arquitectura-del-frontend).
 
@@ -145,6 +147,21 @@ Descarga opcional (aproximadamente del tamaño que muestra el botón, «Descarga
 Documentada control por control en [Temas y skins](Temas-y-skins) (modo, tamaño de 70 a 150 %, scroll suave, Plano/Zeus/Hera, filigrana, fondo, material, desenfoque/grano/sombra, «Incluye los paneles», cuadrícula de temas, «Más temas…»).
 
 **Scroll suave** (`proxybuilder.smoothScroll`, activado por defecto) monta `SmoothScroll` (`src/lib/SmoothScroll.ts`) mediante `SmoothScrollClient`: la rueda anima el `scrollTop` nativo del ancestro con scroll más cercano. Al desactivarlo se destruye la instancia.
+
+### Sección de la mesa de juego (`AjustesMesa`)
+
+Cada control escribe un campo de `useUi().mesa` (`PreferenciasMesa` en `src/stores/ui-store.ts`, valores de fábrica en `MESA_DE_FABRICA`) con `setMesa`, salvo que se diga otra cosa. Al leerlas, las preferencias guardadas se funden sobre `MESA_DE_FABRICA`, así que un campo añadido después toma su valor de fábrica.
+
+| Grupo | Controles (campo) |
+|---|---|
+| «Jugar» | Ofrecer el bono de auras y equipos al adjuntarlos (`ofrecerBono`, sí); ver la vida del fantasma en solitario (`fantasma`, sí); en red, ver cómo mueven los demás y mostrarles mi cursor (`movimientoEnVivo`, sí); en partida local, pasar a mirar al jugador del turno (`seguirTurno`, no); intensidad del sparring al empezar en solitario (`sparring`, `apagado`; la entrada tiene el mismo selector); mantener pulsado abre el menú de la carta (`clicSostenido`, no). |
+| «Tablero» | Tamaño de las cartas del campo (`tamanoCartas`, de 25 a 200 %, 100); tamaño de la vista grande (`vistaGrande`, de 200 a 500 px, 320); panel de estado junto a la vista grande (`panelEstado`, sí). |
+| «Dados y monedas» (`aspecto-dados.tsx`, `AjustesDados`) | El aspecto de tus dados y tu moneda, con una muestra en CSS 3D que se tira con «Probar» (con sonido): color del dado (el del jugador o uno propio), color de los números, acabado (`liso`, `nacarado`, `marmol`, `purpurina`, `translucido`), una imagen propia en cada cara (sustituye al color y al acabado) y el metal de la moneda (`oro`, `plata`, `cobre`). **No está en `useUi`:** `useAspectoDados` (`src/features/mesa/dados/aspecto.ts`) lo lee y lo escribe con `mesa_dados_get`, `mesa_dados_set` y `mesa_dados_imagen`; Rust lo guarda en `app_settings`, clave `mesa.dados`, y la imagen en el almacén de blobs (`src-tauri/src/mesa/dados.rs`). Los cambios se mandan 250 ms después del último. |
+| «Sonidos» | Un interruptor por grupo de sonidos: dados y monedas (`sonidoDados`), cartas: barajar, robar, girar, jugar (`sonidoCartas`), pasar el turno y cuando es el tuyo (`sonidoTurno`), mensajes y fantasma del sparring (`sonidoChat`), todos encendidos; un volumen para todos (`volumen`, de 0 a 100 %, 60). |
+| «Identidad en red» (`identidad-red.tsx`) | Exportar la identidad en red de la instalación a un fichero JSON o importar otra (pregunta antes; la de ahora se queda como copia en la carpeta de datos de la app). Lo hace Rust (`red_identidad_exportar`, `red_identidad_importar`); importar se rechaza con `Busy` mientras haya una partida o una sala abiertas. No es una preferencia. |
+| «Rendimiento» | Calidad de las imágenes del campo (`calidad`: 146, 244 o 488 px de ancho, 244); dados y monedas (`dados`: `auto`, `3d` con física, `css` 3D ligero, `2d`; `auto`); reducir animaciones (`reducirAnimaciones`, no); sombras (`sombras`, sí); contador de fotogramas (`fps`, no); «Modo rendimiento (todo al mínimo)» aplica `MODO_RENDIMIENTO` (`src/features/mesa/fps.tsx`: calidad 146, sin sombras, animaciones reducidas, sin panel de estado). |
+
+`PreferenciasMesa` guarda además campos sin control aquí: `sparringVisto` (ya salió la tarjeta de «Cómo funciona» del sparring), `trackers` (los contadores de jugador que se ven junto a la vida) y `disposicion` (el reparto de los tableros, recordado por número de jugadores), que se cambian desde la propia mesa.
 
 ## Botón, puntito y toasts de actualización (`actualizacion-automatica.tsx`)
 
@@ -167,6 +184,7 @@ Los textos de los toasts leen el idioma actual a través de una ref (`textos.cur
 | Temas de tweakcn instalados | Ajustes > Más temas | Ficheros de Rust en la carpeta de datos de la app `temas/`, con espejo en `proxybuilder.temasInstalados` |
 | Actualización automática | Ajustes > Actualizaciones | `useUi().actualizarSola` (`proxybuilder.preferencias`) |
 | Ajustes de la mesa de juego | Ajustes > Mesa de juego | `useUi().mesa` (`proxybuilder.preferencias`) |
+| Aspecto de los dados y la moneda | Ajustes > Mesa de juego > «Dados y monedas» | `app_settings` de Rust, clave `mesa.dados` (la imagen propia, en el almacén de blobs) |
 | Nombre del jugador en la mesa | Entrada de la pestaña Jugar | `localStorage` `proxybuilder.mesa.nombre` |
 | Tapete de la mesa (por deck y general) | Pestaña Jugar: «Tapete de este deck…» y la barra de la mesa | `app_settings` de Rust, claves `mesa.tapete.<id del deck>` y `mesa.tapete` (blob protegido en `blob_refs`) |
 | Pantallas cuyo tutorial ya salió | automático (primera visita) | `useUi().tutorialesVistos` (`proxybuilder.preferencias`) |
@@ -213,7 +231,7 @@ Motivo: las imágenes de los mazos viven en el almacén de blobs (son datos), la
 | Falla `getVersion()` | Simplemente no se muestra la etiqueta de versión. |
 | Falla la comprobación de actualización (sin conexión, sin release, sin paquete para este instalador) | Silencioso en segundo plano; el «Buscar ahora» manual muestra el error traducido (`Network`, `NotFound`...). |
 | Falla la instalación (p. ej. se cancela la petición de contraseña) | El estado vuelve a `lista`, toast de error; se puede reintentar sin volver a descargar. |
-| Actualizar mientras se exporta un PDF o hay una partida abierta en la mesa | Rust devuelve `Busy`. |
+| Actualizar mientras se exporta un PDF o hay una partida abierta en la mesa | `update_install` devuelve `Busy` (con una partida, `motivo: partida`); el error sale en un toast y la actualización sigue lista hasta que se vuelva a intentar. |
 | Cerrar la ventana con un trabajo, una descarga, una carta sin guardar, un diálogo ocupado, el mazo sin poder guardarse o una partida abierta | `ConfirmarCierre` pregunta; «Cerrar igualmente» cancela el trabajo, guarda la partida y cierra. |
 | Cerrar la ventana sin nada pendiente | Se vuelca el mazo y la ventana se cierra sin diálogo. |
 | `destroy()` falla | Toast «No se ha podido cerrar la ventana.». |
@@ -228,5 +246,5 @@ Motivo: las imágenes de los mazos viven en el almacén de blobs (son datos), la
 
 - [Arquitectura del frontend](Arquitectura-del-frontend), [Stores de estado](Stores-de-estado), [Temas y skins](Temas-y-skins), [Internacionalización](Internacionalización), [Tutoriales](Tutoriales)
 - [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas), [Almacenamiento y blobs](Almacenamiento-y-blobs), [Fuentes externas](Fuentes-externas)
-- [Interfaz del diseñador](Interfaz-del-diseñador), [Mesa de juego](Mesa-de-juego), [Capa de aplicación Rust](Capa-de-aplicación-Rust), [Tests y CI](Tests-y-CI)
+- [Interfaz del diseñador](Interfaz-del-diseñador), [Mesa de juego](Mesa-de-juego), [Juego en línea](Juego-en-línea), [Capa de aplicación Rust](Capa-de-aplicación-Rust), [Tests y CI](Tests-y-CI)
 - [Guía de usuario](Guía-de-usuario), [Exportación](Exportación)

@@ -2,7 +2,7 @@
 
 [English](IPC-and-Error-Handling) · **Español**
 
-Todo lo que la pantalla le pide a Rust pasa por una sola función tipada, `call()` en `src/lib/ipc.ts`; todo lo que Rust le devuelve pasa por eventos tipados que se escuchan con `on()`. Los fallos llegan siempre como un `AppError { code, params }` que la pantalla convierte en una frase en el idioma actual. Esta página lista los 108 comandos, el modelo de errores, los bindings de TypeScript generados, el protocolo de trabajos largos y los diálogos de ficheros.
+Todo lo que la pantalla le pide a Rust pasa por una sola función tipada, `call()` en `src/lib/ipc.ts`; todo lo que Rust le devuelve pasa por eventos tipados que se escuchan con `on()`. Los fallos llegan siempre como un `AppError { code, params }` que la pantalla convierte en una frase en el idioma actual. Esta página lista los 177 comandos, el modelo de errores, los bindings de TypeScript generados, el protocolo de trabajos largos y los diálogos de ficheros.
 
 ## El puente: `call()` y `on()`
 
@@ -12,15 +12,15 @@ Todo lo que la pantalla le pide a Rust pasa por una sola función tipada, `call(
 |---|---|
 | `interface Commands` | Una entrada por cada comando de Rust: `name: { args: {...}; result: T }`. El compilador comprueba cada `call()` contra ella. |
 | `call<C extends keyof Commands>(cmd, args?)` | Envoltorio fino sobre `invoke` de `@tauri-apps/api/core`. Es el único sitio donde se importa `invoke` (comprobado con grep: ningún otro fichero de `src/` llama a `invoke`). |
-| `interface Events` | Nombre de evento a tipo de payload para cada evento que emite Rust (18 entradas). |
+| `interface Events` | Nombre de evento a tipo de payload para los eventos que la pantalla escucha con `on()` (19 entradas). No están los avisos del juego en red (`red://aviso`, `salas://…`) ni `mesa://originales`: se escuchan con `listen` directamente (véase [Eventos](#eventos)). |
 | `on(evento, f)` | Importa `listen` de `@tauri-apps/api/event` de forma dinámica; devuelve la función para dejar de escuchar (como promesa). |
 
 Convenciones que dan problemas:
 
 - **Los nombres de los argumentos van en camelCase en el lado de JS.** Los parámetros de Rust van en snake_case; Tauri los traduce: `job_id` es `jobId`, `scryfall_id` es `scryfallId`, `type_filter` es `typeFilter`, `highres_only` es `highresOnly`. Los campos de struct dentro de los payloads siguen el `#[serde(rename_all = "camelCase")]` de cada struct.
 - **Los resultados unitarios pasan a ser `null`** (`result: null` en `Commands`), y `Option<T>` pasa a ser `T | null`.
-- **`Commands` se mantiene a mano.** Los tipos de argumentos y resultado a los que hace referencia están generados (véase [Bindings de ts-rs](#bindings-de-ts-rs)), pero la lista en sí no. Añadir un comando de Rust sin entrada en `Commands` compila sin problema y simplemente no se puede llamar desde código tipado. Con los comandos de la mesa de juego, los 128 nombres de `generate_handler!` y las 128 claves de `Commands` coinciden exactamente (comprobado comparando ambas listas).
-- **Las importaciones directas de Tauri fuera de `ipc.ts`** existen solo para APIs que no son comandos: `@tauri-apps/plugin-dialog` (`src/lib/dialogos.ts`), `getCurrentWindow().show()` (`src/main.tsx`), `getCurrentWebview()` para soltar ficheros (`src/features/preview/arrastrar-ficheros.ts`), `getVersion()` (`src/features/settings/settings-dialog.tsx`), `convertFileSrc` (`src/lib/image-url.ts`), `getCurrentWindow()` para la guarda de cierre (`src/features/shell/confirmar-cierre.tsx`) y la pantalla completa (`src/features/mesa/barra-mesa.tsx`), y la clase `Channel` de `@tauri-apps/api/core` (`src/features/mesa/conexion.ts`, véase [Canales](#canales-la-mesa-de-juego)).
+- **`Commands` se mantiene a mano.** Los tipos de argumentos y resultado a los que hace referencia están generados (véase [Bindings de ts-rs](#bindings-de-ts-rs)), pero la lista en sí no. Añadir un comando de Rust sin entrada en `Commands` compila sin problema y simplemente no se puede llamar desde código tipado. Hoy los 177 nombres de `generate_handler!` y las 177 claves de `Commands` coinciden exactamente (comprobado comparando ambas listas).
+- **Las importaciones directas de Tauri fuera de `ipc.ts`** existen solo para APIs que no son comandos: `@tauri-apps/plugin-dialog` (`src/lib/dialogos.ts`), `getCurrentWindow().show()` (`src/main.tsx`), `getCurrentWebview()` para soltar ficheros (`src/features/preview/arrastrar-ficheros.ts`), `getVersion()` (`src/features/settings/settings-dialog.tsx`), `convertFileSrc` (`src/lib/image-url.ts`), `getCurrentWindow()` para la guarda de cierre (`src/features/shell/confirmar-cierre.tsx`) y la pantalla completa (`src/features/mesa/barra-mesa.tsx`), la clase `Channel` de `@tauri-apps/api/core` (`src/features/mesa/conexion.ts`, véase [Canales](#canales-la-mesa-de-juego)) y `listen` de `@tauri-apps/api/event` para los eventos que no están en `Events` (`src/features/mesa/red/conexion-red.ts`, `src/features/salas/conexion-salas.ts`, `src/features/mesa/originales.ts`).
 
 ## Registro en el lado de Rust
 
@@ -29,11 +29,11 @@ Convenciones que dan problemas:
 .invoke_handler(tauri::generate_handler![
     commands::sistema::ping,
     commands::carpetas::carpeta_recordar,
-    // ... 128 entries
+    // ... 177 entries
 ])
 ```
 
-Cada área es un módulo en `src-tauri/src/commands/` (`mod.rs` los lista): `actualizar`, `cards`, `carpetas`, `decklist`, `diseno`, `export`, `fuentes`, `identify`, `layout`, `library`, `mesa`, `sistema`, `stats`, `temas`. Los comandos reciben `State<'_, AppState>` (véase [Capa de aplicación Rust](Capa-de-aplicación-Rust)), a veces un `AppHandle` (para emitir eventos o usar plugins), y devuelven `AppResult<T>` (`Result<T, AppError>`). Unos pocos, baratos e infalibles, devuelven `T` directamente (`parse_decklist`, `arrange_cards`, `cache_stats`, `themes_installed`, `ocr_ready`, `names_index_info`, `design_remove`, `job_cancel`, `export_cancel`, `update_status`).
+Cada área es un módulo en `src-tauri/src/commands/` (`mod.rs` los lista): `actualizar`, `cards`, `carpetas`, `decklist`, `diseno`, `export`, `fuentes`, `identify`, `imagen`, `layout`, `library`, `mesa`, `red`, `salas`, `sistema`, `stats`, `temas`. Los dos comandos de enlaces (`enlace_pendiente`, `enlace_invitacion`) viven fuera de esa carpeta, en `src-tauri/src/enlace.rs`. Los comandos reciben `State<'_, AppState>` (véase [Capa de aplicación Rust](Capa-de-aplicación-Rust)), a veces un `AppHandle` (para emitir eventos o usar plugins), y devuelven `AppResult<T>` (`Result<T, AppError>`). Algunos devuelven `T` directamente porque no pueden fallar: consultas baratas (`ping`, `parse_decklist`, `deck_list_text`, `arrange_cards`, `cache_stats`, `themes_installed`, `ocr_ready`, `names_index_info`, `design_structure`, `design_remove`, `update_status`, `red_estado`, `salas_estado`, `enlace_pendiente`, `enlace_invitacion`), los de cancelar (`job_cancel`, `export_cancel`), los datagramas del movimiento en vivo (`mesa_fantasma`, `mesa_senal`, resultado unitario) y los trabajos que solo devuelven un id y cuentan los fallos en su evento `done` (`resolve_decklist`, `export_pdf`, `identify_batch`, `mesa_empezar`, `mesa_retomar`). Los trabajos `red_unirse`, `red_empezar` y `salas_deck` devuelven `AppResult<u32>` porque pueden negarse antes de empezar (`Busy`, un código que no se entiende, sin sala); `design_complete_lang` también devuelve `AppResult<u32>`, pero nunca falla antes del id.
 
 ### Referencia de comandos
 
@@ -128,6 +128,12 @@ Los ficheros están bajo `src-tauri/src/commands/`. «Trabajo» significa que el
 | `export_cancel` | Cancela el trabajo de exportación. |
 | `export_open` / `export_reveal` | Abren el fichero con el visor del sistema / lo muestran en su carpeta. Solo se aceptan ficheros `.pdf` o `.pbdeck` que existan (`exportado()`); si no, `InvalidInput`. |
 
+**Imagen de una carta suelta** (`imagen.rs`)
+
+| Comando | Función |
+|---|---|
+| `card_export_image` | Guarda una cara de una carta (frente o dorso; `deckBack` es el dorso del mazo) como imagen, la misma que imprimiría el PDF (retoques, oscurecido, carta diseñada), a los PPP de la calidad del PDF y sin sangrado. El formato sale de la extensión del fichero (PNG si no tiene; una desconocida es `InvalidInput` con `motivo: formato`). Devuelve la ruta escrita. Corre en `spawn_blocking`. |
+
 **Estadísticas** (`stats.rs`; véase [Estadísticas](Estadísticas))
 
 | Comando | Función |
@@ -173,6 +179,7 @@ Los ficheros están bajo `src-tauri/src/commands/`. «Trabajo» significa que el
 | `design_structure` | Cómo está maquetada una cara (layout y texto dividido) para el editor. |
 | `design_suggest_translation` | Sugerencia experimental de traducción para una cara. |
 | `design_drafts_for_deck` | Trabajo. Borradores para todas las cartas sin diseñar. Eventos `design://progress`, `design://done`. |
+| `design_complete_lang` | Trabajo. Completa un idioma de diseño en las cartas diseñadas del mazo: baja las letras CJK si es japonés, coreano o chino y la impresión que le falte a cada carta. Cada carta hecha llega por `designlang://progress` y el final por `designlang://done`; se cancela con `job_cancel`. |
 | `design_export_png` | Trabajo. Exporta las cartas diseñadas como PNG a una carpeta. Eventos `designpng://progress`, `designpng://done`. |
 | `design_save` / `design_remove` | Aplicar un diseño a una carta (miniatura al almacén de blobs) / revertir la carta. |
 | `design_rerender` / `design_renumber` | Refrescar miniaturas caducadas / renumerar los diseños según el orden del mazo; devuelven las cartas que han cambiado. |
@@ -187,31 +194,64 @@ Los ficheros están bajo `src-tauri/src/commands/`. «Trabajo» significa que el
 | `mesa_estado` | `EstadoMesa { abierta, deckIds, guardada }`: si hay una partida abierta y, si no, el resumen de la guardada. |
 | `mesa_suscribir` | Recibe un `Channel<MensajeMesa>`; manda la vista entera y, desde ahí, un parche por evento. |
 | `mesa_vista` | La `VistaMesa` entera (cuando un parche llega fuera de orden), sin el registro. |
-| `mesa_accion` | Manda una `Accion` (opcionalmente `como` otro jugador local); el cambio llega por el canal y un rechazo es `Rejected`. |
+| `mesa_accion` | Manda una `Accion` (opcionalmente `como` otro jugador local); el cambio llega por el canal y un rechazo es `Rejected` (`espectador` para un espectador). |
 | `mesa_mirar_como` | En una partida local de varios, pasa a mirar (y a jugar como) otro jugador; `Rejected` `red` en red. |
 | `mesa_encuentro`, `mesa_banquillo`, `mesa_banquillo_cambiar`, `mesa_siguiente_partida` | El marcador del «al mejor de», el mazo y el banquillo de un jugador, el cambio de cartas entre partidas y abrir la siguiente. |
-| `mesa_resumen` | El `ResumenPartida` de la partida abierta (puestos, rondas, duración); `Rejected` `sin_terminar` si la partida no ha acabado. |
+| `mesa_resumen` | El `ResumenPartida` de la partida abierta (puestos, rondas, duración), contado por `mesa::resumir` a partir del registro. |
 | `partidas_de_deck` | `HistorialDeck` de un deck: sus partidas terminadas (`FilaPartida`), las victorias y los ids de las partidas. |
 | `partidas_todas` | `HistorialGeneral`: una página de todas las partidas terminadas de todos los decks (`limite`, `desde`), con el total y las victorias. |
 | `partida_borrar` | Borra una partida del historial junto con su repetición. |
 | `repeticion_abrir` | Abre una partida del historial como repetición en su propia sesión (`VistaRepeticion`); `Rejected` `partida_abierta` con una partida abierta, `sin_registro` sin registro, `Unsupported` con `version` si viene de un catálogo más nuevo. |
-| `repeticion_actual`, `repeticion_ir`, `repeticion_salir` | El estado de la repetición, ir a un punto (`pos`, `como`) y salir (cierra la sesión abierta para el historial). Mientras se repite, `mesa_accion` es `Rejected` `repeticion`. |
+| `repeticion_actual`, `repeticion_ir`, `repeticion_salir` | Repetir la partida que acaba de terminar, en su sitio (`Rejected` `sin_terminar` si no ha terminado); ir a un punto (`pos`, `como`); salir de la repetición (vuelve a la partida terminada o, si se abrió desde el historial, cierra la mesa). Mientras se repite, `mesa_accion` es `Rejected` `repeticion`. |
 | `mesa_guardar` | Guarda la partida ya (al salir de la pestaña, al cerrar la ventana). |
 | `mesa_salir` | Sale de la mesa: con `guardar` la partida queda guardada; sin él, se borra el fichero. |
 | `mesa_info_carta` | El texto de reglas de una carta que quien mira puede ver («Inspeccionar»). |
 | `mesa_origen_scryfall` | Un `OrigenCarta` para una carta o ficha de Scryfall que no está en el deck (baja sus imágenes). |
 | `mesa_sparring_carta` | El `OrigenCarta` de una de las cartas del rival fantasma del sparring, por su nombre (solo nombres de su lista; si no, `InvalidInput`). |
 | `mesa_originales` | Pone en marcha «Originales en mi idioma»: para las cartas con vínculo a Scryfall que se le dan (≤ 1.000) busca la impresión en el idioma de la interfaz y contesta cada una por `mesa://originales`. Solo pantalla. |
-| `mesa_fantasma`, `mesa_senal` | Movimiento en vivo en red: mandan un fantasma (carta o cursor) o un aro como datagramas; el anfitrión pone el remitente y limita el ritmo. |
-| `salas_sala_expulsar`, `salas_sala_expulsar_jugador` | Expulsan a un miembro desde la sala de espera (por clave) o a un jugador desde la mesa (por asiento): quien creó la sala, por el servidor de salas, o el anfitrión con un código directo (`Rejected` `no_anfitrion` para cualquier otro). |
-| `red_identidad_exportar`, `red_identidad_importar` | Guardan / sustituyen la clave de identidad de la instalación desde un fichero (`Busy` con una partida o sala abiertas). |
-| `enlace_pendiente`, `enlace_invitacion` | El enlace de invitación con el que arrancó la app (una vez) y el enlace `proxybuilder://unirse/<código>` de un código. |
 | `mesa_listas` | `ListasDeDeck { listas, cuentan }` de un deck: sus listas para jugar y cuántas cartas cuentan sin lista. |
 | `mesa_lista_cartas` | Las copias elegibles del deck con sus datos (`CartaDeLista`, de Scryfall o del diseño) para el editor. |
 | `mesa_lista_comprobar` | Los `AvisoLista[]` de una lista para un formato (avisos o que impiden, véase [Mesa de juego](Mesa-de-juego)). |
 | `mesa_lista_guardar` / `mesa_lista_borrar` | Guarda (crea o sustituye; la devuelve con su id) o borra una lista para jugar. `mesa_empezar` rechaza un deck que necesita lista y no la tiene (`InvalidInput`, `motivo: falta_lista`) o una lista que no vale (`motivo: lista`). |
 | `mesa_tapete_get` / `mesa_tapete_set` / `mesa_tapete_ajustes` | El tapete de un deck (`deck: null` = el general): leerlo, ponerlo o quitarlo, cambiar solo el velo y el desenfoque. |
 | `mesa_dados_get` / `mesa_dados_set` / `mesa_dados_imagen` | El aspecto de los dados y la moneda del jugador (`VistaAspectoDados`): leerlo, guardarlo (con los colores comprobados), poner o quitar la imagen propia. |
+
+**Juego en red con un código directo** (`red.rs`; la lógica en `src-tauri/src/red/`, véase [Juego en línea](Juego-en-línea))
+
+| Comando | Para qué |
+|---|---|
+| `red_identidad` / `red_identidad_set` | La `Identidad` con la que se juega en red (clave pública, apodo, avatar); cambiar el apodo y el avatar (una huella de blob o ninguno). |
+| `red_identidad_exportar` / `red_identidad_importar` | Guardar la identidad de la instalación en un fichero / sustituirla por una exportada antes. Importar es `Busy` (`motivo: partida`) con una partida, una sala por código o una sala del servidor abiertas; un fichero que no es una identidad es `InvalidInput` `identidad`. |
+| `red_estado` | `EstadoRed { papel, codigo, sala, empezada }`: si esta app es anfitrión, jugador o espectador, el código para invitar (solo el anfitrión) y quién hay en la sala (solo el anfitrión; el invitado lo recibe por `red://aviso`). |
+| `red_crear` | Abre una partida en red como anfitrión: levanta el nodo, atiende a quien llegue con el código y lo devuelve (`PB1-…`). `Busy` `partida` si ya hay una partida o una sala abiertas. |
+| `red_unirse` | Trabajo. Se une con una `PeticionUnion` (código, apodo, rol, deck, lista, formato): prepara el deck (si juega) y conecta. Eventos `mesa://progress`, `mesa://done`; un rechazo del anfitrión es `Rejected` con su `motivo`. |
+| `red_empezar` | Trabajo. El anfitrión empieza la partida con los de la sala que trajeron deck; `config` lleva solo al anfitrión y su deck, y en red no hay sparring. Mismos eventos. `NotFound` `sin_sala` si no hay una sala sin empezar. |
+| `red_salir` | Sale de la partida en red (en la sala o empezada): el anfitrión la cierra para todos, el invitado se despide. La mesa la cierra `mesa_salir`. |
+| `mesa_fantasma`, `mesa_senal` | Movimiento en vivo: mandan un fantasma (carta o cursor, coordenadas 0–10.000) o un aro de 2 s como datagramas; el anfitrión pone el remitente y limita el ritmo. Sin partida en red, o como espectador, no hacen nada. |
+
+**Servidor de salas y playgroups** (`salas.rs`; el cliente en `src-tauri/src/red/servidor/`, véase [Juego en línea](Juego-en-línea))
+
+Todo comando que necesita el servidor falla con `Network` `sin_servidor` si no hay cliente; las negativas del propio servidor llegan como `Server` (véase [Modelo de errores](#modelo-de-errores)).
+
+| Comando | Para qué |
+|---|---|
+| `salas_conectar` | Arranca el cliente del servidor si no lo estaba (con el apodo) y devuelve `EstadoSalas`. |
+| `salas_estado` | `EstadoSalas`: si hay servidor configurado, si está conectado, la clave de esta instalación (`yo`), la sala y el papel en ella, y el deck preparado para la sala. |
+| `salas_playgroups` / `salas_pg_crear` / `salas_pg_salir` / `salas_pg_expulsar` / `salas_pg_rol` | Listar, crear y dejar un playgroup, expulsar a un miembro (por clave), cambiar el `RolPlaygroup` de un miembro; cada uno devuelve los `Playgroup[]` nuevos. |
+| `salas_invitar` / `salas_revocar` | Una `Invitacion { codigo, caduca }` a un playgroup (o, con `null`, a la sala en la que se está) / revocar una. |
+| `salas_usar` | Usa un código de invitación; devuelve `Usada` (`playgroups` o la sala en la que se entró). |
+| `salas_sala_crear` / `salas_sala_unirse` | Crear una sala (`SalaNueva`, de 2 a 10 jugadores) / unirse a una como jugador o espectador; devuelven `EstadoSala`. Los dos, y `salas_usar`, son `Busy` `partida` con una partida o una sala por código abiertas. |
+| `salas_sala_salir` | Sale de la sala (y de su partida, si la hay). |
+| `salas_sala_expulsar`, `salas_sala_expulsar_jugador` | Expulsan a un miembro de la sala (por clave) o a un jugador de la mesa (por asiento): quien creó la sala, por el servidor de salas, o el anfitrión con un código directo (`Rejected` `no_anfitrion` para cualquier otro). |
+| `salas_deck` | Trabajo. Prepara el deck con el que se juega en la sala y se lo dice al servidor. Eventos `mesa://progress`, `mesa://done`; `NotFound` `sin_sala` fuera de una sala. |
+| `salas_empezar` / `salas_terminar` | Dicen al servidor que la partida de la sala empieza / ha terminado. |
+
+**Enlaces de invitación** (`src-tauri/src/enlace.rs`)
+
+| Comando | Para qué |
+|---|---|
+| `enlace_pendiente` | El código del enlace `proxybuilder://unirse/<código>` con el que arrancó la app, una vez (después, `null`). Los enlaces que llegan más tarde vienen como el evento `salas://enlace`. |
+| `enlace_invitacion` | El enlace de invitación de un código (el que se copia en el panel), o `null`. |
 
 ### Síncrono frente a asíncrono
 
@@ -240,15 +280,15 @@ Deriva `Serialize` y `TS`, así que un `invoke` fallido se rechaza con el objeto
 | `NotFound` | Falta una carta, mazo, blob, tema o versión de actualización | `render.rs` `leer_blob` (parámetro `blob`), `card_link`, `actualizar.rs` |
 | `Io` | Lectura o escritura de disco | `From<std::io::Error>`, fallos de `export_open` |
 | `Db` | Error de SQLite | `From<rusqlite::Error>`, un lock envenenado es `Internal` |
-| `InvalidInput` | Disparates enviados desde la pantalla | `From<LayoutError>`, `deck_list_save`, `exportado()` |
+| `InvalidInput` | Disparates enviados desde la pantalla | `From<LayoutError>`, `deck_list_save`, `exportado()`, `card_export_image` (`motivo: formato`), listas para jugar (`falta_lista`, `lista`, `lista_sin_nombre`), en red (`codigo`, `deck`, `identidad`) |
 | `Cancelled` | El usuario canceló | comprobaciones del flag de `jobs` en resolver, exportar, identificar, PNG, lote de diseño; `PdfError::Cancelled`; `AuthenticationFailed` del actualizador |
 | `Pdf` | No se pudo construir el PDF | `From<PdfError>`, errores de imagen de krilla en `exportar` |
 | `Image` | Imagen ilegible o demasiado grande | `From<ImagingError>`, `From<ProbeError>` |
-| `Unsupported` | Formato de fichero no aceptado | `ImagingError::Unsupported`, `ProbeError::Unsupported` |
-| `Busy` | Un trabajo, o una partida abierta en la mesa, impide esto ahora (`update_install` añade `motivo: partida` por la partida) | `blob_gc`, `update_install` y las guardas del lado de JS |
+| `Unsupported` | Formato de fichero no aceptado | `ImagingError::Unsupported`, `ProbeError::Unsupported`; `mesa/guardada.rs` con `motivo: version` para una partida guardada o una repetición de un catálogo más nuevo |
+| `Busy` | Un trabajo, o una partida abierta en la mesa, impide esto ahora (`motivo: partida` cuando es la partida o una sala en red) | `blob_gc`, `update_install`, `red_crear`, `red_unirse`, `red_identidad_importar`, `salas_usar`, `salas_sala_crear`, `salas_sala_unirse` y las guardas del lado de JS |
 | `Internal` | Inesperado (error de programación, pool de hilos fallido, lock envenenado) | varios `map_err` |
-| `Rejected` | La mesa de juego no acepta esa acción; `params.motivo` es el `Rechazo` del motor (`NoExiste`, `SinPermiso`, `ZonaVacia`, `FueraDeTurno`, `Limite`, `NoSePuede`) | `mesa/sesion.rs` (`impl From<Rechazo> for AppError`), `mesa_info_carta` |
-| `Server` | El servidor de salas ha dicho que no; `params.code` es el código del protocolo (`version`, `firma`, `limite`, `no_existe`, `caducada`, `llena`, `sin_permiso`, `ya_empezada`, `mensaje`), con los `params` del servidor | `red/servidor/cliente.rs::pedir` |
+| `Rejected` | La mesa de juego no acepta esa acción. `params.motivo` es el `Rechazo` del motor (`NoExiste`, `SinPermiso`, `ZonaVacia`, `FueraDeTurno`, `Limite`, `NoSePuede`, escrito con `{:?}`) o un motivo de la capa de la app en snake_case: la sesión (`repeticion`, `como`, `red`, `no_existe`, `no_anfitrion`), el encuentro al mejor de (`invitado`, `sin_encuentro`, `sin_terminar`, `encuentro_terminado`, `cambio`), la repetición (`partida_abierta`, `sin_registro`, `sin_terminar`, `no_es_repeticion`), un espectador que actúa (`espectador`) y el rechazo del anfitrión a un invitado (`codigo`, `version`, `llena`, `empezada`, `sin_deck`, `ritmo`, `sin_partida`, `expulsado`…) | `mesa/sesion.rs` (`impl From<Rechazo> for AppError`), `mesa/encuentro.rs`, `mesa/repeticion.rs`, `commands/mesa.rs` (`mesa_accion`, `repeticion_abrir`, `repeticion_actual`, `mesa_info_carta`), `red/invitado.rs`, `salas_sala_expulsar_jugador` |
+| `Server` | El servidor de salas ha dicho que no; `params.code` es el código del protocolo (`version`, `firma`, `limite`, `no_existe`, `caducada`, `llena`, `sin_permiso`, `ya_empezada`, `expulsado`, `mensaje`), con los `params` del servidor | `red/servidor/cliente.rs` (`pedir`, y el saludo inicial, que solo lleva `code`) |
 
 Claves de parámetros usadas en toda la app (contadas con grep): `detalle` (detalle técnico libre, la más común), `motivo` (motivo para máquinas como `card_does_not_fit`, `invalid_settings`, `too_large`, `corrupt`), `estado` (estado HTTP), `blob`, `url`, `fichero`, `deck`, `carta`, `ficha`, además de las claves de la carga de packs (`estilo`, `hueco`, `falta`, `color`, `version`). **Trampa conocida:** las frases en español de `src/lib/errores.ts` no contienen `{placeholders}`, así que estos parámetros hoy no se muestran al usuario; son para registros, tests y textos futuros.
 
@@ -276,7 +316,7 @@ Ambos crates prohíben `unwrap()`/`expect()` fuera de los tests (`#![cfg_attr(no
 
 - `TEXTOS: Record<ErrorCode, string>` tiene una frase fuente en español por código, envuelta en `paraTraducir(...)` para que las herramientas de i18n (`pnpm idiomas`) la vean; el inglés sale de `src/i18n/en/`. El tipo `Record<ErrorCode, …>` hace que el compilador falle si Rust añade un código que la pantalla no cubre (tras `pnpm bindings`).
 - `esAppError(e)`: objeto cuyo `code` es una clave de `TEXTOS`. Los rechazos de `invoke` son `unknown`, y un objeto JS plano como `{ code: "Busy", params: {} }` cumple, que es como el frontend lanza `Busy` por su cuenta.
-- `MOTIVOS: Partial<Record<ErrorCode, Record<string, string>>>`: una frase propia para los motivos conocidos de un código, buscada por `params.motivo` o, si no hay, por `params.code`. Hoy `Rejected` tiene una por variante de `Rechazo`, `InvalidInput` tiene los motivos de las listas para jugar (`falta_lista`, `lista`, `lista_sin_nombre`), `Rejected` tiene además `partida_abierta`, `sin_registro`, `sin_terminar` y `repeticion` (historial y repetición de partidas), `Busy` tiene `partida` (una actualización rechazada porque hay una partida abierta: «Hay una partida abierta: termínala o sal de la mesa para actualizar.») y `Server` está vacío. Un motivo desconocido cae en la frase general del código, así un motor más nuevo nunca enseña un motivo en crudo.
+- `MOTIVOS: Partial<Record<ErrorCode, Record<string, string>>>`: una frase propia para los motivos conocidos de un código, buscada por `params.motivo` o, si no hay, por `params.code`. Hoy `Rejected` tiene una por variante de `Rechazo`, además de los rechazos del anfitrión (véase más abajo) y de `partida_abierta`, `sin_registro`, `sin_terminar` y `repeticion` (historial y repetición de partidas); `InvalidInput` tiene los motivos de las listas para jugar (`falta_lista`, `lista`, `lista_sin_nombre`) y `codigo`, `deck`, `identidad`; `Unsupported` tiene `version`; `Busy` tiene `partida` («Hay una partida abierta: termínala o sal de la mesa para actualizar.», escrita para la actualización pero que sale también cuando se rechaza un comando de red por lo mismo); y `Server` tiene una por código del protocolo. Los motivos sin entrada (`como`, `red`, `no_existe`, `no_es_repeticion`, `invitado`, `sin_encuentro`, `encuentro_terminado`, `cambio`) enseñan la frase general del código. Un motivo desconocido cae en la frase general del código, así un motor más nuevo nunca enseña un motivo en crudo.
 - `mensajeDeError(e, t)`: `AppError` → `t(MOTIVOS[code][motivo] ?? TEXTOS[code], params)`; `Error` → su mensaje; cualquier otra cosa → `String(e)`.
 - `useLang().mensaje(e)` (`src/components/language-provider.tsx`) es `mensajeDeError` ligada al `t` activo. Las pantallas llaman a `mensaje(e)` en los bloques `catch` y lo muestran en un toast o en línea.
 
@@ -288,11 +328,11 @@ Un comando de trabajo nunca se rechaza por fallos del trabajo; su evento `done` 
 
 ### Motivos del juego en línea
 
-Los textos de `src/lib/errores.ts::MOTIVOS` cubren también el juego en red: `Network` con `motivo` `sin_servidor`, `sin_respuesta` o `desconectado`; `NotFound` `sin_sala`; `InvalidInput` `codigo` (un código directo que no se entiende) y `deck`; `Rejected` del host (`codigo`, `version`, `llena`, `empezada`, `sin_deck`, `ritmo`, `espectador`, `sin_partida`, `expulsado`, `no_anfitrion`, `red`, `como`, además de los motivos del motor, que a un invitado le llegan como `MensajeMesa::Rechazo`); y todos los códigos de `Server`. Los avisos de la red van como eventos (`red://aviso`, `salas://…`), no como errores. Ver [Juego en línea](Juego-en-línea).
+Los textos de `src/lib/errores.ts::MOTIVOS` cubren también el juego en red: `Network` con `motivo` `sin_servidor`, `sin_respuesta` o `desconectado`; `NotFound` `sin_sala`; `InvalidInput` `codigo` (un código directo que no se entiende), `deck` e `identidad` (un fichero importado que no es una identidad); `Rejected` del host (`codigo`, `version`, `llena`, `empezada`, `sin_deck`, `ritmo`, `espectador`, `sin_partida`, `expulsado`, `no_anfitrion`, además de los motivos del motor; el rechazo de una acción mandada después le llega a un invitado como `MensajeMesa::Rechazo`, no como el error de `mesa_accion`); y todos los códigos de `Server`, `expulsado` incluido. `red` y `como` (mirar o actuar como otro jugador en red) no tienen frase propia. Los avisos de la red van como eventos (`red://aviso`, `salas://…`), no como errores. Ver [Juego en línea](Juego-en-línea).
 
 ## Bindings de ts-rs
 
-Los tipos compartidos derivan `TS` y llevan `#[ts(export)]`; algunos también `#[serde(rename_all = "camelCase")]`. Hay 247 ficheros generados en `src/bindings/` (no se editan; la cabecera lo dice).
+Los tipos compartidos derivan `TS` y llevan `#[ts(export)]`; algunos también `#[serde(rename_all = "camelCase")]`. Hay 295 ficheros generados en `src/bindings/` (no se editan; la cabecera lo dice).
 
 - `pnpm bindings` ejecuta `cargo test --manifest-path src-tauri/Cargo.toml --workspace export_bindings`. ts-rs genera un test `export_bindings_<Type>` por cada tipo exportado, y al ejecutar los tests se escriben los ficheros.
 - El directorio de salida lo fija `.cargo/config.toml` en la **raíz del repo**: `TS_RS_EXPORT_DIR = { value = "src/bindings", relative = true }`. Tiene que estar en la raíz, no en `src-tauri/.cargo/`, porque Cargo lee la configuración del directorio desde el que se lanza, y los scripts de pnpm se lanzan desde la raíz.
@@ -313,7 +353,7 @@ Los tipos compartidos derivan `TS` y llevan `#[ts(export)]`; algunos también `#
 | `cancelar(id)` | Activa el flag; `false` si el trabajo ya no existe. |
 | `baja(id)` | Quita el trabajo; el trabajo la llama al terminar. |
 
-Por separado, `AppState::trabajo()` devuelve una guarda `TrabajoEnMarcha` (RAII, contador `trabajos`); `AppState::ocupado()` es verdadero mientras viva alguna guarda. Sirve para que la GC de blobs y las instalaciones del actualizador nunca se ejecuten bajo un trabajo largo. Las guardas las mantienen `resolve_decklist`, `export_pdf`, `identify_batch`, `design_drafts_for_deck`, `design_export_png`, `names_index_download`, `card_fetch`, `card_fetch_externa`, `deck_tokens_detect`, `mesa_empezar`, `mesa_retomar` (busca `.trabajo()` con grep). `ocupado()` también es verdadero mientras hay una partida abierta en la mesa (`AppState::hay_partida()`), porque una actualización reiniciaría la app en mitad de ella.
+Por separado, `AppState::trabajo()` devuelve una guarda `TrabajoEnMarcha` (RAII, contador `trabajos`); `AppState::ocupado()` es verdadero mientras viva alguna guarda. Sirve para que la GC de blobs y las instalaciones del actualizador nunca se ejecuten bajo un trabajo largo. Las guardas las mantienen `resolve_decklist`, `export_pdf`, `identify_batch`, `design_drafts_for_deck`, `design_complete_lang`, `design_export_png`, `names_index_download`, `card_fetch`, `card_fetch_externa`, `deck_tokens_detect`, `mesa_empezar`, `mesa_retomar`, `red_unirse`, `red_empezar`, `salas_deck` (busca `.trabajo()` con grep). `ocupado()` también es verdadero mientras hay una partida abierta en la mesa (`AppState::hay_partida()`), porque una actualización reiniciaría la app en mitad de ella.
 
 Forma canónica de un comando de trabajo (de `resolve_decklist` y `export_pdf`):
 
@@ -333,18 +373,28 @@ La cancelación es cooperativa: no se mata nada; el trabajador comprueba el flag
 | `export://progress` / `export://done` | `ExportProgressEvent { jobId, phase (prepare/compose/write), done, total }` / `ExportDoneEvent` | `export_pdf` | `features/export/acciones.ts` |
 | `identify://progress` / `identify://done` | `IdentifyProgressEvent { jobId, done, total, blob, … }` / `IdentifyDoneEvent { jobId, error }` | `identify_batch` | `features/variants/vincular-lote.tsx` |
 | `design://progress` / `design://done` | `DesignProgressEvent { jobId, done, total, … }` / `DesignDoneEvent { jobId, error }` | `design_drafts_for_deck` (`diseno/lote.rs`) | `features/disenar/lote-dialog.tsx` |
+| `designlang://progress` / `designlang://done` | El mismo `DesignProgressEvent` (con la `card` hecha) / `DesignDoneEvent` | `design_complete_lang` (`diseno/idioma.rs`) | `features/disenar/renumerar.ts` (`useTrabajo` de tipo `idioma`) |
 | `designpng://progress` / `designpng://done` | `DesignPngProgressEvent`, `DesignPngDoneEvent` | `design_export_png` (`diseno/png.rs`) | `features/disenar/png-dialog.tsx` |
-| `mesa://progress` / `mesa://done` | `MesaProgressEvent { jobId, mazo, mazos, hechas, total }` / `MesaDoneEvent { jobId, error }` | `mesa_empezar`, `mesa_retomar` | `features/mesa/conexion.ts` (`conProgreso`) |
+| `mesa://progress` / `mesa://done` | `MesaProgressEvent { jobId, mazo, mazos, hechas, total }` / `MesaDoneEvent { jobId, error }` | `mesa_empezar`, `mesa_retomar`, `red_unirse`, `red_empezar`, `salas_deck` | `features/mesa/conexion.ts` (`conProgreso`, al que llaman también `features/mesa/red/conexion-red.ts` y `features/salas/conexion-salas.ts`) |
 | `original://progress` | `{ done, total }` | `original_download` | `features/disenar/marcos-originales.ts` |
 | `packs://progress` | `{ id, done, total }` | `pack_downloadable_download` | `features/disenar/packs-descargables.ts` |
 | `names://progress` | `{ fase, hecho, total }` | `names_index_download` | `features/settings/nombres-idiomas.tsx` |
 | `update://progress` | `{ hecho, total }` | `update_download` | `stores/actualizacion-store.ts` |
+| `salas://enlace` | `string` (el código) | `enlace.rs`, cuando un enlace `proxybuilder://unirse/…` llega a la app ya abierta | `features/salas/enlaces-entrantes.ts` |
 
-Los cuatro últimos no tienen id de trabajo: pertenecen a un único comando que se espera (el propio `invoke` se resuelve cuando termina la descarga), no se pueden cancelar y se escuchan directamente con `on()`.
+`original://`, `packs://`, `names://` y `update://progress` no tienen id de trabajo: pertenecen a un único comando que se espera (el propio `invoke` se resuelve cuando termina la descarga), no se pueden cancelar y se escuchan directamente con `on()`.
+
+Algunos eventos no están en `Events` y se escuchan con `listen` de `@tauri-apps/api/event`, con el tipo puesto en la llamada:
+
+| Evento | Payload | Emitido por | Escuchado por |
+|---|---|---|---|
+| `red://aviso` | `AvisoRed` | `red/mesa.rs` (avisos de la partida en red: sala, inicio, conexión, enlaces) | `features/mesa/red/conexion-red.ts` |
+| `salas://conexion`, `salas://playgroups`, `salas://sala`, `salas://enlaces`, `salas://host`, `salas://fuera` | `boolean`, `Playgroup[]`, `EstadoSala`, `EnlaceSala[]`, `HostSala`, `MotivoFuera` | `red/servidor/sala.rs` | `features/salas/conexion-salas.ts` |
+| `mesa://originales` | `OriginalMesa` (uno por carta) | `mesa_originales` (`commands/mesa.rs`) | `features/mesa/originales.ts` |
 
 ### Canales: la mesa de juego
 
-La mesa de juego no usa eventos para su estado: `mesa_suscribir` recibe un `tauri::ipc::Channel<MensajeMesa>` creado en la pantalla (`new Channel()` en `src/features/mesa/conexion.ts`, con el tipo `Channel<MensajeMesa>` en `Commands`). Un canal es de un solo suscriptor y entrega en orden, que es lo que necesita una ristra de parches (un parche perdido o desordenado desincronizaría la vista). La sesión lo guarda y manda `Vista { vista, registro }` (con los últimos 500 eventos que siguen contando, `Registro::vigentes()`), `Parche { parche, evento }` o `Cerrada`; un parche cuya versión no sigue a la anterior hace que la pantalla pida `mesa_vista`. Volver a suscribirse (tras cambiar de pestaña) sustituye el canal y empieza con la vista entera. Véase [Mesa de juego](Mesa-de-juego).
+La mesa de juego no usa eventos para su estado: `mesa_suscribir` recibe un `tauri::ipc::Channel<MensajeMesa>` creado en la pantalla (`new Channel()` en `src/features/mesa/conexion.ts`, con el tipo `Channel<MensajeMesa>` en `Commands`). Un canal es de un solo suscriptor y entrega en orden, que es lo que necesita una ristra de parches (un parche perdido o desordenado desincronizaría la vista). La sesión lo guarda y manda `Vista { vista, registro }` (con los últimos 500 eventos que siguen contando, `Registro::vigentes()`, `REGISTRO_EN_VISTA` en `mesa/sesion.rs`), `Parche { parche, evento }`, `Cerrada` o, en red, `Rechazo { motivo }` cuando el anfitrión no aceptó una intención de esta pantalla (llega después, no como respuesta de `mesa_accion`); un parche cuya versión no sigue a la anterior hace que la pantalla pida `mesa_vista`. Volver a suscribirse (tras cambiar de pestaña) sustituye el canal y empieza con la vista entera. Un espectador, que no tiene sesión propia, se suscribe a la vista que mira (`AppState.mirada`, `red/mirada.rs`). Véase [Mesa de juego](Mesa-de-juego).
 
 ### Frontend: `lanzarTrabajo`
 

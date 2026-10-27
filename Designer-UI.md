@@ -205,7 +205,7 @@ All long jobs use `lanzarTrabajo` (`src/lib/trabajos.ts`): it subscribes to the 
 
 ## Internationalisation
 
-Rules from the project: all text through `t("Spanish source string")`; each language's translation in `src/i18n/<code>/disenar.ts` (record keyed by the Spanish string); label tables that live outside components use `paraTraducir("…")` (a no-op marker so `pnpm idiomas` sees the literal) and are translated with `t()` where rendered (`textos.ts`, `GROSORES`, `TIPOS_EXTRA`). `pnpm idiomas` (`scripts/idiomas.mjs`) fails when a requested string is missing, and a string must not appear in two area files. Rust never writes user prose: warnings arrive as `Aviso` variants and are turned into text by `textoAviso`; errors by `useLang().mensaje(e)`. See [Internationalization](Internationalization).
+Rules from the project: all text through `t("Spanish source string")`; each language's translation in `src/i18n/<code>/disenar.json` (an object keyed by the Spanish string); label tables that live outside components use `paraTraducir("…")` (a no-op marker so `pnpm idiomas` sees the literal) and are translated with `t()` where rendered (`textos.ts`, `GROSORES`, `TIPOS_EXTRA`). `pnpm idiomas` (`scripts/idiomas.mjs`) fails when a requested string is missing, and a string must not appear in two area files. Rust never writes user prose: warnings arrive as `Aviso` variants and are turned into text by `textoAviso`; errors by `useLang().mensaje(e)`. See [Internationalization](Internationalization).
 
 ## Tests
 

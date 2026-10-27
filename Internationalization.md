@@ -62,7 +62,7 @@ Decision: the factory interface language is **English**; another one is chosen i
 
 ## Dictionaries and lazy loading
 
-Each language has `src/i18n/<code>/` with one **JSON** file per area (the same 14 areas as English). Spanish is the source, so `es/` is laid out the same way but maps every string to itself: `pnpm idiomas` checks that each requested string has an entry there too, and the app never loads it. Each file is a flat object `{ "Spanish source": "translation", ... }`, formatted by Biome with tab indentation. The dictionaries are data, not code: no TypeScript to get wrong, and the check script reads them without transpiling. There is no `index.ts` any more: `cargar.ts` merges every area file of a language, so a new area only needs its own file. Keys are always quoted, as JSON requires. Two things the TypeScript build used to reject now fall to `pnpm idiomas`: a key repeated inside one file (`JSON.parse` would silently keep the last one) and a key present in two areas.
+Each language has `src/i18n/<code>/` with one **JSON** file per area (the same 15 areas as English). Spanish is the source, so `es/` is laid out the same way but maps every string to itself: `pnpm idiomas` checks that each requested string has an entry there too, and the app never loads it (`cargar.ts` leaves `es/` out of its glob). Each file is a flat object `{ "Spanish source": "translation", ... }`, formatted by Biome with tab indentation. The dictionaries are data, not code: no TypeScript to get wrong, and the check script reads them without transpiling. There is no `index.ts` any more: `cargar.ts` merges every area file of a language, so a new area only needs its own file. Keys are always quoted, as JSON requires. Two things the TypeScript build used to reject now fall to `pnpm idiomas`: a key repeated inside one file (`JSON.parse` would silently keep the last one) and a key present in two areas.
 
 | File | Area |
 |---|---|
@@ -80,13 +80,14 @@ Each language has `src/i18n/<code>/` with one **JSON** file per area (the same 1
 | `disenar.json` | The designer view (largest file). |
 | `tutorial.json` | The screen tutorials: help button, step counter and every step's title and text ([Tutorials](Tutorials)). |
 | `mesa.json` | The game table: entrance, board, menus, dialogs, shortcuts, the sentences of the game log and Settings > «Mesa de juego» ([Game Table](Game-Table)). |
+| `salas.json` | Playing through the rooms server: the «Con amigos…» dialog, rooms, the lobby, playgroups and invitations ([Online Play](Online-Play)). |
 
 An optional `src/i18n/<code>/identicas.json` lists Spanish source keys whose translation is legitimately identical to English in that language (e.g. "Deck" in German); see the check script.
 
 `src/i18n/cargar.ts`:
 
 - **English is bundled** in the main chunk (`EN`): it is the fallback of every language, so it must always be there.
-- The others are **lazy**: `import.meta.glob(["./*/*.json", "!./en/*.json", "!./*/identicas.json"], { import: "default" })` makes one lazy module per area file. `cargarDiccionario` loads the files of the chosen language together and merges them, so startup does not carry 14 dictionaries.
+- The others are **lazy**: `import.meta.glob(["./*/*.json", "!./en/*.json", "!./es/*.json", "!./*/identicas.json"], { import: "default" })` makes one lazy module per area file. `cargarDiccionario` loads the files of the chosen language together and merges them, so startup does not carry the other 13 dictionaries.
 - `cargarDiccionario(lang)` loads a language once and caches it. Spanish has no dictionary (it is the source); a language without a dictionary, or whose chunk fails to load, resolves to `undefined` and its texts fall back to English.
 - `diccionarioCargado(lang)` returns the cached dictionary, if any.
 
@@ -104,7 +105,7 @@ An optional `src/i18n/<code>/identicas.json` lists Spanish source keys whose tra
 ## Adding or changing a string
 
 1. In the component, write the visible text through the hook: `const { t } = useLang();` then `t("Texto en español")`. For text outside React, in a module-level table, wrap it in `paraTraducir("...")` and call `t(value)` where it is rendered.
-2. Add the pair to the dictionary of the matching area in **every** language (`src/i18n/<code>/<area>.json`), following `src/i18n/GLOSARIO.md`. Reuse an existing key when the Spanish text is identical **and** means the same thing.
+2. Add the pair to the dictionary of the matching area in **every** language (`src/i18n/<code>/<area>.json`), following `src/i18n/GLOSARIO.md`; in `es/` the value is the key itself (`"Texto en español": "Texto en español"`). Reuse an existing key when the Spanish text is identical **and** means the same thing.
 3. For a count, use `{n}` and pass a number; where the language has several plural categories, write a `Plural` object with exactly that language's categories (Russian `one/few/many/other`, Japanese only `other`…).
 4. Run `pnpm idiomas` (also part of `pnpm check`, the pre-commit hook for staged `.ts/.tsx`, and CI).
 5. Use `{name}` placeholders for dynamic parts (`t("Descargando la {version}…", { version })`); never concatenate translated fragments.
@@ -125,11 +126,13 @@ What it does:
    - a key present in two areas, or repeated inside one area file;
    - an English area file missing in the language;
    - placeholders `{x}` different from those of the Spanish key (also checked in each plural form);
-   - a plural object on a key without `{n}`, a category the language does not have, or a missing category (the language's categories are `Intl.PluralRules(locale).resolvedOptions().pluralCategories`).
+   - a plural object on a key without `{n}`, a category the language does not have, or a missing category (the language's categories are `Intl.PluralRules(locale).resolvedOptions().pluralCategories`);
+   - a value that is neither a string nor a plural object with `other`;
+   - for Spanish, checked apart by `comprobarFuente`: a value that is not its own key, plus the missing strings, missing area files and repeated keys above (no placeholder, plural or identical-to-English checks, since every value is its key).
 4. **Warnings** (do not fail): keys no longer requested, and values identical to English (only when they contain letters and are not an allowed exception: the global list `IDENTICAS_PERMITIDAS` in the script, or the language's `identicas.json`).
 5. Prints one line per language (`✓ <code>: N cadenas` plus the warning count, or `✖ <code>: …` followed by each error). `--detalle` also lists each warning.
 
-`leerPedidas`, `leerTabla`, `leerDiccionarios` and `comprobar` are exported for the tests in `scripts/__tests__/idiomas.test.mjs`.
+`leerPedidas`, `leerTabla`, `leerDiccionarios`, `comprobar` and `comprobarFuente` are exported for the tests in `scripts/__tests__/idiomas.test.mjs`.
 
 Limits to keep in mind:
 
@@ -155,7 +158,7 @@ export function mensajeDeError(e: unknown, t): string {
 }
 ```
 
-`TEXTOS` has one Spanish sentence per `ErrorCode` (`Network`, `RateLimited`, `NotFound`, `Io`, `Db`, `InvalidInput`, `Cancelled`, `Pdf`, `Image`, `Unsupported`, `Busy`, `Internal`, `Rejected`, `Server`), each wrapped in `paraTraducir`. `MOTIVOS` adds sentences of their own for known reasons of a code: the game table's rejections (`Rejected` with `params.motivo` = `NoExiste`, `SinPermiso`, `ZonaVacia`, `FueraDeTurno`, `Limite`, `NoSePuede`), the update that waits for a game (`Busy` with `motivo: partida`) and the game list reasons (`InvalidInput` with `falta_lista`, `lista`, `lista_sin_nombre`); an unknown reason uses the code's general sentence. `esAppError` accepts any object whose `code` is a key of `TEXTOS`, so adding an `ErrorCode` in Rust forces a matching entry (the `Record<ErrorCode, string>` type fails `tsc` otherwise). Components call `toast.error(mensaje(e))`.
+`TEXTOS` has one Spanish sentence per `ErrorCode` (`Network`, `RateLimited`, `NotFound`, `Io`, `Db`, `InvalidInput`, `Cancelled`, `Pdf`, `Image`, `Unsupported`, `Busy`, `Internal`, `Rejected`, `Server`), each wrapped in `paraTraducir`. `MOTIVOS` adds sentences of their own for known reasons of a code (`params.motivo`, or `params.code` for the rooms server): the game table's rejections (`Rejected`: the engine's `NoExiste`, `SinPermiso`, `ZonaVacia`, `FueraDeTurno`, `Limite`, `NoSePuede`, plus network and replay reasons such as `codigo`, `version`, `llena`, `espectador`, `partida_abierta`), the update refused while a game is open (`Busy` with `motivo: partida`), invalid input (`InvalidInput`: `falta_lista`, `lista`, `lista_sin_nombre`, `codigo`, `deck`, `identidad`), lost connections (`Network`: `sin_servidor`, `sin_respuesta`, `desconectado`), `NotFound` with `sin_sala`, `Unsupported` with `version`, and the rooms server's codes (`Server`); an unknown reason uses the code's general sentence. `esAppError` accepts any object whose `code` is a key of `TEXTOS`, so adding an `ErrorCode` in Rust forces a matching entry (the `Record<ErrorCode, string>` type fails `tsc` otherwise). Components call `toast.error(mensaje(e))`.
 
 Special cases are handled by the component that knows the context, using `params`: for example `TemasTweakcn` (`src/features/settings/temas-tweakcn.tsx`) checks `e.params.motivo === "tema_enlace"` to show "That is not a tweakcn theme link or id." instead of the generic invalid-input message. `SaveIndicator` shows `mensaje(error)` in a tooltip when autosave fails.
 
@@ -171,7 +174,7 @@ Flags are drawn by `<Bandera pais>` from `src/components/emoji.tsx` with Noto Co
 
 ## Tests and guards
 
-- `pnpm idiomas` / `scripts/idiomas.mjs` guards completeness, placeholders and plural forms. Its logic is tested in `scripts/__tests__/idiomas.test.mjs`: a complete dictionary passes; a missing key, a changed placeholder and a missing plural form fail; a plural without `{n}` or with a category the language lacks fails; unused and identical-to-English keys only warn; a missing area file fails, and so does a key repeated inside one file.
+- `pnpm idiomas` / `scripts/idiomas.mjs` guards completeness, placeholders and plural forms. Its logic is tested in `scripts/__tests__/idiomas.test.mjs`: a complete dictionary passes; a missing key, a changed placeholder and a missing plural form fail; a plural without `{n}` or with a category the language lacks fails; unused and identical-to-English keys only warn; a missing area file fails, and so does a key repeated inside one file; for Spanish (`comprobarFuente`), a value different from its key, a missing string and a missing area file fail.
 - `src/i18n/__tests__/traducir.test.ts`: fallback language → English → Spanish, the Russian plural chosen by `n`, a non-number `n` uses `other`, numbers formatted per language, and `cargarDiccionario` (English present, Spanish has none, a language without dictionary does not throw).
 - `src/lib/__tests__/idiomas.test.ts`: the table (15 codes without repeats in `LANGS` order, canonical BCP-47 locales, `IDIOMAS_SCRYFALL` is the 11 printed ones, `esLang` and the English fallback of `idioma`).
 - `src/lib/__tests__/errores.test.ts` covers `esAppError` and `mensajeDeError`.
@@ -179,7 +182,7 @@ Flags are drawn by `<Bandera pais>` from `src/components/emoji.tsx` with Noto Co
 
 ## Where to start when extending
 
-- **Add a UI language:** add it to `LANGS` and `IDIOMAS` in `src/lib/idiomas.ts`; create `src/i18n/<code>/` with one JSON file per area (the 14 English files, translated); add its terms and form of address to `src/i18n/GLOSARIO.md`; run `node scripts/emoji-noto.mjs` to copy its flag; run `pnpm idiomas`. If it should also be a design language, `DesignLang` in Rust must gain the same code at the same position (see [Designer Engine](Designer-Engine)). Inferred: nothing else needs to change on the screen, because every consumer iterates the table.
+- **Add a UI language:** add it to `LANGS` and `IDIOMAS` in `src/lib/idiomas.ts`; create `src/i18n/<code>/` with one JSON file per area (the 15 English files, translated); add its terms and form of address to `src/i18n/GLOSARIO.md`; run `node scripts/emoji-noto.mjs` to copy its flag; run `pnpm idiomas`. If it should also be a design language, `DesignLang` in Rust must gain the same code at the same position (see [Designer Engine](Designer-Engine)). Inferred: nothing else needs to change on the screen, because every consumer iterates the table.
 - Translating a new feature: see "Adding or changing a string" above.
 
 ## See also
@@ -187,4 +190,4 @@ Flags are drawn by `<Bandera pais>` from `src/components/emoji.tsx` with Noto Co
 - [Frontend Architecture](Frontend-Architecture), [Settings and Shell](Settings-and-Shell)
 - [IPC and Error Handling](IPC-and-Error-Handling), [Conventions](Conventions)
 - [State Stores](State-Stores) (card language preference)
-- [Designer Overview](Designer-Overview) (design languages), [Testing and CI](Testing-and-CI), [Tutorials](Tutorials), [Game Table](Game-Table)
+- [Designer Overview](Designer-Overview) (design languages), [Testing and CI](Testing-and-CI), [Tutorials](Tutorials), [Game Table](Game-Table), [Online Play](Online-Play)

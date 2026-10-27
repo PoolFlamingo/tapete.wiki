@@ -2,7 +2,7 @@
 
 **English** · [Español](Tests-y-CI)
 
-What is tested, how, and which gate catches what: Vitest for the frontend and Node scripts, `cargo test` for Rust (including image-comparison golden tests for the card designer), the custom check scripts, Knip, the git hook, and the GitHub Actions workflows.
+What is tested, how, and which gate catches what: Vitest for the frontend and Node scripts, `cargo test` for Rust (including image-comparison golden tests for the card designer and the game engine crate `mesa`), the room server's own tests and the contract between app and server, the custom check scripts, Knip, the git hook, and the GitHub Actions workflows.
 
 The local gates and CI run the same commands, so a green `pnpm check` plus the three Rust commands predicts a green CI. Setup is in [Development Setup](Development-Setup); conventions that the gates enforce are in [Conventions](Conventions).
 
@@ -50,17 +50,19 @@ Philosophy: React components are not rendered in tests. The tested code is the l
 
 | Folder | Tests (files) |
 |---|---|
-| `src/stores/__tests__/` | `deck-store`, `deck-store-abrir`, `ui-store`, `plan-store`, `trabajo-store`, `actualizacion-store` |
+| `src/stores/__tests__/` | `deck-store`, `deck-store-abrir`, `ui-store`, `plan-store`, `trabajo-store`, `actualizacion-store`, `originales-store` (`conOriginales`), `vivo-store` (cursors and ghosts of other players), `mesa-store` (applies the patches written by `crates/mesa`, see below) |
 | `src/lib/__tests__/` | `cartas`, `deck-ops`, `dialogos`, `errores`, `idiomas` (the language table), `image-url`, `imagen-viva`, `tema-inicial`, `temas-instalados`, `trabajos` (the listen-before-launch job helper), `cierre` (the close guard: `pendientes` / `hayPendientes` with each reason, adding and removing dialogs from the registry, several dialogs at once, a deck that failed to save) |
 | `src/i18n/__tests__/` | `traducir` (fallback language, English, Spanish; Russian plural forms by `n`; non-number `n` uses `other`; numbers formatted in the UI language; `cargarDiccionario`) |
 | `src/components/__tests__/` | `emoji` (every language's flag has an image; rendered to a string with `react-dom/server`, no DOM) |
 | `src/features/decklist/__tests__/` | `acciones` |
 | `src/features/export/__tests__/` | `acciones` |
-| `src/features/library/__tests__/` | `organizar` (filter, sort, group, selection) |
+| `src/features/library/__tests__/` | `organizar` (filter, sort, group, selection), `partidas-deck` (win percentage) |
+| `src/features/mesa/__tests__/`, `mesa/dados/__tests__/`, `mesa/listas/__tests__/` | The game table screen logic (drag, shortcuts, search, chat, counters, commander damage, teams, layout, sounds, dice physics and geometry, list choice...); see [Game Table](Game-Table) |
+| `src/features/salas/__tests__/` | `enlaces-entrantes` (an incoming invitation link is kept for "Play with friends", or refused during a game) |
 | `src/features/preview/__tests__/` | `acciones-carta`, `arrastrar-ficheros` |
 | `src/features/variants/__tests__/` | `vincular` |
 | `src/features/card-editor/__tests__/` | `propagar` (apply to card / copies / all) |
-| `src/features/disenar/__tests__/` | `estilos`, `encuadre`, `grupos`, `renumerar`, `textos` |
+| `src/features/disenar/__tests__/` | `estilos`, `encuadre`, `grupos`, `por-cara` (per-face style and settings), `renumerar`, `textos` |
 | `src/features/stats/__tests__/` | `textos` |
 | `scripts/__tests__/` | `release-notas.test.mjs` (argument parsing, release notes template and cleaning, `latest.json` notes rewriting), `idiomas.test.mjs` (`comprobar`: missing keys, changed placeholders, missing or foreign plural categories, plural without `{n}`, warnings, a key repeated in one file, a missing area file) |
 
@@ -68,7 +70,7 @@ Gotcha: the scroll and animation behaviour of the real UI is **not** covered by 
 
 ## Rust tests
 
-`pnpm test:rust` runs `cargo test --workspace` for two crates: the app (`proxy-builder`, library `proxy_builder_lib`) and the pure core `proxy-core`. As of this version there are several hundred `#[test]`/`#[tokio::test]` functions spread over roughly 90 modules (grep the tree for exact numbers). Dev-dependencies: `tempfile`, `lopdf` (inspects generated PDFs), and `tokio` with `test-util`.
+`pnpm test:rust` runs `cargo test --workspace` for three crates (`members` in `src-tauri/Cargo.toml`): the app (`proxy-builder`, library `proxy_builder_lib`), the pure core `proxy-core` and the pure game engine `mesa`. As of this version there are about 750 `#[test]`/`#[tokio::test]` functions spread over some 140 files (grep the tree for exact numbers). Dev-dependencies of the app: `tempfile`, `lopdf` (inspects generated PDFs), and `tokio` with `test-util`; `proxy-core` has `lopdf`.
 
 Rules visible in the code:
 
@@ -130,6 +132,10 @@ Run with `cargo test <path> -- --ignored --nocapture`. They need local data or t
 | `PB_DB`, `PB_DECK` | `scryfall/fichas_auto.rs` `en_vivo` | A copy of a library DB and a deck name for token detection |
 | `PB_PDF_DE_PRUEBA` | `commands/export.rs` `de_punta_a_punta` | Where to leave the end-to-end PDF |
 | `PB_PACKS_LOCAL` | `diseno/descargables.rs` | **Debug builds only**: load downloadable packs from a local folder instead of GitHub (not just a test variable) |
+| `PB_DATOS`, `PB_CACHE` | `mesa/ejemplo.rs` `deck_de_ejemplo`, `deck_grande_de_ejemplo` | The app's data and cache folders: writes a sample deck of designed cards (no Scryfall needed) into that library, to try the game table |
+| `PB_PRUEBA_SERVIDOR`, `PB_PRUEBA_RELE` | `red/servidor/cliente.rs` | A deployed room server (`wss://…/v1/ws`) and its relay (see [Online play tests](#online-play-tests)) |
+
+Two more variables are not for ignored tests but rewrite saved data during a normal run: `PB_FIXTURES=1` (the protocol and server fixtures of `src-tauri/src/red/` and the patches of `crates/mesa`) and `PB_CATALOGO_ESCRIBIR=1` (the catalogue snapshot of `crates/mesa`). Both are covered below.
 
 Other `#[ignore]` examples: live downloads (`diseno/original.rs` `en_vivo`, `descargables.rs`, `fuentes/mtgio.rs`, `fuentes/cockatrice.rs`, `fuentes/mtgjson.rs`, `scryfall/client.rs`, `scryfall/nombres.rs`, `temas.rs`, `diseno/traduccion.rs`, `diseno/borrador.rs`).
 
@@ -145,20 +151,68 @@ Location: `src-tauri/crates/mesa/tests/`, run with `cargo test -p mesa` (also pa
 | `propiedad.rs` | 1,000 random intentions (same seed → same fingerprint, rejected ones change nothing), visibility for every viewer after every action with patches equal to the full view, 2,000 arbitrary events that never panic |
 | `registro.rs` | Undo, redo, undo up to a line, online undo permissions, late guests, replay at any `seq`, mulligan, fingerprint; also greps the sources for `HashMap<`, `SystemTime`, `Instant::`, `rand::` |
 | `preparar.rs` | Deck sections for the table and dealing |
-| `catalogo.rs` | Events saved with each `VERSION_CATALOGO` (`catalogo/v<N>.json`) still parse; `PB_CATALOGO_ESCRIBIR=1` writes the current version's file once |
+| `turnos.rs` | Turn order by seat from the first player, eliminated players skipped, the round goes up when passing the first player |
+| `equipos.rs` | Teams: who counts as an opponent, shared life |
+| `formatos.rs` | Multiplayer formats: factory values, Archenemy, Planechase, commander damage |
+| `muerte.rs` | Who is out of the game (life, poison, commander damage, with team shared life) and that the view says so |
+| `encuentro.rs` | Matches: the score and swapping cards with the sideboard |
+| `resumen.rs` | The end-of-game summary: places by elimination order, ties, concessions, teams |
+| `sparring.rs` | The sparring partner over simulated games (a scripted player: one land a round, the spells its mana allows, pass) with every intensity: each falls in its band, off never reacts, same seed gives the same reactions, resolving then undoing restores everything, basic lands are never removed |
+| `catalogo.rs` | The catalogue snapshots (see below) |
 | `comun/mod.rs` | Sample decks and games, a random intention generator and `sin_fugas` (the visibility rules written again by hand) |
-| `fixtures.rs` | Writes `src/stores/__tests__/fixtures/mesa-parches.json` (a first view, 60 patches, the final view) with `PB_FIXTURES=1 cargo test -p mesa --test fixtures`; `src/stores/__tests__/mesa-store.test.ts` applies them in TypeScript and must reach the final view, so Rust and the screen store agree on patches |
+| `fixtures.rs` | Plays a sample game, checks in Rust that the patches applied to the first view give the final view and, with `PB_FIXTURES=1 cargo test -p mesa --test fixtures`, writes `src/stores/__tests__/fixtures/mesa-parches.json` (a first view, 60 patches, the final view). `src/stores/__tests__/mesa-store.test.ts` applies them in TypeScript and must reach the final view, so Rust and the screen store agree on patches. Nothing compares the saved file with the current Rust output, so rewrite it after changing the view or the patches |
 
-`catalogo/` is excluded from Biome (`biome.json`), like `proxy-core/tests/compatibilidad`, and so is `src/stores/__tests__/fixtures`.
+Some engine modules also have unit tests in `src/` (`azar.rs`, `lista.rs`, `formato.rs`, `ids.rs`, `sparring/amenaza.rs`, `sparring/cartas.rs`).
+
+### The catalogue snapshots (`VERSION_CATALOGO`)
+
+Events (`Evento`, with its `Cambio`) are what the game log stores, sends to the other players and replays, so a saved replay or game must still read in later versions. The rule, written in `crates/mesa/src/accion.rs`: variants of `Accion` and `Cambio` are never changed or removed, and a new or changed one bumps `VERSION_CATALOGO` (currently `1`), because a serde enum rejects a tag it does not know and the network and saved replays compare the version.
+
+`tests/catalogo.rs` (`los_eventos_de_cada_version_se_siguen_leyendo`) reads every `tests/catalogo/v1.json` … `v<VERSION_CATALOGO>.json` and fails if one is missing or no longer parses. So, after bumping the version, write the new snapshot once with `PB_CATALOGO_ESCRIBIR=1 cargo test -p mesa --test catalogo` (about 120 random events of a two-player game plus a chat line, without the full-game restores) and never touch it again. Without that file the test fails, which is the reminder.
+
+`tests/catalogo/` is excluded from Biome (`biome.json`), like `proxy-core/tests/compatibilidad`, and so is `src/stores/__tests__/fixtures`.
 
 The game table app layer and screen have their own tests (`src-tauri/src/mesa/`, `protocol.rs::las_rutas_de_la_mesa`, `src/features/mesa/__tests__/`): see [Game Table](Game-Table).
 
 ## Online play tests
 
-- `src-tauri/src/red/pruebas.rs`: in-process games over iroh without relays (local addresses): three players and 200 random plays end with the same hash; a cut guest comes back with the same game; a wrong secret or a started game is refused; another player carries on as host (`Anfitrion::desde`, epoch 2); spectators never see hidden identities; own images reach a guest through the host and a wrong hash is dropped.
-- `red/protocolo.rs`: frame limits, the `Hola` first, every message round-trips, broken JSON and decks, and the fixtures for other clients (`PB_FIXTURES=1` rewrites them).
-- Contract with the room server: `red/servidor/mensajes.rs` checks the app's messages against `fixtures/al-servidor.json` and, if `server/` is cloned, that the app understands the server's examples; `red/servidor/cliente.rs` runs the real server (`server/node_modules/.bin/tsx`, skipped without it) and creates a playgroup, invites and joins. An ignored test checks a deployment (`PB_PRUEBA_SERVIDOR`, `PB_PRUEBA_RELE`): `wss://` through nginx, and the relay callout lets only a connected key in.
-- The server has its own `pnpm check` (tsc, vitest, biome) outside the app's CI: identity, playgroups and invitations (fake clock), rooms over sockets (lobby, full room, restart keeping the epoch, relay callout), host election and migration (fake clock), and `contrato.test.ts` against the app's fixtures.
+- `src-tauri/src/red/pruebas.rs`: in-process games over iroh without relays (local addresses), each player with an in-memory session: three players and 200 random plays end with the same hash; a cut guest comes back with the same game; a wrong code, another version or (as a player) a started game is refused; another player carries on as host (`Anfitrion::desde`, epoch 2); spectators never see hidden identities, and only get the movement of what they can see; own images reach a guest through the host and a wrong hash is dropped; each player knows its latency and whether the path is direct; the host clock is worked out even if the local one is behind; a guest's ghost reaches the host and the others with its name; a player who leaves shows as absent and stops being so on return; the host keeps the hand of an absent player who does not decide; a kicked player is eliminated, cut off and cannot come back.
+- `red/protocolo.rs`: frame limits, the `Hola` first, every message round-trips, broken JSON and decks, oversized or broken datagrams, and the examples for other clients in `src-tauri/src/red/fixtures/` (`al-host.json`, `del-host.json`, `datagramas.json`), which `PB_FIXTURES=1 cargo test --lib escribir_fixtures` rewrites.
+
+### The contract between app and room server
+
+The room server (playgroups, invitations, rooms, host election; the game itself stays P2P) is a separate repository, cloned inside the app checkout at `server/` and ignored by the app's git (`.gitignore`), so the app's Biome skips it too (`vcs.useIgnoreFile`). Its protocol v1 lives in `server/docs/protocolo.md`. Both sides keep example messages and each one checks the other's:
+
+```mermaid
+flowchart LR
+    A["app: red/servidor/mensajes.rs"] -->|"writes (PB_FIXTURES=1)"| F["src-tauri/src/red/servidor/fixtures/al-servidor.json"]
+    F -->|"server/test/contrato.test.ts"| S["server zod schemas (src/protocolo.ts)"]
+    E["server/test/ejemplos/al-servidor.json, del-servidor.json"] -->|"contrato.test.ts"| S
+    E -->|"los_ejemplos_del_servidor_se_entienden"| A
+```
+
+| Side | Test | Checks |
+|---|---|---|
+| App | `red/servidor/mensajes.rs` `los_mensajes_de_la_app_son_los_de_los_fixtures` | One example of every message the app sends equals `fixtures/al-servidor.json` and reads back the same. After changing a message, rewrite it with `PB_FIXTURES=1 cargo test --lib los_mensajes_de_la_app` |
+| App | `los_ejemplos_del_servidor_se_entienden` | Every message of `server/test/ejemplos/del-servidor.json` parses, writes back identical (no field lost), and there are 11 message types. Without `server/` it prints a warning and passes |
+| App | `red/servidor/cliente.rs` `crea_un_playgroup_invita_y_otra_identidad_entra` | Starts the real server with `server/node_modules/.bin/tsx src/index.ts` on a free port (`PB_PUERTO`) with an in-memory database (`PB_DB=:memory:`); two identities connect, one creates a playgroup and a one-use invitation, the other joins (a second use fails with `caducada`), a room is created and joined, and the playgroup notice arrives. Without `server/node_modules` it is skipped |
+| App, ignored | `el_rele_solo_deja_pasar_a_quien_esta_en_el_servidor` | Against a deployment (`PB_PRUEBA_SERVIDOR`, `PB_PRUEBA_RELE`): `wss://` through nginx, and the own relay only lets in a key connected to the server |
+| Server | `test/contrato.test.ts` | The examples of `test/ejemplos/` pass the zod schemas and there is one of every type; the app's `al-servidor.json` also passes and covers every type (skipped when the server is cloned on its own). `pnpm protocolo:comprobar` runs only this file |
+
+Because CI checks out only the app repository, `server/` is not there and the app's server tests pass by skipping: the contract is only really checked on a machine with the server cloned (and `pnpm install` run in it, for `cliente.rs`).
+
+### Server tests
+
+The server has its own scripts and no CI workflow: `pnpm check` is `tsc --noEmit && vitest run && biome check .`, `pnpm test` is `vitest run` (`test/**/*.test.ts` and `src/**/*.test.ts`, Node environment). It needs Node 22.13 or later (`node:sqlite`). Files:
+
+| File | What |
+|---|---|
+| `identidad.test.ts` | Sign-in by signature: good signature welcomed; another challenge's signature, a malformed key or a long nickname refused; another protocol version refused and three bad messages close; at most three connections per key (the fourth closes the oldest) |
+| `playgroups.test.ts` | Owner invites, members join by code, permissions; invitations expire and have a use cap (fake clock); limits of 20 live invitations and 100 members; codes read regardless of case, dashes, I/L and O |
+| `salas.test.ts` | Over real sockets: three join by a code and see the addresses, the eleventh does not fit; after a server restart the room comes back with the epoch the clients bring; the relay callout only lets in a connected key or one in a room; playgroups announce their rooms and who is online; the room creator kicks someone, who leaves and cannot return |
+| `presencia.test.ts` | Host migration (fake clock): a cut host is replaced with epoch 2 within 10 s; a short cut within the grace period changes nothing; one complaint about a live host changes nothing; a host that does not answer the probe is replaced; two complaints for 10 s replace it |
+| `eleccion.test.ts` | Host election: lowest worst RTT wins, a relayed path counts ×1.5, a phone with 30 ms loses to a desktop with 60 ms, missing rows count 1,000 ms, ties broken by mean then order |
+| `contrato.test.ts` | The contract above |
 
 ## The check scripts
 
@@ -181,7 +235,7 @@ Fails if a `.tsx` under `src/` sets `title=` on a lowercase HTML tag (except `if
 
 ### Knip (`pnpm check:knip`)
 
-Config `knip.json`: entries are `scripts/**` and `src/**/*.test.{ts,tsx}`; project files `src/**` and `scripts/**`. Unused exports, types and enum members are **off** (`rules`), so Knip is about unused *files* and *dependencies*. `src/bindings/**` is ignored; `tw-animate-css` and `tailwindcss` are whitelisted dependencies (consumed from CSS), and the `rustfmt` binary is whitelisted for the lint-staged config.
+Config `knip.json`: entries are `scripts/**/*.{ts,mjs,js}` and `src/**/*.test.{ts,tsx}`; project files `src/**/*.{ts,tsx}` and `scripts/**/*.{ts,mjs,js}`. Unused exports, types, enum members and duplicates are **off** (`rules`), so Knip is about unused *files* and *dependencies*. `src/bindings/**` is ignored; `tw-animate-css` and `tailwindcss` are whitelisted dependencies (consumed from CSS), and the `rustfmt` binary (lint-staged config) and `inkscape` (`scripts/emoji-noto.mjs`) are whitelisted binaries.
 
 ## Git hook (local safety net)
 
@@ -194,12 +248,12 @@ Config `knip.json`: entries are `scripts/**` and `src/**/*.test.{ts,tsx}`; proje
 Triggers: `push` to `main` and every `pull_request`. One job, `checks`, on `ubuntu-22.04`:
 
 1. `actions/checkout@v4`.
-2. Install Tauri's Linux libraries (`libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf`).
+2. Install Tauri's Linux libraries (`libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf`) with `awalsh128/cache-apt-pkgs-action@v1`, which caches the `.deb` files: the Ubuntu mirror sometimes drops to about 50 kB/s and those 55 MB took up to 20 minutes, while the rest of CI takes about 3. (`release.yml` still uses a plain `apt-get install`.)
 3. `pnpm/action-setup@v4` (version from `packageManager`), `actions/setup-node@v4` (Node 22, pnpm cache).
 4. `dtolnay/rust-toolchain@stable` with `clippy` and `rustfmt`, and `swatinem/rust-cache@v2` (workspace `src-tauri -> target`).
 5. `pnpm install --frozen-lockfile`.
 6. `pnpm check`, `pnpm check:rust-fmt`, `pnpm check:clippy`, `pnpm test:rust`.
-7. Step "Sin OpenSSL en el arbol" (the workflow text is Spanish): `! cargo tree --manifest-path src-tauri/Cargo.toml -i openssl 2>/dev/null` passes only when the crate is absent from the tree. Why: networking is `reqwest` with `rustls` (`default-features = false`); OpenSSL would complicate cross-platform builds and installers.
+7. Step "Sin OpenSSL en el árbol" (the workflow text is Spanish): `! cargo tree --manifest-path src-tauri/Cargo.toml -i openssl 2>/dev/null` passes only when the crate is absent from the tree. Why: networking is `reqwest` with `rustls` (`default-features = false`); OpenSSL would complicate cross-platform builds and installers.
 
 Because the toolchain is *latest stable* (not pinned), a new Rust release can introduce new clippy warnings and fail CI without any code change; the maintainer runs the latest-stable clippy before sending changes.
 
@@ -224,6 +278,8 @@ Each leg: checkout, Linux libs (Linux only), pnpm, Node 22, Rust stable (with bo
 | A visual change in card rendering | Update goldens deliberately (see above) |
 | A Tauri command or store/DB behaviour | The module's `#[cfg(test)]` in `src-tauri/src/...`, using a temp `AppState` |
 | Network parsers | A saved fixture next to the module, plus an `#[ignore]` live test |
+| A game table action (`Accion`/`Cambio` variant) | Its case in `crates/mesa/tests/acciones.rs` (the exhaustive `match` will not compile without it), plus a `VERSION_CATALOGO` bump and its `tests/catalogo/v<N>.json` |
+| A room server message | The app's `ejemplos()` in `red/servidor/mensajes.rs` and `PB_FIXTURES=1` to rewrite `al-servidor.json`; on the server side, `test/ejemplos/` and its schema (`contrato.test.ts` checks there is one example of every type) |
 | Frontend store/lib logic | `__tests__/` next to the code, mocking `@/lib/ipc` |
 | A new UI string | An entry in the matching `src/i18n/<code>/<area>.json` of every language (the gate will tell you) |
 

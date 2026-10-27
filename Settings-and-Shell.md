@@ -10,7 +10,7 @@ Code: `src/features/shell/` and `src/features/settings/`.
 
 | File | Responsibility |
 |---|---|
-| `app-shell.tsx` | `AppShell`: header + main area; `NombreDeck` (inline deck-name input); mounts `<Tutorial />` and calls `useTutorialInicial()` ([Tutorials](Tutorials)); mounts `<ConfirmarCierre />`; `cambiarVista` asks before leaving Design with an unsaved card (below). |
+| `app-shell.tsx` | `AppShell`: header + main area; `NombreDeck` (inline deck-name input); mounts `<Tutorial />` and calls `useTutorialInicial()` ([Tutorials](Tutorials)); mounts `<ConfirmarCierre />`; `cambiarVista` asks before leaving Design with an unsaved card (below); `useEnlacesEntrantes` (`src/features/salas/enlaces-entrantes.ts`) switches to Play when an invitation link `proxybuilder://unirse/<code>` arrives and is accepted (it is refused with a toast while a game is running; [Online Play](Online-Play)). |
 | `scroll-por-vista.ts` | `useScrollPorVista(vista, raiz)`: remembers the scroll of each view and puts it back when returning (below). |
 | `confirmar-cierre.tsx` | `ConfirmarCierre`: the guard that asks before the window closes when something would be lost (below). |
 | `use-deck-inicial.ts` | `useDeckInicial()`: boot of deck, autosave, plan, undo/redo keys. |
@@ -32,7 +32,9 @@ Several of these elements carry a `data-tutorial` attribute (`pestanas`, `nombre
 
 ### Main area
 
-`vista === "deck"`: `ResizablePanelGroup` horizontal with `izquierda` (decklist, default 22 %, min 260 px), `centro` (preview, min 360 px), `derecha` (export, default 22 %, min 260 px) and two handles with grips. Sizes persist in `localStorage["proxybuilder.paneles"]` through `useDefaultLayout`. `disenar`, `biblioteca` and `mesa` render their screen directly (`mesa` is `MesaScreen`, [Game Table](Game-Table); leaving it keeps the game open in Rust and saves it). The window minimum is 960 x 640 and the default 1440 x 900 (`src-tauri/tauri.conf.json`).
+`vista === "deck"`: `ResizablePanelGroup` horizontal with `izquierda` (decklist, default 22 %, min 260 px), `centro` (preview, min 360 px), `derecha` (export, default 22 %, min 260 px) and two handles with grips. Sizes persist in `localStorage["proxybuilder.paneles"]` through `useDefaultLayout`. The other views are a plain switch on `vista`: `disenar`, `mesa` and, for anything else, `biblioteca` render the screen `App` passes in. `mesa` is `MesaScreen` (`src/features/mesa/mesa-screen.tsx`, [Game Table](Game-Table)): it asks Rust `mesa_estado` once and, until then, renders nothing; with no game open it shows the entrance `EntradaMesa`, otherwise the table. Leaving the tab keeps the game open in Rust and saves it (`guardar()` on unmount); coming back picks it up as it was.
+
+The entrance (`src/features/mesa/entrada.tsx`) has the deck list of the library (search box, «Historial» of finished games, the most recently opened deck preselected), the «Partida a medias» card when a saved game exists («Seguir la partida» / «Descartar»), the player name, format, list to play (required in Commander when the deck has more than 100 cards), lives, mulligan, the turn helps, the sparring intensity and «Tapete de este deck…», and four ways to start: «Solitario» (asks first if it would replace the saved game), «Con amigos…» (rooms server), «Partida local…» and «En red…» («Con amigos…» and «En red…» turn into «Volver a la sala» while one of their rooms is open). The window minimum is 960 x 640 and the default 1440 x 900 (`src-tauri/tauri.conf.json`).
 
 ### Scroll per view (`scroll-por-vista.ts`)
 
@@ -122,7 +124,7 @@ Body, top to bottom:
 | Updates | `Actualizaciones` (`actualizaciones.tsx`) | Check now, download, restart; the auto-update switch. | Switch: `useUi().actualizarSola` in `proxybuilder.preferencias`. State machine in memory. |
 | Names in other languages | `NombresIdiomas` (`nombres-idiomas.tsx`) | Optional download of the MTGJSON name index. | On disk by Rust (see below). |
 | Appearance | `Appearance` (`appearance.tsx`) | Mode, scale, smooth scroll, skin, filigree, background, material, effects, colour theme, "More themes...". | `localStorage` keys listed in [Themes and Skins](Themes-and-Skins). |
-| Game table («Mesa de juego», closed at first) | `AjustesMesa` (`mesa.tsx`) | Play (bonus offer, phantom life, hold to open the card menu), board (card size, large view size, status panel), dice and coins (`aspecto-dados.tsx`: look with a sample, dice sound and volume), table sounds (cards, turn and chat, each with its switch) online (live movement of the others and your cursor; `identidad-red.tsx`: export or import the online identity) and performance (image quality, dice and coins, reduce animations, shadows, frame counter, «Modo rendimiento»). | `useUi().mesa` in `proxybuilder.preferencias`; see [Game Table](Game-Table). |
+| Game table («Mesa de juego», closed at first) | `AjustesMesa` (`mesa.tsx`) | Six groups, below. | `useUi().mesa` in `proxybuilder.preferencias`, except the dice look (Rust) and the online identity (Rust); see [Game Table](Game-Table). |
 
 ### Updates section (`Actualizaciones`)
 
@@ -132,7 +134,7 @@ Body, top to bottom:
 - A `Progress` bar appears while downloading; the last error is printed with `mensaje(error)`; the release notes (Markdown text, English) appear in a `ScrollArea` when present; "You have the latest version (vX)" when up to date.
 - The status line says that on `.deb`/`.rpm` installs the system will ask for the password on restart (`ActualizacionInfo.pidePermiso`).
 
-State machine details are in [State Stores](State-Stores); the Rust updater, signature checks and release format are in [Releases and Auto Updates](Releases-and-Auto-Updates). Updating is refused with `Busy` while a long job runs, and the deck is saved first (`guardarAhora()`).
+State machine details are in [State Stores](State-Stores); the Rust updater, signature checks and release format are in [Releases and Auto Updates](Releases-and-Auto-Updates). Installing is refused with `Busy` while a long job runs or a game is open on the table (then with `motivo: partida` and its own message, «Hay una partida abierta: termínala o sal de la mesa para actualizar.»); the deck is saved first (`guardarAhora()`), the step goes back to `lista` and nothing retries by itself: the user presses restart again after leaving the table. Checking and downloading are not blocked.
 
 The same `SelectorIdioma` picks the **design language** in the export panel and in the Diseñar preview (`src/features/export/export-panel.tsx`, `src/features/disenar/vista-previa.tsx`): interface, design and deck languages share the Scryfall codes of `src/lib/idiomas.ts`, so one component serves all three. The flags are Noto Color Emoji images (`Bandera` in `src/components/emoji.tsx`), not the system emoji font, because Windows' Segoe UI Emoji has no flags; see [Frontend Architecture](Frontend-Architecture).
 
@@ -145,6 +147,21 @@ Optional download (about the size shown on the button, "Download (about N MB)") 
 Documented control by control in [Themes and Skins](Themes-and-Skins) (mode, size 70 to 150 %, smooth scroll, Plano/Zeus/Hera, filigree, background, material, blur/grain/shadow, "Include the side panels", theme grid, "More themes...").
 
 **Smooth scroll** (`proxybuilder.smoothScroll`, default on) mounts `SmoothScroll` (`src/lib/SmoothScroll.ts`) through `SmoothScrollClient`: the wheel animates the native `scrollTop` of the nearest scrollable ancestor. Turning it off destroys the instance.
+
+### Game table section (`AjustesMesa`)
+
+Each control writes one field of `useUi().mesa` (`PreferenciasMesa` in `src/stores/ui-store.ts`, factory values in `MESA_DE_FABRICA`) through `setMesa`, unless said otherwise. Stored preferences are merged over `MESA_DE_FABRICA` when read, so a field added later gets its factory value.
+
+| Group | Controls (field) |
+|---|---|
+| «Jugar» | Offer the aura and equipment bonus when attaching (`ofrecerBono`, on); see the phantom's life in solitaire (`fantasma`, on); online, see how the others move and show them my cursor (`movimientoEnVivo`, on); in a local game, switch to the player whose turn it is (`seguirTurno`, off); sparring intensity when starting solitaire (`sparring`, `apagado`; the entrance has the same picker); holding the button opens the card menu (`clicSostenido`, off). |
+| «Tablero» | Size of the cards on the battlefield (`tamanoCartas`, 25 to 200 %, 100); size of the large view (`vistaGrande`, 200 to 500 px, 320); status panel next to the large view (`panelEstado`, on). |
+| «Dados y monedas» (`aspecto-dados.tsx`, `AjustesDados`) | The look of your dice and coin, with a CSS 3D sample thrown by «Probar» (with sound): die colour (the player's colour or your own), number colour, finish (`liso`, `nacarado`, `marmol`, `purpurina`, `translucido`), an own image on each face (replaces colour and finish) and the coin metal (`oro`, `plata`, `cobre`). **Not in `useUi`:** `useAspectoDados` (`src/features/mesa/dados/aspecto.ts`) reads and writes it through `mesa_dados_get`, `mesa_dados_set` and `mesa_dados_imagen`; Rust keeps it in `app_settings` key `mesa.dados` and the image in the blob store (`src-tauri/src/mesa/dados.rs`). Changes are sent 250 ms after the last one. |
+| «Sonidos» | One switch per group of sounds: dice and coins (`sonidoDados`), cards: shuffle, draw, tap, play (`sonidoCartas`), passing the turn and your turn (`sonidoTurno`), chat messages and the sparring phantom (`sonidoChat`), all on; one volume for all (`volumen`, 0 to 100 %, 60). |
+| «Identidad en red» (`identidad-red.tsx`) | Export the installation's online identity to a JSON file or import another one (asks first; the current one is kept as a copy in the app data folder). Done by Rust (`red_identidad_exportar`, `red_identidad_importar`); importing is refused with `Busy` while a game or a room is open. Not a preference. |
+| «Rendimiento» | Image quality on the battlefield (`calidad`: 146, 244 or 488 px wide, 244); dice and coins (`dados`: `auto`, `3d` with physics, `css` light 3D, `2d`; `auto`); reduce animations (`reducirAnimaciones`, off); shadows (`sombras`, on); frame counter (`fps`, off); «Modo rendimiento (todo al mínimo)» applies `MODO_RENDIMIENTO` (`src/features/mesa/fps.tsx`: quality 146, no shadows, reduced animations, no status panel). |
+
+`PreferenciasMesa` also holds fields with no control here: `sparringVisto` (the sparring "how it works" card was shown), `trackers` (player counters shown next to the life) and `disposicion` (board layout remembered per number of players), set from the table itself.
 
 ## Update button, dot and toasts (`actualizacion-automatica.tsx`)
 
@@ -167,6 +184,7 @@ The toast strings read the current language through a ref (`textos.current = lan
 | Installed tweakcn themes | Settings > More themes | Rust files under the app data folder `temas/`, mirrored in `proxybuilder.temasInstalados` |
 | Auto-update | Settings > Updates | `useUi().actualizarSola` (`proxybuilder.preferencias`) |
 | Game table settings | Settings > Mesa de juego | `useUi().mesa` (`proxybuilder.preferencias`) |
+| Dice and coin look | Settings > Mesa de juego > «Dados y monedas» | Rust `app_settings` key `mesa.dados` (own image in the blob store) |
 | Game table player name | Play tab entrance | `localStorage` `proxybuilder.mesa.nombre` |
 | Game table mat (per deck and general) | Play tab: «Tapete de este deck…» and the table bar | Rust `app_settings` keys `mesa.tapete.<deck id>`, `mesa.tapete` (blob protected in `blob_refs`) |
 | Screens whose tutorial was already shown | automatic (first visit) | `useUi().tutorialesVistos` (`proxybuilder.preferencias`) |
@@ -213,7 +231,7 @@ Rationale: deck images live in the blob store (they are data), the cache only ho
 | `getVersion()` fails | The version chip is simply not shown. |
 | Update check fails (offline, no release, no package for this installer) | Silent in the background; manual "Check now" shows the mapped error (`Network`, `NotFound`...). |
 | Install fails (e.g. password prompt cancelled) | State returns to `lista`, error toast; can retry without re-downloading. |
-| Update while a PDF export runs or a game is open on the table | Rust returns `Busy`. |
+| Update while a PDF export runs or a game is open on the table | `update_install` returns `Busy` (with a game, `motivo: partida`); the error is toasted and the update stays ready until the user tries again. |
 | Closing the window with a job, a download, an unsaved card, a busy dialog, a failed deck save or a game open | `ConfirmarCierre` asks; "Close anyway" cancels the job, saves the game and closes. |
 | Closing the window with nothing pending | The deck is flushed and the window closes without a dialog. |
 | `destroy()` fails | Toast "The window could not be closed." |
@@ -228,5 +246,5 @@ Rationale: deck images live in the blob store (they are data), the cache only ho
 
 - [Frontend Architecture](Frontend-Architecture), [State Stores](State-Stores), [Themes and Skins](Themes-and-Skins), [Internationalization](Internationalization), [Tutorials](Tutorials)
 - [Releases and Auto Updates](Releases-and-Auto-Updates), [Storage and Blobs](Storage-and-Blobs), [External Sources](External-Sources)
-- [Designer UI](Designer-UI), [Game Table](Game-Table), [Rust App Layer](Rust-App-Layer), [Testing and CI](Testing-and-CI)
+- [Designer UI](Designer-UI), [Game Table](Game-Table), [Online Play](Online-Play), [Rust App Layer](Rust-App-Layer), [Testing and CI](Testing-and-CI)
 - [User Guide](User-Guide), [Export](Export)

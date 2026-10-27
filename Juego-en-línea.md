@@ -31,9 +31,25 @@ flowchart LR
 ```
 
 - **Estrella alrededor del host.** Los invitados mandan *intenciones* (`Accion` con un id); el host las resuelve con el motor (permisos, azar), las aplica y reparte los *eventos* resultantes en orden de `seq`. No hay predicción en el cliente: con 20–100 ms entre amigos no se nota, el arrastre ya es local y la predicción complicaría el azar y el deshacer.
-- **Cada jugador guarda la partida entera**, con lo oculto; Rust solo enseña a la pantalla lo que ese jugador puede ver (`mesa::vista` con `Mirador::Jugador`). Así la migración del host es trivial (cualquiera puede seguir) y hay un solo camino de código. Las trampas quedan fuera: un jugador podría leer su copia. Los **espectadores** nunca reciben la partida, solo su vista (`Mirador::Espectador`) y sus parches: la identidad de lo oculto no les llega.
+- **Cada jugador guarda la partida entera**, con lo oculto; Rust solo enseña a la pantalla lo que ese jugador puede ver (`mesa::vista` con `Mirador::Jugador`). Así la migración del host es trivial (cualquiera puede seguir) y hay un solo camino de código. Las trampas quedan fuera: un jugador podría leer su copia. Los **espectadores** nunca reciben la partida, solo su vista (`Mirador::Espectador`) y sus parches, cada uno con su evento para el registro (`ParcheEspectador.evento`) **solo si todas las cartas que nombra el evento están (o estaban, hasta este evento) en su vista** (`anfitrion.rs::evento_visible`, que lee los campos de carta del JSON del evento con `cartas_nombradas`); si no, el parche va solo. Así no les llega ni el id de una carta oculta, ni nunca un deshacer (`Restaurar`, que lleva la partida entera).
 - **El servidor no está en el camino de la partida.** Si cae, las partidas siguen; solo la migración del host espera a que vuelva.
 - **Identidad = la clave de iroh de la instalación** (`app_data_dir/identidad/clave`, ed25519). La misma clave identifica al jugador en P2P y en el servidor; el apodo y el avatar van en `app_settings` (`red.apodo`, `red.avatar`).
+
+## Seguridad
+
+Lo que protege una partida, todo comprobado en el código:
+
+- **Cifrado de punta a punta.** iroh va por QUIC con TLS 1.3 y cada equipo se identifica por su clave ed25519. Los relés solo pasan bytes cifrados: no pueden leer ni cambiar la partida.
+- **El código directo es una contraseña.** Lleva un secreto aleatorio de 16 bytes (`red/codigo.rs::secreto_nuevo`, con la entropía del sistema) que el anfitrión compara en tiempo constante (`mismo_secreto`). Sin él no entra nadie. El anfitrión puede expulsar un nodo, que ya no puede volver (`Anfitrion::expulsar`).
+- **Solo viajan datos, nunca código.** Los invitados mandan intenciones; el motor del anfitrión comprueba cada una con los permisos (un invitado no puede mover cartas de otro ni mirar zonas ocultas).
+- **Topes.** Tamaño de las tramas (`TOPE_HOLA` 4 KiB, `TOPE_GENERAL` 64 KiB, `TOPE_PREPARACION` 2 MiB, `TOPE_PARTIDA` 4 MiB), 30 intenciones por segundo por jugador con los ids repetidos descartados, `MAX_CARTAS_DECK` = 500, 10 jugadores y 20 espectadores, 5 s para saludar.
+- **Las imágenes de los demás** se piden por su SHA-256, se comprueban contra esa huella, se rechazan por encima de 4 MiB (8 MiB el tapete) o con lados enormes y **se vuelven a codificar** a JPEG antes de enseñarlas (`red/imagenes.rs::guardar`, `fuentes::limpiar_imagen_con`).
+- **El chat** lo pinta React como texto (sin HTML), con un máximo de 500 caracteres. **Los enlaces `proxybuilder://`** solo rellenan el campo del código; unirse siempre lo pulsa la persona.
+
+Los límites del diseño, dichos claramente:
+
+- **Quien tenga el código puede entrar**: pásalo por privado. Además lleva las direcciones directas del anfitrión (sus IP), como cualquier conexión P2P directa.
+- **Con una app modificada se pueden hacer trampas.** Cada jugador guarda la partida entera (es lo que permite que cualquiera siga) y el anfitrión decide el azar. Un cliente modificado podría leer las cartas ocultas, y un anfitrión modificado, amañar los barajados. Es una trampa contra la partida, no un ataque al equipo de nadie; cerrarlo exigiría barajado criptográfico.
 
 ## El nodo (`red/nodo.rs`, `red/mod.rs`)
 
@@ -60,11 +76,11 @@ Un detalle que dio guerra: los ids del motor (`IdCarta`, `IdJugador`, `IdEquipo`
 
 ## Host e invitado (`red/anfitrion.rs`, `red/invitado.rs`, `mesa/sesion.rs`)
 
-- **Host** (`Anfitrion`): deja entrar a quien trae el secreto (código directo) o a los nodos de la sala del servidor (`permitir_solo`); guarda la sala (apodo, papel, deck); limita las intenciones a 30 por segundo y tira los ids repetidos; `difundir` manda cada evento a los jugadores (con `confirma` para la intención de quien la mandó y la huella de la partida cada 50 eventos) y su parche a los espectadores (la vista entera tras un deshacer). El host es el jugador 0 y su sesión es una normal con `ModoDeshacer::UltimaPropia` (deshacer solo la última acción propia, si nadie hizo nada después).
+- **Host** (`Anfitrion`): deja entrar a quien trae el secreto (código directo) o a los nodos de la sala del servidor (`permitir_solo`); admite como mucho 10 jugadores (con él; más allá, `llena`) y 20 espectadores; con la partida empezada, un jugador solo vuelve a entrar con el nodo con el que jugaba (a uno nuevo le contesta `empezada`), y los espectadores pueden entrar en cualquier momento; guarda la sala (apodo, papel, deck); limita las intenciones a 30 por segundo y tira los ids repetidos; `difundir` manda cada evento a los jugadores (con `confirma` para la intención de quien la mandó y la huella de la partida cada 50 eventos) y su parche a los espectadores (la vista entera tras un deshacer). El host es el jugador 0, los demás se sientan por orden de llegada, y su sesión es una normal con `ModoDeshacer::UltimaPropia` (deshacer solo la última acción propia, si nadie hizo nada después).
 - **Invitado** (`Invitado`): guarda la partida entera desde la `Bienvenida` y aplica los eventos en orden de `seq` (`Sesion::recibir`): un hueco pide los que faltan (`Pide`), un evento que no encaja o una huella distinta pide la partida entera. Las intenciones sin confirmar se reenvían al reconectar (el host tira las que ya aplicó). Si se corta, lo intenta 5 veces (1, 2, 4, 8, 16 s) y la pantalla enseña «Reconectando…»; no guarda la partida (la guarda el host).
-- **Espectador** (`red/mirada.rs`, `AppState.mirada`): sin sesión, solo la vista y sus parches; `mesa_accion` contesta `Rejected {motivo: "espectador"}`.
+- **Espectador** (`red/mirada.rs`, `AppState.mirada`): sin sesión, solo la vista y sus parches; `mesa_accion` contesta `Rejected {motivo: "espectador"}` (y el host contesta `espectador` a cualquier intención suya). Lee el chat, porque le llegan los eventos, pero no puede escribir en él: no tiene asiento.
 
-La pantalla no sabe si juega en local o en red: se suscribe al mismo canal (`MensajeMesa`), más `Rechazo {motivo}` para una intención que el host no hizo. Los avisos de la red (`AvisoRed`: sala, empezada, reconectando, conectada, perdida, cerrada, rechazada) llegan como `red://aviso`.
+La pantalla no sabe si juega en local o en red: se suscribe al mismo canal (`MensajeMesa`), más `Rechazo {motivo}` para una intención que el host no hizo. Los avisos de la red (`AvisoRed`: sala, empezada, reconectando, conectada, perdida, cerrada, rechazada, más `Enlaces`, `Ausentes`, `Fantasma` y `Senal`, abajo) llegan como `red://aviso`.
 
 ## Latencia, reloj y movimiento en vivo
 
@@ -93,7 +109,7 @@ Por jugador y **solo en su pantalla**: no se manda a nadie. Se activa desde el m
 
 ## Código directo (sin servidor)
 
-«En red…» en la entrada de «Jugar» (`red-dialog.tsx`): crear una partida (`red_crear`) y pasar el código, o pegar uno para jugar o mirar (`red_unirse`, un trabajo que antes prepara el deck). El código `PB1-<base64url>` lleva el `EndpointAddr` del host y un secreto de 16 bytes (`red/codigo.rs`, comparación en tiempo constante). El host empieza con los que mandaron deck (`red_empezar`; los que no, rechazados con `sin_deck`; en red no hay sparring). Salir de la mesa es salir de la partida; si sale el host, se cierra para todos.
+«En red…» en la entrada de «Jugar» (`red-dialog.tsx`): crear una partida (`red_crear`) y pasar el código, o pegar uno para jugar o mirar (`red_unirse`, un trabajo que antes prepara el deck). El código `PB1-<base64url>` lleva el `EndpointAddr` del host y un secreto de 16 bytes (`red/codigo.rs`, comparación en tiempo constante). El host empieza con los que mandaron deck (`red_empezar`; los que no, rechazados con `sin_deck`; en red no hay sparring). El invitado elige si juega o solo mira («Solo mirar») y, para jugar, el deck y la lista para jugar elegidos en su propia entrada de «Jugar»; la lista se comprueba con el formato de esa entrada. La partida toma el formato y las opciones de la entrada del host; las variantes (equipos, Archenemy, Planechase) van apagadas, no hay «al mejor de» y el primer jugador se sortea. Salir de la mesa es salir de la partida; si sale el host, se cierra para todos.
 
 ## Identidad: exportar e importar
 
@@ -115,7 +131,7 @@ Repositorio aparte `proxy-builder-server`, clonado dentro del checkout de la app
 
 - **Identidad sin cuentas:** el servidor manda un `reto` de 32 bytes; la app firma `proxy-builder/v1/<nonce>` con su clave de iroh (`hola`). Como mucho 3 conexiones por clave.
 - **Playgroups**, solo por invitación: dueño, admins y miembros; dueño y admins invitan (7 días de fábrica, con tope de usos opcional) y expulsan; el dueño pasa el puesto antes de irse (el último que se va borra el grupo). Límites: 100 miembros, 50 playgroups por clave, 20 invitaciones vivas. Los códigos son 10 caracteres en base32 de Crockford (da igual mayúsculas, guiones e `I/L/O`).
-- **Salas:** desde un playgroup (sus miembros entran por el id) o sueltas (solo con una invitación de sala); hasta 10 jugadores y 10 espectadores; cada miembro manda su dirección de iroh (`sala_direccion`) y el nombre de su deck preparado (`sala_deck`), y todos reciben `sala_estado`; quien creó la sala puede expulsar a un miembro (`sala_expulsar`, ver [Ausentes y expulsiones](#ausentes-y-expulsiones-fase-g)).
+- **Salas:** desde un playgroup (sus miembros entran por el id) o sueltas (solo con una invitación de sala). Quien la crea elige el formato, el máximo de jugadores (2–10) y si se admiten espectadores (`sala_crear`); si no, entrar como espectador da `sin_permiso`, y como mucho hay 10 espectadores. Cada miembro entra como jugador o como espectador (`como`); con la partida en marcha solo vuelven como jugadores los que jugaban (`ya_empezada`). Solo quien la creó empieza (`sala_empezar`; la sala de espera lo deja con al menos 2 jugadores, todos con deck), y una sala en espera se acaba si se va quien la creó. Cada miembro manda su dirección de iroh (`sala_direccion`) y el nombre de su deck preparado (`sala_deck`), y todos reciben `sala_estado`; quien creó la sala puede expulsar a un miembro (`sala_expulsar`, ver [Ausentes y expulsiones](#ausentes-y-expulsiones-fase-g)).
 - **Elegir host** (`eleccion.ts`, pura): el coste de cada candidato es su **peor** RTT hacia los demás; por relé ×1,5, parejas sin dato 1.000 ms, móvil ×3. Gana el menor; empate por la media y luego por orden de llegada. Se hace al empezar quien creó la sala, con todas las filas de latencia o 5 s después.
 - **Migración del host** (`salas.ts`): solo el servidor sube el `epoch`. El host cambia si (a) su WebSocket se cierra y no vuelve en 4 s; (b) al menos la mitad de los demás jugadores avisa `sala_host_caido` con el epoch actual y el host no contesta a un sondeo en 3 s; (c) esa mitad sigue avisando 10 s aunque el host conteste al servidor (perdió iroh pero no el WebSocket). Pasa a host el siguiente de la sucesión que esté en línea; el de antes va al final.
 - **Reinicios:** las apps vuelven a registrar sus salas (`sala_unirse` con `registro`) y el servidor adopta el mayor `epoch` que le traigan; nunca lo baja.
@@ -127,11 +143,11 @@ Las pruebas de contrato mantienen los dos lados alineados: la app escribe sus me
 
 - `cliente.rs`: el WebSocket (tokio-tungstenite con rustls y el verificador del sistema), el reto firmado, la reconexión (1, 2, 4… hasta 30 s), un `ping` cada 20 s (nginx corta a los 120 s callado), `pedir` con 10 s de espera (los errores del servidor como `ErrorCode::Server` con `params.code`; sin conexión, `ErrorCode::Network` `sin_servidor`) y `al_volver` (lo que se manda otra vez al reconectar: registrar la sala, la dirección, el deck).
 - `sala.rs` (`Salon`): en una sala el nodo lleva su propio **aceptador** (malla, imágenes y, si es host, la partida), una tarea de **malla** que cada 10 s abre una conexión `ping` ligera con cada otro miembro y manda el RTT y el camino (`sala_latencias`, y `salas://enlaces` a la pantalla), y un **vigía** que, mientras el invitado ha perdido al host, manda `sala_host_caido` cada 2 s.
-- Con `sala_host`: el elegido abre el `Anfitrion` (solo entran los nodos de la sala) y empieza la partida cuando están todos los jugadores con deck, o a los 20 s; los demás se conectan a él con su deck. Con la partida ya en marcha (otro `epoch`), el host nuevo sigue con su copia (`Anfitrion::desde` con los nodos de los jugadores) y los demás se reconectan con su último `seq`. Límite conocido: si el host viejo mandó un evento solo a algunos, gana la copia del nuevo.
+- Con `sala_host`: el elegido abre el `Anfitrion` (solo entran los nodos de la sala) y empieza la partida, con el formato de la sala, las opciones de fábrica de ese formato y las variantes por defecto, cuando están todos los jugadores con deck, o a los 20 s; los demás se conectan a él con su deck. Con la partida ya en marcha (otro `epoch`), el host nuevo sigue con su copia (`Anfitrion::desde` con los nodos de los jugadores) y los demás se reconectan con su último `seq`. Límite conocido: si el host viejo mandó un evento solo a algunos, gana la copia del nuevo.
 - Pantalla: «Con amigos…» abre «Jugar con amigos» (`salas-dialog.tsx`): playgroups con su punto de en línea, invitar, unirse con un código, sala nueva; la sala de espera (`sala-espera.tsx`) enseña el deck de cada uno y cómo llega esta app a él (ms, directo o por relé). Eventos: `salas://conexion`, `salas://playgroups`, `salas://sala`, `salas://host`, `salas://fuera`, `salas://enlaces`.
 - URL del servidor: `red::servidor::url()`: `PRODUCCION` (aún no hay: el diálogo dice que no hay servidor y remite al código directo); en debug, `PB_SERVIDOR` la cambia.
 
-En la mesa, los jugadores (`estado-red.tsx::SelectorTablero`) cambian de tablero (`mesa-store.mirando`, `tableroDe`); la mano de un rival sale como reversos. La barra quita el sparring y, a quien no es host, reiniciar y terminar; los espectadores solo tienen el registro, los atajos, la pantalla completa y salir.
+En la mesa, los jugadores (`estado-red.tsx::SelectorTablero`) cambian de tablero (`mesa-store.mirando`, `tableroDe`); la mano de un rival sale como reversos. La barra quita el sparring y, a quien no es host, reiniciar y terminar; los espectadores tienen el registro, el chat (solo para leer: «Los espectadores no pueden escribir.»), los atajos, la disposición de los tableros, la pantalla completa y salir.
 
 ## Despliegue
 
@@ -144,7 +160,7 @@ Solo en debug: `PB_PERFIL=<nombre>` da a la instancia sus propios datos (`app_da
 ## Lo que falta
 
 - Pedir imágenes entre invitados por la malla (van por el host).
-- El orden de asientos, los equipos, el «al mejor de» y quién empieza en una sala **en red**: la sala de espera usa los de fábrica (Planechase, Archenemy, el al mejor de y el primer jugador solo se eligen en una partida local) y un invitado no puede cambiar su banquillo entre partidas (lo gestiona el anfitrión).
+- El orden de asientos, los equipos, Planechase, Archenemy, el «al mejor de» y quién empieza en una partida **en red**: los asientos van por orden de llegada, las variantes van apagadas, es siempre una partida suelta (`al_mejor_de: None`, así que no hay banquillo entre partidas) y el primer jugador se sortea. Todo eso solo se elige en una partida local.
 
 ## Véase también
 

@@ -62,7 +62,7 @@ Decisión: el idioma de fábrica de la interfaz es el **inglés**; cualquier otr
 
 ## Diccionarios y carga perezosa
 
-Cada idioma tiene `src/i18n/<código>/` con un **JSON** por área (las mismas 14 áreas que el inglés). El español es la fuente, así que `es/` tiene la misma organización pero cada cadena vale lo mismo que su clave: `pnpm idiomas` comprueba que cada cadena pedida tenga entrada también ahí, y la app nunca lo carga. Cada fichero es un objeto plano `{ "Cadena fuente en español": "traducción", ... }`, con la indentación de tabuladores de Biome. Son datos, no código: no hay TypeScript que escribir mal, y el script de comprobación los lee sin transpilar. Ya no hay `index.ts`: `cargar.ts` funde todos los ficheros de área de un idioma, así que una área nueva solo necesita su fichero. Las claves van siempre entrecomilladas, como exige JSON. Lo que antes rechazaba el compilador de TypeScript lo rechaza ahora `pnpm idiomas`: una clave repetida dentro de un mismo fichero (`JSON.parse` se quedaría con la última en silencio) y una clave en dos áreas.
+Cada idioma tiene `src/i18n/<código>/` con un **JSON** por área (las mismas 15 áreas que el inglés). El español es la fuente, así que `es/` tiene la misma organización pero cada cadena vale lo mismo que su clave: `pnpm idiomas` comprueba que cada cadena pedida tenga entrada también ahí, y la app nunca lo carga (`cargar.ts` deja `es/` fuera de su glob). Cada fichero es un objeto plano `{ "Cadena fuente en español": "traducción", ... }`, con la indentación de tabuladores de Biome. Son datos, no código: no hay TypeScript que escribir mal, y el script de comprobación los lee sin transpilar. Ya no hay `index.ts`: `cargar.ts` funde todos los ficheros de área de un idioma, así que una área nueva solo necesita su fichero. Las claves van siempre entrecomilladas, como exige JSON. Lo que antes rechazaba el compilador de TypeScript lo rechaza ahora `pnpm idiomas`: una clave repetida dentro de un mismo fichero (`JSON.parse` se quedaría con la última en silencio) y una clave en dos áreas.
 
 | Fichero | Área |
 |---|---|
@@ -80,13 +80,14 @@ Cada idioma tiene `src/i18n/<código>/` con un **JSON** por área (las mismas 14
 | `disenar.json` | La vista del diseñador (el fichero más grande). |
 | `tutorial.json` | Los tutoriales de las pantallas: el botón de ayuda, el contador de pasos y el título y el texto de cada paso ([Tutoriales](Tutoriales)). |
 | `mesa.json` | La mesa de juego: la entrada, el tablero, los menús, los diálogos, los atajos, las frases del registro de la partida y Ajustes > «Mesa de juego» ([Mesa de juego](Mesa-de-juego)). |
+| `salas.json` | Jugar a través del servidor de salas: el diálogo «Con amigos…», las salas, la sala de espera, los playgroups y las invitaciones ([Juego en línea](Juego-en-línea)). |
 
 Un `src/i18n/<código>/identicas.json` opcional lista las claves en español cuya traducción es, con razón, idéntica a la inglesa en ese idioma (p. ej. «Deck» en alemán); véase el script de comprobación.
 
 `src/i18n/cargar.ts`:
 
 - **El inglés va en el paquete principal** (`EN`): es el respaldo de todos los idiomas, así que tiene que estar siempre.
-- Los demás son **perezosos**: `import.meta.glob(["./*/*.json", "!./en/*.json", "!./*/identicas.json"], { import: "default" })` crea un módulo perezoso por fichero de área. `cargarDiccionario` carga juntos los ficheros del idioma elegido y los funde, así que el arranque no lleva 14 diccionarios.
+- Los demás son **perezosos**: `import.meta.glob(["./*/*.json", "!./en/*.json", "!./es/*.json", "!./*/identicas.json"], { import: "default" })` crea un módulo perezoso por fichero de área. `cargarDiccionario` carga juntos los ficheros del idioma elegido y los funde, así que el arranque no lleva los otros 13 diccionarios.
 - `cargarDiccionario(lang)` carga un idioma una sola vez y lo guarda. El español no tiene diccionario (es la fuente); un idioma sin diccionario, o cuyo trozo no se puede cargar, se resuelve a `undefined` y sus textos caen al inglés.
 - `diccionarioCargado(lang)` devuelve el diccionario guardado, si lo hay.
 
@@ -104,7 +105,7 @@ Un `src/i18n/<código>/identicas.json` opcional lista las claves en español cuy
 ## Añadir o cambiar una cadena
 
 1. En el componente, escribe el texto visible a través del hook: `const { t } = useLang();` y luego `t("Texto en español")`. Para texto fuera de React, en una tabla a nivel de módulo, envuélvelo en `paraTraducir("...")` y llama a `t(value)` donde se pinte.
-2. Añade el par al diccionario del área correspondiente en **todos** los idiomas (`src/i18n/<código>/<área>.json`), siguiendo `src/i18n/GLOSARIO.md`. Reutiliza una clave existente cuando el texto en español sea idéntico **y** signifique lo mismo.
+2. Añade el par al diccionario del área correspondiente en **todos** los idiomas (`src/i18n/<código>/<área>.json`), siguiendo `src/i18n/GLOSARIO.md`; en `es/` el valor es la propia clave (`"Texto en español": "Texto en español"`). Reutiliza una clave existente cuando el texto en español sea idéntico **y** signifique lo mismo.
 3. Para un recuento, usa `{n}` y pasa un número; en los idiomas con varias categorías de plural, escribe un objeto `Plural` con exactamente las categorías de ese idioma (ruso `one/few/many/other`, japonés solo `other`…).
 4. Ejecuta `pnpm idiomas` (también forma parte de `pnpm check`, del hook de pre-commit para los `.ts/.tsx` preparados y de CI).
 5. Usa marcadores `{name}` para las partes dinámicas (`t("Descargando la {version}…", { version })`); nunca concatenes fragmentos traducidos.
@@ -125,11 +126,13 @@ Qué hace:
    - una clave que está en dos áreas o repetida dentro de un mismo fichero;
    - un fichero de área del inglés que le falta al idioma;
    - marcadores `{x}` distintos de los de la clave en español (también en cada forma de un plural);
-   - un objeto de plural en una clave sin `{n}`, una categoría que el idioma no tiene o una categoría que falta (las del idioma son `Intl.PluralRules(locale).resolvedOptions().pluralCategories`).
+   - un objeto de plural en una clave sin `{n}`, una categoría que el idioma no tiene o una categoría que falta (las del idioma son `Intl.PluralRules(locale).resolvedOptions().pluralCategories`);
+   - un valor que no es ni una cadena ni un objeto de plural con `other`;
+   - en el español, que se comprueba aparte con `comprobarFuente`: un valor que no es su propia clave, además de las cadenas que faltan, los ficheros de área que faltan y las claves repetidas de arriba (sin comprobar marcadores, plurales ni idénticas al inglés, porque cada valor es su clave).
 4. **Avisos** (no fallan): claves que ya no se piden, y valores idénticos al inglés (solo si tienen letras y no son una excepción permitida: la lista global `IDENTICAS_PERMITIDAS` del script o el `identicas.json` del idioma).
 5. Imprime una línea por idioma (`✓ <código>: N cadenas` más el número de avisos, o `✖ <código>: …` seguido de cada error). `--detalle` lista además cada aviso.
 
-`leerPedidas`, `leerTabla`, `leerDiccionarios` y `comprobar` se exportan para los tests de `scripts/__tests__/idiomas.test.mjs`.
+`leerPedidas`, `leerTabla`, `leerDiccionarios`, `comprobar` y `comprobarFuente` se exportan para los tests de `scripts/__tests__/idiomas.test.mjs`.
 
 Límites que conviene tener presentes:
 
@@ -155,7 +158,7 @@ export function mensajeDeError(e: unknown, t): string {
 }
 ```
 
-`TEXTOS` tiene una frase en español por cada `ErrorCode` (`Network`, `RateLimited`, `NotFound`, `Io`, `Db`, `InvalidInput`, `Cancelled`, `Pdf`, `Image`, `Unsupported`, `Busy`, `Internal`, `Rejected`, `Server`), cada una envuelta en `paraTraducir`. `MOTIVOS` añade frases propias para los motivos conocidos de un código: los rechazos de la mesa de juego (`Rejected` con `params.motivo` = `NoExiste`, `SinPermiso`, `ZonaVacia`, `FueraDeTurno`, `Limite`, `NoSePuede`), la actualización que espera a la partida (`Busy` con `motivo: partida`) y los motivos de las listas para jugar (`InvalidInput` con `falta_lista`, `lista`, `lista_sin_nombre`); un motivo desconocido usa la frase general del código. `esAppError` acepta cualquier objeto cuyo `code` sea una clave de `TEXTOS`, así que añadir un `ErrorCode` en Rust obliga a una entrada equivalente (el tipo `Record<ErrorCode, string>` hace fallar `tsc` si no). Los componentes llaman a `toast.error(mensaje(e))`.
+`TEXTOS` tiene una frase en español por cada `ErrorCode` (`Network`, `RateLimited`, `NotFound`, `Io`, `Db`, `InvalidInput`, `Cancelled`, `Pdf`, `Image`, `Unsupported`, `Busy`, `Internal`, `Rejected`, `Server`), cada una envuelta en `paraTraducir`. `MOTIVOS` añade frases propias para los motivos conocidos de un código (`params.motivo`, o `params.code` en el servidor de salas): los rechazos de la mesa de juego (`Rejected`: los del motor, `NoExiste`, `SinPermiso`, `ZonaVacia`, `FueraDeTurno`, `Limite`, `NoSePuede`, y los de la red y las repeticiones, como `codigo`, `version`, `llena`, `espectador`, `partida_abierta`), la actualización rechazada con una partida abierta (`Busy` con `motivo: partida`), los datos no válidos (`InvalidInput`: `falta_lista`, `lista`, `lista_sin_nombre`, `codigo`, `deck`, `identidad`), la conexión perdida (`Network`: `sin_servidor`, `sin_respuesta`, `desconectado`), `NotFound` con `sin_sala`, `Unsupported` con `version` y los códigos del servidor de salas (`Server`); un motivo desconocido usa la frase general del código. `esAppError` acepta cualquier objeto cuyo `code` sea una clave de `TEXTOS`, así que añadir un `ErrorCode` en Rust obliga a una entrada equivalente (el tipo `Record<ErrorCode, string>` hace fallar `tsc` si no). Los componentes llaman a `toast.error(mensaje(e))`.
 
 Los casos especiales los gestiona el componente que conoce el contexto, usando `params`: por ejemplo `TemasTweakcn` (`src/features/settings/temas-tweakcn.tsx`) comprueba `e.params.motivo === "tema_enlace"` para mostrar «Eso no es un enlace ni un id de un tema de tweakcn.» en lugar del mensaje genérico de entrada inválida. `SaveIndicator` muestra `mensaje(error)` en un tooltip cuando falla el autoguardado.
 
@@ -171,7 +174,7 @@ Las banderas las pinta `<Bandera pais>` de `src/components/emoji.tsx` con imáge
 
 ## Tests y protecciones
 
-- `pnpm idiomas` / `scripts/idiomas.mjs` protege la completitud, los marcadores y las formas de plural. Su lógica se prueba en `scripts/__tests__/idiomas.test.mjs`: un diccionario completo pasa; una clave que falta, un marcador cambiado y una forma de plural que falta fallan; un plural sin `{n}` o con una categoría que el idioma no tiene falla; las claves sin uso y las idénticas al inglés solo avisan; un fichero de área que falta falla, y una clave repetida dentro de un mismo fichero también.
+- `pnpm idiomas` / `scripts/idiomas.mjs` protege la completitud, los marcadores y las formas de plural. Su lógica se prueba en `scripts/__tests__/idiomas.test.mjs`: un diccionario completo pasa; una clave que falta, un marcador cambiado y una forma de plural que falta fallan; un plural sin `{n}` o con una categoría que el idioma no tiene falla; las claves sin uso y las idénticas al inglés solo avisan; un fichero de área que falta falla, y una clave repetida dentro de un mismo fichero también; en el español (`comprobarFuente`), fallan un valor distinto de su clave, una cadena que falta y un fichero de área que falta.
 - `src/i18n/__tests__/traducir.test.ts`: respaldo idioma → inglés → español, el plural ruso elegido por `n`, un `n` que no es número usa `other`, números con el formato de cada idioma y `cargarDiccionario` (el inglés ya está, el español no tiene y un idioma sin diccionario no rompe).
 - `src/lib/__tests__/idiomas.test.ts`: la tabla (15 códigos sin repetir en el orden de `LANGS`, locales BCP-47 canónicos, `IDIOMAS_SCRYFALL` son los 11 con cartas impresas, `esLang` y el respaldo inglés de `idioma`).
 - `src/lib/__tests__/errores.test.ts` cubre `esAppError` y `mensajeDeError`.
@@ -179,7 +182,7 @@ Las banderas las pinta `<Bandera pais>` de `src/components/emoji.tsx` con imáge
 
 ## Por dónde empezar para ampliarlo
 
-- **Añadir un idioma de interfaz:** añádelo a `LANGS` y a `IDIOMAS` en `src/lib/idiomas.ts`; crea `src/i18n/<código>/` con un JSON por área (los 14 del inglés, traducidos); añade sus términos y su tratamiento a `src/i18n/GLOSARIO.md`; ejecuta `node scripts/emoji-noto.mjs` para copiar su bandera; ejecuta `pnpm idiomas`. Si además tiene que ser idioma de diseño, `DesignLang` en Rust necesita el mismo código en la misma posición (véase [Motor del diseñador](Motor-del-diseñador)). Deducido: en la pantalla no hace falta cambiar nada más, porque todo lo que usa idiomas recorre la tabla.
+- **Añadir un idioma de interfaz:** añádelo a `LANGS` y a `IDIOMAS` en `src/lib/idiomas.ts`; crea `src/i18n/<código>/` con un JSON por área (los 15 del inglés, traducidos); añade sus términos y su tratamiento a `src/i18n/GLOSARIO.md`; ejecuta `node scripts/emoji-noto.mjs` para copiar su bandera; ejecuta `pnpm idiomas`. Si además tiene que ser idioma de diseño, `DesignLang` en Rust necesita el mismo código en la misma posición (véase [Motor del diseñador](Motor-del-diseñador)). Deducido: en la pantalla no hace falta cambiar nada más, porque todo lo que usa idiomas recorre la tabla.
 - Traducir una feature nueva: véase «Añadir o cambiar una cadena» más arriba.
 
 ## Véase también
@@ -187,4 +190,4 @@ Las banderas las pinta `<Bandera pais>` de `src/components/emoji.tsx` con imáge
 - [Arquitectura del frontend](Arquitectura-del-frontend), [Ajustes y shell](Ajustes-y-shell)
 - [IPC y manejo de errores](IPC-y-manejo-de-errores), [Convenciones](Convenciones)
 - [Stores de estado](Stores-de-estado) (preferencia del idioma de las cartas)
-- [Visión general del diseñador](Visión-general-del-diseñador) (idiomas de diseño), [Tests y CI](Tests-y-CI), [Tutoriales](Tutoriales), [Mesa de juego](Mesa-de-juego)
+- [Visión general del diseñador](Visión-general-del-diseñador) (idiomas de diseño), [Tests y CI](Tests-y-CI), [Tutoriales](Tutoriales), [Mesa de juego](Mesa-de-juego), [Juego en línea](Juego-en-línea)

@@ -48,7 +48,7 @@ Una `Carta` lleva su estado en la mesa: `cara`, `girada`, `boca_abajo`, `fase_fu
 ## Del deck de la app a la mesa (`preparar.rs`)
 
 `secciones_de_mesa(&Deck, Option<&ListaDeJuego>)` decide dónde empieza cada carta, con la lista escrita (`proxy_core::decklist::{secciones_de, seccion_de}`, ahora públicas) y las marcas:
-- fichas (`CardSource::Token`, una propia de otra fuente, una línea de tipo de ficha, o la sección Tokens) → `Seccion::Ficha` (fichas que se pueden crear, no cartas de la partida);
+- fichas (`CardSource::Token`, una propia de otra fuente, una línea de tipo de ficha, una carta propia cuyo diseño es una ficha (`card.layout` `token` o una línea de tipo con «Token»), **una mazmorra** (línea de tipo «Dungeon»), o la sección Tokens) → `Seccion::Ficha` (fichas que se pueden crear, no cartas de la partida): no cuentan para el tamaño del mazo ni para el límite de la lista para jugar y no se ofrecen al elegir una lista (`candidatas_de_lista`). En `iniciar`, las fichas que se ofrecen a cada jugador (`Jugador.fichas`) se deduplican por nombre **e imagen**, así que las copias iguales salen una vez y las **variantes** de una ficha (mismo nombre, otra imagen) salen cada una;
 - `CardMeta.layout` o el `card.layout` del diseño `planar`/`phenomenon` → `Plano`; `scheme` → `Plan`;
 - `MarcaCarta::Opcional` y la Maybeboard → fuera; `MarcaCarta::Banquillo` y Sideboard → `Banquillo`; de las variantes de diseño, una (la misma regla que `model::cuentan`);
 - Commander → `Comandante`, Companion → `Companero`, el resto → `Mazo`; los huecos en blanco, fuera.

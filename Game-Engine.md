@@ -48,7 +48,7 @@ A `Carta` carries its state on the table: `cara`, `girada`, `boca_abajo`, `fase_
 ## From the app's deck to the table (`preparar.rs`)
 
 `secciones_de_mesa(&Deck, Option<&ListaDeJuego>)` decides where each card starts, using the written list (`proxy_core::decklist::{secciones_de, seccion_de}`, made public for this) and the marks:
-- tokens (`CardSource::Token`, an external custom card, a token type line, or the Tokens section) → `Seccion::Ficha` (tokens you can create, not game cards);
+- tokens (`CardSource::Token`, an external custom card, a token type line, a custom card whose design is a token (`card.layout` `token` or a «Token» type line), **a dungeon** (type line «Dungeon»), or the Tokens section) → `Seccion::Ficha` (tokens you can create, not game cards): they do not count towards the deck size nor the game-list limit and are not offered when choosing a list (`candidatas_de_lista`). In `iniciar` the tokens offered to each player (`Jugador.fichas`) are deduplicated by name **and image**, so identical copies appear once and the **variants** of a token (same name, other image) each appear;
 - `CardMeta.layout` or the design's `card.layout` `planar`/`phenomenon` → `Plano`; `scheme` → `Plan`;
 - `MarcaCarta::Opcional` and the Maybeboard → out; `MarcaCarta::Banquillo` and Sideboard → `Banquillo`; of the design variants, one (same rule as `model::cuentan`);
 - Commander → `Comandante`, Companion → `Companero`, the rest → `Mazo`; blank slots → out.

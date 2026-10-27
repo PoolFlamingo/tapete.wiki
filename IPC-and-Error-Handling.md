@@ -188,6 +188,8 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 | `mesa_suscribir` | Takes a `Channel<MensajeMesa>`; sends the whole view and, from then on, one patch per event. |
 | `mesa_vista` | The whole `VistaMesa` (when a patch arrives out of order), without the log. |
 | `mesa_accion` | Sends an `Accion` (optionally `como` another local player); the change arrives through the channel, a refusal is `Rejected`. |
+| `mesa_mirar_como` | In a local game of several, shows (and plays as) another player; `Rejected` `red` online. |
+| `mesa_encuentro`, `mesa_banquillo`, `mesa_banquillo_cambiar`, `mesa_siguiente_partida` | The best-of scoreboard, a player's deck and sideboard, swapping cards between games and opening the next game. |
 | `mesa_guardar` | Saves the game now (leaving the tab, closing the window). |
 | `mesa_salir` | Leaves the table: with `guardar` the game stays saved, without it the file is deleted. |
 | `mesa_info_carta` | Rules text of a card the viewer may see («Inspeccionar»). |
@@ -195,6 +197,7 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 | `mesa_sparring_carta` | The `OrigenCarta` of one of the sparring phantom's cards, by name (only names in its pool; `InvalidInput` otherwise). |
 | `mesa_originales` | Starts «Originals in my language»: for the given Scryfall-linked cards (≤ 1,000) looks up the printing in the interface language and answers each through `mesa://originales`. Screen only. |
 | `mesa_fantasma`, `mesa_senal` | Online live movement: send a ghost (card or cursor) or a ring as datagrams; the host sets the sender and limits the rate. |
+| `salas_sala_expulsar`, `salas_sala_expulsar_jugador` | Expel a member from the lobby (by key) or a player from the table (by seat): the creator through the room server, or the host with a direct code (`Rejected` `no_anfitrion` otherwise). |
 | `red_identidad_exportar`, `red_identidad_importar` | Save / replace the installation's identity key from a file (`Busy` with a game or room open). |
 | `enlace_pendiente`, `enlace_invitacion` | The invitation link that started the app (once), and the `proxybuilder://unirse/<code>` link of a code. |
 | `mesa_listas` | `ListasDeDeck { listas, cuentan }` of a deck: its game lists and how many cards count without one. |
@@ -279,7 +282,7 @@ A job command never rejects for work failures; its `done` event carries `error: 
 
 ### Online play reasons
 
-The texts of `src/lib/errores.ts::MOTIVOS` also cover online play: `Network` with `motivo` `sin_servidor`, `sin_respuesta` or `desconectado`; `NotFound` `sin_sala`; `InvalidInput` `codigo` (a direct code that does not parse) and `deck`; `Rejected` from the host (`codigo`, `version`, `llena`, `empezada`, `sin_deck`, `ritmo`, `espectador`, `sin_partida`, besides the engine's reasons, which reach a guest as `MensajeMesa::Rechazo`); and every `Server` code. Network notices go as events (`red://aviso`, `salas://…`), not errors. See [Online Play](Online-Play).
+The texts of `src/lib/errores.ts::MOTIVOS` also cover online play: `Network` with `motivo` `sin_servidor`, `sin_respuesta` or `desconectado`; `NotFound` `sin_sala`; `InvalidInput` `codigo` (a direct code that does not parse) and `deck`; `Rejected` from the host (`codigo`, `version`, `llena`, `empezada`, `sin_deck`, `ritmo`, `espectador`, `sin_partida`, `expulsado`, `no_anfitrion`, `red`, `como`, besides the engine's reasons, which reach a guest as `MensajeMesa::Rechazo`); and every `Server` code. Network notices go as events (`red://aviso`, `salas://…`), not errors. See [Online Play](Online-Play).
 
 ## ts-rs bindings
 

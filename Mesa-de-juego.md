@@ -2,14 +2,14 @@
 
 [English](Game-Table) · **Español**
 
-La pestaña «Jugar» es una mesa de cocina virtual para jugar en solitario un deck de la biblioteca. La pantalla solo pinta y manda acciones: la partida vive en Rust, en una sesión que envuelve el motor puro del crate `mesa` ([Motor de la mesa](Motor-de-la-mesa)), y la pantalla recibe la vista y sus parches por un canal ordenado. Esta página cubre el lado de la app: preparar las imágenes, la sesión, guardar y seguir, el tapete, la geometría del tablero, el arrastre, los menús, los atajos, los diálogos, los ajustes y el rendimiento.
+La pestaña «Jugar» es una mesa de cocina virtual para jugar un deck de la biblioteca: en solitario, con hasta diez jugadores en un mismo equipo o en red. La pantalla solo pinta y manda acciones: la partida vive en Rust, en una sesión que envuelve el motor puro del crate `mesa` ([Motor de la mesa](Motor-de-la-mesa)), y la pantalla recibe la vista y sus parches por un canal ordenado. Esta página cubre el lado de la app: preparar las imágenes, la sesión, guardar y seguir, el tapete, la geometría del tablero, el arrastre, los menús, los atajos, los diálogos, los ajustes y el rendimiento.
 
 Código: `src/features/mesa/` (pantalla, con `listas/` para las listas para jugar), `src/stores/mesa-store.ts` (la vista), `src-tauri/src/mesa/` (`sesion.rs`, `preparar.rs`, `imagenes.rs`, `guardada.rs`, `tapete.rs`, `ejemplo.rs`) y `src-tauri/src/commands/mesa.rs` (comandos).
 
 ## Qué es (y qué no)
 
 - **Sin motor de reglas.** Como en el motor, nada comprueba maná, fases ni legalidad. Quien juega mueve cartas, gira, cuenta vidas y contadores, tira dados; la mesa lo apunta y deja deshacer. Las ayudas (robar y enderezar al empezar el turno, impuesto del comandante, contadores al entrar, avisos de vida) se pueden apagar.
-- **Solitario o en red.** Las partidas en red (host, invitados, espectadores, salas) están en [Juego en línea](Juego-en-línea); la pantalla es la misma y, con varios jugadores, los jugadores de la esquina cambian el tablero que se ve (`mesa-store.mirando`, `tableroDe`; la mano de un rival sale como reversos). `mesa_accion` también recibe `como: IdJugador | null` (actuar como otro jugador de una sesión local), pero la pantalla siempre manda `como: null`. Un tablero a la vez: lo dice el módulo de disposición (`disposicion.ts`).
+- **Solitario, local o en red.** Las partidas en red (host, invitados, espectadores, salas) están en [Juego en línea](Juego-en-línea); la pantalla es la misma y, con varios jugadores, los jugadores de la esquina cambian el tablero que se ve (`mesa-store.mirando`, `tableroDe`; la mano de un rival sale como reversos). `mesa_accion` también recibe `como: IdJugador | null` (actuar como otro jugador de una sesión local); la pantalla manda `como: null`, porque en una partida local quien se mira es quien juega (ver «Varios jugadores» más abajo).
 - **La pantalla no decide nada.** Las posiciones del campo son la `Pos` del motor (0–10.000 por eje); `disposicion.ts` solo las pasa a píxeles. Qué es una carta, si se ve, a dónde va tras una acción: todo sale de Rust.
 
 ## Cómo fluye una acción
@@ -185,6 +185,65 @@ La mesa usa sus propios eventos de puntero en vez de una librería de arrastrar 
 - Doble clic: en el campo gira, en la mano juega la carta. Un clic en la biblioteca roba; con el ratón encima, las teclas 1–9 roban esas cartas.
 - Con «Mantener pulsado abre el menú de la carta», mantener el botón izquierdo 500 ms lanza un evento `contextmenu` y se traga el `pointerup` y el `click` siguientes, así soltar no elige la opción que quede debajo.
 
+## Varios jugadores (fase G)
+
+La misma pantalla y el mismo motor juegan de 1 a 10 jugadores. En red son otros equipos ([Juego en línea](Juego-en-línea)); en un mismo equipo es una **partida local**. Lo que la pantalla añade para varios tableros es geometría, miniaturas y unos pocos diálogos; **quién es oponente de quién, la vida del equipo, el orden de los turnos y quién está fuera** lo decide el motor ([Motor de la mesa](Motor-de-la-mesa)).
+
+### Partida local (`partida-local.tsx`, `config-local.ts`, `mirar.ts`)
+
+«Partida local…» en la entrada abre `PartidaLocalDialog`: de 2 a 10 asientos y, para cada uno, un nombre, un color y un deck de la biblioteca (con su lista para jugar si la necesita); el formato y las opciones son los de una partida normal. `config-local.ts` solo arma el `ConfigMesa` (`construirConfig`) con lo que se rellena en el diálogo: asientos, formato, cómo se juega por equipos (`ModoEquiposLocal`: `ninguno`, `equipos`, `dosCabezas`, `archienemigo`), orden de asientos (`primero`) y «al mejor de». `problemaDeEquipos` dice por qué un reparto de equipos no puede empezar (un equipo vacío, un jugador suelto); lo demás es de Rust (`preparar::iniciar` valida que cada `equipo` exista).
+
+En una partida local **quien se mira es quien juega**: `Sesion::cambiar_yo(jugador)` (comando `mesa_mirar_como`) cambia `yo` y manda la vista entera otra vez, así el jugador que se ve tiene su mano a la vista y actúa con sus propios permisos, sin tocar `como`. En una sesión en red se rechaza con `Rejected { motivo: "red" }` y `Sesion::accion` rechaza allí un `como` distinto de `yo` (`motivo: "como"`). Los jugadores de la esquina (`SelectorTablero`) llaman a `mirarJugador` (`mirar.ts`), que elige entre `mesa_mirar_como` (partida local de varios: `esLocalDeVarios()`) y el `mirar` de siempre (en red: solo qué tablero se ve, la mano de un rival sigue como reversos). El ajuste «En partida local, pasar a mirar al jugador del turno» (`seguirTurno`, apagado) hace que `useSeguirTurno` llame a `mesa_mirar_como(activo)` cada vez que cambia el turno.
+
+### Disposiciones (`disposicion.ts::repartir`, `selector-disposicion.tsx`, `mesas.tsx`)
+
+`repartir(n, rect, config, grande, equipos)` devuelve un rectángulo por tablero dentro de `rect`, sin solapes (el de quien mira, primero); `disponer` sigue repartiendo las zonas **dentro** de un tablero. Modos (`ModoDisposicion`, los que ofrece `modosPara(n, conEquipos)`):
+
+| Modo | Qué hace |
+|---|---|
+| `unico` | Un tablero, el de siempre; los demás se alcanzan con los jugadores de la esquina. |
+| `dividido` | Solo con 2: uno al lado del otro o uno encima del otro, con un separador que se arrastra (`proporcion` 0,2–0,8; 0,7 de fábrica). |
+| `foco` | Un tablero grande y los demás en miniatura en una tira (`tira`: arriba, derecha o abajo); pulsar una miniatura la hace grande. |
+| `rejilla` | Todos iguales; filas y columnas según el aspecto y `n`. |
+| `equipos` | Solo si hay equipos: rejilla con los compañeros juntos. |
+
+![Cuatro tableros en rejilla, cada uno con el color de su jugador](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/mesa-rejilla.jpg)
+
+![El selector de disposición en la barra: un tablero, uno grande y los demás en miniatura, o todos iguales](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/mesa-disposicion.jpg)
+
+`ConfigDisposicion` se recuerda **por número de jugadores** (`ui-store.mesa.disposicion[n]`); con un jugador no hay selector. `Mesas` (`mesas.tsx`) pinta el tablero de quien mira como el interactivo y los demás como `TableroMini`; `ordenTableros` pone primero al que mira. Los tests (`disposicion.test.ts`) comprueban, para `n` de 1 a 10 y en cada modo, que ningún rectángulo se sale del contenedor ni se solapa con otro, que en «foco» el de quien mira es el mayor y que todos miden al menos 40 × 28 px.
+
+### Miniaturas (`tablero-mini.tsx`, `lento.ts`)
+
+Una miniatura enseña el color del jugador y el aro de su equipo, el nombre, la vida, el número de cartas de la mano y de la biblioteca y el campo con las cartas a 146 px (`AnchoMiniatura`), sin animaciones. `useMesaLenta` mira la mesa como mucho cada 100 ms (`MS_MINIATURA`) y solo repinta si lo elegido cambió de verdad (`igual`), así nueve tableros pequeños no frenan el grande. Por debajo de `ALTO_CON_CAMPO` (64 px) la miniatura solo pinta los números. Pasar el ratón por una carta enseña la vista grande.
+
+### Equipos (`equipos.ts`)
+
+Los equipos son del motor: `ModoEquipos::Equipos { fuego_amigo }` y `DosCabezas` (30 vidas compartidas por pareja). Con el fuego amigo apagado, `Drenar`, `Extorsion` y `VidaATodos` pasan por `Partida::oponentes`, que deja fuera a los compañeros; con vida compartida (`Equipo.vida_compartida`) el daño a uno baja la vida del equipo y los dos jugadores leen el mismo número. La pantalla solo avisa cuando una flecha o un objetivo apunta a un compañero (`ataqueAUnCompanero`), pinta el color del equipo alrededor del jugador y junta a los compañeros en la disposición «equipos». Un equipo gana junto (`Resultado.ganadores`). **Archenemy** usa la misma maquinaria: el archienemigo (`asientoArchienemigo`, 40 vidas) contra todos los demás como un equipo sin fuego amigo.
+
+### Formatos: daño de comandante y planos
+
+- **Daño de comandante** (`dialogos/dano-comandante.tsx`, `dano-comandante.ts`): una tabla con una fila por jugador y una columna por comandante de la mesa y, bajo cada comandante, sus lanzamientos y su impuesto (`impuestoDe`). Es solo apuntar: `Accion::DanoComandante` baja la vida punto a punto y `Lanzamientos` cuenta los lanzamientos. `deltaSeguro` evita que la pantalla pida quitar más de lo apuntado (el motor devolvería vida). El aviso al llegar a 21 es la ayuda `avisarVidaCero`.
+- **Planechase** (`plano-activo.tsx`, `planar.ts`): el plano activo en el centro, «Planeswalk» y el dado planar con lo que cuesta la siguiente tirada (`tiradas_planar`: una más cada vez y a cero con el turno). El mazo de planos es común (`Comun { Planos }`).
+- **Archenemy** (`planes.tsx`): el mazo de planes es del archienemigo; «Poner en marcha» y «Abandonar» son solo suyos y, al empezar su turno, un aviso se lo recuerda.
+
+### Orden de asientos y primer jugador
+
+Los turnos siguen el orden de los asientos (`Partida.jugadores`). En el diálogo local los asientos se arrastran por su asa (`ordenTrasMover`) o se barajan (`ordenAlAzar`); la fila «Empieza» elige quién empieza (`ConfigMesa.primero`; sin él, el motor lo sortea con la semilla de la partida). Regla del motor (`aplicar.rs`): se salta a los eliminados y la **ronda sube al pasar por el asiento del primer jugador** (esté vivo o no), no por el asiento 0; si solo queda uno, cada turno es una ronda (`tests/turnos.rs`).
+
+### Al mejor de 1, 3 o 5 con banquillo (`mesa/encuentro.rs`, `banquillo-dialog.tsx`)
+
+Un **encuentro** vive en la sesión, no en la `Partida` (así `Accion` y `Cambio` no cambian). `mesa::encuentro::Encuentro { al_mejor_de, cerradas }` es puro: se ofrecen 1, 3 o 5 (`DURACIONES`), el marcador se calcula de los resultados cerrados más el de la partida en curso si ya terminó (así deshacer «Terminar partida» nunca deja un punto de más), un equipo gana junto y empieza la siguiente quien perdió la anterior (`primero_siguiente`). `cambiar(mazo, banquillo, sale, entra)` valida antes de tocar nada que salgan tantas cartas como entran, que las que salen estén en el mazo y las que entran en el banquillo, y que ninguna se repita. La sesión (`mesa/encuentro.rs`) lo une a los mazos y abre la siguiente partida con el mismo reemplazo que «Otra partida», pero con los mazos nuevos y el marcador al día. Comandos: `mesa_encuentro` (`VistaEncuentro`: marcador, quién empieza y por qué), `mesa_banquillo(jugador)`, `mesa_banquillo_cambiar` y `mesa_siguiente_partida`. `BanquilloDialog` agrupa las copias por nombre (`encuentro.ts::agrupar`), deja elegir cuántas cambiar a cada jugador y no deja mandarlo si no salen tantas como entran. En una partida local el diálogo cambia el de todos; **en red lo gestiona el anfitrión**, porque es quien tiene los mazos de todos (un invitado todavía no puede cambiar su banquillo desde su pantalla).
+
+### Muertes, quién hizo el daño y ausentes (`muerte.tsx`, `dano-de-quien.tsx`, `red/ausentes.tsx`)
+
+- **Quién está fuera.** `mesa::fuera_de_juego(&Partida, j) -> Option<Causa>` (`muerte.rs`, puro) dice si alguien está a 0 vidas o menos (la vida compartida del equipo, si la hay), en el límite de veneno (10) o a 21 de un mismo comandante (`Causa::{Vida, Veneno, Comandante { de, carta }}`; manda la vida, luego el veneno y luego el comandante) y aún no está eliminado. Viaja en `VistaJugador.fuera_de_juego`. La mesa nunca elimina a nadie sola: `Muertes` le pregunta a ese jugador «¿Confirmas que estás fuera?» (a los demás, en su pantalla, «¿Confirmas que {quien} está fuera?») con el motivo y quién lo causó, y manda `Eliminar { jugador, por }`; para todos los demás es un aviso que no bloquea y, **pasados 15 s** (`ESPERA_APUNTAR_MS`), cualquiera puede apuntar la muerte. «Sigo en juego» cierra la pregunta para esa causa (`claveCausa`); solo vuelve a preguntar si la causa cambia o el jugador se recupera y vuelve a caer.
+![Una muerte pendiente de confirmar, con la pregunta de quién hizo el daño](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/mesa-muerte.jpg)
+
+- **De quién fue el daño.** `DanoDeQuien`: cuando alguien pierde 5 o más vidas (`DANO_MINIMO`) en el **turno de otro jugador**, al jugador activo le sale una pregunta de un clic, «¿De quién fue?» (12 s, `DURA_PREGUNTA_MS`); la respuesta se recuerda solo en esa pantalla (`useDanoDe.ultimo`) y es lo que rellena `por` cuando ese jugador muere. Sin respuesta se apunta como antes. `debePreguntarDano` y `eliminadoPorDefecto` (`cuentas-muerte.ts`) son las cuentas, con tests.
+- **Ausentes.** El anfitrión cuenta a todos quién ha perdido la conexión (`AvisoRed::Ausentes`; ver [Juego en línea](Juego-en-línea)). `Ausentes` pinta un aviso por cada ausente que no esté eliminado; si el jugador **activo** lleva 30 s fuera (`ESPERA_SALTAR_MS`), el siguiente jugador que siga en la partida (`siguienteVivo`) ve «Saltar el turno de {quien}» (`Accion::SaltarTurno`) y los demás ven quién puede hacerlo. Su mano se queda en la mesa. En el mulligan, pasado un minuto, el anfitrión se queda con la mano del ausente (`mesa::ausencia::quedarse_por_defecto`).
+- **Expulsar.** Quien creó la sala (o el anfitrión de una partida por código) tiene «Expulsar de la partida» en el menú del jugador y «Expulsar de la sala» en la sala de espera: el expulsado queda eliminado y no puede volver a entrar en esa partida.
+
 ## Menús, atajos y diálogos
 
 - Los menús (`menus/menu-carta.tsx`, `menus/menu-zonas.tsx`, el de la vida en `vida-jugador.tsx`) usan `ContenidoContextual` (véase [Vista previa en vivo](Vista-previa-en-vivo)). El de la carta cambia según la zona (campo, mano, pila, mando, cementerio, exilio) y enseña la tecla de cada opción. Menú de la biblioteca: robar, robar varias, moler, exiliar de arriba (boca arriba, boca abajo u oculta), mirar las de arriba o abajo, escrutar, vigilar, buscar una carta o una tierra, revelar y lanzar, manifestar, revelar la de arriba, jugar con la de arriba revelada, rueda y barajar. Menú de zona: ver, barajar todas en la biblioteca, todas al fondo en orden al azar, exiliarlas todas. Campo vacío: enderezar todo, organizar, crear ficha, poner una bolita aquí, elegir todo y quitar mis flechas.
@@ -267,6 +326,9 @@ Cada jugador elige cómo son sus dados y su moneda (Ajustes > «Mesa de juego» 
 | Sombras | `sombras` | encendido |
 | Contador de fotogramas | `fps` | apagado |
 | Contadores de jugador junto a la vida | `trackers` | ninguno (se eligen en el menú de la vida) |
+| En red, ver cómo mueven los demás y mostrarles mi cursor | `movimientoEnVivo` | encendido |
+| En partida local, pasar a mirar al jugador del turno | `seguirTurno` | apagado |
+| Cómo se reparten los tableros (por número de jugadores: `unico`, `dividido`, `foco`, `rejilla`, `equipos`) | `disposicion` | un tablero |
 
 «Modo rendimiento (todo al mínimo)» pone `MODO_RENDIMIENTO`: calidad 146, sin sombras, animaciones reducidas y sin panel de estado.
 
@@ -291,6 +353,7 @@ Cada jugador elige cómo son sus dados y su moneda (Ajustes > «Mesa de juego» 
 - Listas: los tests de `mesa::lista`, `tests/preparar.rs::con_una_lista_solo_va_lo_elegido`, `store/listas.rs` (guardar, leer, sustituir, borrar, se van con el deck), `mesa/preparar.rs::una_disenada_sabe_si_puede_ser_comandante`, `package.rs::las_listas_para_jugar_viajan_con_los_ids_nuevos`, `src/features/mesa/listas/__tests__/eleccion.test.ts`.
 - Dados: `src/features/mesa/dados/__tests__/geometria.test.ts` (caras, opuestas que suman, lectura, cambio de etiquetas, las esquinas del d4, el d100, ninguna cara en espejo) y `fisica.test.ts` (la misma semilla da la misma grabación y los mismos golpes; los golpes van en orden y con fuerza de 0 a 1; 300 tiradas se paran a tiempo, no salen de la mesa y la cara leída es la del motor); en Rust, `mesa::dados::tests` (el aspecto de fábrica, los colores comprobados, la imagen preparada cuadrada y protegida, una imagen que no está se rechaza) y `mesa::tapete::tests`.
 - Pantalla: `src/features/mesa/__tests__/` (`arrastre.test.ts` geometría y destinos al soltar, `atajos.test.ts`, `buscar.test.ts`, `pt.test.ts`), `src/lib/__tests__/errores.test.ts` (motivos de rechazo), `src/lib/__tests__/cierre.test.ts`, `src/stores/__tests__/ui-store.test.ts` (ajustes de la mesa fundidos con los de fábrica).
+- Varios jugadores: `src/features/mesa/__tests__/` (`disposicion.test.ts` para cada modo y `n` de 1 a 10, `tablero-mini.test.ts`, `config-local.test.ts`, `equipos.test.ts`, `dano-comandante.test.ts`, `planar.test.ts`, `encuentro.test.ts`, `cuentas-muerte.test.ts`, `limitador.test.ts`); en el motor `tests/{equipos,formatos,turnos,encuentro,muerte}.rs`; `mesa::sesion::tests` (cambiar quién se mira en una partida local, rechazado en red).
 
 ## Por dónde empezar al ampliar
 
@@ -298,6 +361,8 @@ Cada jugador elige cómo son sus dados y su moneda (Ajustes > «Mesa de juego» 
 - Un motivo de rechazo nuevo: su texto en `errores.ts::MOTIVOS.Rejected`.
 - Un dado o pieza nuevos: su sólido en `geometria.ts` (con los tests de caras y orientación), su pieza en `cola.ts`/`piezas.ts` y su silueta en `plano.tsx::SILUETA`.
 - Un ajuste nuevo: `PreferenciasMesa` y `MESA_DE_FABRICA` en `ui-store.ts`, y después `features/settings/mesa.tsx`.
+- Una disposición nueva: un `ModoDisposicion` en `disposicion.ts` con su caso en `repartir` y su test de que no se solapa para `n` de 1 a 10; las miniaturas son `tablero-mini.tsx` y nunca pasan a ser interactivas.
+- Una regla de formato nueva (quién es oponente, vida del equipo, orden de turnos, quién está fuera): en el motor, con su test en `tests/`; la pantalla solo pinta lo que dice `VistaMesa`.
 - Texto nuevo: por `t()` con la fuente en español en el área `mesa` de los 15 diccionarios (`src/i18n/<código>/mesa.json`), con los términos de juego de la tabla «Términos de la mesa de juego» de `src/i18n/GLOSARIO.md` ([Internacionalización](Internacionalización)).
 
 ## Véase también

@@ -59,9 +59,9 @@ Cada página describe el código tal como está ahora, con rutas y símbolos rea
 - [Diálogo Editar carta](Diálogo-Editar-carta): «Editar carta».
 
 ### Mesa de juego
-- [Motor de la mesa](Motor-de-la-mesa): el motor puro de la mesa de juego (`crates/mesa`): modelo, acciones, azar, visibilidad, deshacer y repetición.
-- [Mesa de juego](Mesa-de-juego): la pestaña «Jugar»: la sesión alrededor del motor, la preparación de imágenes, guardar y seguir, el tapete, el tablero, el arrastre, los menús, los atajos y los ajustes.
-- [Juego en línea](Juego-en-línea): las partidas en red: P2P con iroh con un host e invitados, el código directo, el servidor de salas (identidad sin cuentas, playgroups, salas, elección y migración del host), las imágenes por la red, el relé propio y el despliegue.
+- [Motor de la mesa](Motor-de-la-mesa): el motor puro de la mesa de juego (`crates/mesa`): modelo, acciones, azar, visibilidad, deshacer y repetición, equipos, orden de turnos, muertes y encuentros al mejor de.
+- [Mesa de juego](Mesa-de-juego): la pestaña «Jugar»: la sesión alrededor del motor, la preparación de imágenes, guardar y seguir, el tapete, el tablero, varios jugadores (partida local, disposiciones, equipos, formatos, muertes), el arrastre, los menús, los atajos y los ajustes.
+- [Juego en línea](Juego-en-línea): las partidas en red: P2P con iroh con un host e invitados, el código directo, el servidor de salas (identidad sin cuentas, playgroups, salas, elección y migración del host), las imágenes por la red, ausentes y expulsiones, el relé propio y el despliegue.
 
 ### Frontend
 - [Arquitectura del frontend](Arquitectura-del-frontend): estructura, componentes compartidos, configuración de compilación.

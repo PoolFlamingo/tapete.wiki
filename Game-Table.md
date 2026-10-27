@@ -2,14 +2,14 @@
 
 **English** · [Español](Mesa-de-juego)
 
-The «Jugar» tab is a virtual kitchen table to play a deck from the library in solitaire. The screen only paints and sends actions: the game lives in Rust, in a session that wraps the pure engine of the `mesa` crate ([Game Engine](Game-Engine)), and the screen receives the view and its patches through an ordered channel. This page covers the app side: preparing the images, the session, saving and resuming, the mat, the board geometry, dragging, menus, shortcuts, dialogs, settings and performance.
+The «Jugar» tab is a virtual kitchen table to play a deck from the library: in solitaire, with up to ten players on one computer or online. The screen only paints and sends actions: the game lives in Rust, in a session that wraps the pure engine of the `mesa` crate ([Game Engine](Game-Engine)), and the screen receives the view and its patches through an ordered channel. This page covers the app side: preparing the images, the session, saving and resuming, the mat, the board geometry, dragging, menus, shortcuts, dialogs, settings and performance.
 
 Source: `src/features/mesa/` (screen, with `listas/` for game lists), `src/stores/mesa-store.ts` (the view), `src-tauri/src/mesa/` (`sesion.rs`, `preparar.rs`, `imagenes.rs`, `guardada.rs`, `tapete.rs`, `ejemplo.rs`) and `src-tauri/src/commands/mesa.rs` (commands).
 
 ## What it is (and is not)
 
 - **No rules engine.** As in the engine, nothing checks mana, phases or legality. The player moves cards, taps, counts life and counters, rolls dice; the table records it and lets the player undo. Helpers (draw and untap at the start of the turn, commander tax, counters on entering, life warnings) can be turned off.
-- **Solitaire or online.** Online games (host, guests, spectators, rooms) are in [Online Play](Online-Play); the screen is the same, and with several players the player chips switch which board is shown (`mesa-store.mirando`, `tableroDe`; a rival's hand shows as backs). `mesa_accion` also takes `como: IdJugador | null` (act as another player of a local session), but the screen always sends `como: null`. One board at a time: the disposition module (`disposicion.ts`) says so.
+- **Solitaire, local or online.** Online games (host, guests, spectators, rooms) are in [Online Play](Online-Play); the screen is the same, and with several players the player chips switch which board is shown (`mesa-store.mirando`, `tableroDe`; a rival's hand shows as backs). `mesa_accion` also takes `como: IdJugador | null` (act as another player of a local session); the screen sends `como: null`, because in a local game whoever is shown is whoever plays (see «Several players» below).
 - **The screen decides nothing.** Positions on the battlefield are the engine's `Pos` (0–10,000 per axis); `disposicion.ts` only converts them to pixels. What a card is, whether it is seen, where it goes after an action: all from Rust.
 
 ## How an action flows
@@ -185,6 +185,65 @@ The table uses its own pointer events instead of a drag-and-drop library: the ba
 - Double click: on the battlefield taps, in the hand plays the card. A click on the library draws; with the pointer over it, keys 1–9 draw that many.
 - With «Mantener pulsado abre el menú de la carta», holding the left button 500 ms dispatches a `contextmenu` event and swallows the following `pointerup` and `click`, so releasing does not pick the item under the pointer.
 
+## Several players (phase G)
+
+The same screen and the same engine play from 1 to 10 players. Online they are other computers ([Online Play](Online-Play)); on one computer it is a **local game**. What the screen adds for several boards is geometry, thumbnails and a few dialogs; **who is the opponent of whom, the team life, the turn order and who is out** are decided by the engine ([Game Engine](Game-Engine)).
+
+### Local game (`partida-local.tsx`, `config-local.ts`, `mirar.ts`)
+
+«Partida local…» («Local game…») on the entrance opens `PartidaLocalDialog`: from 2 to 10 seats, and for each one a name, a colour and a deck of the library (with its game list if it needs one); the format and the options are those of a normal game. `config-local.ts` only builds the `ConfigMesa` (`construirConfig`) from what the dialog fills in: seats, format, how teams are played (`ModoEquiposLocal`: `ninguno`, `equipos`, `dosCabezas`, `archienemigo`), seat order (`primero`) and «al mejor de». `problemaDeEquipos` says why a team split cannot start (an empty team, a lone player); the rest is Rust's (`preparar::iniciar` validates that every `equipo` exists).
+
+In a local game **whoever is shown is whoever plays**: `Sesion::cambiar_yo(jugador)` (command `mesa_mirar_como`) changes `yo` and sends the whole view again, so the player now shown sees their own hand and acts with their own permissions, without touching `como`. It is refused with `Rejected { motivo: "red" }` in a networked session, and `Sesion::accion` refuses a `como` other than `yo` there (`motivo: "como"`). The player chips (`SelectorTablero`) call `mirarJugador` (`mirar.ts`), which chooses between `mesa_mirar_como` (local game of several: `esLocalDeVarios()`) and the plain `mirar` (online: only which board is shown, a rival's hand stays as backs). The setting «En partida local, pasar a mirar al jugador del turno» (`seguirTurno`, off) makes `useSeguirTurno` call `mesa_mirar_como(activo)` whenever the turn changes.
+
+### Layouts (`disposicion.ts::repartir`, `selector-disposicion.tsx`, `mesas.tsx`)
+
+`repartir(n, rect, config, grande, equipos)` returns one non-overlapping rectangle inside `rect` per board (the viewer's first); `disponer` still splits the zones **inside** one board. Modes (`ModoDisposicion`, offered by `modosPara(n, conEquipos)`):
+
+| Mode | What it does |
+|---|---|
+| `unico` | One board, the usual one; the others are reached through the chips. |
+| `dividido` | Only with 2: side by side or one above the other, with a draggable divider (`proporcion` 0.2–0.8, 0.7 by default). |
+| `foco` | One large board and the others as thumbnails in a strip (`tira`: top, right or bottom); clicking a thumbnail makes it the large one. |
+| `rejilla` | All equal, rows and columns chosen from the aspect ratio and `n`. |
+| `equipos` | Only when there are teams: a grid with teammates together. |
+
+![Four boards in a grid, each with its player's colour](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/mesa-rejilla.jpg)
+
+![The layout selector in the bar: one board, one large and the rest as thumbnails, or all the same size](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/mesa-disposicion.jpg)
+
+`ConfigDisposicion` is remembered **per number of players** (`ui-store.mesa.disposicion[n]`); with one player there is no selector. `Mesas` (`mesas.tsx`) paints the viewer's board as the interactive one and the others as `TableroMini`. `ordenTableros` puts the viewer first. The tests (`disposicion.test.ts`) check for `n` = 1…10 in every mode that no rectangle leaves the container or overlaps another, that in «foco» the viewer's is the largest and that each has at least 40 × 28 px.
+
+### Thumbnails (`tablero-mini.tsx`, `lento.ts`)
+
+A thumbnail shows the player's colour and team ring, name, life, the number of cards in hand and library, and the battlefield with cards at 146 px (`AnchoMiniatura`), without animations. `useMesaLenta` samples the store at most every 100 ms (`MS_MINIATURA`) and only repaints when the chosen data really changed (`igual`), so nine small boards do not slow down the large one. Below `ALTO_CON_CAMPO` (64 px) a thumbnail only draws the numbers. Hovering a card shows the large view.
+
+### Teams (`equipos.ts`)
+
+Teams are the engine's: `ModoEquipos::Equipos { fuego_amigo }` and `DosCabezas` (30 shared life per pair). With friendly fire off, `Drenar`, `Extorsion` and `VidaATodos` go through `Partida::oponentes`, which leaves teammates out; with shared life (`Equipo.vida_compartida`) damage to one lowers the team's life and both players read the same number. The screen only warns when an arrow or a target points at a teammate (`ataqueAUnCompanero`), paints the team's colour around the player and groups teammates in the «equipos» layout. A team wins together (`Resultado.ganadores`). **Archenemy** is the same machinery: the archenemy (`asientoArchienemigo`, 40 life) against everyone else as one team without friendly fire.
+
+### Formats: commander damage and planes
+
+- **Commander damage** (`dialogos/dano-comandante.tsx`, `dano-comandante.ts`): a table with a row per player and a column per commander on the table, and under each commander its casts and its tax (`impuestoDe`). It is only a record: `Accion::DanoComandante` lowers life point by point and `Lanzamientos` counts the casts. `deltaSeguro` stops the screen from asking to remove more than recorded (the engine would give life back). The warning at 21 is the helper `avisarVidaCero`.
+- **Planechase** (`plano-activo.tsx`, `planar.ts`): the active plane in the middle, «Planeswalk» and the planar die with what the next roll costs (`tiradas_planar`, one more each time and back to zero with the turn). The plane deck is common (`Comun { Planos }`).
+- **Archenemy** (`planes.tsx`): the scheme deck is the archenemy's; «Poner en marcha» and «Abandonar» are only theirs, and at the start of their turn a notice reminds them.
+
+### Seat order and first player
+
+Turns follow the seat order (`Partida.jugadores`). In the local dialog the seats are dragged by their handle (`ordenTrasMover`) or shuffled (`ordenAlAzar`); the «Empieza» row picks who starts (`ConfigMesa.primero`; without it the engine draws it from the game seed). Engine rule (`aplicar.rs`): eliminated seats are skipped and the **round goes up when play passes the first player's seat** (alive or not), not seat 0; if only one is left every turn is a round (`tests/turnos.rs`).
+
+### Best of 1, 3 or 5 with a sideboard (`mesa/encuentro.rs`, `banquillo-dialog.tsx`)
+
+An **encounter** lives in the session, not in the `Partida` (so `Accion` and `Cambio` do not change). `mesa::encuentro::Encuentro { al_mejor_de, cerradas }` is pure: 1, 3 or 5 are offered (`DURACIONES`), the scoreboard is computed from the closed results plus the current game if it already ended (so undoing «Terminar partida» never leaves an extra point), a team wins together and the loser of the previous game starts the next (`primero_siguiente`). `cambiar(mazo, banquillo, sale, entra)` validates that as many cards leave as enter, that those leaving are in the deck and those entering in the sideboard, and that none is repeated, before touching anything. The session (`mesa/encuentro.rs`) joins that to the decks and opens the next game with the same replacement as «Otra partida» but with the new decks and the scoreboard up to date. Commands: `mesa_encuentro` (`VistaEncuentro`: scoreboard, who starts and why), `mesa_banquillo(jugador)`, `mesa_banquillo_cambiar` and `mesa_siguiente_partida`. `BanquilloDialog` groups the copies by name (`encuentro.ts::agrupar`), lets each player choose how many to swap and does not let it be sent unless as many leave as enter. In a local game the dialog changes everyone's; **online it is the host who manages it**, because it is the one who holds every deck (a guest cannot change their sideboard from their own screen yet).
+
+### Deaths, damage source and absentees (`muerte.tsx`, `dano-de-quien.tsx`, `red/ausentes.tsx`)
+
+- **Who is out.** `mesa::fuera_de_juego(&Partida, j) -> Option<Causa>` (`muerte.rs`, pure) says whether someone is at 0 life or less (the team's shared life if there is one), at the poison limit (10) or at 21 from a single commander (`Causa::{Vida, Veneno, Comandante { de, carta }}`; life wins, then poison, then commander) and is not already eliminated. It travels in `VistaJugador.fuera_de_juego`. The table never eliminates anyone by itself: `Muertes` asks that player «¿Confirmas que estás fuera?» (the others see «¿Confirmas que {quien} está fuera?» when it is their screen) with the reason and who caused it, and sends `Eliminar { jugador, por }`; for everyone else it is a notice that does not block, and **after 15 s** (`ESPERA_APUNTAR_MS`) any of them may mark the death. «Sigo en juego» closes the question for that cause (`claveCausa`); it asks again only if the cause changes or the player recovers and falls again.
+![A death waiting for confirmation, with the question of whose damage it was](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/mesa-muerte.jpg)
+
+- **Whose damage.** `DanoDeQuien`: when someone loses 5 or more life (`DANO_MINIMO`) on **another player's turn**, the active player gets a one-click question «¿De quién fue?» (12 s, `DURA_PREGUNTA_MS`); the answer is remembered only on this screen (`useDanoDe.ultimo`) and is what fills `por` when that player dies. Without an answer it is recorded as before. `debePreguntarDano` and `eliminadoPorDefecto` (`cuentas-muerte.ts`) are the counts, with tests.
+- **Absentees.** The host tells everyone who has lost the connection (`AvisoRed::Ausentes`, see [Online Play](Online-Play)). `Ausentes` paints a notice per absent player who is not eliminated; if the **active** player has been away for 30 s (`ESPERA_SALTAR_MS`) the next player still in the game (`siguienteVivo`) gets «Saltar el turno de {quien}» (`Accion::SaltarTurno`) and the rest see who can. The hand stays on the table. In the mulligan, once a minute has passed, the host keeps the hand for the absent player (`mesa::ausencia::quedarse_por_defecto`).
+- **Expelling.** The person who created the room (or the host of a direct-code game) has «Expulsar de la partida» in the player's menu and «Expulsar de la sala» in the lobby: the expelled player is eliminated and cannot come back into that game.
+
 ## Menus, shortcuts and dialogs
 
 - Menus (`menus/menu-carta.tsx`, `menus/menu-zonas.tsx`, the life menu in `vida-jugador.tsx`) use `ContenidoContextual` (see [Live Preview](Live-Preview)). The card menu changes by zone (battlefield, hand, stack, command, graveyard, exile) and shows each item's key. Library menu: draw, draw several, mill, exile from the top (face up, face down or hidden), look at top/bottom, scry, surveil, search a card or a land, reveal and cast, manifest, reveal the top, play with the top revealed, wheel, shuffle. Zone menu: view, shuffle all into the library, all to the bottom in random order, exile all. Empty battlefield: untap all, organise, create token, put a «bolita» here, select all, remove my arrows.
@@ -267,6 +326,9 @@ Each player chooses how their dice and coin look (Settings > «Mesa de juego» >
 | Shadows | `sombras` | on |
 | Frame counter | `fps` | off |
 | Player counters shown next to life | `trackers` | none (chosen from the life menu) |
+| Online: see how the others move and show them my cursor | `movimientoEnVivo` | on |
+| In a local game, switch to the player whose turn it is | `seguirTurno` | off |
+| How the boards are laid out (per number of players: `unico`, `dividido`, `foco`, `rejilla`, `equipos`) | `disposicion` | one board |
 
 «Modo rendimiento» sets `MODO_RENDIMIENTO`: quality 146, no shadows, reduced animations, no status panel.
 
@@ -291,6 +353,7 @@ Each player chooses how their dice and coin look (Settings > «Mesa de juego» >
 - Lists: `mesa::lista` tests, `tests/preparar.rs::con_una_lista_solo_va_lo_elegido`, `store/listas.rs` (save, read, replace, delete, gone with the deck), `mesa/preparar.rs::una_disenada_sabe_si_puede_ser_comandante`, `package.rs::las_listas_para_jugar_viajan_con_los_ids_nuevos`, `src/features/mesa/listas/__tests__/eleccion.test.ts`.
 - Dice: `src/features/mesa/dados/__tests__/geometria.test.ts` (faces, opposite sums, reading, label swap, the d4 corners, the d100, no mirrored faces) and `fisica.test.ts` (the same seed gives the same recording and the same hits; hits are in order with strength 0–1; 300 rolls stop in time, stay on the table and read the engine's face); `mesa::dados::tests` in Rust (default look, colours checked, the image prepared square and protected, a missing image refused) and `mesa::tapete::tests`.
 - Screen: `src/features/mesa/__tests__/` (`arrastre.test.ts` geometry and drop targets, `atajos.test.ts`, `buscar.test.ts`, `pt.test.ts`), `src/lib/__tests__/errores.test.ts` (rejection reasons), `src/lib/__tests__/cierre.test.ts`, `src/stores/__tests__/ui-store.test.ts` (table settings merged with defaults).
+- Several players: `src/features/mesa/__tests__/` (`disposicion.test.ts` for every mode and `n` = 1…10, `tablero-mini.test.ts`, `config-local.test.ts`, `equipos.test.ts`, `dano-comandante.test.ts`, `planar.test.ts`, `encuentro.test.ts`, `cuentas-muerte.test.ts`, `limitador.test.ts`); in the engine `tests/{equipos,formatos,turnos,encuentro,muerte}.rs`; `mesa::sesion::tests` (changing who is shown in a local game, refused online).
 
 ## Where to start when extending
 
@@ -298,6 +361,8 @@ Each player chooses how their dice and coin look (Settings > «Mesa de juego» >
 - A new rejection reason: its text in `errores.ts::MOTIVOS.Rejected`.
 - A new die or piece: its solid in `geometria.ts` (with the tests of faces and orientation), its piece in `cola.ts`/`piezas.ts` and its silhouette in `plano.tsx::SILUETA`.
 - A new setting: `PreferenciasMesa` and `MESA_DE_FABRICA` in `ui-store.ts`, then `features/settings/mesa.tsx`.
+- A new layout: a `ModoDisposicion` in `disposicion.ts` with its case in `repartir` and its test of no overlap for `n` = 1…10; the thumbnails are `tablero-mini.tsx` and never become interactive.
+- A new format rule (who is the opponent, team life, turn order, who is out): in the engine, with its test in `tests/`; the screen only paints what `VistaMesa` says.
 - New text: through `t()` with the Spanish source in the `mesa` area of the 15 dictionaries (`src/i18n/<code>/mesa.json`), with the game terms of the «Términos de la mesa de juego» table in `src/i18n/GLOSARIO.md` ([Internationalization](Internationalization)).
 
 ## See also

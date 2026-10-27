@@ -138,7 +138,7 @@ Two groups of fields in one store.
 | `infoCarta` | `false` | Show per-card info badges in the preview. |
 | `actualizarSola` | `true` | Auto-check/download updates (see [Settings and Shell](Settings-and-Shell)). |
 | `tutorialesVistos` | `[]` | Screens (`Vista`) whose tutorial has already been shown; `useTutorialInicial` only opens a tour by itself for a screen not in the list. See [Tutorials](Tutorials). |
-| `mesa` | `MESA_DE_FABRICA` | `PreferenciasMesa`, the game table settings (card size, quality, large view, status panel, animations, shadows, frame counter, hold-to-open menu, bonus offer, phantom, trackers). Changed with `setMesa(partial)`; read back merged over `MESA_DE_FABRICA` so a new field gets its default. See [Game Table](Game-Table). |
+| `mesa` | `MESA_DE_FABRICA` | `PreferenciasMesa`, the game table settings (card size, quality, large view, status panel, animations, shadows, frame counter, hold-to-open menu, bonus offer, phantom, trackers, live movement online, following the turn in a local game and the layout of the boards per number of players). Changed with `setMesa(partial)`; read back merged over `MESA_DE_FABRICA` so a new field gets its default. See [Game Table](Game-Table). |
 
 Persistence: `leer()` merges the stored JSON over `PREDETERMINADAS`, so adding a new preference never breaks older stored objects; `guardar()` writes only the `Preferencias` keys (never `vista`, selection or dialog) and is called by `setZoom`, `setInfoCarta`, `setPreferencia(k, v)`, `setMesa` and `abrirTutorial`. Both are wrapped in `try/catch` (private mode, blocked storage): the app then simply runs on defaults for the session. `setVerReversos` is deliberately not persisted.
 

@@ -188,6 +188,8 @@ Los ficheros están bajo `src-tauri/src/commands/`. «Trabajo» significa que el
 | `mesa_suscribir` | Recibe un `Channel<MensajeMesa>`; manda la vista entera y, desde ahí, un parche por evento. |
 | `mesa_vista` | La `VistaMesa` entera (cuando un parche llega fuera de orden), sin el registro. |
 | `mesa_accion` | Manda una `Accion` (opcionalmente `como` otro jugador local); el cambio llega por el canal y un rechazo es `Rejected`. |
+| `mesa_mirar_como` | En una partida local de varios, pasa a mirar (y a jugar como) otro jugador; `Rejected` `red` en red. |
+| `mesa_encuentro`, `mesa_banquillo`, `mesa_banquillo_cambiar`, `mesa_siguiente_partida` | El marcador del «al mejor de», el mazo y el banquillo de un jugador, el cambio de cartas entre partidas y abrir la siguiente. |
 | `mesa_guardar` | Guarda la partida ya (al salir de la pestaña, al cerrar la ventana). |
 | `mesa_salir` | Sale de la mesa: con `guardar` la partida queda guardada; sin él, se borra el fichero. |
 | `mesa_info_carta` | El texto de reglas de una carta que quien mira puede ver («Inspeccionar»). |
@@ -195,6 +197,7 @@ Los ficheros están bajo `src-tauri/src/commands/`. «Trabajo» significa que el
 | `mesa_sparring_carta` | El `OrigenCarta` de una de las cartas del rival fantasma del sparring, por su nombre (solo nombres de su lista; si no, `InvalidInput`). |
 | `mesa_originales` | Pone en marcha «Originales en mi idioma»: para las cartas con vínculo a Scryfall que se le dan (≤ 1.000) busca la impresión en el idioma de la interfaz y contesta cada una por `mesa://originales`. Solo pantalla. |
 | `mesa_fantasma`, `mesa_senal` | Movimiento en vivo en red: mandan un fantasma (carta o cursor) o un aro como datagramas; el anfitrión pone el remitente y limita el ritmo. |
+| `salas_sala_expulsar`, `salas_sala_expulsar_jugador` | Expulsan a un miembro desde la sala de espera (por clave) o a un jugador desde la mesa (por asiento): quien creó la sala, por el servidor de salas, o el anfitrión con un código directo (`Rejected` `no_anfitrion` para cualquier otro). |
 | `red_identidad_exportar`, `red_identidad_importar` | Guardan / sustituyen la clave de identidad de la instalación desde un fichero (`Busy` con una partida o sala abiertas). |
 | `enlace_pendiente`, `enlace_invitacion` | El enlace de invitación con el que arrancó la app (una vez) y el enlace `proxybuilder://unirse/<código>` de un código. |
 | `mesa_listas` | `ListasDeDeck { listas, cuentan }` de un deck: sus listas para jugar y cuántas cartas cuentan sin lista. |
@@ -279,7 +282,7 @@ Un comando de trabajo nunca se rechaza por fallos del trabajo; su evento `done` 
 
 ### Motivos del juego en línea
 
-Los textos de `src/lib/errores.ts::MOTIVOS` cubren también el juego en red: `Network` con `motivo` `sin_servidor`, `sin_respuesta` o `desconectado`; `NotFound` `sin_sala`; `InvalidInput` `codigo` (un código directo que no se entiende) y `deck`; `Rejected` del host (`codigo`, `version`, `llena`, `empezada`, `sin_deck`, `ritmo`, `espectador`, `sin_partida`, además de los motivos del motor, que a un invitado le llegan como `MensajeMesa::Rechazo`); y todos los códigos de `Server`. Los avisos de la red van como eventos (`red://aviso`, `salas://…`), no como errores. Ver [Juego en línea](Juego-en-línea).
+Los textos de `src/lib/errores.ts::MOTIVOS` cubren también el juego en red: `Network` con `motivo` `sin_servidor`, `sin_respuesta` o `desconectado`; `NotFound` `sin_sala`; `InvalidInput` `codigo` (un código directo que no se entiende) y `deck`; `Rejected` del host (`codigo`, `version`, `llena`, `empezada`, `sin_deck`, `ritmo`, `espectador`, `sin_partida`, `expulsado`, `no_anfitrion`, `red`, `como`, además de los motivos del motor, que a un invitado le llegan como `MensajeMesa::Rechazo`); y todos los códigos de `Server`. Los avisos de la red van como eventos (`red://aviso`, `salas://…`), no como errores. Ver [Juego en línea](Juego-en-línea).
 
 ## Bindings de ts-rs
 

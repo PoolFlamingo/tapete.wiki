@@ -196,7 +196,7 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 | `mesa_vista` | The whole `VistaMesa` (when a patch arrives out of order), without the log. |
 | `mesa_accion` | Sends an `Accion` (optionally `como` another local player); the change arrives through the channel, a refusal is `Rejected` (`espectador` for a spectator). |
 | `mesa_mirar_como` | In a local game of several, shows (and plays as) another player; `Rejected` `red` online. |
-| `mesa_encuentro`, `mesa_banquillo`, `mesa_banquillo_cambiar`, `mesa_siguiente_partida` | The best-of scoreboard, a player's deck and sideboard, swapping cards between games and opening the next game. |
+| `mesa_encuentro`, `mesa_banquillo`, `mesa_banquillo_cambiar`, `mesa_siguiente_partida` | The best-of scoreboard, a player's deck and sideboard, swapping cards between games and opening the next game. `mesa_banquillo` and `mesa_banquillo_cambiar` are `async`: in an online game each player changes only their own deck, and a guest asks the host and waits up to 10 s (`Network` `sin_respuesta` otherwise). Rejections: `ajeno`, `invitado`, `sin_terminar`, `sin_mazos`, `cambio`. |
 | `mesa_resumen` | The `ResumenPartida` of the open game (places, rounds, duration), counted by `mesa::resumir` from the log. |
 | `partidas_de_deck` | `HistorialDeck` of a deck: its finished games (`FilaPartida`), wins and the games' ids. |
 | `partidas_todas` | `HistorialGeneral`: a page of every finished game of every deck (`limite`, `desde`), with the total and the wins. |
@@ -222,11 +222,11 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 |---|---|
 | `red_identidad` / `red_identidad_set` | The `Identidad` used online (public key, nickname, avatar); change the nickname and the avatar (a blob hash or none). |
 | `red_identidad_exportar` / `red_identidad_importar` | Save the installation's identity to a file / replace it with one exported before. Importing is `Busy` (`motivo: partida`) with a game, a direct-code room or a server room open; a file that is not an identity is `InvalidInput` `identidad`. |
-| `red_estado` | `EstadoRed { papel, codigo, sala, empezada }`: whether this app hosts, plays or watches, the code to invite (host only) and who is in the room (host only; a guest gets it through `red://aviso`). |
+| `red_estado` | `EstadoRed { papel, codigo, sala, empezada, puedeCeder }`: whether this app hosts, plays or watches, the code to invite (host only), who is in the room (host only; a guest gets it through `red://aviso`; each row has an `id` for choosing seats and teams) and, for the host, whether leaving now hands the game over to another player (`puedeCeder`) instead of closing it. |
 | `red_crear` | Opens an online game as host: starts the node, serves whoever comes with the code and returns it (`PB1-…`). `Busy` `partida` if a game or room is already open. |
 | `red_unirse` | Job. Joins with a `PeticionUnion` (code, nickname, role, deck, list, format): prepares the deck (if playing) and connects. Events `mesa://progress`, `mesa://done`; a refusal from the host is `Rejected` with its `motivo`. |
-| `red_empezar` | Job. The host starts the game with those in the room who brought a deck; `config` carries only the host and their deck, and there is no sparring online. Same events. `NotFound` `sin_sala` without an unstarted room. |
-| `red_salir` | Leaves the online game (in the room or started): the host closes it for everyone, a guest says goodbye. The table itself is closed by `mesa_salir`. |
+| `red_empezar` | Job. The host starts the game with those in the room who brought a deck; `config` carries the host first (and their deck) and, after it, what the host chose for each guest (colour and team) in the order of `invitados`, the room ids (`EnSala.id`) by seat; if they are not exactly the players with a deck in the room, `Rejected` `sala_cambio`. There is no sparring online. Same events. `NotFound` `sin_sala` without an unstarted room. |
+| `red_salir` | Leaves the online game (in the room or started): the host hands it to another player if it can (`Anfitrion::irse`) and otherwise closes it for everyone; a guest says goodbye. The table itself is closed by `mesa_salir`. |
 | `mesa_fantasma`, `mesa_senal` | Live movement: send a ghost (card or cursor, coordinates 0–10,000) or a 2 s ring as datagrams; the host sets the sender and limits the rate. Without an online game, or as a spectator, they do nothing. |
 
 **Room server and playgroups** (`salas.rs`; client in `src-tauri/src/red/servidor/`, see [Online Play](Online-Play))

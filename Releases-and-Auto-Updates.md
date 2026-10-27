@@ -155,7 +155,7 @@ State: `soportada: boolean | null`, `actual`, `paso` (`"inactiva" | "buscando" |
 | `iniciar()` | Asks `update_status` once and caches; any failure means unsupported |
 | `buscar()` | No-op while busy (`buscando`, `bajando`, `instalando`); if already `lista`, returns the info without searching again (a downloaded package is kept until restart); otherwise calls `update_check` |
 | `bajar()` | Only from `disponible`. Subscribes to `update://progress` **before** calling `update_download`, converts to a percentage, and unsubscribes in `finally` |
-| `instalar()` | Only from `lista`. Calls `guardarAhora()` (flush the deck autosave) **then** `update_install`. If it returns, it failed: the step returns to `lista` and the error is thrown. On success the app restarts and this never returns |
+| `instalar()` | Only from `lista`. Calls `guardarAhora()` (flush the deck autosave) **then** `update_install`. With the table open it only sets `alSalirDeLaMesa` and returns (see "Updating with a game open" below). If it returns after `update_install`, it failed: the step returns to `lista` and the error is thrown. On success the app restarts and this never returns |
 
 ### `src/features/shell/actualizacion-automatica.tsx`
 
@@ -173,12 +173,14 @@ Closing the window while an update is `bajando` or `instalando` asks for confirm
 
 ### Updating with a game open
 
-The update does not wait in the sense of queuing: `update_install` refuses and nothing retries by itself.
+The install does not refuse and give up: it waits for the player to leave the table and then runs by itself.
 
-- `instalar()` has already saved the deck (`guardarAhora()`) when the refusal comes back; the step returns to `lista` and the error is thrown. Whoever pressed the button (the success toast's «Reiniciar», `BotonActualizar`, the Settings card or `ReiniciarParaActualizar`) toasts `mensaje(e)`. The «Update to X» button stays in the top bar, and the user presses it again after leaving the table. Nothing watches the table to install when the game ends.
+- `instalar()` does not call `update_install` while the table is open (`useMesa.activa`): it sets `alSalirDeLaMesa` and returns, with no error and no restart. `useAvisosActualizacion` toasts «Se instalará al salir de la mesa.» and `BotonActualizar` stays disabled, with that same text as its tooltip. The same happens when the screen did not know about the game and Rust refuses with `Busy` `motivo: partida`: the store takes that refusal as «wait» (`esperaALaPartida`), not as a failure.
+- When the table closes (`useMesa.activa` goes from true to false: `salir()` in `features/mesa/conexion.ts` after `mesa_salir`, both «Dejarla para luego» and «Terminarla», or the host closing the game for a guest), the same hook calls `instalar()` again: it saves the deck, installs and restarts. If that fails it is toasted like any other install error.
 - Checking and downloading are not blocked: with auto-update on, the new version is downloaded during the game and only the install waits.
-- What frees it is `AppState.mesa` becoming empty: `mesa_salir` (both «Dejarla para luego» and «Terminarla» of «¿Salir de la mesa?» call it) and, for an online guest, the host closing the game (`cerrar` in `src-tauri/src/red/invitado.rs`). Inferred: a game that has just ended but is still on the table keeps blocking, because no other code path empties `AppState.mesa`.
-- A replay opened from the history also lives in `AppState.mesa`, so it blocks too. Watching an online game as a spectator lives in `AppState.mirada`, which `hay_partida()` does not look at, so it does not block.
+- The Rust guard stays as a safety net (`update_install` still returns `Busy` with `motivo: partida`, test `con_partida_la_app_esta_ocupada`): the app never restarts under a game, even if the screen asked at the wrong time.
+- A replay opened from the history also lives in `AppState.mesa`, so it also holds the install back. Watching an online game as a spectator lives in `AppState.mirada`, which `hay_partida()` does not look at, so it does not.
+- Inferred: a game that has just ended but is still on the table keeps the install waiting, because the table only closes when the player leaves it.
 
 ### `src/features/settings/actualizaciones.tsx`
 
@@ -192,7 +194,7 @@ The update does not wait in the sense of queuing: `update_install` refuses and n
 | `latest.json` missing from the draft | Secrets `TAURI_SIGNING_PRIVATE_KEY` absent or the build failed; `release.mjs` aborts at step 7 |
 | Draft not published | Installed apps see nothing (GitHub "latest" ignores drafts) |
 | Update on Linux packages | `.deb`/`.rpm` need `pkexec` and show the password prompt on restart |
-| Updating during an export or with a game open | `update_install` returns `Busy` (with a game, `motivo: partida` and its own message); the UI toasts the translated message and stays in `lista`; nothing retries by itself. Leaving the table («Dejarla para luego» or «Terminarla») frees it, then press restart again (see "Updating with a game open" above, [Game Table](Game-Table)) |
+| Updating during an export or with a game open | `update_install` returns `Busy` (with a game, `motivo: partida` and its own message); with the table open the screen does not even ask: the install waits and runs when the player leaves the table (see "Updating with a game open" above, [Game Table](Game-Table)) |
 | Dev builds | `soportada` is false; Settings says updates are available only in the installed app |
 | Changing the key or endpoint | Breaks all installed copies; the guard test fails first |
 | Four version files | Keep them in sync; only `release.mjs` should change them |

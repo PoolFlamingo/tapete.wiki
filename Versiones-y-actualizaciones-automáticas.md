@@ -155,7 +155,7 @@ Estado: `soportada: boolean | null`, `actual`, `paso` (`"inactiva" | "buscando" 
 | `iniciar()` | Pregunta una vez a `update_status` y lo guarda; cualquier fallo significa no compatible |
 | `buscar()` | No hace nada mientras está ocupado (`buscando`, `bajando`, `instalando`); si ya está `lista`, devuelve la información sin volver a buscar (un paquete descargado se conserva hasta el reinicio); si no, llama a `update_check` |
 | `bajar()` | Solo desde `disponible`. Se suscribe a `update://progress` **antes** de llamar a `update_download`, lo convierte en porcentaje y se desuscribe en `finally` |
-| `instalar()` | Solo desde `lista`. Llama a `guardarAhora()` (vuelca el autoguardado del mazo) **y luego** a `update_install`. Si vuelve, falló: el paso regresa a `lista` y se lanza el error. Si tiene éxito la app se reinicia y esto nunca vuelve |
+| `instalar()` | Solo desde `lista`. Llama a `guardarAhora()` (vuelca el autoguardado del mazo) **y luego** a `update_install`. Con la mesa abierta solo pone `alSalirDeLaMesa` y vuelve (véase «Actualizar con una partida abierta» más abajo). Si vuelve después de `update_install`, falló: el paso regresa a `lista` y se lanza el error. Si tiene éxito la app se reinicia y esto nunca vuelve |
 
 ### `src/features/shell/actualizacion-automatica.tsx`
 
@@ -173,12 +173,14 @@ Cerrar la ventana mientras una actualización está `bajando` o `instalando` pid
 
 ### Actualizar con una partida abierta
 
-La actualización no espera en el sentido de quedar en cola: `update_install` la rechaza y nada la reintenta solo.
+La instalación no se rechaza sin más: espera a que quien juega salga de la mesa y entonces se hace sola.
 
-- Cuando vuelve el rechazo, `instalar()` ya ha guardado el mazo (`guardarAhora()`); el paso vuelve a `lista` y se lanza el error. Quien pulsó el botón (el «Reiniciar» del toast de éxito, `BotonActualizar`, la tarjeta de Ajustes o `ReiniciarParaActualizar`) enseña `mensaje(e)` en un toast. El botón «Actualizar a X» sigue en la barra superior, y hay que volver a pulsarlo después de salir de la mesa. Nada vigila la mesa para instalar cuando acaba la partida.
+- `instalar()` no llama a `update_install` mientras la mesa está abierta (`useMesa.activa`): pone `alSalirDeLaMesa` y vuelve, sin error y sin reiniciar. `useAvisosActualizacion` enseña el toast «Se instalará al salir de la mesa.» y `BotonActualizar` queda desactivado, con ese mismo texto de ayuda. Lo mismo pasa si la pantalla no sabía de la partida y Rust rechaza con `Busy` `motivo: partida`: el store toma ese rechazo como «espera» (`esperaALaPartida`), no como un fallo.
+- Cuando se cierra la mesa (`useMesa.activa` pasa de verdadero a falso: `salir()` en `features/mesa/conexion.ts` tras `mesa_salir`, tanto «Dejarla para luego» como «Terminarla», o que el anfitrión cierre la partida para un invitado), el mismo gancho vuelve a llamar a `instalar()`: guarda el mazo, instala y reinicia. Si eso falla, se enseña en un toast como cualquier error de instalación.
 - Buscar y bajar no se bloquean: con la actualización automática encendida, la versión nueva se baja durante la partida y solo la instalación espera.
-- Lo que la libera es que `AppState.mesa` se quede vacía: `mesa_salir` (lo llaman tanto «Dejarla para luego» como «Terminarla» de «¿Salir de la mesa?») y, para un invitado en red, que el anfitrión cierre la partida (`cerrar` en `src-tauri/src/red/invitado.rs`). Deducido: una partida que acaba de terminar pero sigue en la mesa sigue bloqueando, porque ningún otro camino del código vacía `AppState.mesa`.
-- Una repetición abierta desde el historial también vive en `AppState.mesa`, así que también bloquea. Mirar una partida en red como espectador vive en `AppState.mirada`, que `hay_partida()` no mira, así que no bloquea.
+- La guarda de Rust se queda como red de seguridad (`update_install` sigue devolviendo `Busy` con `motivo: partida`, test `con_partida_la_app_esta_ocupada`): la app nunca se reinicia bajo una partida, aunque la pantalla lo pida a destiempo.
+- Una repetición abierta desde el historial también vive en `AppState.mesa`, así que también retiene la instalación. Mirar una partida en red como espectador vive en `AppState.mirada`, que `hay_partida()` no mira, así que no la retiene.
+- Deducido: una partida que acaba de terminar pero sigue en la mesa mantiene la instalación en espera, porque la mesa solo se cierra cuando quien juega sale de ella.
 
 ### `src/features/settings/actualizaciones.tsx`
 
@@ -192,7 +194,7 @@ La actualización no espera en el sentido de quedar en cola: `update_install` la
 | Falta `latest.json` en el borrador | Falta el secreto `TAURI_SIGNING_PRIVATE_KEY` o falló la compilación; `release.mjs` aborta en el paso 7 |
 | Borrador sin publicar | Las apps instaladas no ven nada (el «latest» de GitHub ignora los borradores) |
 | Actualizar con paquetes de Linux | `.deb`/`.rpm` necesitan `pkexec` y muestran el aviso de contraseña al reiniciar |
-| Actualizar durante una exportación o con una partida abierta | `update_install` devuelve `Busy` (con partida, `motivo: partida` y su mensaje propio); la interfaz muestra el mensaje traducido en un toast y se queda en `lista`; nada lo reintenta solo. Salir de la mesa («Dejarla para luego» o «Terminarla») lo libera, y luego hay que volver a pulsar reiniciar (véase «Actualizar con una partida abierta» más arriba, [Mesa de juego](Mesa-de-juego)) |
+| Actualizar durante una exportación o con una partida abierta | `update_install` devuelve `Busy` (con partida, `motivo: partida` y su mensaje propio); con la mesa abierta la pantalla ni lo pide: la instalación espera y se hace al salir de la mesa (véase «Actualizar con una partida abierta» más arriba, [Mesa de juego](Mesa-de-juego)) |
 | Compilaciones de desarrollo | `soportada` es false; Ajustes dice que las actualizaciones solo están disponibles en la app instalada |
 | Cambiar la clave o el endpoint | Rompe todas las copias instaladas; el test de guarda falla primero |
 | Cuatro ficheros de versión | Mantenlos sincronizados; solo `release.mjs` debería cambiarlos |

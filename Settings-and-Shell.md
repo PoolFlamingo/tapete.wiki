@@ -134,7 +134,7 @@ Body, top to bottom:
 - A `Progress` bar appears while downloading; the last error is printed with `mensaje(error)`; the release notes (Markdown text, English) appear in a `ScrollArea` when present; "You have the latest version (vX)" when up to date.
 - The status line says that on `.deb`/`.rpm` installs the system will ask for the password on restart (`ActualizacionInfo.pidePermiso`).
 
-State machine details are in [State Stores](State-Stores); the Rust updater, signature checks and release format are in [Releases and Auto Updates](Releases-and-Auto-Updates). Installing is refused with `Busy` while a long job runs or a game is open on the table (then with `motivo: partida` and its own message, «Hay una partida abierta: termínala o sal de la mesa para actualizar.»); the deck is saved first (`guardarAhora()`), the step goes back to `lista` and nothing retries by itself: the user presses restart again after leaving the table. Checking and downloading are not blocked.
+State machine details are in [State Stores](State-Stores); the Rust updater, signature checks and release format are in [Releases and Auto Updates](Releases-and-Auto-Updates). Installing is refused with `Busy` while a long job runs (the deck is saved first, the step goes back to `lista`). With a game open on the table the screen does not ask: the install is queued (`alSalirDeLaMesa`, toast «Se instalará al salir de la mesa.») and runs when the player leaves the table; Rust still refuses it with `Busy` `motivo: partida` as a safety net. Checking and downloading are not blocked.
 
 The same `SelectorIdioma` picks the **design language** in the export panel and in the Diseñar preview (`src/features/export/export-panel.tsx`, `src/features/disenar/vista-previa.tsx`): interface, design and deck languages share the Scryfall codes of `src/lib/idiomas.ts`, so one component serves all three. The flags are Noto Color Emoji images (`Bandera` in `src/components/emoji.tsx`), not the system emoji font, because Windows' Segoe UI Emoji has no flags; see [Frontend Architecture](Frontend-Architecture).
 
@@ -231,7 +231,7 @@ Rationale: deck images live in the blob store (they are data), the cache only ho
 | `getVersion()` fails | The version chip is simply not shown. |
 | Update check fails (offline, no release, no package for this installer) | Silent in the background; manual "Check now" shows the mapped error (`Network`, `NotFound`...). |
 | Install fails (e.g. password prompt cancelled) | State returns to `lista`, error toast; can retry without re-downloading. |
-| Update while a PDF export runs or a game is open on the table | `update_install` returns `Busy` (with a game, `motivo: partida`); the error is toasted and the update stays ready until the user tries again. |
+| Update while a PDF export runs or a game is open on the table | `update_install` returns `Busy` (with a game, `motivo: partida`); the screen does not ask while the table is open: the install is queued and runs on leaving the table. |
 | Closing the window with a job, a download, an unsaved card, a busy dialog, a failed deck save or a game open | `ConfirmarCierre` asks; "Close anyway" cancels the job, saves the game and closes. |
 | Closing the window with nothing pending | The deck is flushed and the window closes without a dialog. |
 | `destroy()` fails | Toast "The window could not be closed." |

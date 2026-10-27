@@ -176,7 +176,7 @@ stateDiagram-v2
 | `iniciar()` | Pregunta a Rust una vez (`update_status`) si esta compilación puede actualizarse (`soportada` es `false` en desarrollo o cuando el binario no vino de un instalador); los errores significan no soportada. |
 | `buscar()` | Se ignora mientras está en `buscando/bajando/instalando`. Si ya está en `lista`, devuelve la `info` descargada (sin volver a descargar hasta el reinicio). Llama a `update_check`. |
 | `bajar()` | Solo desde `disponible`. Se suscribe a `update://progress` (`{ hecho, total }`, `total` 0 = tamaño desconocido) para calcular `progreso`, llama a `update_download({ version })` y siempre cancela la suscripción. |
-| `instalar()` | Solo desde `lista`. Primero `guardarAhora()` (vuelca el mazo), luego `update_install`; si tiene éxito, Rust reinicia la app y la promesa nunca se resuelve; si falla, vuelve a `lista` y relanza el error para que quien llama muestre un toast. |
+| `instalar()` | Solo desde `lista`. con la mesa abierta (`useMesa.activa`) solo pone `alSalirDeLaMesa` (la instalación se hace al cerrarse la mesa, desde `useAvisosActualizacion`); si no, primero `guardarAhora()` (vuelca el mazo), luego `update_install` (un `Busy` `motivo: partida` también pone `alSalirDeLaMesa`); si tiene éxito, Rust reinicia la app y la promesa nunca se resuelve; si falla, vuelve a `lista` y relanza el error para que quien llama muestre un toast. |
 
 El lado de Rust (`src-tauri/src/actualizar.rs`, `src-tauri/src/commands/actualizar.rs`) y el pipeline de releases están documentados en [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas); los consumidores de la UI (toasts, botón de la barra, puntito, sección de Ajustes) están en [Ajustes y shell](Ajustes-y-shell).
 

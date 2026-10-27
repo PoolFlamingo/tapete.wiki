@@ -176,7 +176,7 @@ stateDiagram-v2
 | `iniciar()` | Asks Rust once (`update_status`) whether this build can update (`soportada` is `false` in dev or when the binary did not come from an installer); errors mean unsupported. |
 | `buscar()` | Ignored while `buscando/bajando/instalando`. If already `lista` returns the downloaded `info` (no re-download until restart). Calls `update_check`. |
 | `bajar()` | Only from `disponible`. Subscribes to `update://progress` (`{ hecho, total }`, `total` 0 = unknown size) to compute `progreso`, calls `update_download({ version })`, always unsubscribes. |
-| `instalar()` | Only from `lista`. `guardarAhora()` first (flush the deck), then `update_install`; if it succeeds Rust restarts the app and the promise never settles; on error returns to `lista` and rethrows so the caller toasts it. |
+| `instalar()` | Only from `lista`. with the table open (`useMesa.activa`) it only sets `alSalirDeLaMesa` (the install runs when the table closes, from `useAvisosActualizacion`); otherwise `guardarAhora()` first (flush the deck), then `update_install` (a `Busy` `motivo: partida` also sets `alSalirDeLaMesa`); if it succeeds Rust restarts the app and the promise never settles; on error returns to `lista` and rethrows so the caller toasts it. |
 
 The Rust side (`src-tauri/src/actualizar.rs`, `src-tauri/src/commands/actualizar.rs`) and the release pipeline are documented in [Releases and Auto Updates](Releases-and-Auto-Updates); the UI consumers (toasts, bar button, dot, Settings section) are in [Settings and Shell](Settings-and-Shell).
 

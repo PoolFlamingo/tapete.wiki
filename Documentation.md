@@ -59,8 +59,8 @@ Every page describes the code as it is now, with real file paths and symbols, an
 - [Card-Editor-Dialog](Card-Editor-Dialog): «Editar carta».
 
 ### Game table
-- [Game-Engine](Game-Engine): the pure engine of the game table (`crates/mesa`): model, actions, randomness, visibility, undo and replay, teams, turn order, deaths and best-of encounters.
-- [Game-Table](Game-Table): the «Jugar» tab: the session around the engine, image preparation, saving and resuming, mat, board, several players (local game, layouts, teams, formats, deaths), drag, menus, shortcuts and settings.
+- [Game-Engine](Game-Engine): the pure engine of the game table (`crates/mesa`): model, actions, randomness, visibility, undo and replay, teams, turn order, deaths, best-of encounters and the summary of a game.
+- [Game-Table](Game-Table): the «Jugar» tab: the session around the engine, image preparation, saving and resuming, mat, board, several players (local game, layouts, teams, formats, deaths), drag, menus, shortcuts, the log and the chat, the end summary, history and replay, sounds and settings.
 - [Online-Play](Online-Play): online games: iroh P2P with a host and guests, the direct code, the room server (identity without accounts, playgroups, rooms, host election and migration), images over the network, absentees and expelling, the own relay and deployment.
 
 ### Frontend

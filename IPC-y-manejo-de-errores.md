@@ -190,6 +190,11 @@ Los ficheros están bajo `src-tauri/src/commands/`. «Trabajo» significa que el
 | `mesa_accion` | Manda una `Accion` (opcionalmente `como` otro jugador local); el cambio llega por el canal y un rechazo es `Rejected`. |
 | `mesa_mirar_como` | En una partida local de varios, pasa a mirar (y a jugar como) otro jugador; `Rejected` `red` en red. |
 | `mesa_encuentro`, `mesa_banquillo`, `mesa_banquillo_cambiar`, `mesa_siguiente_partida` | El marcador del «al mejor de», el mazo y el banquillo de un jugador, el cambio de cartas entre partidas y abrir la siguiente. |
+| `mesa_resumen` | El `ResumenPartida` de la partida abierta (puestos, rondas, duración); `Rejected` `sin_terminar` si la partida no ha acabado. |
+| `partidas_de_deck` | `HistorialDeck` de un deck: sus partidas terminadas (`FilaPartida`), las victorias y los ids de las partidas. |
+| `partida_borrar` | Borra una partida del historial junto con su repetición. |
+| `repeticion_abrir` | Abre una partida del historial como repetición en su propia sesión (`VistaRepeticion`); `Rejected` `partida_abierta` con una partida abierta, `sin_registro` sin registro, `Unsupported` con `version` si viene de un catálogo más nuevo. |
+| `repeticion_actual`, `repeticion_ir`, `repeticion_salir` | El estado de la repetición, ir a un punto (`pos`, `como`) y salir (cierra la sesión abierta para el historial). Mientras se repite, `mesa_accion` es `Rejected` `repeticion`. |
 | `mesa_guardar` | Guarda la partida ya (al salir de la pestaña, al cerrar la ventana). |
 | `mesa_salir` | Sale de la mesa: con `guardar` la partida queda guardada; sin él, se borra el fichero. |
 | `mesa_info_carta` | El texto de reglas de una carta que quien mira puede ver («Inspeccionar»). |
@@ -270,7 +275,7 @@ Ambos crates prohíben `unwrap()`/`expect()` fuera de los tests (`#![cfg_attr(no
 
 - `TEXTOS: Record<ErrorCode, string>` tiene una frase fuente en español por código, envuelta en `paraTraducir(...)` para que las herramientas de i18n (`pnpm idiomas`) la vean; el inglés sale de `src/i18n/en/`. El tipo `Record<ErrorCode, …>` hace que el compilador falle si Rust añade un código que la pantalla no cubre (tras `pnpm bindings`).
 - `esAppError(e)`: objeto cuyo `code` es una clave de `TEXTOS`. Los rechazos de `invoke` son `unknown`, y un objeto JS plano como `{ code: "Busy", params: {} }` cumple, que es como el frontend lanza `Busy` por su cuenta.
-- `MOTIVOS: Partial<Record<ErrorCode, Record<string, string>>>`: una frase propia para los motivos conocidos de un código, buscada por `params.motivo` o, si no hay, por `params.code`. Hoy `Rejected` tiene una por variante de `Rechazo`, `InvalidInput` tiene los motivos de las listas para jugar (`falta_lista`, `lista`, `lista_sin_nombre`), `Busy` tiene `partida` (una actualización rechazada porque hay una partida abierta: «Hay una partida abierta: termínala o sal de la mesa para actualizar.») y `Server` está vacío. Un motivo desconocido cae en la frase general del código, así un motor más nuevo nunca enseña un motivo en crudo.
+- `MOTIVOS: Partial<Record<ErrorCode, Record<string, string>>>`: una frase propia para los motivos conocidos de un código, buscada por `params.motivo` o, si no hay, por `params.code`. Hoy `Rejected` tiene una por variante de `Rechazo`, `InvalidInput` tiene los motivos de las listas para jugar (`falta_lista`, `lista`, `lista_sin_nombre`), `Rejected` tiene además `partida_abierta`, `sin_registro`, `sin_terminar` y `repeticion` (historial y repetición de partidas), `Busy` tiene `partida` (una actualización rechazada porque hay una partida abierta: «Hay una partida abierta: termínala o sal de la mesa para actualizar.») y `Server` está vacío. Un motivo desconocido cae en la frase general del código, así un motor más nuevo nunca enseña un motivo en crudo.
 - `mensajeDeError(e, t)`: `AppError` → `t(MOTIVOS[code][motivo] ?? TEXTOS[code], params)`; `Error` → su mensaje; cualquier otra cosa → `String(e)`.
 - `useLang().mensaje(e)` (`src/components/language-provider.tsx`) es `mensajeDeError` ligada al `t` activo. Las pantallas llaman a `mensaje(e)` en los bloques `catch` y lo muestran en un toast o en línea.
 

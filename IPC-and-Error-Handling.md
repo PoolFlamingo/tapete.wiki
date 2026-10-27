@@ -190,6 +190,11 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 | `mesa_accion` | Sends an `Accion` (optionally `como` another local player); the change arrives through the channel, a refusal is `Rejected`. |
 | `mesa_mirar_como` | In a local game of several, shows (and plays as) another player; `Rejected` `red` online. |
 | `mesa_encuentro`, `mesa_banquillo`, `mesa_banquillo_cambiar`, `mesa_siguiente_partida` | The best-of scoreboard, a player's deck and sideboard, swapping cards between games and opening the next game. |
+| `mesa_resumen` | The `ResumenPartida` of the open game (places, rounds, duration); `Rejected` `sin_terminar` if the game has not ended. |
+| `partidas_de_deck` | `HistorialDeck` of a deck: its finished games (`FilaPartida`), wins and the games' ids. |
+| `partida_borrar` | Deletes a game from the history together with its replay. |
+| `repeticion_abrir` | Opens a game of the history as a replay in its own session (`VistaRepeticion`); `Rejected` `partida_abierta` with a game open, `sin_registro` without a record, `Unsupported` with `version` if it comes from a newer catalogue. |
+| `repeticion_actual`, `repeticion_ir`, `repeticion_salir` | The state of the replay, going to a point (`pos`, `como`) and leaving it (closes a session opened for the history). While replaying, `mesa_accion` is `Rejected` `repeticion`. |
 | `mesa_guardar` | Saves the game now (leaving the tab, closing the window). |
 | `mesa_salir` | Leaves the table: with `guardar` the game stays saved, without it the file is deleted. |
 | `mesa_info_carta` | Rules text of a card the viewer may see («Inspeccionar»). |
@@ -270,7 +275,7 @@ Both crates deny `unwrap()`/`expect()` outside tests (`#![cfg_attr(not(test), de
 
 - `TEXTOS: Record<ErrorCode, string>` has one Spanish source sentence per code, wrapped in `paraTraducir(...)` so the i18n tooling (`pnpm idiomas`) sees it; English comes from `src/i18n/en/`. The `Record<ErrorCode, …>` type makes the compiler fail if Rust adds a code the screen does not cover (after `pnpm bindings`).
 - `esAppError(e)`: object whose `code` is a key of `TEXTOS`. Rejections from `invoke` are `unknown`, and a plain JS object such as `{ code: "Busy", params: {} }` qualifies, which is how the front end raises `Busy` itself.
-- `MOTIVOS: Partial<Record<ErrorCode, Record<string, string>>>`: a sentence of its own for known reasons of a code, looked up by `params.motivo` or, failing that, `params.code`. Today `Rejected` has one per `Rechazo` variant, `InvalidInput` has the game list reasons (`falta_lista`, `lista`, `lista_sin_nombre`), `Busy` has `partida` (an update refused because a game is open: «Hay una partida abierta: termínala o sal de la mesa para actualizar.») and `Server` is empty. An unknown reason falls back to the code's general sentence, so a newer engine never shows a raw reason.
+- `MOTIVOS: Partial<Record<ErrorCode, Record<string, string>>>`: a sentence of its own for known reasons of a code, looked up by `params.motivo` or, failing that, `params.code`. Today `Rejected` has one per `Rechazo` variant, `InvalidInput` has the game list reasons (`falta_lista`, `lista`, `lista_sin_nombre`), `Rejected` also has `partida_abierta`, `sin_registro`, `sin_terminar` and `repeticion` (game history and replay), `Busy` has `partida` (an update refused because a game is open: «Hay una partida abierta: termínala o sal de la mesa para actualizar.») and `Server` is empty. An unknown reason falls back to the code's general sentence, so a newer engine never shows a raw reason.
 - `mensajeDeError(e, t)`: `AppError` → `t(MOTIVOS[code][motivo] ?? TEXTOS[code], params)`; `Error` → its message; anything else → `String(e)`.
 - `useLang().mensaje(e)` (`src/components/language-provider.tsx`) is `mensajeDeError` bound to the active `t`. Screens call `mensaje(e)` in `catch` blocks and show it in a toast or inline.
 

@@ -193,7 +193,7 @@ Tests: `guardar_y_reabrir_135_cartas_da_lo_mismo`, `no_se_guarda_una_carta_con_u
 | `generic_back(db)` | Inserta el reverso genérico incluido (`assets/reverso-generico.png`, 745x1040, origen `Generated`) y guarda su hash en `app_settings` bajo `generic_back_blob`. |
 | `locate(db, hash)` | Ruta y `Kind` de un blob conocido (busca `ext` en `blobs`); `None` para hashes mal formados. |
 | `gc(db, ocupado)` | Véase más abajo. |
-| `escribir_atomico(dest, bytes)` | Escribe en un temporal `.part` en la misma carpeta, hace `sync_all` y renombra; un fallo nunca deja un fichero a medias con el nombre final. Se reutiliza en casi todas las descargas de la app. |
+| `escribir_atomico(dest, bytes)` | Escribe en un temporal `.part` en la misma carpeta (**su nombre es único en cada escritura**: id del proceso y un contador, porque la preparación de la mesa escribe en paralelo y dos copias de la misma carta, o dos decks que la comparten, escriben el mismo destino a la vez; con un nombre fijo uno renombraba el temporal del otro y fallaba con «no existe el fichero», que se veía como «no se puede escribir en disco»; test `escribir_a_la_vez_el_mismo_destino_no_falla`), hace `sync_all` y renombra; un fallo nunca deja un fichero a medias con el nombre final. Se reutiliza en casi todas las descargas de la app. |
 
 ### Recolección de basura
 

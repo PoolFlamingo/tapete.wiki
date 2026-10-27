@@ -193,7 +193,7 @@ Tests: `guardar_y_reabrir_135_cartas_da_lo_mismo`, `no_se_guarda_una_carta_con_u
 | `generic_back(db)` | Inserts the bundled generic back (`assets/reverso-generico.png`, 745x1040, origin `Generated`) and records its hash in `app_settings` under `generic_back_blob`. |
 | `locate(db, hash)` | Path and `Kind` for a known blob (looks up `ext` in `blobs`); `None` for malformed hashes. |
 | `gc(db, ocupado)` | See below. |
-| `escribir_atomico(dest, bytes)` | Writes to a `.part` temp in the same folder, `sync_all`, then renames; a crash never leaves a half file under the final name. Reused for most downloads in the app. |
+| `escribir_atomico(dest, bytes)` | Writes to a `.part` temp in the same folder (**its name is unique per write**: process id and a counter, because the table preparation writes in parallel and two copies of the same card, or two decks sharing it, write the same destination at once; with a fixed name one renamed the other's temp and failed with «no such file», shown as «cannot write to disk»; test `escribir_a_la_vez_el_mismo_destino_no_falla`), `sync_all`, then renames; a crash never leaves a half file under the final name. Reused for most downloads in the app. |
 
 ### Garbage collection
 

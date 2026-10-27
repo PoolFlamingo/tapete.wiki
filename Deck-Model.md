@@ -152,8 +152,9 @@ Optional `CardDesign` from the card designer (2.0). `skip_serializing_if = "Opti
 | `Variante` | design variant | Only one copy per card name counts, and only if no unmarked copy of that name exists. |
 | `Opcional` | optional | No. |
 | `Banquillo` | sideboard | No (but exported to the sideboard section). |
+| `Copia` | copy (acts as a token) | No. A real card used as the token of a Clone or a shapeshifter: in the game table it goes to the **tokens** («Las de tu deck»), not to the library, and it is not a candidate for a play list (`mesa::preparar::secciones_de_mesa`, `candidatas_de_lista`). The automatic detection (`es_ficha`) only knows Scryfall tokens, so this is how a real card is told to be one. Older versions of the app cannot open a deck that has this mark. |
 
-`proxy_core::model::cuentan(cards) -> (Vec<&DeckCard>, Apartadas)` is the single place where that rule is implemented. Names are compared trimmed and lowercased. `Apartadas { variantes, opcionales, banquillo }` reports how many copies were left out (`total()`), surfaced to the screen as `DeckStats.setAside`. Callers:
+`proxy_core::model::cuentan(cards) -> (Vec<&DeckCard>, Apartadas)` is the single place where that rule is implemented. Names are compared trimmed and lowercased. `Apartadas { variantes, opcionales, banquillo, copias }` reports how many copies were left out (`total()`), surfaced to the screen as `DeckStats.setAside`. Callers:
 
 - `src-tauri/src/commands/stats.rs` (`calcular`): statistics only look at counted cards.
 - `src-tauri/crates/proxy-core/src/decklist/exportar.rs` (`juntar`): the exported list skips non-counted cards, except `Banquillo`, which goes to the sideboard block. Tokens and blanks are never written (`va_en_la_lista`); a `Custom` card linked to an `externa` source counts as a token.

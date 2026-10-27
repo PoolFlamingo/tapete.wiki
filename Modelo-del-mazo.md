@@ -152,8 +152,9 @@ Una carta fijada: «Auto ordenar» y «Reaplicar idioma» la saltan.
 | `Variante` | variante de diseño | Solo cuenta una copia por nombre de carta, y solo si no existe una copia sin marca con ese nombre. |
 | `Opcional` | opcional | No. |
 | `Banquillo` | banquillo | No (pero se exporta a la sección del banquillo). |
+| `Copia` | copia (hace de ficha) | No. Una carta de verdad que hace de ficha de un Clone o un cambiaformas: en la mesa va a las **fichas** («Las de tu deck»), no a la biblioteca, y no es candidata de una lista para jugar (`mesa::preparar::secciones_de_mesa`, `candidatas_de_lista`). La detección automática (`es_ficha`) solo conoce las fichas de Scryfall, así que esta marca es como se le dice que una carta real es una. Las versiones anteriores de la app no pueden abrir un deck que lleve esta marca. |
 
-`proxy_core::model::cuentan(cards) -> (Vec<&DeckCard>, Apartadas)` es el único sitio donde se implementa esa regla. Los nombres se comparan recortados y en minúsculas. `Apartadas { variantes, opcionales, banquillo }` informa de cuántas copias se dejaron fuera (`total()`), y se expone a la pantalla como `DeckStats.setAside`. Quién la usa:
+`proxy_core::model::cuentan(cards) -> (Vec<&DeckCard>, Apartadas)` es el único sitio donde se implementa esa regla. Los nombres se comparan recortados y en minúsculas. `Apartadas { variantes, opcionales, banquillo, copias }` informa de cuántas copias se dejaron fuera (`total()`), y se expone a la pantalla como `DeckStats.setAside`. Quién la usa:
 
 - `src-tauri/src/commands/stats.rs` (`calcular`): las estadísticas solo miran las cartas que cuentan.
 - `src-tauri/crates/proxy-core/src/decklist/exportar.rs` (`juntar`): la lista exportada omite las cartas que no cuentan, salvo `Banquillo`, que va al bloque del banquillo. Las fichas y los huecos nunca se escriben (`va_en_la_lista`); una carta `Custom` vinculada a una fuente `externa` cuenta como ficha.

@@ -422,7 +422,7 @@ Los sonidos de las cartas (barajar, robar, girar una carta, ponerla en juego, mo
 ## Rendimiento
 
 - Parches, no vistas: Rust manda solo las cartas y zonas tocadas y el store conserva la identidad de lo demás; `CartaMesa` va con `memo` y se suscribe a su propio id.
-- Los selectores nunca devuelven un array vacío nuevo (`NINGUNA`) ni una lista nueva sin `useShallow`, porque zustand vería un cambio en cada lectura y repintaría (o entraría en bucle).
+- Los selectores nunca devuelven un array vacío nuevo (`NINGUNA`) ni una lista nueva sin `useShallow`, porque zustand vería un cambio en cada lectura y repintaría (o entraría en bucle). Lo mismo vale para las listas hechas con `Object.entries(...)` o `.map(...)`: `useShallow` compara los elementos por identidad, así que una lista de tuplas `[clave, valor]` nuevas nunca es igual y React se para con «Maximum update depth exceeded» (#185). Se elige el registro del store (misma referencia mientras no cambia) y la lista se deriva con `useMemo`, como hace `en-vivo/fantasmas.tsx` con los cursores y las cartas arrastradas de los demás.
 - Las imágenes se preparan una vez a su medida final y se piden al ancho al que se pintan, con `loading="lazy"` y `decoding="async"`.
 - `fps.tsx`: `ContadorFps` (ajuste) enseña los fotogramas por segundo. `VigiaFps` mide cada segundo y, tras 120 segundos seguidos por debajo de 30 fps (una ventana oculta no cuenta), ofrece una vez «Bajar la calidad», salvo que todo esté ya al mínimo. Las animaciones se saltan cuando lo pide el ajuste o el sistema (`prefers-reduced-motion`) (`useSinAnimaciones`).
 

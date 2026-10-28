@@ -422,7 +422,7 @@ The card sounds (shuffle, draw, turn a card, put a card into play, move it) are 
 ## Performance
 
 - Patches, not views: Rust sends only touched cards and zones, and the store keeps the identity of everything else; `CartaMesa` is `memo` and subscribes to its own id.
-- Selectors never return a fresh empty array (`NINGUNA`) or a fresh list without `useShallow`, because zustand would see a change on every read and repaint (or loop).
+- Selectors never return a fresh empty array (`NINGUNA`) or a fresh list without `useShallow`, because zustand would see a change on every read and repaint (or loop). The same goes for lists made with `Object.entries(...)` or `.map(...)`: `useShallow` compares elements by identity, so a list of fresh `[key, value]` tuples is never equal and React stops with «Maximum update depth exceeded» (#185). Select the store record (same reference while it does not change) and derive the list with `useMemo`, as `en-vivo/fantasmas.tsx` does for other players' cursors and dragged cards.
 - Images are prepared once at their final size and requested at the width they are drawn at, with `loading="lazy"` and `decoding="async"`.
 - `fps.tsx`: `ContadorFps` (setting) shows frames per second. `VigiaFps` measures every second and, after 120 consecutive seconds under 30 fps (a hidden window does not count), offers «Bajar la calidad» once, unless everything is already at the minimum. Animations are skipped when the setting or the system (`prefers-reduced-motion`) asks for it (`useSinAnimaciones`).
 

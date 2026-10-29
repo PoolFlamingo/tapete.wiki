@@ -68,6 +68,7 @@ Cada página describe el código tal como está ahora, con rutas y símbolos rea
 - [Stores de estado](Stores-de-estado): los stores de zustand y su flujo de datos.
 - [Internacionalización](Internacionalización): `t()`, diccionarios, los tres tipos de idioma.
 - [Temas y skins](Temas-y-skins): temas, skins, materiales, temas de tweakcn.
+- [Iconos](Iconos): los iconos de Iconify, el paquete generado (`pnpm iconos`), el selector de iconos y su cliente en Rust.
 - [Ajustes y shell](Ajustes-y-shell): el shell de la app y el diálogo de ajustes.
 - [Tutoriales](Tutoriales): el recorrido guiado de cada pantalla y el botón de ayuda.
 - [Panel de la lista del mazo](Panel-de-la-lista-del-mazo), [Añadir carta y variantes](Añadir-carta-y-variantes), [Explorador de sets](Explorador-de-sets): los paneles y diálogos para conseguir cartas.

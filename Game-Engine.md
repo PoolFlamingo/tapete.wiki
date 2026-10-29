@@ -78,6 +78,13 @@ Serialisation: `Accion` is tagged with `"que"` (not `"tipo"`, because several va
 
 🛑 Compatibility: a serde-tagged enum rejects a tag it does not know, so a newer app would break an older one. `VERSION_CATALOGO` goes up with every new or changed variant; variants are never changed or removed. The network handshake (phase E) and saved replays (phase H) carry it. `tests/catalogo/v<N>.json` holds events written with each catalogue version and `tests/catalogo.rs` checks they still parse; it is written once (`PB_CATALOGO_ESCRIBIR=1 cargo test -p mesa --test catalogo`) and never touched again.
 
+The current catalogue is **version 4**. What each version added:
+- v2: the actions marked «v2» in the module table of `accion.rs` (acting for another player with `PorJugador`, `MirarMano`, control with `CopiaFicha`/`DarControl`/`TomarControl`, `DejarDeMostrar`…).
+- v3: notes (`PonerNota`, `EditarNota`, `QuitarNota`, `Partida.notas`) and 16 label colours.
+- v4: the solitaire phantom as one more target and notes pinned to cards. `Extremo::Fantasma` (an arrow can point at the phantom; before, the screen had no way to say it and an arrow to the phantom was drawn as an arrow to player 0, that is, to oneself), `VidaFantasma.veneno` with `Accion::VenenoFantasma { delta }` (never below 0), `Nota.carta: Option<IdCarta>` with `Accion::NotaEnCarta { texto, temporal, privada, carta }` (a new note already pinned) and `Accion::AtarNota { id, carta }` (pin an own note to a card, or unpin it with `None`). The new fields use `skip_serializing_if` (`veneno` 0, `carta` `None`), so games and records written without them keep their fingerprint.
+
+Notes are pinned **only to battlefield cards** (`aplicar::en_el_campo`: `NoSePuede` for a card in another zone, `NoExiste` for an unknown id): a note pointing at a card in a hidden zone would tell everybody which card it is. `NotaEnCarta` and `AtarNota` follow the note rules (`Accion::es_nota`: not undone, not «the last action»; `AtarNota` only by the author, like `EditarNota`).
+
 Catalogue version 2 added `TomarControl { cartas, hasta_fin_de_turno }` (`tests/catalogo/v2.json`, written with the new variant added by hand since chance may not generate it; `v1.json` is untouched and still has to parse).
 
 ## Randomness (`azar.rs`)
@@ -95,7 +102,7 @@ The app provides the entropy (the session's seed); the engine never draws random
 `aplicar(&mut Partida, &Evento) -> Result<Tocado, Rechazo>` is **total**: in a network game a guest applies what the host sends, which is outside input too. It checks `seq` continuity, works on a clone and only replaces the game if everything succeeded, so an `Err` leaves the game untouched (a guest then asks for a fresh snapshot). Nothing is indexed with `[]`; every named card, player and zone is checked; numbers are bounded (`MAX_CANTIDAD`, `MAX_FICHAS_SUELTAS`, `MAX_CHAT`, `MAX_ETIQUETAS`, `MAX_FLECHAS`, `MAX_BOLITAS`). `Tocado` (touched cards, zones, players and «general» state) comes from comparing the old and new game; it is what the screen patches with.
 
 Rules applied on every move (`aplicar.rs::mover`):
-- Leaving the battlefield a card loses tap, counters, keywords, labels, P/T rows, attachment, arrows and its controller; what was attached to it or piled under it is set loose where it was.
+- Leaving the battlefield a card loses tap, counters, keywords, labels, P/T rows, attachment, arrows and its controller; what was attached to it or piled under it is set loose where it was; a note pinned to it stays, unpinned (`soltar_de_campo`).
 - Tokens and stack abilities exist only on the battlefield and the stack: anywhere else they leave the game.
 - Changing zone resets `vista_por` and face-down; hand, library, graveyard, exile, command zone and sideboard are always the **owner's** (a stolen card sent «to its hand» goes to its owner's hand); only the battlefield can be another player's.
 - With `contadores_al_entrar`, a planeswalker enters with its loyalty and a saga with one lore counter.
@@ -127,7 +134,8 @@ A hand the viewer cannot see is still *shown* by the screen as card backs (the c
 - **Undo** is computed by the host: the game as it was before the undone event (`en(seq - 1)`) travels whole in a `Cambio::Restaurar { deshecho, partida }` and receivers replace their copy. No «inverse» of each action and no older photos needed on guests (one that joined late has none). A 10-player game is about 300 KB; undo is rare.
 - **Redo** (solitaire only) re-resolves the undone intentions, so a re-done shuffle gives a new order, as at a real table. That is why intentions, not events, are kept.
 - Permissions (`ModoDeshacer`): `SinLimite` in solitaire and local games (also «undo up to this line», `Deshacer { hasta }`); `UltimaPropia` online: only your last action and only if nobody did anything after it (chat does not count).
-- `vigentes()` lists the events that still count, in order: an undo (`Restaurar { deshecho: Some(k) }`) drops the events from `k` on, a restart (`deshecho: None`) drops everything before it, and `Restaurar` events themselves are left out. The app sends the last 500 with every full view so the screen's game log matches the game (`tests/registro.rs`).
+- `vigentes()` lists the events that still count, in order: an undo (`Restaurar { deshecho: Some(k) }`) drops the events from `k` on except those that are never undone (chat, notices, notes: online, undoing my action must not erase what the others said in between), a restart (`deshecho: None`) drops everything before it, and `Restaurar` events themselves are left out. The app sends the last 500 with every full view so the screen's game log matches the game (`tests/registro.rs`, `deshacer_lo_mio_no_borra_lo_que_dijeron_los_demas`).
+- `en_lo_deshecho(seq)` says whether an event fell inside a stretch that was later undone: its moment no longer exists in the game, so the replay shows such a kept chat line with the table of the last event before it that still stands.
 - `en(seq)` rebuilds any moment in fewer than 50 applications. `Reiniciar` is a `Restaurar` without `deshecho` that clears the undo stack.
 
 ## Fingerprint (`huella.rs`)

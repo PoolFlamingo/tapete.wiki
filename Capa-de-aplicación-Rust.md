@@ -219,6 +219,7 @@ Otras dependencias de plataforma: `gtk` en Linux y `arboard` en el resto, ambas 
 | `ocr.rs`, `originales.rs` | OCR opcional y detección del nombre original | [Identificación de cartas y OCR](Identificación-de-cartas-y-OCR) |
 | `diseno/` | Parte de la app del diseñador de cartas (borradores, renderizado con recursos, vista previa en vivo, ilustración, exportación a PNG, lote, descarga de packs y letras, portapapeles) | [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador) |
 | `temas.rs` | Temas y letras de tweakcn | [Temas y skins](Temas-y-skins) |
+| `iconos.rs` | Iconos de Iconify del selector de iconos (catálogo en caché en `app_cache_dir/iconos/`, elegidos en `app_data_dir/iconos/elegidos.json`, limpieza del SVG) | [Iconos](Iconos) |
 | `actualizar.rs` | Envoltorio del actualizador | [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas) |
 | `enlace.rs` | Enlaces de invitación `proxybuilder://unirse/<código>`: validación, `enlace_pendiente`, `enlace_invitacion` | [Juego en línea](Juego-en-línea) |
 | `mesa/` (`sesion`, `preparar`, `imagenes`, `guardada`, `tapete`, `ejemplo`) | La sesión de la mesa de juego alrededor del crate `mesa`, la preparación de decks e imágenes, la partida guardada y el tapete | [Mesa de juego](Mesa-de-juego) |
@@ -230,7 +231,7 @@ Otras dependencias de plataforma: `gtk` en Linux y `arboard` en el resto, ambas 
 - **Mantén `state.trabajo()` en cada trabajo largo** o `blob_gc` y `update_install` podrían ejecutarse bajo él. Una partida abierta cuenta como ocupado por sí sola (`hay_partida()`).
 - **`cache_clear` solo debe tocar `renders/`.** Una nueva ubicación de caché para datos críticos del mazo rompería esta garantía; ponlos en `app_data_dir` y en el almacén de blobs.
 - **Añade las rutas nuevas del protocolo con un test** en `protocol.rs` tanto de aceptación como de rechazo (el path traversal, las longitudes de hash incorrectas, el hexadecimal en mayúsculas y los anchos incorrectos ya están cubiertos).
-- **No edites migraciones ya publicadas**; añade `0006_*.sql` y añádelo a `MIGRACIONES` en `store/db.rs`.
+- **No edites migraciones ya publicadas**; añade el número siguiente (`0008_*.sql`) y añádelo a `MIGRACIONES` en `store/db.rs`.
 - **Almacén de blobs frente a caché**: el almacén de blobs está en `app_data_dir` porque los mazos dependen de él; la GC conserva las imágenes de menos de 24 h (`GRACIA_MS`) y todo lo referenciado por `deck_cards`, `decks.default_back_blob`, `blob_refs` o el ajuste del reverso genérico.
 - **Las compilaciones release ocultan la consola en Windows**; usa el fichero de registro en `app_log_dir` para depurar el comportamiento de red.
 

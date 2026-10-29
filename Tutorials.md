@@ -11,7 +11,7 @@ Each of the four screens (Deck, Design, Library, Play) has a short guided tour: 
 | `src/features/tutorial/pasos.ts` | `type Paso = { ancla?, titulo, texto }` and `PASOS: Record<Vista, Paso[]>`, the steps of each screen. |
 | `src/features/tutorial/tutorial.tsx` | `Tutorial` (mounted once), its inner `Recorrido` (the overlay and card), `useTutorialInicial()` (first-visit opening), and the helpers `zona` (measure an anchor) and `sitioTarjeta` (place the card). |
 | `src/stores/ui-store.ts` | `tutorial: Vista \| null` (the open tour), `abrirTutorial(v)`, and the persisted preference `tutorialesVistos: Vista[]`. See [State-Stores](State-Stores). |
-| `src/features/shell/app-shell.tsx` | The help button (`CircleHelp` icon, tooltip "Tutorial de esta pantalla"), `<Tutorial />` and the `useTutorialInicial()` call. See [Settings-and-Shell](Settings-and-Shell). |
+| `src/features/shell/app-shell.tsx` | The help button (`lucide:circle-help` icon, tooltip "Tutorial de esta pantalla"), `<Tutorial />` and the `useTutorialInicial()` call. See [Settings-and-Shell](Settings-and-Shell). |
 | `src/i18n/<code>/tutorial.json` | The tour's strings, an i18n area of its own in the 15 languages. See [Internationalization](Internationalization). |
 | `src/index.css` | `[data-slot="tutorial-tarjeta"]` shares the opaque-modal rule. See [Themes-and-Skins](Themes-and-Skins). |
 

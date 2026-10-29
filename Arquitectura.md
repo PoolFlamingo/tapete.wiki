@@ -166,12 +166,13 @@ La app pide a Tauri los directorios en el `setup` de `lib.rs` y los guarda en `s
 
 | Ubicación | Contenido | Origen | ¿Se puede borrar sin perder datos? |
 |---|---|---|---|
-| `app_data_dir/library.db` | SQLite (WAL): `decks`, `deck_cards`, `blobs`, `blob_refs`, `presets`, `app_settings`, `scryfall_cards`, `tags`, `deck_tags`; migraciones `0001`–`0004` en `src-tauri/src/store/migrations/` | `state.rs` → `AppState::open`, `store/db.rs` → `Db` | No |
+| `app_data_dir/library.db` | SQLite (WAL): `decks`, `deck_cards`, `blobs`, `blob_refs`, `presets`, `app_settings`, `scryfall_cards`, `tags`, `deck_tags`; migraciones `0001`–`0007` en `src-tauri/src/store/migrations/` | `state.rs` → `AppState::open`, `store/db.rs` → `Db` | No |
 | `app_data_dir/blobs/<2 hex>/<sha256>.<ext>` | Todas las imágenes que usa un mazo (PNG de Scryfall, subidas, generadas, diseñadas) | `store/blobs.rs` → `BlobStore` | No |
 | `app_data_dir/fuentes/`, `marcos/`, `simbolos/` | Recursos del diseñador: letras importadas, packs de marcos (incluidos los packs descargados y los marcos «Original»), símbolos de maná | `diseno/recursos.rs` → `Recursos` | Se pueden volver a descargar, pero se pierden las importaciones del usuario |
 | `app_data_dir/letras-cjk/` | Noto Sans JP/KR/SC/TC (`<código>.ttf`) y su licencia OFL, bajadas la primera vez que un deck usa el japonés, el coreano o el chino como idioma de diseño | `diseno/letras_cjk.rs`, las lee `diseno/recursos.rs` | Sí (se vuelven a bajar y se comprueba su SHA-256) |
 | `app_data_dir/modelos/` | Modelos de OCR, descargados la primera vez que se usa el OCR | `ocr.rs` | Sí (se vuelven a descargar) |
 | `app_data_dir/temas/` | Temas de tweakcn instalados (`<id>.json`) y sus letras (`fuentes/<hash>.woff2`) | `temas.rs` | Se desinstalan los temas |
+| `app_data_dir/iconos/elegidos.json`; `app_cache_dir/iconos/` | Iconos de Iconify elegidos por la persona (guardados para verlos sin red); el catálogo del selector, renovado cada semana | `iconos.rs` ([Iconos](Iconos)) | La caché sí; los elegidos vuelven a necesitar la red |
 | `app_cache_dir/renders/` | JPEG de miniaturas con clave `RenderSpec::key()`; `t/` miniaturas de resultados de búsqueda; `b/` ilustración reducida | `render.rs`, `protocol.rs`, `diseno/vista.rs` | Sí (`cache_clear`) |
 | `app_cache_dir/scryfall-card-names.json`, `scryfall-set-codes.json` | Catálogos de nombres y de códigos de set de Scryfall, renovados cada semana | `scryfall/nombres.rs` | Sí |
 | `app_cache_dir/cockatrice-tokens.xml`; `app_cache_dir/mtgjson/nombres.sqlite` | Catálogo de fichas y el índice de nombres en varios idiomas | `fuentes/cockatrice.rs`, `fuentes/mtgjson.rs` | Sí |
@@ -204,7 +205,7 @@ Las versiones son los rangos declarados en los manifiestos; donde importa se ind
 | Edición de Rust / MSRV | 2021, `rust-version = "1.92"` | | |
 | Frontend | React, React DOM | `^19.1.0` | |
 | Estado | Zustand | `^5.0.15` | |
-| Kit de UI | Radix UI (`radix-ui ^1.5.0`), `lucide-react ^1.17.0`, `sonner ^2.0.7`, `react-resizable-panels ^4.11.2`, `@dnd-kit/core ^6.3.1` | | |
+| Kit de UI | Radix UI (`radix-ui ^1.5.0`), `lucide-react ^1.17.0` (solo en `components/ui/`), `@iconify/utils` + `@iconify/json` (véase [Iconos](Iconos)), `sonner ^2.0.7`, `react-resizable-panels ^4.11.2`, `@dnd-kit/core ^6.3.1` | | |
 | Estilos | Tailwind CSS 4 (`@tailwindcss/vite`), `tw-animate-css` | `^4.3.0` | |
 | Compilación | Vite `^7.3.6`, TypeScript `~5.8.3` | | |
 | Tests / lint | Vitest `^5.0.1` (happy-dom), Biome `2.4.13`, knip `^6.34.0` | | |

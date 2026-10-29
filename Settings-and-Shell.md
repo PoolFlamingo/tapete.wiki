@@ -22,9 +22,9 @@ Code: `src/features/shell/` and `src/features/settings/`.
 Left to right:
 
 1. Logo and title ("Proxy Builder", subtitle "Scryfall . print-ready").
-2. A single-select `ToggleGroup` bound to `useUi().vista`: **Deck**, **Design** ("Diseñar"), **Library** ("Biblioteca"), **Play** ("Jugar", `Swords` icon, the game table; it carries a small "Beta" pill, `t("Beta")` in `shell.json`, while the game table is still in beta). Only these four values are accepted by `onValueChange` (clicking the active item returns an empty value that is ignored, so one is always selected).
+2. A single-select `ToggleGroup` bound to `useUi().vista`: **Deck**, **Design** ("Diseñar"), **Library** ("Biblioteca"), **Play** ("Jugar", `lucide:swords` icon, the game table; it carries a small "Beta" pill, `t("Beta")` in `shell.json`, while the game table is still in beta). Only these four values are accepted by `onValueChange` (clicking the active item returns an empty value that is ignored, so one is always selected).
 3. `NombreDeck` (hidden in the Library and Play views): an `Input` that edits `deck.name`. Commit on blur or Enter, Escape reverts; an empty value reverts; changes go through `useDeck.setSinHistorial({ name })` (saved, not undoable).
-4. Right side: `SaveIndicator`, `BotonActualizar`, the **help** button (ghost icon button with `CircleHelp`, tooltip and `aria-label` "Tutorial for this screen"; it calls `useUi().abrirTutorial(vista)` for the current screen, see [Tutorials](Tutorials)) and the **Settings** button.
+4. Right side: `SaveIndicator`, `BotonActualizar`, the **help** button (ghost icon button with `lucide:circle-help`, tooltip and `aria-label` "Tutorial for this screen"; it calls `useUi().abrirTutorial(vista)` for the current screen, see [Tutorials](Tutorials)) and the **Settings** button.
 
 Several of these elements carry a `data-tutorial` attribute (`pestanas`, `nombre-deck`, `ayuda`, `ajustes`): they are the anchors the deck tour outlines.
 

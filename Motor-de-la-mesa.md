@@ -78,6 +78,13 @@ Serialización: `Accion` lleva la etiqueta `"que"` (no `"tipo"`, porque varias v
 
 🛑 Compatibilidad: un enum con etiqueta de serde rechaza una etiqueta que no conoce, así que una app más nueva rompería a una más vieja. `VERSION_CATALOGO` sube con cada variante nueva o cambiada; las variantes nunca se cambian ni se quitan. El saludo de la red (fase E) y las repeticiones guardadas (fase H) la llevan. `tests/catalogo/v<N>.json` guarda eventos escritos con cada versión del catálogo y `tests/catalogo.rs` comprueba que se siguen leyendo; se escribe una vez (`PB_CATALOGO_ESCRIBIR=1 cargo test -p mesa --test catalogo`) y no se toca nunca más.
 
+El catálogo actual es la **versión 4**. Lo que añadió cada versión:
+- v2: las acciones marcadas «v2» en la tabla del módulo `accion.rs` (actuar por otro jugador con `PorJugador`, `MirarMano`, el control con `CopiaFicha`/`DarControl`/`TomarControl`, `DejarDeMostrar`…).
+- v3: las notas (`PonerNota`, `EditarNota`, `QuitarNota`, `Partida.notas`) y 16 colores de etiqueta.
+- v4: el fantasma del solitario como un objetivo más y las notas atadas a cartas. `Extremo::Fantasma` (una flecha puede apuntar al fantasma; antes la pantalla no tenía cómo decirlo y una flecha al fantasma salía como una flecha al jugador 0, es decir, a uno mismo), `VidaFantasma.veneno` con `Accion::VenenoFantasma { delta }` (nunca baja de 0), `Nota.carta: Option<IdCarta>` con `Accion::NotaEnCarta { texto, temporal, privada, carta }` (una nota nueva ya atada) y `Accion::AtarNota { id, carta }` (atar una nota propia a una carta, o soltarla con `None`). Los campos nuevos llevan `skip_serializing_if` (`veneno` 0, `carta` `None`), así las partidas y registros escritos sin ellos conservan su huella.
+
+Las notas solo se atan **a cartas del campo** (`aplicar::en_el_campo`: `NoSePuede` para una carta de otra zona, `NoExiste` para un id desconocido): una nota que señalara una carta de una zona oculta diría a todos qué carta es. `NotaEnCarta` y `AtarNota` siguen las reglas de las notas (`Accion::es_nota`: no se deshacen ni cuentan como «la última acción»; `AtarNota` solo la hace su autor, como `EditarNota`).
+
 La versión 2 del catálogo añadió `TomarControl { cartas, hasta_fin_de_turno }` (`tests/catalogo/v2.json`, escrito con la variante nueva añadida a mano por si el azar no la genera; `v1.json` no se toca y tiene que seguir leyéndose).
 
 ## Azar (`azar.rs`)
@@ -95,7 +102,7 @@ La entropía la pone la app (la semilla de la sesión); el motor nunca saca azar
 `aplicar(&mut Partida, &Evento) -> Result<Tocado, Rechazo>` es **total**: en una partida en red un invitado aplica lo que le manda el host, y eso también es entrada de fuera. Comprueba que el `seq` siga, trabaja sobre una copia y solo reemplaza la partida si todo fue bien, así un `Err` la deja intacta (el invitado pide entonces una instantánea nueva). Nada se indexa con `[]`; cada carta, jugador y zona nombrados se comprueban; los números tienen tope (`MAX_CANTIDAD`, `MAX_FICHAS_SUELTAS`, `MAX_CHAT`, `MAX_ETIQUETAS`, `MAX_FLECHAS`, `MAX_BOLITAS`). `Tocado` (cartas, zonas, jugadores y estado «general» tocados) sale de comparar la partida vieja con la nueva; con él se hacen los parches de la pantalla.
 
 Reglas en cada movimiento (`aplicar.rs::mover`):
-- Al salir del campo una carta pierde girada, contadores, palabras clave, etiquetas, filas de F/R, adjunto, flechas y su controlador; lo que tenía adjunto o amontonado debajo se queda suelto donde estaba.
+- Al salir del campo una carta pierde girada, contadores, palabras clave, etiquetas, filas de F/R, adjunto, flechas y su controlador; lo que tenía adjunto o amontonado debajo se queda suelto donde estaba; una nota atada a ella se queda, suelta (`soltar_de_campo`).
 - Las fichas y las habilidades de la pila solo existen en el campo y en la pila: en cualquier otra zona salen de la partida.
 - Al cambiar de zona se reinician `vista_por` y boca abajo; la mano, la biblioteca, el cementerio, el exilio, el mando y el banquillo son siempre **del dueño** (una carta robada mandada «a su mano» va a la mano de su dueño); solo el campo puede ser de otro jugador.
 - Con `contadores_al_entrar`, un planeswalker entra con su lealtad y una saga con un contador de lore.
@@ -127,7 +134,8 @@ Una mano que el mirador no puede ver la *dibuja* la pantalla igualmente como rev
 - **Deshacer** lo calcula el host: la partida tal como estaba antes del evento deshecho (`en(seq - 1)`) viaja entera en un `Cambio::Restaurar { deshecho, partida }` y quien lo recibe reemplaza su copia. Sin «el contrario» de cada acción y sin fotos viejas en los invitados (uno que entró tarde no las tiene). Una partida de 10 jugadores son unos 300 KB; deshacer es raro.
 - **Rehacer** (solo en solitario) vuelve a resolver las intenciones deshechas, así un barajado rehecho da otro orden, como en la mesa. Por eso se guardan las intenciones y no los eventos.
 - Permisos (`ModoDeshacer`): `SinLimite` en solitario y en partida local (también «deshacer hasta esta línea», `Deshacer { hasta }`); `UltimaPropia` en línea: solo la última acción propia y solo si nadie ha hecho nada después (el chat no cuenta).
-- `vigentes()` da los eventos que siguen contando, en orden: un deshacer (`Restaurar { deshecho: Some(k) }`) quita los eventos desde `k`, un reinicio (`deshecho: None`) quita todo lo anterior y los propios `Restaurar` quedan fuera. La app manda los últimos 500 con cada vista entera para que el registro de la pantalla coincida con la partida (`tests/registro.rs`).
+- `vigentes()` da los eventos que siguen contando, en orden: un deshacer (`Restaurar { deshecho: Some(k) }`) quita los eventos desde `k` salvo los que nunca se deshacen (chat, avisos, notas: en red, deshacer lo mío no debe borrar lo que dijeron los demás mientras tanto), un reinicio (`deshecho: None`) quita todo lo anterior y los propios `Restaurar` quedan fuera. La app manda los últimos 500 con cada vista entera para que el registro de la pantalla coincida con la partida (`tests/registro.rs`, `deshacer_lo_mio_no_borra_lo_que_dijeron_los_demas`).
+- `en_lo_deshecho(seq)` dice si un evento cayó en un tramo que luego se deshizo: su momento ya no existe en la partida, así que la repetición enseña esa línea de chat conservada con la mesa del último evento anterior que sigue en pie.
 - `en(seq)` reconstruye cualquier momento en menos de 50 aplicaciones. `Reiniciar` es un `Restaurar` sin `deshecho` que vacía la pila de deshacer.
 
 ## Huella (`huella.rs`)

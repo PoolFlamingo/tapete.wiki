@@ -43,7 +43,7 @@ Decisión: filtrar, ordenar y agrupar ocurre en la vista web (funciones puras en
 | Fichero | Responsabilidad |
 |---|---|
 | `src-tauri/src/biblioteca.rs` | `DeckDetails`, `detalles_de`, `detalles`, `CacheDetalles` |
-| `src-tauri/src/store/etiquetas.rs` | Etiquetas, favoritos, notas, portada, idioma manual (`Tag`, `COLORES`, `IDIOMAS`, `create`, `update`, `delete`, `etiquetar`, `de_deck`, `favorito`, `notas`, `idioma`, `portada`) |
+| `src-tauri/src/store/etiquetas.rs` | Etiquetas, favoritos, notas, portada, idioma manual (`Tag`, `COLORES`, `IDIOMAS`, `create`, `update`, `icono`, `delete`, `etiquetar`, `de_deck`, `favorito`, `notas`, `idioma`, `portada`) |
 | `src-tauri/src/store/decks.rs` | `DeckSummary`, `list`, `open`, `save`, `duplicate`, `delete`, `marcar_abierto`, `notas_de`, `idioma_de` |
 | `src-tauri/src/store/migrations/0003_biblioteca.sql`, `0004_idioma_deck.sql` | Esquema de las funciones de la biblioteca |
 | `src-tauri/src/commands/library.rs` | Los comandos de Tauri (abajo) |
@@ -87,6 +87,7 @@ erDiagram
         text id PK
         text name "unique, NOCASE"
         text color
+        text icon
         int created_at
     }
     deck_tags {
@@ -154,6 +155,7 @@ Trampas conocidas:
 | `tag_list` | ninguno | `Tag[]` | Ordenado por nombre, sin distinguir mayúsculas |
 | `tag_create` | `name`, `color` | `Tag` | Si ya existe una etiqueta con ese nombre (con cualquier capitalización), la devuelve sin cambios |
 | `tag_update` | `id`, `name`, `color` | `Tag` | `InvalidInput` (`motivo = "tag_repetido"`) si otra etiqueta tiene el nombre; `NotFound` si el id es desconocido |
+| `tag_icon_set` | `id`, `icon?` | | Pone o quita (`null`) el icono de la etiqueta, un id de Iconify; `InvalidInput` (`motivo = "icono"`) si no es un id válido (`iconos::id_valido`), `NotFound` si la etiqueta no existe. Aparte de `tag_update`, así renombrar nunca toca el icono |
 | `tag_delete` | `id` | | La cascada la quita de los mazos; los mazos no se tocan |
 | `deck_tags_set` | `decks`, `add`, `remove` | | Una transacción; `INSERT OR IGNORE` solo si existen tanto el mazo como la etiqueta |
 | `deck_pin` | `decks`, `pinned` | | Favoritos (columna `pinned`) |
@@ -162,6 +164,8 @@ Trampas conocidas:
 | `deck_cover_set` | `id`, `card?` | | `None` = la primera carta |
 | `deck_export_package`, `deck_import_package` | | | `.pbdeck`, véase abajo |
 | `blob_gc` | | `GcReport` | Botón «Liberar espacio»: borra las imágenes que ningún mazo usa y de más de 24 h; falla con `Busy` mientras corre un trabajo (`state.ocupado()`) |
+
+Iconos de etiqueta (migración `0007_icono_etiqueta.sql`, `Tag.icon`): opcionales, cualquier icono de Iconify elegido con el selector de iconos (véase [Iconos](Iconos)), guardado como su id; los datos del icono los guarda Rust en `app_data_dir/iconos/elegidos.json` para que se vea sin red. En el store, `crearEtiqueta(nombre, color, icono)` crea la etiqueta y luego llama a `tag_icon_set` si se eligió un icono (si la etiqueta ya existía, solo si el icono es otro), y `editarEtiqueta(id, nombre, color, icono)` solo lo llama cuando se pasa `icono` (`undefined` lo deja como está).
 
 Reglas de las etiquetas (`etiquetas::limpiar`): al nombre se le colapsan los espacios en blanco y se corta a 40 caracteres; un nombre vacío es `InvalidInput` (`motivo = "tag_vacio"`); un color fuera de `COLORES` (`gray red orange amber green teal sky blue violet pink`) pasa silenciosamente a `gray`.
 
@@ -207,12 +211,12 @@ Todas son funciones puras; la pantalla solo las llama dentro de `useMemo`.
 - **Abrir un mazo**: pulsar una tarjeta/fila lo abre (`abrirDeck(id)` de `src/stores/deck-store.ts` guarda primero el mazo actual, llama a `deck_open`, guarda `last_deck_id` y luego `useUi.setVista("deck")`). Con cualquier selección activa, un clic alterna la selección en su lugar (se abre desde el menú, o con doble clic en la vista de lista).
 - **Selección y teclado** (un manejador de `keydown` en `window`, ignorado dentro de diálogos, menús y campos de texto): Ctrl+F enfoca la búsqueda, Ctrl+A selecciona todo lo visible, Esc borra el texto de búsqueda o la selección, Supr pide borrar la selección.
 - **Menú compartido** (`menu-deck.tsx`): un único componente `Items` se renderiza contra dos conjuntos de primitivas (`DESPLEGABLE` para el desplegable `...`, `CONTEXTUAL` para el clic derecho), así que ambos menús son idénticos. Si el mazo pulsado forma parte de una selección múltiple, las acciones (favorito, etiquetas, idioma, borrar) se aplican a todos los mazos seleccionados (`ids`); las acciones de un solo mazo (abrir, propiedades, renombrar, duplicar, exportar `.pbdeck`) se ocultan cuando hay varios seleccionados. Las etiquetas son elementos con casilla que muestran un estado indeterminado cuando solo algunos de los mazos seleccionados tienen la etiqueta, y mantienen el menú abierto (`preventDefault`) para poder alternar varias.
-- **Barra lateral de etiquetas** (`barra-lateral.tsx`): «Todos los decks», «Favoritos», «Sin etiqueta» y cada etiqueta con su recuento; un clic filtra, Ctrl+clic elige varias; cada etiqueta tiene un menú para editar el color/nombre o borrarla. Crear un mazo nuevo con exactamente un filtro de etiqueta activo le da esa etiqueta al mazo.
-- **Diálogo de etiqueta** (`etiqueta-dialog.tsx`): crear una etiqueta con un nombre que ya existe simplemente aplica la existente a los mazos seleccionados; renombrar sobre el nombre de otra etiqueta está bloqueado (`bloqueada`).
+- **Barra lateral de etiquetas** (`barra-lateral.tsx`): «Todos los decks», «Favoritos», «Sin etiqueta» y cada etiqueta con su recuento (con su icono en el color de la etiqueta en vez del punto de color cuando tiene uno: `piezas.tsx::PuntoEtiqueta` ocupa el mismo ancho, así las filas no se descolocan; igual en el menú del deck y en los chips); un clic filtra, Ctrl+clic elige varias; cada etiqueta tiene un menú para editar el color/nombre o borrarla. Crear un mazo nuevo con exactamente un filtro de etiqueta activo le da esa etiqueta al mazo.
+- **Diálogo de etiqueta** (`etiqueta-dialog.tsx`): un botón de icono (`SelectorIcono`, que se puede quitar) junto al campo del nombre, las muestras de color y una vista del chip en vivo; crear una etiqueta con un nombre que ya existe simplemente aplica la existente a los mazos seleccionados; renombrar sobre el nombre de otra etiqueta está bloqueado (`bloqueada`).
 - **Diálogo de propiedades** (`propiedades-dialog.tsx`): nombre, etiquetas, notas y portada. Carga las cartas mediante `deck_peek` y ofrece una carta por cada imagen frontal distinta como opción de portada; al guardar solo llama a los comandos cuyo valor cambió (`deck_rename`, `deck_notes_set`, `deck_cover_set`; elegir la primera carta guarda `null`). También muestra el resumen construido a partir de `DeckDetails` (clase, colores, tierras, coste medio, precio estimado, idiomas, imágenes propias/vinculadas, diseñadas/listas, doble cara, fechas).
 - **Pestaña de partidas** (`partidas-deck.tsx`, dentro del diálogo de propiedades): el historial de ese deck a partir de `partidas_de_deck` (fase H): partidas, victorias y porcentaje, y una fila por partida con el resultado («Victoria» o el puesto), los nombres de los *otros asientos* como rivales («En solitario» si no hay), rondas, duración y fecha; «Ver repetición» abre la repetición de esa partida (solo si tiene registro) y un botón borra la partida tras confirmar. Detalles en [Mesa de juego](Mesa-de-juego).
 - **Cuadrícula** (`vista-cuadricula.tsx`): miniaturas de portada mediante `urlMiniatura(d.thumbnail, PORTADA, …)` (parámetros de edición neutros, 244 o 488 px según el tamaño de la tarjeta) montadas solo cuando son visibles (`useVisible`, con el `RaizScroll` del `ScrollArea` principal).
-- **Lista** (`vista-lista.tsx`): `COLUMNAS` (nombre, colores, clase, cartas, coste medio, precio, idioma, propias, modificado, abierto). La celda «propias» enseña además el número de cartas diseñadas tras un icono `Pencil` de lucide. `queCaben(ancho)` mide el ancho disponible con un `ResizeObserver` y descarta las columnas de menor prioridad (orden de `quitar`) hasta que el resto caben. Pulsar la cabecera de una columna ordenable cambia la ordenación.
+- **Lista** (`vista-lista.tsx`): `COLUMNAS` (nombre, colores, clase, cartas, coste medio, precio, idioma, propias, modificado, abierto). La celda «propias» enseña además el número de cartas diseñadas tras un icono de lápiz (`lucide:pencil`). `queCaben(ancho)` mide el ancho disponible con un `ResizeObserver` y descarta las columnas de menor prioridad (orden de `quitar`) hasta que el resto caben. Pulsar la cabecera de una columna ordenable cambia la ordenación.
 - **Pie** (`Pie`): recuento de mazos visibles («Mostrando a de b»), total de cartas y un precio total estimado (EUR si algún mazo lo tiene, si no USD).
 - **Importar/exportar**: «Importar .pbdeck» (`deck_import_package`) y «Exportar .pbdeck» por mazo (`deck_export_package`; diálogos de ficheros mediante `src/lib/dialogos.ts`).
 - **Borrar**: si se borra el mazo abierto, se crea y abre un mazo vacío nuevo.
@@ -251,3 +255,4 @@ Todas son funciones puras; la pantalla solo las llama dentro de `useMemo`.
 - [Stores de estado](Stores-de-estado)
 - [Capa de aplicación Rust](Capa-de-aplicación-Rust)
 - [Arquitectura del frontend](Arquitectura-del-frontend)
+- [Iconos](Iconos)

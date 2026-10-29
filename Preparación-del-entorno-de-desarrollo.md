@@ -65,12 +65,13 @@ Todos de `package.json`:
 | `pnpm preview` | `vite preview` | Sirve el paquete construido |
 | `pnpm tauri` | `tauri` | CLI de Tauri (`pnpm tauri dev`, `pnpm tauri build`, `pnpm tauri icon`) |
 | `pnpm bindings` | `cargo test --manifest-path src-tauri/Cargo.toml --workspace export_bindings` | Regenera `src/bindings/*.ts` a partir de los tipos de Rust (véase abajo) |
-| `pnpm check` | `check:tipos`, `test`, `check:biome`, `check:title`, `idiomas`, `check:knip` en ese orden | Todo lo barato del frontend |
+| `pnpm check` | `check:tipos`, `test`, `check:biome`, `check:title`, `idiomas`, `check:iconos`, `check:knip` en ese orden | Todo lo barato del frontend |
 | `pnpm check:tipos` | `tsc --noEmit` | Comprobación de tipos |
 | `pnpm test` | `vitest run` | Tests unitarios del frontend y de los scripts |
 | `pnpm check:biome` | `biome check .` | Lint + comprobación de formato |
 | `pnpm check:title` | `node scripts/sin-title-nativo.mjs` | Falla ante atributos `title=` nativos |
 | `pnpm idiomas` | `node scripts/idiomas.mjs` | Falla si a algún idioma de la interfaz le falta una traducción o no le cuadran los marcadores o los plurales; `node scripts/idiomas.mjs --detalle` lista además los avisos (véase [Tests y CI](Tests-y-CI)) |
+| `pnpm iconos` / `pnpm check:iconos` | `node scripts/iconos.mjs` (`--check`) | Regenera `src/lib/iconos/incluidos.ts` a partir de los ids de Iconify escritos en `src/` / falla si no está al día (véase [Iconos](Iconos)) |
 | `pnpm check:knip` | `knip` | Ficheros y dependencias sin usar |
 | `pnpm check:clippy` | `cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings` | Lints de Rust; los avisos son errores |
 | `pnpm check:rust-fmt` | `cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check` | Comprobación del formato de Rust |
@@ -103,6 +104,7 @@ flowchart LR
 | `src/components/` | Componentes compartidos y las primitivas de `ui/` (estilo shadcn, Radix) |
 | `src/i18n/` | Diccionarios de la interfaz, una carpeta por código de idioma con un fichero por área, más el traductor y el cargador perezoso (véase [Internacionalización](Internacionalización)) |
 | `src/bindings/` | Tipos de TypeScript **generados** desde Rust (no se editan; excluidos de Biome y de Knip) |
+| `src/lib/iconos/incluidos.ts` | **Generado** por `pnpm iconos`: los iconos de Iconify que el código escribe tal cual (no se edita; excluido de Biome) |
 | `src/themes.css`, `src/index.css`, `src/styles/`, `src/fonts.css` | Tokens de temas y CSS global (excluidos de Biome) |
 | `src-tauri/src/` | Crate de la app: `lib.rs` (solo arranque y registro de comandos), `commands/<área>.rs`, `store/`, `scryfall/`, `fuentes/`, `diseno/`, `mesa/` (la capa de la app de la mesa de juego), `red/` (juego en línea: nodo de iroh, protocolo, identidad, perfiles, cliente del servidor de salas), `enlace.rs` (enlaces `proxybuilder://`), `ocr.rs`, `actualizar.rs`, `temas.rs`, `error.rs`, `state.rs`, `jobs.rs`, `protocol.rs`, `registro.rs` (véase [Capa de aplicación Rust](Capa-de-aplicación-Rust)) |
 | `src-tauri/crates/proxy-core/` | Núcleo puro: `decklist`, `layout`, `imaging`, `pdf`, `stats`, `diseno`, `model.rs`, `paper.rs`, `units.rs`. Sin Tauri, sin red, sin base de datos. Tiene los tests dorados en `tests/` |
@@ -110,7 +112,7 @@ flowchart LR
 | `server/` | El servidor de salas, un repositorio aparte clonado aquí e ignorado por el git de la app (véase abajo) |
 | `src-tauri/assets/` | Recursos incluidos y manifiestos, p. ej. `letras-libres.json`, `packs-descargables.json`, `letras-cjk.json` |
 | `src-tauri/capabilities/default.json` | Permisos de Tauri de la ventana principal (incluido `core:window:allow-destroy`, que necesita la guarda de cierre); sin permiso `fs`, todo el acceso a disco pasa por comandos de Rust |
-| `scripts/` | `idiomas.mjs`, `sin-title-nativo.mjs`, `release.mjs`, `release-notas.mjs`, `tipos-impresos.mjs` (regenera `crates/proxy-core/assets/tipos-impresos.json` desde Scryfall, las líneas de tipo impresas por idioma; se ejecuta a mano cuando un set añade tipos, necesita red y tarda unos diez minutos por idioma por el límite de ritmo de Scryfall), `emoji-noto.mjs` (copia a `src/assets/emoji/` las imágenes de Noto Color Emoji que usa la interfaz; se ejecuta a mano, con red o con `--desde <clon>`, y pide `inkscape` en el `PATH` solo cuando un SVG pasa de 64 KB y hay que pasarlo a PNG), `__tests__/`, `icono.py` y `reverso.py` (generan el icono de la app y el reverso genérico de carta con Pillow; se ejecutan a mano) |
+| `scripts/` | `idiomas.mjs`, `sin-title-nativo.mjs`, `release.mjs`, `release-notas.mjs`, `tipos-impresos.mjs` (regenera `crates/proxy-core/assets/tipos-impresos.json` desde Scryfall, las líneas de tipo impresas por idioma; se ejecuta a mano cuando un set añade tipos, necesita red y tarda unos diez minutos por idioma por el límite de ritmo de Scryfall), `iconos.mjs` (`pnpm iconos`: los iconos de Iconify incluidos, véase [Iconos](Iconos)), `emoji-noto.mjs` (copia a `src/assets/emoji/` las imágenes de Noto Color Emoji que usa la interfaz; se ejecuta a mano, con red o con `--desde <clon>`, y pide `inkscape` en el `PATH` solo cuando un SVG pasa de 64 KB y hay que pasarlo a PNG), `__tests__/`, `icono.py` y `reverso.py` (generan el icono de la app y el reverso genérico de carta con Pillow; se ejecutan a mano) |
 | `docs/` | `packs-de-marcos.md` (formato de los packs de marcos) y `presentacion/` (capturas del README; `en/` para las inglesas) |
 | `.github/workflows/` | `ci.yml`, `release.yml` |
 
@@ -192,7 +194,7 @@ Trampas conocidas:
 | Rust | **Cuatro espacios** (por defecto de rustfmt) | `.editorconfig` `[*.rs]` |
 | Markdown/YAML | Dos espacios | `.editorconfig` |
 | Reglas de Biome | `recommended` más una lista de relajaciones explícitas (p. ej. `noNonNullAssertion`, `useExhaustiveDependencies`, muchas reglas de `a11y` desactivadas) | `biome.json` |
-| Ignorados por Biome | `node_modules`, `dist`, `dist-ssr`, `tmp`, `src-tauri/target`, `src-tauri/gen`, `pnpm-lock.yaml`, `public`, `src/bindings`, datos guardados de tests (`src-tauri/crates/proxy-core/tests/compatibilidad`, `src-tauri/crates/mesa/tests/catalogo`, `src/stores/__tests__/fixtures`), `src/index.css`, `src/themes.css`, `src/fonts.css`, `src/styles` y un par de carpetas de herramientas locales; además, todo lo de `.gitignore` (`vcs.useIgnoreFile`), y así queda fuera `server/` | `files.includes` y `vcs` de `biome.json` |
+| Ignorados por Biome | `node_modules`, `dist`, `dist-ssr`, `tmp`, `src-tauri/target`, `src-tauri/gen`, `pnpm-lock.yaml`, `public`, `src/bindings`, `src/lib/iconos/incluidos.ts` (generado), datos guardados de tests (`src-tauri/crates/proxy-core/tests/compatibilidad`, `src-tauri/crates/mesa/tests/catalogo`, `src/stores/__tests__/fixtures`), `src/index.css`, `src/themes.css`, `src/fonts.css`, `src/styles` y un par de carpetas de herramientas locales; además, todo lo de `.gitignore` (`vcs.useIgnoreFile`), y así queda fuera `server/` | `files.includes` y `vcs` de `biome.json` |
 | Lints de Rust | Clippy con `-D warnings`; `#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]` en `src-tauri/src/lib.rs`, `crates/proxy-core/src/lib.rs` y `crates/mesa/src/lib.rs` | Los tests pueden usar `unwrap`; los ficheros de test añaden `#![allow(clippy::unwrap_used, clippy::expect_used)]` |
 | TypeScript | `strict`, `noUnusedLocals`, `noUnusedParameters`, alias `@/*` a `src/*` | `tsconfig.json` |
 

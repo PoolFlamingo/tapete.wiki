@@ -28,6 +28,7 @@ Las migraciones son ficheros SQL con `include_str!` listados en orden en `MIGRAC
 | 4 | `0004_idioma_deck.sql` | Columna `decks.lang_override` (idioma del mazo elegido a mano; `NULL` significa «calculado a partir de las cartas»). |
 | 5 | `0005_listas_juego.sql` | Tabla `deck_listas (deck_id, id, nombre, comandantes, cartas, updated_at)`, clave primaria `(deck_id, id)`, `deck_id` referencia a `decks(id)` con `ON DELETE CASCADE`: las listas para jugar de la mesa de juego ([Mesa de juego](Mesa-de-juego)). |
 | 6 | `0006_partidas.sql` | Tablas `partidas` (una fila por partida terminada: hora de inicio y de fin, formato y modo como valores JSON, jugadores y ganadores como JSON, cómo acabó, una nota, rondas, duración, versión del catálogo y `registro`, el registro comprimido o `NULL`) y `partida_decks (partida_id, jugador, deck_id, puesto)`, clave primaria `(partida_id, jugador)`, con `partida_id` referenciando `partidas(id)` `ON DELETE CASCADE`; índices `partidas_terminada` y `partida_decks_deck`: el historial de partidas ([Mesa de juego](Mesa-de-juego)). |
+| 7 | `0007_icono_etiqueta.sql` | Columna `tags.icon` (`TEXT`, `NULL` = sin icono): el id de Iconify del icono de una etiqueta de la biblioteca (`game-icons:crown`); véanse [Biblioteca de mazos](Biblioteca-de-mazos) e [Iconos](Iconos). |
 
 Test: `abrir_dos_veces_aplica_la_migracion_una_sola_vez` (`db.rs`) también ejecuta `PRAGMA integrity_check`.
 
@@ -96,6 +97,7 @@ erDiagram
         text id PK
         text name
         text color
+        text icon
         int created_at
     }
     deck_tags {
@@ -155,7 +157,7 @@ Notas sobre las tablas:
 - `scryfall_cards` es una caché de metadatos (TTL de una semana, `scryfall/cache.rs`; los precios se refrescan a las 24 h). Ten en cuenta que, aunque es una caché, vive dentro de `library.db` en `app_data_dir`, porque las estadísticas y la biblioteca funcionan sin conexión a partir de ella (`commands/stats.rs`, `biblioteca.rs`).
 - `deck_listas` (`store/listas.rs`) guarda las listas para jugar de la mesa de juego: `comandantes` y `cartas` son arrays JSON de ids de copias del deck (`DeckCard.id`). Viven aparte del deck, como las etiquetas, porque `decks::save` reescribe el deck en cada autoguardado y las pisaría; los ids que ya no están en el deck solo se avisan al comprobar la lista. `guardar` inserta o sustituye por `(deck_id, id)` (un id nuevo si viene vacío) con el nombre limpio y cortado a 60 caracteres.
 - `partidas` y `partida_decks` (`store/partidas.rs`) son el historial de la mesa de juego. `registro` es la `PartidaGuardada` de la partida (el mismo JSON comprimido que la partida guardada, `mesa/guardada.rs`) o `NULL` cuando quien la guardó nunca tuvo la partida entera (un invitado en red). `partida_decks` no tiene clave foránea a `decks` a propósito: borrar un deck deja sus partidas, con el nombre del deck escrito dentro del JSON de los jugadores. Guardar una partida con un id que ya existe la reemplaza (y a sus `partida_decks`); jugar nunca toca `decks.updated_at`. Cada jugador del JSON lleva también la lista para jugar usada (`listaId`, `lista`, `cartasLista`), escrita desde `deck_listas` al guardar la partida; las filas guardadas antes se leen sin ellos.
-- `tags.color` es uno de `COLORES` (`gray red orange amber green teal sky blue violet pink`); un color desconocido se queda en gris; los nombres de etiqueta se recortan, se limitan a 40 caracteres, son únicos sin distinguir mayúsculas y `create` devuelve la etiqueta existente si el nombre ya existe.
+- `tags.color` es uno de `COLORES` (`gray red orange amber green teal sky blue violet pink`); un color desconocido se queda en gris; los nombres de etiqueta se recortan, se limitan a 40 caracteres, son únicos sin distinguir mayúsculas y `create` devuelve la etiqueta existente si el nombre ya existe. `tags.icon` se pone aparte con `etiquetas::icono` (`tag_icon_set`), que solo acepta un id de Iconify válido (`iconos::id_valido`) o `NULL`; `update` lo conserva.
 - Las fechas son milisegundos desde 1970 (`store::ahora_ms`).
 
 ### Qué toca `updated_at`
@@ -276,6 +278,7 @@ Todo lo que sigue es relativo al `app_data_dir` o `app_cache_dir` de la platafor
 | `identidad/clave` | La clave de iroh de la instalación (32 bytes, ed25519, permisos 0600, escrita de forma atómica): la identidad del jugador en red y en el servidor de salas. Al importar una identidad, la clave anterior se queda en `identidad/clave.anterior` | `red/identidad.rs` | Solo si aceptas ser un jugador nuevo (los playgroups pedirían otra invitación). Expórtala antes (Ajustes > Mesa de juego) para conservarla. |
 | `perfiles/<nombre>/` | Otra carpeta de datos entera para una instancia de debug (`PB_PERFIL`; nunca en release) | `red/perfil.rs` | Sí. |
 | `letras-cjk/<código>.ttf`, `letras-cjk/Noto-CJK-OFL.txt` | Noto Sans JP/KR/SC/TC para las cartas diseñadas en japonés, coreano y chino (`ja`, `ko`, `zhs`, `zht`; unos 10–18 MB cada una) y su licencia OFL, bajadas la primera vez que un deck usa uno de esos idiomas de diseño | `diseno/letras_cjk.rs`, `diseno/recursos.rs` (`guardar_cjk`, `leer_cjk`) | Sí (se vuelven a bajar y se comprueba su SHA-256 al elegir otra vez el idioma; mientras, esas cartas enseñan el aviso de que faltan letras). |
+| `iconos/elegidos.json` | Los iconos de Iconify que la persona eligió para algo guardado (el icono de una etiqueta), con sus datos SVG, para verlos sin red | `iconos.rs` | Sí, pero los iconos elegidos vuelven a necesitar la red para verse. |
 
 ### `app_cache_dir`
 
@@ -287,6 +290,7 @@ Todo lo que sigue es relativo al `app_data_dir` o `app_cache_dir` de la platafor
 | `mesa/r/<xx>/<sha256>.jpg` | En una partida en red, los bytes de las imágenes propias de los demás tal como llegaron (los que dan la SHA-256, para pasárselos a otro); la copia saneada que se ve va a `mesa/<xx>/` | `red/imagenes.rs` | Sí (se vuelven a pedir al enseñarlas). |
 | `scryfall-card-names.json`, `scryfall-set-codes.json` | Catálogo de nombres de cartas y códigos de sets de Scryfall para el reconocimiento local del OCR, renovado cada semana | `scryfall/nombres.rs` | Sí (se vuelve a descargar cuando hace falta; requiere red). |
 | `cockatrice-tokens.xml` | Base de datos de fichas de Cockatrice (solo se usan las fichas que Scryfall no tiene), renovada cada semana | `fuentes/cockatrice.rs` | Sí. |
+| `iconos/` (`colecciones.json`, `<prefijo>.json`) | El catálogo de Iconify del selector de iconos (la lista de colecciones y los nombres de cada una), renovado a los 7 días | `iconos.rs` | Sí (se vuelve a bajar al abrir el selector). |
 | `mtgjson/nombres.sqlite` | Nombres de cartas sin conexión en otros idiomas (opcional), construidos a partir de MTGJSON | `fuentes/mtgjson.rs` | Sí (una acción de Ajustes también lo elimina). |
 | `perfiles/<nombre>/` (+ `webview/`) | La caché de una instancia de debug (`PB_PERFIL`), con su propia carpeta de datos de la vista web para que las instancias no compartan `localStorage` | `red/perfil.rs`, `lib.rs` (`crear_ventana`) | Sí. |
 

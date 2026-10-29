@@ -47,6 +47,7 @@ Decision and mechanism, layer by layer:
 | `tweakcn.com` | `/r/themes/` | Theme import (`temas.rs`) |
 | `fonts.googleapis.com` | `/css` | Theme fonts, CSS (`bajar_como_navegador`) |
 | `fonts.gstatic.com` | `/s/` | Theme fonts, woff2 files |
+| `api.iconify.design` | `/` | Iconify icons for the icon picker: collections, names, search, icon data (`iconos.rs`, see [Icons](Icons)) |
 
 Adding a source means adding a row here first; there is no other way to reach the network through `Externo`. `url_permitida()` also accepts scheme-less `//host/path` (some catalogues use it) by prefixing `https:`.
 
@@ -165,6 +166,6 @@ Callers: `resolve.rs` step 1b (via `Guardar::nombre_ingles`, using the first res
 
 - [Scryfall-Integration](Scryfall-Integration) - the main source and how resolution uses these fallbacks.
 - [Card-Identification-and-OCR](Card-Identification-and-OCR) - linking custom cards, which also searches these sources.
-- [Frame-Packs](Frame-Packs) and [Themes-and-Skins](Themes-and-Skins) - other users of `Externo`.
+- [Frame-Packs](Frame-Packs) and [Themes-and-Skins](Themes-and-Skins) and [Icons](Icons) - other users of `Externo`.
 - [Storage-and-Blobs](Storage-and-Blobs) - where the cleaned images are stored and which caches are disposable.
 - [Settings-and-Shell](Settings-and-Shell) - the Settings screen hosting the names index.

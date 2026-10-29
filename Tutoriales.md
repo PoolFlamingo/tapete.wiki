@@ -11,7 +11,7 @@ Cada una de las cuatro pantallas (Deck, Diseñar, Biblioteca, Jugar) tiene un re
 | `src/features/tutorial/pasos.ts` | `type Paso = { ancla?, titulo, texto }` y `PASOS: Record<Vista, Paso[]>`, los pasos de cada pantalla. |
 | `src/features/tutorial/tutorial.tsx` | `Tutorial` (montado una vez), su `Recorrido` interno (la capa y la tarjeta), `useTutorialInicial()` (la apertura de la primera visita) y las ayudas `zona` (medir un ancla) y `sitioTarjeta` (colocar la tarjeta). |
 | `src/stores/ui-store.ts` | `tutorial: Vista \| null` (el recorrido abierto), `abrirTutorial(v)` y la preferencia guardada `tutorialesVistos: Vista[]`. Véase [Stores de estado](Stores-de-estado). |
-| `src/features/shell/app-shell.tsx` | El botón de ayuda (icono `CircleHelp`, tooltip «Tutorial de esta pantalla»), `<Tutorial />` y la llamada a `useTutorialInicial()`. Véase [Ajustes y shell](Ajustes-y-shell). |
+| `src/features/shell/app-shell.tsx` | El botón de ayuda (icono `lucide:circle-help`, tooltip «Tutorial de esta pantalla»), `<Tutorial />` y la llamada a `useTutorialInicial()`. Véase [Ajustes y shell](Ajustes-y-shell). |
 | `src/i18n/<código>/tutorial.json` | Las cadenas del recorrido, un área de i18n propia en los 15 idiomas. Véase [Internacionalización](Internacionalización). |
 | `src/index.css` | `[data-slot="tutorial-tarjeta"]` comparte la regla de los modales opacos. Véase [Temas y skins](Temas-y-skins). |
 

@@ -98,7 +98,7 @@ Como los stores y los hooks de inicio viven en módulos independientes de `App`/
 
 ## Componentes compartidos (`src/components/ui`)
 
-Son componentes shadcn «new-york» (configuración en `components.json`, iconos de lucide, alias `@/`) adaptados al proyecto. Todos usan atributos `data-slot`; los skins y materiales de `src/styles/` apuntan a esos slots.
+Son componentes shadcn «new-york» (configuración en `components.json`, iconos de lucide, alias `@/`) adaptados al proyecto. Esta carpeta es de solo lectura y es el único sitio que aún importa `lucide-react`; todo lo demás pinta los iconos con `<Icono>` (véase [Iconos](Iconos)). Todos usan atributos `data-slot`; los skins y materiales de `src/styles/` apuntan a esos slots.
 
 | Componente | Notas |
 |---|---|
@@ -126,6 +126,8 @@ Componentes compartidos que no son de `ui`:
 | `src/components/theme-provider.tsx`, `language-provider.tsx` | Proveedores heredados; véanse [Temas y skins](Temas-y-skins) e [Internacionalización](Internacionalización). |
 | `src/components/selector-idioma.tsx` | `SelectorIdioma`: un `Select` de idiomas (bandera + nombre propio, cada elemento con su atributo `lang`), por defecto con todo `IDIOMAS`. Lo usan el idioma de la interfaz (Ajustes) y el de diseño (panel de exportar, vista previa de Diseñar). |
 | `src/components/emoji.tsx` | `Emoji`, `Bandera`, `urlEmoji`, `nombreNoto`, `banderaDe`: emoji y banderas como imágenes de Noto (abajo). |
+| `src/components/icono.tsx` | `Icono`: cualquier icono de Iconify por su id (`lucide:crown`, `game-icons:crossed-swords`), incluido o traído por Rust; véase [Iconos](Iconos). |
+| `src/components/selector-icono.tsx` | `SelectorIcono`: el selector de iconos de Iconify (colección, búsqueda en «Todas las colecciones», filtro, páginas); véase [Iconos](Iconos). |
 
 ### El protocolo de salida de los diálogos
 
@@ -166,7 +168,7 @@ El protocolo de salida solo cubre cerrar **un diálogo**. Cerrar **toda la app**
 
 La interfaz nunca depende de la letra de emoji del sistema para lo que pinta ella. `src/components/emoji.tsx` lleva cada emoji a una imagen de Noto Color Emoji de `src/assets/emoji/` (`import.meta.glob`, fichero `emoji_u<puntos de código>` sin el selector de variante `U+FE0F`); `<Emoji>` la pinta a 1em, o el carácter tal cual si la app no trae esa imagen; `<Bandera pais="ES">` compone la bandera con dos indicadores regionales. Por qué imágenes y no una letra: WebKit en macOS no pinta letras COLRv1, y la Segoe UI Emoji de Windows no tiene banderas, así que allí el selector de idioma enseñaría letras en vez de banderas.
 
-Las imágenes las copia `scripts/emoji-noto.mjs` (las banderas de `src/lib/idiomas.ts` y los emoji que se le pasen; con `--desde <clon>`, sin red) de un commit fijo de `googlefonts/noto-emoji`: las banderas de `third_party/region-flags/waved-svg/` (dominio público) y el resto de `2D/svg/` (Apache 2.0, `LICENSE.md`). `fuentes.json` guarda el commit y la ruta de origen y el SHA-256 de cada fichero. Un SVG de más de 64 KB (la bandera de España, por su escudo) se guarda como PNG de 128 px de ancho pasado por Inkscape: a 1em el detalle no se ve. Donde un símbolo es solo un icono, se usa lucide (la cuenta de cartas diseñadas de la lista de la biblioteca lleva un `Pencil` de lucide, no el carácter `✎`).
+Las imágenes las copia `scripts/emoji-noto.mjs` (las banderas de `src/lib/idiomas.ts` y los emoji que se le pasen; con `--desde <clon>`, sin red) de un commit fijo de `googlefonts/noto-emoji`: las banderas de `third_party/region-flags/waved-svg/` (dominio público) y el resto de `2D/svg/` (Apache 2.0, `LICENSE.md`). `fuentes.json` guarda el commit y la ruta de origen y el SHA-256 de cada fichero. Un SVG de más de 64 KB (la bandera de España, por su escudo) se guarda como PNG de 128 px de ancho pasado por Inkscape: a 1em el detalle no se ve. Donde un símbolo es solo un icono, se usa un `<Icono>` (la cuenta de cartas diseñadas de la lista de la biblioteca lleva un `lucide:pencil`, no el carácter `✎`).
 
 ## WebKitGTK y consideraciones de plataforma
 
@@ -208,7 +210,7 @@ Radio de 14 px (`--radius` forzado en `src/index.css`), densidad de 10 px (`p-2.
 
 | Fichero | Contenido |
 |---|---|
-| `package.json` | Scripts (`dev`, `build` = `tsc && vite build`, `check`, `check:tipos`, `check:biome`, `check:title`, `idiomas`, `check:knip`, `test`, `bindings`, `check:clippy`, `check:rust-fmt`, `test:rust`, `release`). `pnpm@12` fijado en `packageManager`, `engines.node >= 22`. React 19, Vite 7, Vitest 5, Tailwind 4 (`@tailwindcss/vite`), `zustand` 5, `react-resizable-panels` 4, `@dnd-kit/core`, `sonner`, `radix-ui`, `lucide-react`. |
+| `package.json` | Scripts (`dev`, `build` = `tsc && vite build`, `check`, `check:tipos`, `check:biome`, `check:title`, `idiomas`, `iconos`, `check:iconos`, `check:knip`, `test`, `bindings`, `check:clippy`, `check:rust-fmt`, `test:rust`, `release`). `pnpm@12` fijado en `packageManager`, `engines.node >= 22`. React 19, Vite 7, Vitest 5, Tailwind 4 (`@tailwindcss/vite`), `zustand` 5, `react-resizable-panels` 4, `@dnd-kit/core`, `sonner`, `radix-ui`, `lucide-react` (solo en `components/ui/`), `@iconify/utils`; de desarrollo, `@iconify/json` (lo lee `scripts/iconos.mjs`). |
 | `vite.config.ts` | Plugins `react()` + `tailwindcss()`; alias `@` a `src`; puerto fijo 1420 con `strictPort`; ignora `src-tauri/**` en el watcher (Cargo lo recompila); `clearScreen: false` para que los errores de Rust sigan visibles; `TAURI_DEV_HOST` opcional para HMR a través de un host de la LAN. |
 | `vitest.config.ts` | `environment: "node"` (sin DOM: los tests simulan `localStorage` ellos mismos), `restoreMocks`, incluye `src/**/*.test.ts(x)` y `scripts/**/*.test.mjs`. |
 | `tsconfig.json` | `strict`, `noUnusedLocals/Parameters`, `noFallthroughCasesInSwitch`, `jsx: react-jsx`, alias de rutas `@/*`, `include: ["src"]`. `tsconfig.node.json` cubre `vite.config.ts`. |
@@ -237,4 +239,4 @@ Véase [Tests y CI](Tests-y-CI) para saber cómo se ejecutan en CI, y [Preparaci
 
 - [Arquitectura](Arquitectura), [IPC y manejo de errores](IPC-y-manejo-de-errores)
 - [Stores de estado](Stores-de-estado), [Internacionalización](Internacionalización), [Temas y skins](Temas-y-skins), [Ajustes y shell](Ajustes-y-shell), [Tutoriales](Tutoriales)
-- [Vista previa en vivo](Vista-previa-en-vivo), [Mesa de juego](Mesa-de-juego), [Convenciones](Convenciones), [Tests y CI](Tests-y-CI)
+- [Vista previa en vivo](Vista-previa-en-vivo), [Mesa de juego](Mesa-de-juego), [Convenciones](Convenciones), [Tests y CI](Tests-y-CI), [Iconos](Iconos)

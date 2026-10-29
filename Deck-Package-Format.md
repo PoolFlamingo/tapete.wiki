@@ -26,7 +26,7 @@ Serialized from the private `Manifiesto` struct (pretty-printed JSON):
 | `version` | u32 | Package version, currently `VERSION = 2`. |
 | `deck` | `Deck` | The whole [Deck-Model](Deck-Model) value, as JSON (cards, settings, default back, `decklistText`, marks, designs...). |
 | `colecciones` | `Vec<Collection>` | The designer collections referenced by the designs in the deck (`design.collection`). `#[serde(default)]`. |
-| `biblioteca` | optional | Library data: `etiquetas` (`[{nombre, color}]`), `notas` (string), `idioma` (optional language override), `listas` (the game table's game lists, `[ListaDeJuego]` with copy ids of this deck; omitted when empty). `#[serde(default)]`; every inner field also defaults. |
+| `biblioteca` | optional | Library data: `etiquetas` (`[{nombre, color, icono?}]`; `icono`, an Iconify id, is written only when the tag has one), `notas` (string), `idioma` (optional language override), `listas` (the game table's game lists, `[ListaDeJuego]` with copy ids of this deck; omitted when empty). `#[serde(default)]`; every inner field also defaults. |
 
 Short example of the shape (abridged):
 
@@ -123,7 +123,7 @@ Step-by-step behaviour:
 - **Images.** `put_bytes` stores each image (rejecting non-images with `Unsupported`/`Image` and sides over 12000 px). The origin is looked up in the deck (`deck_origen`), so a Scryfall image keeps `ScryfallPng`/`ScryfallLarge` (and therefore edge-darkening behaviour); unknown ones become `Upload`. Existing blobs are deduplicated for free.
 - **Collections.** A collection whose `id` already exists locally is **not** replaced: this computer's version wins. Others are saved through `colecciones::save`, which also writes the emblem into `blob_refs`.
 - **Deck identity.** The imported deck always gets a new uuid and every card a new uuid (so importing the same file twice yields two independent decks). If a deck with exactly the same `name` exists, it is renamed to `"<name> (importado)"` (this Spanish suffix is hard-coded in `package.rs`, which departs from the rule that Rust never writes user-facing prose).
-- **Library data.** Tags: each name is created or matched case-insensitively to an existing local tag; an existing tag keeps its local colour. Notes are applied if non-empty. The language override is applied only if it is one of the supported codes (`etiquetas::IDIOMAS`), otherwise ignored. Game lists are saved again with a new id and their copy ids translated to the new card ids (`nuevos`, the map built while renumbering the cards); ids that are not in the deck are dropped ([Game Table](Game-Table)).
+- **Library data.** Tags: each name is created or matched case-insensitively to an existing local tag; an existing tag keeps its local colour and its local icon; the package's icon is only set on a tag that has none. Notes are applied if non-empty. The language override is applied only if it is one of the supported codes (`etiquetas::IDIOMAS`), otherwise ignored. Game lists are saved again with a new id and their copy ids translated to the new card ids (`nuevos`, the map built while renumbering the cards); ids that are not in the deck are dropped ([Game Table](Game-Table)).
 - **Result.** The new `Deck` is returned and the library reloads. The command opens the file with `BufReader`.
 
 ## Safety limits and trust model

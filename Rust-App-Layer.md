@@ -219,6 +219,7 @@ Other platform dependencies: `gtk` on Linux and `arboard` elsewhere, both for re
 | `ocr.rs`, `originales.rs` | Optional OCR and original-name detection | [Card Identification and OCR](Card-Identification-and-OCR) |
 | `diseno/` | App side of the card designer (drafts, rendering with resources, live preview, artwork, PNG export, batch, packs and fonts download, clipboard) | [Designer App Layer](Designer-App-Layer) |
 | `temas.rs` | tweakcn themes and fonts | [Themes and Skins](Themes-and-Skins) |
+| `iconos.rs` | Iconify icons for the icon picker (catalogue cached in `app_cache_dir/iconos/`, chosen icons in `app_data_dir/iconos/elegidos.json`, SVG sanitising) | [Icons](Icons) |
 | `actualizar.rs` | Updater wrapper | [Releases and Auto Updates](Releases-and-Auto-Updates) |
 | `enlace.rs` | Invitation links `proxybuilder://unirse/<code>`: validation, `enlace_pendiente`, `enlace_invitacion` | [Online Play](Online-Play) |
 | `mesa/` (`sesion`, `preparar`, `imagenes`, `guardada`, `tapete`, `ejemplo`) | The game table session around the `mesa` crate, deck and image preparation, the saved game, the mat | [Game Table](Game-Table) |
@@ -230,7 +231,7 @@ Other platform dependencies: `gtk` on Linux and `arboard` elsewhere, both for re
 - **Hold `state.trabajo()` for every long job** or `blob_gc` and `update_install` may run under it. An open game counts as busy by itself (`hay_partida()`).
 - **`cache_clear` must only touch `renders/`.** A new cache location for deck-critical data would break this guarantee; put it in `app_data_dir` and the blob store instead.
 - **Add new protocol routes with a test** in `protocol.rs` for both acceptance and rejection (traversal, bad hash length, uppercase hex, bad widths are already covered).
-- **Do not edit shipped migrations**; append `0006_*.sql` and add it to `MIGRACIONES` in `store/db.rs`.
+- **Do not edit shipped migrations**; append the next number (`0008_*.sql`) and add it to `MIGRACIONES` in `store/db.rs`.
 - **Blob store versus cache**: the blob store is in `app_data_dir` because decks depend on it; GC keeps images younger than 24 h (`GRACIA_MS`) and anything referenced by `deck_cards`, `decks.default_back_blob`, `blob_refs`, or the generic back setting.
 - **Release builds hide the console on Windows**; use the log file in `app_log_dir` to debug network behaviour.
 

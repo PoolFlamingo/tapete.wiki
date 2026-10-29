@@ -43,7 +43,7 @@ Decision: filtering, sorting and grouping happen in the web view (pure functions
 | File | Responsibility |
 |---|---|
 | `src-tauri/src/biblioteca.rs` | `DeckDetails`, `detalles_de`, `detalles`, `CacheDetalles` |
-| `src-tauri/src/store/etiquetas.rs` | Tags, favourites, notes, cover, manual language (`Tag`, `COLORES`, `IDIOMAS`, `create`, `update`, `delete`, `etiquetar`, `de_deck`, `favorito`, `notas`, `idioma`, `portada`) |
+| `src-tauri/src/store/etiquetas.rs` | Tags, favourites, notes, cover, manual language (`Tag`, `COLORES`, `IDIOMAS`, `create`, `update`, `icono`, `delete`, `etiquetar`, `de_deck`, `favorito`, `notas`, `idioma`, `portada`) |
 | `src-tauri/src/store/decks.rs` | `DeckSummary`, `list`, `open`, `save`, `duplicate`, `delete`, `marcar_abierto`, `notas_de`, `idioma_de` |
 | `src-tauri/src/store/migrations/0003_biblioteca.sql`, `0004_idioma_deck.sql` | Schema for the library features |
 | `src-tauri/src/commands/library.rs` | The Tauri commands (below) |
@@ -87,6 +87,7 @@ erDiagram
         text id PK
         text name "unique, NOCASE"
         text color
+        text icon
         int created_at
     }
     deck_tags {
@@ -154,6 +155,7 @@ Gotchas:
 | `tag_list` | none | `Tag[]` | Ordered by name, case-insensitive |
 | `tag_create` | `name`, `color` | `Tag` | If a tag with that name (any case) exists, returns it unchanged |
 | `tag_update` | `id`, `name`, `color` | `Tag` | `InvalidInput` (`motivo = "tag_repetido"`) if another tag has the name; `NotFound` if the id is unknown |
+| `tag_icon_set` | `id`, `icon?` | | Sets or clears (`null`) the tag's icon, an Iconify id; `InvalidInput` (`motivo = "icono"`) if it is not a valid id (`iconos::id_valido`), `NotFound` if the tag is unknown. Separate from `tag_update` so renaming never touches the icon |
 | `tag_delete` | `id` | | Cascade removes it from decks; decks are untouched |
 | `deck_tags_set` | `decks`, `add`, `remove` | | One transaction; `INSERT OR IGNORE` only if both deck and tag exist |
 | `deck_pin` | `decks`, `pinned` | | Favourites (column `pinned`) |
@@ -162,6 +164,8 @@ Gotchas:
 | `deck_cover_set` | `id`, `card?` | | `None` = first card |
 | `deck_export_package`, `deck_import_package` | | | `.pbdeck`, see below |
 | `blob_gc` | | `GcReport` | "Free up space" button: deletes images no deck uses and older than 24 h; fails with `Busy` while a job runs (`state.ocupado()`) |
+
+Tag icons (migration `0007_icono_etiqueta.sql`, `Tag.icon`): optional, any Iconify icon chosen with the icon picker (see [Icons](Icons)), stored as its id; the icon data itself is kept by Rust in `app_data_dir/iconos/elegidos.json` so it shows offline. In the store, `crearEtiqueta(nombre, color, icono)` creates the tag and then calls `tag_icon_set` if an icon was chosen (if the tag already existed, only when the icon differs), and `editarEtiqueta(id, nombre, color, icono)` calls it only when `icono` is passed (`undefined` leaves it unchanged).
 
 Tag rules (`etiquetas::limpiar`): the name has whitespace collapsed and is cut to 40 characters; an empty name is `InvalidInput` (`motivo = "tag_vacio"`); a colour outside `COLORES` (`gray red orange amber green teal sky blue violet pink`) silently becomes `gray`.
 
@@ -207,12 +211,12 @@ All pure functions; the screen only calls them inside `useMemo`.
 - **Opening a deck**: clicking a card/row opens it (`abrirDeck(id)` from `src/stores/deck-store.ts` saves the current deck first, calls `deck_open`, stores `last_deck_id`, then `useUi.setVista("deck")`). With any selection active, a click toggles selection instead (open via the menu, or double click in the list view).
 - **Selection and keyboard** (a `window` keydown handler, ignored inside dialogs, menus and text fields): Ctrl+F focuses search, Ctrl+A selects everything visible, Esc clears search text or selection, Delete asks to delete the selection.
 - **Shared menu** (`menu-deck.tsx`): a single `Items` component renders against two primitive sets (`DESPLEGABLE` for the `...` dropdown, `CONTEXTUAL` for right click), so both menus are identical. If the clicked deck is part of a multi-selection, the actions (favourite, tags, language, delete) apply to all selected decks (`ids`); single-deck actions (open, properties, rename, duplicate, export `.pbdeck`) are hidden when several are selected. Tags are checkbox items that show an indeterminate state when only some of the selected decks have the tag, and keep the menu open (`preventDefault`) so several can be toggled.
-- **Tag sidebar** (`barra-lateral.tsx`): "All decks", "Favourites", "No tag" and each tag with its count; click filters, Ctrl+click picks several; each tag has a menu to edit colour/name or delete. Creating a new deck while exactly one tag filter is active gives the deck that tag.
-- **Tag dialog** (`etiqueta-dialog.tsx`): creating a tag with a name that exists just applies the existing one to the selected decks; renaming onto another tag's name is blocked (`bloqueada`).
+- **Tag sidebar** (`barra-lateral.tsx`): "All decks", "Favourites", "No tag" and each tag with its count (its icon in the tag's colour instead of the colour dot when it has one: `piezas.tsx::PuntoEtiqueta` takes the same width, so rows stay aligned; the same in the deck menu and the chips); click filters, Ctrl+click picks several; each tag has a menu to edit colour/name or delete. Creating a new deck while exactly one tag filter is active gives the deck that tag.
+- **Tag dialog** (`etiqueta-dialog.tsx`): an icon button (`SelectorIcono`, clearable) next to the name field, the colour swatches and a live chip preview; creating a tag with a name that exists just applies the existing one to the selected decks; renaming onto another tag's name is blocked (`bloqueada`).
 - **Properties dialog** (`propiedades-dialog.tsx`): name, tags, notes and cover. It loads cards via `deck_peek` and offers one card per distinct front image as a cover choice; saving only calls the commands whose value changed (`deck_rename`, `deck_notes_set`, `deck_cover_set`; choosing the first card stores `null`). It also shows the summary built from `DeckDetails` (class, colours, lands, average cost, estimated price, languages, own/linked images, designed/ready, double-faced, dates).
 - **Games tab** (`partidas-deck.tsx`, inside the properties dialog): the history of that deck from `partidas_de_deck` (phase H) — games, wins and win rate, and one row per game with the result («Victoria» or the place), the *other seats'* names as rivals («En solitario» when there are none), rounds, duration and date; «Ver repetición» opens the replay of that game (only if it has a record) and a button deletes the game after confirming. Details in [Game Table](Game-Table#end-of-the-game-history-and-replay).
 - **Grid** (`vista-cuadricula.tsx`): cover thumbnails through `urlMiniatura(d.thumbnail, PORTADA, …)` (neutral edit parameters, 244 or 488 px by card size) mounted only when visible (`useVisible`, with the `RaizScroll` of the main `ScrollArea`).
-- **List** (`vista-lista.tsx`): `COLUMNAS` (name, colours, class, cards, average cost, price, language, own, modified, opened). The "own" cell also shows the number of designed cards after a lucide `Pencil` icon. `queCaben(ancho)` measures the available width with a `ResizeObserver` and drops lower-priority columns (`quitar` order) until the rest fit. Clicking a sortable header changes the sort.
+- **List** (`vista-lista.tsx`): `COLUMNAS` (name, colours, class, cards, average cost, price, language, own, modified, opened). The "own" cell also shows the number of designed cards after a pencil icon (`lucide:pencil`). `queCaben(ancho)` measures the available width with a `ResizeObserver` and drops lower-priority columns (`quitar` order) until the rest fit. Clicking a sortable header changes the sort.
 - **Footer** (`Pie`): visible deck count ("Showing a of b"), total cards, and an estimated total price (EUR if any deck has it, otherwise USD).
 - **Import/export**: "Import .pbdeck" (`deck_import_package`) and per-deck "Export .pbdeck" (`deck_export_package`; file dialogs through `src/lib/dialogos.ts`).
 - **Delete**: if the open deck is deleted, a new empty deck is created and opened.
@@ -251,3 +255,4 @@ All pure functions; the screen only calls them inside `useMemo`.
 - [State Stores](State-Stores)
 - [Rust App Layer](Rust-App-Layer)
 - [Frontend Architecture](Frontend-Architecture)
+- [Icons](Icons)

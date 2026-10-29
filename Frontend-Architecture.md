@@ -98,7 +98,7 @@ Because stores and boot hooks live in `App`/`AppShell`-independent modules, swit
 
 ## Shared components (`src/components/ui`)
 
-These are shadcn "new-york" components (config in `components.json`, lucide icons, `@/` alias) customised for the project. All use `data-slot` attributes; the skins and materials in `src/styles/` target those slots.
+These are shadcn "new-york" components (config in `components.json`, lucide icons, `@/` alias) customised for the project. This folder is read-only and is the only place that still imports `lucide-react`; everything else draws icons with `<Icono>` (see [Icons](Icons)). All use `data-slot` attributes; the skins and materials in `src/styles/` target those slots.
 
 | Component | Notes |
 |---|---|
@@ -126,6 +126,8 @@ Non-`ui` shared components:
 | `src/components/theme-provider.tsx`, `language-provider.tsx` | Inherited providers; see [Themes and Skins](Themes-and-Skins) and [Internationalization](Internationalization). |
 | `src/components/selector-idioma.tsx` | `SelectorIdioma`: a `Select` of languages (flag + native name, each item with its own `lang` attribute), defaulting to all of `IDIOMAS`. Used for the interface language (Settings) and the design language (export panel, Diseñar preview). |
 | `src/components/emoji.tsx` | `Emoji`, `Bandera`, `urlEmoji`, `nombreNoto`, `banderaDe`: emoji and flags as Noto images (below). |
+| `src/components/icono.tsx` | `Icono`: any Iconify icon by id (`lucide:crown`, `game-icons:crossed-swords`), bundled or fetched through Rust; see [Icons](Icons). |
+| `src/components/selector-icono.tsx` | `SelectorIcono`: the Iconify icon picker (collection, «Todas las colecciones» search, filter, paging); see [Icons](Icons). |
 
 ### The dialog exit protocol
 
@@ -166,7 +168,7 @@ The exit protocol only covers closing **one dialog**. Closing the **whole app** 
 
 The UI never relies on the system emoji font for what it paints itself. `src/components/emoji.tsx` maps an emoji to a Noto Color Emoji image in `src/assets/emoji/` (`import.meta.glob`, file name `emoji_u<codepoints>` without the `U+FE0F` variation selector); `<Emoji>` renders it at 1em, or the plain character if the app does not ship that image; `<Bandera pais="ES">` builds the flag from two regional indicators. Why images and not a font: WebKit on macOS does not paint COLRv1 fonts, and Windows' Segoe UI Emoji has no flags, so the language picker would show letters instead of flags there.
 
-The images are copied by `scripts/emoji-noto.mjs` (the flags of `src/lib/idiomas.ts` plus any emoji passed as arguments; `--desde <clone>` works offline) from a fixed commit of `googlefonts/noto-emoji`: flags from `third_party/region-flags/waved-svg/` (public domain), the rest from `2D/svg/` (Apache 2.0, `LICENSE.md`). `fuentes.json` records the commit and each file's source path and SHA-256. An SVG over 64 KB (Spain's flag, because of its coat of arms) is stored as a 128 px wide PNG converted with Inkscape, since at 1em the detail is invisible. Where a symbol is just an icon, lucide is used instead (the count of designed cards in the library list carries a lucide `Pencil`, not a `✎` character).
+The images are copied by `scripts/emoji-noto.mjs` (the flags of `src/lib/idiomas.ts` plus any emoji passed as arguments; `--desde <clone>` works offline) from a fixed commit of `googlefonts/noto-emoji`: flags from `third_party/region-flags/waved-svg/` (public domain), the rest from `2D/svg/` (Apache 2.0, `LICENSE.md`). `fuentes.json` records the commit and each file's source path and SHA-256. An SVG over 64 KB (Spain's flag, because of its coat of arms) is stored as a 128 px wide PNG converted with Inkscape, since at 1em the detail is invisible. Where a symbol is just an icon, an `<Icono>` is used instead (the count of designed cards in the library list carries a `lucide:pencil`, not a `✎` character).
 
 ## WebKitGTK and platform considerations
 
@@ -208,7 +210,7 @@ Radius 14 px (`--radius` forced in `src/index.css`), density 10 px (`p-2.5` / `g
 
 | File | Content |
 |---|---|
-| `package.json` | Scripts (`dev`, `build` = `tsc && vite build`, `check`, `check:tipos`, `check:biome`, `check:title`, `idiomas`, `check:knip`, `test`, `bindings`, `check:clippy`, `check:rust-fmt`, `test:rust`, `release`). `pnpm@12` pinned in `packageManager`, `engines.node >= 22`. React 19, Vite 7, Vitest 5, Tailwind 4 (`@tailwindcss/vite`), `zustand` 5, `react-resizable-panels` 4, `@dnd-kit/core`, `sonner`, `radix-ui`, `lucide-react`. |
+| `package.json` | Scripts (`dev`, `build` = `tsc && vite build`, `check`, `check:tipos`, `check:biome`, `check:title`, `idiomas`, `iconos`, `check:iconos`, `check:knip`, `test`, `bindings`, `check:clippy`, `check:rust-fmt`, `test:rust`, `release`). `pnpm@12` pinned in `packageManager`, `engines.node >= 22`. React 19, Vite 7, Vitest 5, Tailwind 4 (`@tailwindcss/vite`), `zustand` 5, `react-resizable-panels` 4, `@dnd-kit/core`, `sonner`, `radix-ui`, `lucide-react` (only in `components/ui/`), `@iconify/utils`; dev `@iconify/json` (read by `scripts/iconos.mjs`). |
 | `vite.config.ts` | Plugins `react()` + `tailwindcss()`; alias `@` to `src`; fixed port 1420 with `strictPort`; ignores `src-tauri/**` in the watcher (Cargo rebuilds it); `clearScreen: false` so Rust errors stay visible; optional `TAURI_DEV_HOST` for HMR over a LAN host. |
 | `vitest.config.ts` | `environment: "node"` (no DOM: tests stub `localStorage` themselves), `restoreMocks`, includes `src/**/*.test.ts(x)` and `scripts/**/*.test.mjs`. |
 | `tsconfig.json` | `strict`, `noUnusedLocals/Parameters`, `noFallthroughCasesInSwitch`, `jsx: react-jsx`, path alias `@/*`, `include: ["src"]`. `tsconfig.node.json` covers `vite.config.ts`. |
@@ -237,4 +239,4 @@ See [Testing and CI](Testing-and-CI) for how these run in CI, and [Development S
 
 - [Architecture](Architecture), [IPC and Error Handling](IPC-and-Error-Handling)
 - [State Stores](State-Stores), [Internationalization](Internationalization), [Themes and Skins](Themes-and-Skins), [Settings and Shell](Settings-and-Shell), [Tutorials](Tutorials)
-- [Live Preview](Live-Preview), [Game Table](Game-Table), [Conventions](Conventions), [Testing and CI](Testing-and-CI)
+- [Live Preview](Live-Preview), [Game Table](Game-Table), [Conventions](Conventions), [Testing and CI](Testing-and-CI), [Icons](Icons)

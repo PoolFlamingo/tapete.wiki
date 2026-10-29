@@ -33,7 +33,7 @@ Conventions that bite:
 ])
 ```
 
-Each area is a module in `src-tauri/src/commands/` (`mod.rs` lists them): `actualizar`, `cards`, `carpetas`, `decklist`, `diseno`, `export`, `fuentes`, `identify`, `imagen`, `layout`, `library`, `mesa`, `red`, `salas`, `sistema`, `stats`, `temas`. The two link commands (`enlace_pendiente`, `enlace_invitacion`) live outside that folder, in `src-tauri/src/enlace.rs`. Commands take `State<'_, AppState>` (see [Rust App Layer](Rust-App-Layer)), sometimes an `AppHandle` (to emit events or use plugins), and return `AppResult<T>` (`Result<T, AppError>`). Some return `T` directly because they cannot fail: cheap lookups (`ping`, `parse_decklist`, `deck_list_text`, `arrange_cards`, `cache_stats`, `themes_installed`, `ocr_ready`, `names_index_info`, `design_structure`, `design_remove`, `update_status`, `red_estado`, `salas_estado`, `enlace_pendiente`, `enlace_invitacion`), the cancel commands (`job_cancel`, `export_cancel`), the live-movement datagrams (`mesa_fantasma`, `mesa_senal`, unit result), and the jobs that only hand back an id and report failures in their `done` event (`resolve_decklist`, `export_pdf`, `identify_batch`, `mesa_empezar`, `mesa_retomar`). The jobs `red_unirse`, `red_empezar` and `salas_deck` return `AppResult<u32>` because they can refuse before starting (`Busy`, a code that does not parse, no room); `design_complete_lang` also returns `AppResult<u32>` but never fails before the id.
+Each area is a module in `src-tauri/src/commands/` (`mod.rs` lists them): `actualizar`, `cards`, `carpetas`, `decklist`, `diseno`, `export`, `fuentes`, `iconos`, `identify`, `imagen`, `layout`, `library`, `mesa`, `red`, `salas`, `sistema`, `stats`, `temas`. The two link commands (`enlace_pendiente`, `enlace_invitacion`) live outside that folder, in `src-tauri/src/enlace.rs`. Commands take `State<'_, AppState>` (see [Rust App Layer](Rust-App-Layer)), sometimes an `AppHandle` (to emit events or use plugins), and return `AppResult<T>` (`Result<T, AppError>`). Some return `T` directly because they cannot fail: cheap lookups (`ping`, `parse_decklist`, `deck_list_text`, `arrange_cards`, `cache_stats`, `themes_installed`, `ocr_ready`, `names_index_info`, `design_structure`, `design_remove`, `update_status`, `red_estado`, `salas_estado`, `enlace_pendiente`, `enlace_invitacion`), the cancel commands (`job_cancel`, `export_cancel`), the live-movement datagrams (`mesa_fantasma`, `mesa_senal`, unit result), and the jobs that only hand back an id and report failures in their `done` event (`resolve_decklist`, `export_pdf`, `identify_batch`, `mesa_empezar`, `mesa_retomar`). The jobs `red_unirse`, `red_empezar` and `salas_deck` return `AppResult<u32>` because they can refuse before starting (`Busy`, a code that does not parse, no room); `design_complete_lang` also returns `AppResult<u32>` but never fails before the id.
 
 ### Command reference
 
@@ -89,6 +89,7 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 | `deck_save` | Persists the deck; returns `SaveResult { updatedAt }`. Called by autosave. |
 | `deck_rename` / `deck_duplicate` / `deck_delete` | Rename, copy with a new name, delete a deck. |
 | `tag_list` / `tag_create` / `tag_update` / `tag_delete` | User tags (`create` returns the existing tag if the name exists). |
+| `tag_icon_set` | Sets or clears (`null`) a tag's icon, an Iconify id (`InvalidInput`, `motivo: icono`, if it is not one). |
 | `deck_tags_set` | Adds and removes tags on several decks at once. |
 | `deck_pin` | Favorite flag for several decks. |
 | `deck_notes_set` | Notes text of a deck. |
@@ -160,6 +161,16 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 | `theme_install` / `themes_installed` / `theme_remove` | Install (CSS + fonts), list, remove tweakcn themes. |
 | `themes_open_community` | Opens the tweakcn community gallery in the browser. |
 
+**Icons** (`iconos.rs`; see [Icons](Icons))
+
+| Command | Purpose |
+|---|---|
+| `iconos_colecciones` | Every visible Iconify collection (`ColeccionIconos { prefijo, nombre, total, categoria }`), cached a week. |
+| `iconos_nombres(prefijo)` | The names of one collection, cached a week. |
+| `iconos_buscar(texto)` | Search by name across every collection (up to 999 ids). |
+| `iconos_datos(ids)` | `{ id: DatosIcono { body, vb } }` for the icons asked for (memory, chosen icons on disk, or the API); unsafe SVG bodies are dropped. |
+| `iconos_elegir(id)` | Stores a chosen icon in `app_data_dir/iconos/elegidos.json` so it shows offline; `NotFound` if it does not exist. |
+
 **Card designer** (`diseno.rs`; see [Designer App Layer](Designer-App-Layer), [Designer Engine](Designer-Engine), [Frame Packs](Frame-Packs))
 
 | Command | Purpose |
@@ -202,7 +213,7 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 | `partidas_todas` | `HistorialGeneral`: a page of every finished game of every deck (`limite`, `desde`), with the total and the wins. |
 | `partida_borrar` | Deletes a game from the history together with its replay. |
 | `repeticion_abrir` | Opens a game of the history as a replay in its own session (`VistaRepeticion`); `Rejected` `partida_abierta` with a game open, `sin_registro` without a record, `Unsupported` with `version` if it comes from a newer catalogue. |
-| `repeticion_actual`, `repeticion_ir`, `repeticion_salir` | Replay the game that has just ended, in place (`Rejected` `sin_terminar` if it has not ended); go to a point (`pos`, `como`); leave the replay (back to the finished game or, if it was opened from the history, close the table). While replaying, `mesa_accion` is `Rejected` `repeticion`. |
+| `repeticion_actual`, `repeticion_ir`, `repeticion_salir` | Replay the game that has just ended, in place (`Rejected` `sin_terminar` if it has not ended); go to a point (`pos`, `como`); leave the replay (back to the finished game or, if it was opened from the history, close the table). While replaying, `mesa_accion` is `Rejected` `repeticion` except for chat and quick notices; the actions of other players online keep being applied to the live game. |
 | `mesa_guardar` | Saves the game now (leaving the tab, closing the window). |
 | `mesa_salir` | Leaves the table: with `guardar` the game stays saved, without it the file is deleted. |
 | `mesa_info_carta` | Rules text of a card the viewer may see («Inspeccionar»). |

@@ -47,6 +47,7 @@ Decisión y mecanismo, capa por capa:
 | `tweakcn.com` | `/r/themes/` | Importación de temas (`temas.rs`) |
 | `fonts.googleapis.com` | `/css` | Letras de los temas, CSS (`bajar_como_navegador`) |
 | `fonts.gstatic.com` | `/s/` | Letras de los temas, ficheros woff2 |
+| `api.iconify.design` | `/` | Iconos de Iconify del selector de iconos: colecciones, nombres, búsqueda, datos de los iconos (`iconos.rs`, véase [Iconos](Iconos)) |
 
 Añadir una fuente significa añadir primero una fila aquí; no hay otro modo de llegar a la red a través de `Externo`. `url_permitida()` también acepta `//host/ruta` sin esquema (algunos catálogos lo usan) anteponiendo `https:`.
 
@@ -165,6 +166,6 @@ Quienes llaman: `resolve.rs` paso 1b (mediante `Guardar::nombre_ingles`, usando 
 
 - [Integración con Scryfall](Integración-con-Scryfall) - la fuente principal y cómo la resolución usa estas reservas.
 - [Identificación de cartas y OCR](Identificación-de-cartas-y-OCR) - vincular cartas propias, que también busca en estas fuentes.
-- [Packs de marcos](Packs-de-marcos) y [Temas y skins](Temas-y-skins) - otros usuarios de `Externo`.
+- [Packs de marcos](Packs-de-marcos) y [Temas y skins](Temas-y-skins) e [Iconos](Iconos) - otros usuarios de `Externo`.
 - [Almacenamiento y blobs](Almacenamiento-y-blobs) - dónde se almacenan las imágenes limpias y qué cachés son desechables.
 - [Ajustes y shell](Ajustes-y-shell) - la pantalla de Ajustes que aloja el índice de nombres.

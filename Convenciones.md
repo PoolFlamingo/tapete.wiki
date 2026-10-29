@@ -45,6 +45,7 @@ El sistema de temas, las skins (Hera, Zeus), los materiales, `src/themes.css` (t
 | **El scroll siempre usa el `ScrollArea` compartido** (`src/components/ui/scroll-area.tsx`), nunca `overflow-auto` en código nuevo | Barras de scroll coherentes y comportamiento de scroll virtual en WebKitGTK; el `root` del IntersectionObserver es su viewport |
 | Las listas cuyos items tienen borde o anillo llevan padding `p-1` | Para que el contenedor de scroll no corte los anillos |
 | **Nada de `title=` nativo**; usa `<Tooltip>` o `WithTooltip` (`src/components/ui/with-tooltip.tsx`) | GTK dibuja los tooltips nativos con los colores del sistema. Lo hace cumplir `pnpm check:title` (`scripts/sin-title-nativo.mjs`) |
+| **Iconos con `<Icono icon="prefijo:nombre">`** (`src/components/icono.tsx`), nunca `lucide-react` fuera de `src/components/ui/`; tras añadir un id, `pnpm iconos` | Un solo componente para los iconos de Iconify propios de la app (incluidos, sin red) y los que elige la persona; `pnpm check:iconos` falla si `src/lib/iconos/incluidos.ts` no está al día. Véase [Iconos](Iconos) |
 | `WithTooltip` debe ser el envoltorio **exterior** de otro `*Trigger asChild` de Radix | Si no, se rompe la fusión de refs y manejadores de Slot y el desplegable o popover deja de abrirse (documentado al principio de `with-tooltip.tsx`) |
 | Prueba el scroll y las animaciones en **WebKitGTK**, no en Chrome | WebKitGTK es el webview real de Linux y se comporta de otra manera |
 | El texto **no se puede seleccionar** (regla en `src/index.css`); solo los campos y los cuadros de copiar llevan `select-text` | Es una app de escritorio, no un documento; WebKit se niega a seleccionar dentro de un input si algún ancestro tiene `user-select: none`, así que se restaura de forma explícita |
@@ -130,7 +131,7 @@ Ejemplo trabajado: el actualizador. `src-tauri/src/actualizar.rs` (lógica y env
 - [ ] Nada de `unwrap`/`expect` fuera de tests; los errores son códigos `AppError`.
 - [ ] Tipos de Rust nuevos exportados, `pnpm bindings` ejecutado de nuevo, `ipc.ts` actualizado.
 - [ ] Cada cadena en `t()`, entrada añadida en todos los idiomas, sin claves duplicadas entre áreas, `pnpm idiomas` limpio.
-- [ ] Sin `title=`, sin `overflow-auto`, sin `invoke` suelto, las listas con anillos llevan `p-1`.
+- [ ] Sin `title=`, sin `overflow-auto`, sin `invoke` suelto, sin `lucide-react` fuera de `components/ui/` (`pnpm iconos` tras un id de icono nuevo), las listas con anillos llevan `p-1`.
 - [ ] Todo lo que bloquee por un trabajo largo comprueba `ocupado()` / gestiona `Busy`.
 - [ ] Un diálogo nuevo con un proceso largo o estado sin guardar llama a `useEstadoParaCerrar`; una API nueva de ventana de Tauri usada desde el WebView lleva su permiso en `capabilities/default.json`.
 - [ ] El uso de red pasa por `Scryfall` o `fuentes::Externo`.
@@ -140,6 +141,6 @@ Ejemplo trabajado: el actualizador. `src-tauri/src/actualizar.rs` (lógica y env
 ## Véase también
 
 - [Arquitectura](Arquitectura), [IPC y manejo de errores](IPC-y-manejo-de-errores), [Capa de aplicación Rust](Capa-de-aplicación-Rust)
-- [Arquitectura del frontend](Arquitectura-del-frontend), [Stores de estado](Stores-de-estado), [Internacionalización](Internacionalización), [Temas y skins](Temas-y-skins)
+- [Arquitectura del frontend](Arquitectura-del-frontend), [Stores de estado](Stores-de-estado), [Internacionalización](Internacionalización), [Temas y skins](Temas-y-skins), [Iconos](Iconos)
 - [Tests y CI](Tests-y-CI), [Preparación del entorno de desarrollo](Preparación-del-entorno-de-desarrollo)
 - [Glosario](Glosario)

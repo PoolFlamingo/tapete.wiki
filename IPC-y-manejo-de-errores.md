@@ -33,7 +33,7 @@ Convenciones que dan problemas:
 ])
 ```
 
-Cada área es un módulo en `src-tauri/src/commands/` (`mod.rs` los lista): `actualizar`, `cards`, `carpetas`, `decklist`, `diseno`, `export`, `fuentes`, `identify`, `imagen`, `layout`, `library`, `mesa`, `red`, `salas`, `sistema`, `stats`, `temas`. Los dos comandos de enlaces (`enlace_pendiente`, `enlace_invitacion`) viven fuera de esa carpeta, en `src-tauri/src/enlace.rs`. Los comandos reciben `State<'_, AppState>` (véase [Capa de aplicación Rust](Capa-de-aplicación-Rust)), a veces un `AppHandle` (para emitir eventos o usar plugins), y devuelven `AppResult<T>` (`Result<T, AppError>`). Algunos devuelven `T` directamente porque no pueden fallar: consultas baratas (`ping`, `parse_decklist`, `deck_list_text`, `arrange_cards`, `cache_stats`, `themes_installed`, `ocr_ready`, `names_index_info`, `design_structure`, `design_remove`, `update_status`, `red_estado`, `salas_estado`, `enlace_pendiente`, `enlace_invitacion`), los de cancelar (`job_cancel`, `export_cancel`), los datagramas del movimiento en vivo (`mesa_fantasma`, `mesa_senal`, resultado unitario) y los trabajos que solo devuelven un id y cuentan los fallos en su evento `done` (`resolve_decklist`, `export_pdf`, `identify_batch`, `mesa_empezar`, `mesa_retomar`). Los trabajos `red_unirse`, `red_empezar` y `salas_deck` devuelven `AppResult<u32>` porque pueden negarse antes de empezar (`Busy`, un código que no se entiende, sin sala); `design_complete_lang` también devuelve `AppResult<u32>`, pero nunca falla antes del id.
+Cada área es un módulo en `src-tauri/src/commands/` (`mod.rs` los lista): `actualizar`, `cards`, `carpetas`, `decklist`, `diseno`, `export`, `fuentes`, `iconos`, `identify`, `imagen`, `layout`, `library`, `mesa`, `red`, `salas`, `sistema`, `stats`, `temas`. Los dos comandos de enlaces (`enlace_pendiente`, `enlace_invitacion`) viven fuera de esa carpeta, en `src-tauri/src/enlace.rs`. Los comandos reciben `State<'_, AppState>` (véase [Capa de aplicación Rust](Capa-de-aplicación-Rust)), a veces un `AppHandle` (para emitir eventos o usar plugins), y devuelven `AppResult<T>` (`Result<T, AppError>`). Algunos devuelven `T` directamente porque no pueden fallar: consultas baratas (`ping`, `parse_decklist`, `deck_list_text`, `arrange_cards`, `cache_stats`, `themes_installed`, `ocr_ready`, `names_index_info`, `design_structure`, `design_remove`, `update_status`, `red_estado`, `salas_estado`, `enlace_pendiente`, `enlace_invitacion`), los de cancelar (`job_cancel`, `export_cancel`), los datagramas del movimiento en vivo (`mesa_fantasma`, `mesa_senal`, resultado unitario) y los trabajos que solo devuelven un id y cuentan los fallos en su evento `done` (`resolve_decklist`, `export_pdf`, `identify_batch`, `mesa_empezar`, `mesa_retomar`). Los trabajos `red_unirse`, `red_empezar` y `salas_deck` devuelven `AppResult<u32>` porque pueden negarse antes de empezar (`Busy`, un código que no se entiende, sin sala); `design_complete_lang` también devuelve `AppResult<u32>`, pero nunca falla antes del id.
 
 ### Referencia de comandos
 
@@ -89,6 +89,7 @@ Los ficheros están bajo `src-tauri/src/commands/`. «Trabajo» significa que el
 | `deck_save` | Persiste el mazo; devuelve `SaveResult { updatedAt }`. Lo llama el autoguardado. |
 | `deck_rename` / `deck_duplicate` / `deck_delete` | Renombrar un mazo, copiarlo con un nombre nuevo, borrarlo. |
 | `tag_list` / `tag_create` / `tag_update` / `tag_delete` | Etiquetas del usuario (`create` devuelve la etiqueta existente si el nombre ya existe). |
+| `tag_icon_set` | Pone o quita (`null`) el icono de una etiqueta, un id de Iconify (`InvalidInput`, `motivo: icono`, si no lo es). |
 | `deck_tags_set` | Añade y quita etiquetas en varios mazos a la vez. |
 | `deck_pin` | Marca de favorito para varios mazos. |
 | `deck_notes_set` | Texto de las notas de un mazo. |
@@ -160,6 +161,16 @@ Los ficheros están bajo `src-tauri/src/commands/`. «Trabajo» significa que el
 | `theme_install` / `themes_installed` / `theme_remove` | Instalar (CSS + letras), listar y quitar temas de tweakcn. |
 | `themes_open_community` | Abre la galería de la comunidad de tweakcn en el navegador. |
 
+**Iconos** (`iconos.rs`; véase [Iconos](Iconos))
+
+| Comando | Función |
+|---|---|
+| `iconos_colecciones` | Todas las colecciones visibles de Iconify (`ColeccionIconos { prefijo, nombre, total, categoria }`), en caché una semana. |
+| `iconos_nombres(prefijo)` | Los nombres de una colección, en caché una semana. |
+| `iconos_buscar(texto)` | Busca por nombre en todas las colecciones (hasta 999 ids). |
+| `iconos_datos(ids)` | `{ id: DatosIcono { body, vb } }` de los iconos pedidos (memoria, elegidos en disco o la API); los cuerpos SVG peligrosos se descartan. |
+| `iconos_elegir(id)` | Guarda un icono elegido en `app_data_dir/iconos/elegidos.json` para verlo sin red; `NotFound` si no existe. |
+
 **Diseñador de cartas** (`diseno.rs`; véanse [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador), [Motor del diseñador](Motor-del-diseñador), [Packs de marcos](Packs-de-marcos))
 
 | Comando | Función |
@@ -202,7 +213,7 @@ Los ficheros están bajo `src-tauri/src/commands/`. «Trabajo» significa que el
 | `partidas_todas` | `HistorialGeneral`: una página de todas las partidas terminadas de todos los decks (`limite`, `desde`), con el total y las victorias. |
 | `partida_borrar` | Borra una partida del historial junto con su repetición. |
 | `repeticion_abrir` | Abre una partida del historial como repetición en su propia sesión (`VistaRepeticion`); `Rejected` `partida_abierta` con una partida abierta, `sin_registro` sin registro, `Unsupported` con `version` si viene de un catálogo más nuevo. |
-| `repeticion_actual`, `repeticion_ir`, `repeticion_salir` | Repetir la partida que acaba de terminar, en su sitio (`Rejected` `sin_terminar` si no ha terminado); ir a un punto (`pos`, `como`); salir de la repetición (vuelve a la partida terminada o, si se abrió desde el historial, cierra la mesa). Mientras se repite, `mesa_accion` es `Rejected` `repeticion`. |
+| `repeticion_actual`, `repeticion_ir`, `repeticion_salir` | Repetir la partida que acaba de terminar, en su sitio (`Rejected` `sin_terminar` si no ha terminado); ir a un punto (`pos`, `como`); salir de la repetición (vuelve a la partida terminada o, si se abrió desde el historial, cierra la mesa). Mientras se repite, `mesa_accion` es `Rejected` `repeticion` salvo el chat y los avisos rápidos; en red, lo que hacen los demás jugadores se sigue aplicando a la partida de verdad. |
 | `mesa_guardar` | Guarda la partida ya (al salir de la pestaña, al cerrar la ventana). |
 | `mesa_salir` | Sale de la mesa: con `guardar` la partida queda guardada; sin él, se borra el fichero. |
 | `mesa_info_carta` | El texto de reglas de una carta que quien mira puede ver («Inspeccionar»). |

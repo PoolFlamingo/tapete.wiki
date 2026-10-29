@@ -45,6 +45,7 @@ The theme system, skins (Hera, Zeus), materials, `src/themes.css` (tweakcn), `sr
 | **Scroll always uses the shared `ScrollArea`** (`src/components/ui/scroll-area.tsx`), never `overflow-auto` in new code | Consistent scrollbars and virtual-scroll behaviour in WebKitGTK; the IntersectionObserver `root` is its viewport |
 | Lists whose items have a border or ring get `p-1` padding | So rings are not clipped by the scroll container |
 | **No native `title=`**; use `<Tooltip>` or `WithTooltip` (`src/components/ui/with-tooltip.tsx`) | GTK draws native tooltips with system colours. Enforced by `pnpm check:title` (`scripts/sin-title-nativo.mjs`) |
+| **Icons through `<Icono icon="prefix:name">`** (`src/components/icono.tsx`), never `lucide-react` outside `src/components/ui/`; after adding an id, `pnpm iconos` | One component for the app's own Iconify icons (bundled, no network) and the ones the user picks; `pnpm check:iconos` fails if `src/lib/iconos/incluidos.ts` is stale. See [Icons](Icons) |
 | `WithTooltip` must be the **outer** wrapper around another Radix `*Trigger asChild` | Otherwise Slot ref/handler merging breaks and the dropdown or popover stops opening (documented at the top of `with-tooltip.tsx`) |
 | Test scrolling and animations in **WebKitGTK**, not Chrome | WebKitGTK is the real Linux webview and behaves differently |
 | Text is **not selectable** (rule in `src/index.css`); only fields and copy boxes carry `select-text` | It is a desktop app, not a document; WebKit refuses to select inside an input if an ancestor has `user-select: none`, so it is restored explicitly |
@@ -130,7 +131,7 @@ Worked example: the updater. `src-tauri/src/actualizar.rs` (logic and plugin wra
 - [ ] No `unwrap`/`expect` outside tests; errors are `AppError` codes.
 - [ ] New Rust types exported, `pnpm bindings` re-run, `ipc.ts` updated.
 - [ ] Every string in `t()`, entry added in every language, no duplicate key across areas, `pnpm idiomas` clean.
-- [ ] No `title=`, no `overflow-auto`, no bare `invoke`, lists with rings have `p-1`.
+- [ ] No `title=`, no `overflow-auto`, no bare `invoke`, no `lucide-react` outside `components/ui/` (`pnpm iconos` after a new icon id), lists with rings have `p-1`.
 - [ ] Anything that blocks on a long job checks `ocupado()` / handles `Busy`.
 - [ ] A new dialog with a long process or unsaved state calls `useEstadoParaCerrar`; a new Tauri window API used from the WebView has its permission in `capabilities/default.json`.
 - [ ] Network use goes through `Scryfall` or `fuentes::Externo`.
@@ -140,6 +141,6 @@ Worked example: the updater. `src-tauri/src/actualizar.rs` (logic and plugin wra
 ## See also
 
 - [Architecture](Architecture), [IPC and Error Handling](IPC-and-Error-Handling), [Rust App Layer](Rust-App-Layer)
-- [Frontend Architecture](Frontend-Architecture), [State Stores](State-Stores), [Internationalization](Internationalization), [Themes and Skins](Themes-and-Skins)
+- [Frontend Architecture](Frontend-Architecture), [State Stores](State-Stores), [Internationalization](Internationalization), [Themes and Skins](Themes-and-Skins), [Icons](Icons)
 - [Testing and CI](Testing-and-CI), [Development Setup](Development-Setup)
 - [Glossary](Glossary)

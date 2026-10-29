@@ -15,6 +15,7 @@ flowchart TD
     C --> B["check:biome: biome check ."]
     C --> TI["check:title: sin-title-nativo.mjs"]
     C --> I["idiomas: idiomas.mjs"]
+    C --> IC["check:iconos: iconos.mjs --check"]
     C --> K["check:knip: knip"]
     R1["check:rust-fmt: cargo fmt --check"]
     R2["check:clippy: clippy -D warnings"]
@@ -34,13 +35,14 @@ flowchart TD
 | Lint + formato | `pnpm check:biome` (`biome check .`) | Error de lint o formato incorrecto (tabuladores, comillas, ancho de línea 100; véase `biome.json`) |
 | Tooltips nativos | `pnpm check:title` | Un `.tsx` pone `title=` en un elemento HTML o en un componente que lo pasa al DOM |
 | Traducciones | `pnpm idiomas` | Un idioma de `src/lib/idiomas.ts` no tiene diccionario, a uno le falta una cadena pasada a `t()`, una cadena está en dos ficheros de área, o no cuadran los marcadores o las formas de plural (véase abajo) |
+| Iconos incluidos | `pnpm check:iconos` (`node scripts/iconos.mjs --check`) | `src/lib/iconos/incluidos.ts` no cuadra con los ids de icono escritos en `src/` (`pnpm iconos`), o un id nombra un icono que no existe en su colección de `@iconify/json` (véase [Iconos](Iconos)) |
 | Código muerto | `pnpm check:knip` (`knip`) | Ficheros o dependencias sin usar |
 | Formato de Rust | `pnpm check:rust-fmt` | `cargo fmt --check` informa de diferencias |
 | Lints de Rust | `pnpm check:clippy` | Cualquier aviso de clippy (`-D warnings`, todos los targets, todo el workspace), incluidos `unwrap`/`expect` fuera de tests |
 | Tests de Rust | `pnpm test:rust` | Falla cualquier test (esto también ejecuta los tests de exportación de ts-rs, véase [Preparación del entorno de desarrollo](Preparación-del-entorno-de-desarrollo)) |
 | Sin OpenSSL | Solo un paso de CI | `cargo tree -i openssl` encuentra el crate |
 
-`pnpm check` ejecuta sus partes en el orden tipos, test, biome, title, idiomas, knip (`scripts.check` de `package.json`); `title` e `idiomas` se ejecutan con `--silent` para que solo se vean sus propios mensajes.
+`pnpm check` ejecuta sus partes en el orden tipos, test, biome, title, idiomas, iconos, knip (`scripts.check` de `package.json`); `title`, `idiomas` e `iconos` se ejecutan con `--silent` para que solo se vean sus propios mensajes.
 
 ## Tests del frontend (Vitest)
 
@@ -166,7 +168,7 @@ Algunos módulos del motor tienen además tests unitarios en `src/` (`azar.rs`, 
 
 ### Las instantáneas del catálogo (`VERSION_CATALOGO`)
 
-Los eventos (`Evento`, con su `Cambio`) son lo que guarda el registro de la partida, lo que se manda a los demás jugadores y lo que se repite, así que una repetición o una partida guardada tiene que seguir leyéndose en versiones posteriores. La regla, escrita en `crates/mesa/src/accion.rs`: las variantes de `Accion` y `Cambio` nunca se cambian ni se quitan, y una nueva o cambiada sube `VERSION_CATALOGO` (ahora `1`), porque un enum de serde rechaza una etiqueta que no conoce y la red y las repeticiones guardadas comparan la versión.
+Los eventos (`Evento`, con su `Cambio`) son lo que guarda el registro de la partida, lo que se manda a los demás jugadores y lo que se repite, así que una repetición o una partida guardada tiene que seguir leyéndose en versiones posteriores. La regla, escrita en `crates/mesa/src/accion.rs`: las variantes de `Accion` y `Cambio` nunca se cambian ni se quitan, y una nueva o cambiada sube `VERSION_CATALOGO` (ahora `4`), porque un enum de serde rechaza una etiqueta que no conoce y la red y las repeticiones guardadas comparan la versión.
 
 `tests/catalogo.rs` (`los_eventos_de_cada_version_se_siguen_leyendo`) lee cada `tests/catalogo/v1.json` … `v<VERSION_CATALOGO>.json` y falla si falta uno o si ya no se puede leer. Así que, tras subir la versión, se escribe la instantánea nueva una sola vez con `PB_CATALOGO_ESCRIBIR=1 cargo test -p mesa --test catalogo` (unos 120 eventos al azar de una partida de dos jugadores más una línea de chat, sin las restauraciones de la partida entera) y no se vuelve a tocar. Sin ese fichero el test falla, y ese es el recordatorio.
 
@@ -235,7 +237,7 @@ Falla si un `.tsx` bajo `src/` pone `title=` en una etiqueta HTML en minúsculas
 
 ### Knip (`pnpm check:knip`)
 
-Configuración en `knip.json`: las entradas son `scripts/**/*.{ts,mjs,js}` y `src/**/*.test.{ts,tsx}`; los ficheros del proyecto, `src/**/*.{ts,tsx}` y `scripts/**/*.{ts,mjs,js}`. Los exports, tipos, miembros de enum y duplicados sin usar están **desactivados** (`rules`), así que Knip va de *ficheros* y *dependencias* sin usar. `src/bindings/**` se ignora; `tw-animate-css` y `tailwindcss` son dependencias en la lista blanca (se consumen desde CSS), y los binarios `rustfmt` (configuración de lint-staged) e `inkscape` (`scripts/emoji-noto.mjs`) están en la lista blanca.
+Configuración en `knip.json`: las entradas son `scripts/**/*.{ts,mjs,js}` y `src/**/*.test.{ts,tsx}`; los ficheros del proyecto, `src/**/*.{ts,tsx}` y `scripts/**/*.{ts,mjs,js}`. Los exports, tipos, miembros de enum y duplicados sin usar están **desactivados** (`rules`), así que Knip va de *ficheros* y *dependencias* sin usar. `src/bindings/**` se ignora; `tw-animate-css` y `tailwindcss` son dependencias en la lista blanca (se consumen desde CSS), igual que `@iconify/json` (solo la lee `scripts/iconos.mjs`, desde `node_modules`), y los binarios `rustfmt` (configuración de lint-staged) e `inkscape` (`scripts/emoji-noto.mjs`) están en la lista blanca.
 
 ## Git hook (red de seguridad local)
 

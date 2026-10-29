@@ -15,6 +15,7 @@ flowchart TD
     C --> B["check:biome: biome check ."]
     C --> TI["check:title: sin-title-nativo.mjs"]
     C --> I["idiomas: idiomas.mjs"]
+    C --> IC["check:iconos: iconos.mjs --check"]
     C --> K["check:knip: knip"]
     R1["check:rust-fmt: cargo fmt --check"]
     R2["check:clippy: clippy -D warnings"]
@@ -34,13 +35,14 @@ flowchart TD
 | Lint + format | `pnpm check:biome` (`biome check .`) | Lint error or wrong formatting (tabs, quotes, line width 100; see `biome.json`) |
 | Native tooltips | `pnpm check:title` | A `.tsx` puts `title=` on an HTML element or a pass-through component |
 | Translations | `pnpm idiomas` | A language of `src/lib/idiomas.ts` has no dictionary, a string passed to `t()` is missing in one, one string is in two area files, placeholders or plural forms do not match (see below) |
+| Bundled icons | `pnpm check:iconos` (`node scripts/iconos.mjs --check`) | `src/lib/iconos/incluidos.ts` does not match the icon ids written in `src/` (run `pnpm iconos`), or an id names an icon that does not exist in its `@iconify/json` collection (see [Icons](Icons)) |
 | Dead code | `pnpm check:knip` (`knip`) | Unused files or dependencies |
 | Rust format | `pnpm check:rust-fmt` | `cargo fmt --check` reports differences |
 | Rust lints | `pnpm check:clippy` | Any clippy warning (`-D warnings`, all targets, whole workspace), including `unwrap`/`expect` outside tests |
 | Rust tests | `pnpm test:rust` | Any test fails (this also runs the ts-rs export tests, see [Development Setup](Development-Setup)) |
 | No OpenSSL | CI step only | `cargo tree -i openssl` finds the crate |
 
-`pnpm check` runs its parts in the order tipos, test, biome, title, idiomas, knip (`package.json` `scripts.check`); `title` and `idiomas` run with `--silent` so only their own messages show.
+`pnpm check` runs its parts in the order tipos, test, biome, title, idiomas, iconos, knip (`package.json` `scripts.check`); `title`, `idiomas` and `iconos` run with `--silent` so only their own messages show.
 
 ## Frontend tests (Vitest)
 
@@ -166,7 +168,7 @@ Some engine modules also have unit tests in `src/` (`azar.rs`, `lista.rs`, `form
 
 ### The catalogue snapshots (`VERSION_CATALOGO`)
 
-Events (`Evento`, with its `Cambio`) are what the game log stores, sends to the other players and replays, so a saved replay or game must still read in later versions. The rule, written in `crates/mesa/src/accion.rs`: variants of `Accion` and `Cambio` are never changed or removed, and a new or changed one bumps `VERSION_CATALOGO` (currently `1`), because a serde enum rejects a tag it does not know and the network and saved replays compare the version.
+Events (`Evento`, with its `Cambio`) are what the game log stores, sends to the other players and replays, so a saved replay or game must still read in later versions. The rule, written in `crates/mesa/src/accion.rs`: variants of `Accion` and `Cambio` are never changed or removed, and a new or changed one bumps `VERSION_CATALOGO` (currently `4`), because a serde enum rejects a tag it does not know and the network and saved replays compare the version.
 
 `tests/catalogo.rs` (`los_eventos_de_cada_version_se_siguen_leyendo`) reads every `tests/catalogo/v1.json` … `v<VERSION_CATALOGO>.json` and fails if one is missing or no longer parses. So, after bumping the version, write the new snapshot once with `PB_CATALOGO_ESCRIBIR=1 cargo test -p mesa --test catalogo` (about 120 random events of a two-player game plus a chat line, without the full-game restores) and never touch it again. Without that file the test fails, which is the reminder.
 
@@ -235,7 +237,7 @@ Fails if a `.tsx` under `src/` sets `title=` on a lowercase HTML tag (except `if
 
 ### Knip (`pnpm check:knip`)
 
-Config `knip.json`: entries are `scripts/**/*.{ts,mjs,js}` and `src/**/*.test.{ts,tsx}`; project files `src/**/*.{ts,tsx}` and `scripts/**/*.{ts,mjs,js}`. Unused exports, types, enum members and duplicates are **off** (`rules`), so Knip is about unused *files* and *dependencies*. `src/bindings/**` is ignored; `tw-animate-css` and `tailwindcss` are whitelisted dependencies (consumed from CSS), and the `rustfmt` binary (lint-staged config) and `inkscape` (`scripts/emoji-noto.mjs`) are whitelisted binaries.
+Config `knip.json`: entries are `scripts/**/*.{ts,mjs,js}` and `src/**/*.test.{ts,tsx}`; project files `src/**/*.{ts,tsx}` and `scripts/**/*.{ts,mjs,js}`. Unused exports, types, enum members and duplicates are **off** (`rules`), so Knip is about unused *files* and *dependencies*. `src/bindings/**` is ignored; `tw-animate-css` and `tailwindcss` are whitelisted dependencies (consumed from CSS), as is `@iconify/json` (only `scripts/iconos.mjs` reads it, from `node_modules`), and the `rustfmt` binary (lint-staged config) and `inkscape` (`scripts/emoji-noto.mjs`) are whitelisted binaries.
 
 ## Git hook (local safety net)
 

@@ -28,6 +28,7 @@ Migrations are `include_str!` SQL files listed in order in `MIGRACIONES` (`store
 | 4 | `0004_idioma_deck.sql` | Column `decks.lang_override` (deck language chosen by hand; `NULL` means "computed from the cards"). |
 | 5 | `0005_listas_juego.sql` | Table `deck_listas (deck_id, id, nombre, comandantes, cartas, updated_at)`, primary key `(deck_id, id)`, `deck_id` referencing `decks(id)` `ON DELETE CASCADE`: the game table's game lists ([Game Table](Game-Table)). |
 | 6 | `0006_partidas.sql` | Tables `partidas` (one row per finished game: start and end times, format and mode as JSON values, players and winners as JSON, how it ended, a note, rounds, duration, catalogue version and `registro`, the compressed record or `NULL`) and `partida_decks (partida_id, jugador, deck_id, puesto)`, primary key `(partida_id, jugador)`, `partida_id` referencing `partidas(id)` `ON DELETE CASCADE`; indexes `partidas_terminada` and `partida_decks_deck`: the game history ([Game Table](Game-Table#end-of-the-game-history-and-replay)). |
+| 7 | `0007_icono_etiqueta.sql` | Column `tags.icon` (`TEXT`, `NULL` = no icon): the Iconify id of a library tag's icon (`game-icons:crown`), see [Deck Library](Deck-Library) and [Icons](Icons). |
 
 Test: `abrir_dos_veces_aplica_la_migracion_una_sola_vez` (`db.rs`) also runs `PRAGMA integrity_check`.
 
@@ -96,6 +97,7 @@ erDiagram
         text id PK
         text name
         text color
+        text icon
         int created_at
     }
     deck_tags {
@@ -155,7 +157,7 @@ Notes on the tables:
 - `scryfall_cards` is a metadata cache (TTL one week, `scryfall/cache.rs`; prices refresh after 24 h). Note that despite being a cache it lives inside `library.db` in `app_data_dir`, because statistics and the library work offline from it (`commands/stats.rs`, `biblioteca.rs`).
 - `deck_listas` (`store/listas.rs`) keeps the game lists of the game table: `comandantes` and `cartas` are JSON arrays of copy ids of the deck (`DeckCard.id`). They live apart from the deck, like tags, because `decks::save` rewrites the deck on every autosave and would overwrite them; ids no longer in the deck are only warned about when the list is checked. `guardar` upserts by `(deck_id, id)` (a new id when empty) with the name trimmed and capped at 60 characters.
 - `partidas` and `partida_decks` (`store/partidas.rs`) are the history of the game table. `registro` is the `PartidaGuardada` of the game (the same gzip JSON as the saved game, `mesa/guardada.rs`) or `NULL` when whoever saved it never had the whole game (a guest online). `partida_decks` has no foreign key to `decks` on purpose: deleting a deck keeps its games, with the deck name written inside the players' JSON. Saving a game with an id that exists replaces it (and its `partida_decks`); playing never touches `decks.updated_at`. Each player in the JSON also carries the play list used (`listaId`, `lista`, `cartasLista`), written from `deck_listas` when the game is saved; rows saved before that read without them.
-- `tags.color` is one of `COLORES` (`gray red orange amber green teal sky blue violet pink`); an unknown colour falls back to gray; tag names are trimmed, capped at 40 characters, unique case-insensitively, and `create` returns the existing tag if the name already exists.
+- `tags.color` is one of `COLORES` (`gray red orange amber green teal sky blue violet pink`); an unknown colour falls back to gray; tag names are trimmed, capped at 40 characters, unique case-insensitively, and `create` returns the existing tag if the name already exists. `tags.icon` is set apart with `etiquetas::icono` (`tag_icon_set`), which only accepts a valid Iconify id (`iconos::id_valido`) or `NULL`; `update` keeps it.
 - Dates are milliseconds since 1970 (`store::ahora_ms`).
 
 ### What touches `updated_at`
@@ -276,6 +278,7 @@ Everything below is relative to the platform's `app_data_dir` or `app_cache_dir`
 | `identidad/clave` | The installation's iroh key (32 bytes, ed25519, mode 0600, written atomically): the player's identity online and on the room server. Importing an identity keeps the previous key in `identidad/clave.anterior` | `red/identidad.rs` | Only if you accept being a new player (playgroups would need a new invitation). Export it first (Settings > Game table) to keep it. |
 | `perfiles/<name>/` | A whole separate data directory for a debug instance (`PB_PERFIL`; never in release) | `red/perfil.rs` | Yes. |
 | `letras-cjk/<code>.ttf`, `letras-cjk/Noto-CJK-OFL.txt` | Noto Sans JP/KR/SC/TC for designed cards in Japanese, Korean and Chinese (`ja`, `ko`, `zhs`, `zht`; about 10–18 MB each) and their OFL licence, downloaded the first time a deck uses one of those design languages | `diseno/letras_cjk.rs`, `diseno/recursos.rs` (`guardar_cjk`, `leer_cjk`) | Yes (re-downloaded and SHA-256 checked when the language is chosen again; meanwhile those cards show the missing-fonts warning). |
+| `iconos/elegidos.json` | The Iconify icons the user chose for something stored (a tag icon), with their SVG data, so they show offline | `iconos.rs` | Yes, but chosen icons need the network again to show. |
 
 ### `app_cache_dir`
 
@@ -287,6 +290,7 @@ Everything below is relative to the platform's `app_data_dir` or `app_cache_dir`
 | `mesa/r/<xx>/<sha256>.jpg` | In an online game, the bytes of other players' own images as received (the ones whose SHA-256 matches, to pass on); the sanitised copy shown on screen goes to `mesa/<xx>/` | `red/imagenes.rs` | Yes (asked for again when shown). |
 | `scryfall-card-names.json`, `scryfall-set-codes.json` | Catalogue of Scryfall card names and set codes for local OCR matching, renewed weekly | `scryfall/nombres.rs` | Yes (re-downloaded when needed; needs network). |
 | `cockatrice-tokens.xml` | Cockatrice token database (only the tokens Scryfall lacks are used), renewed weekly | `fuentes/cockatrice.rs` | Yes. |
+| `iconos/` (`colecciones.json`, `<prefix>.json`) | The Iconify catalogue for the icon picker (collection list and the names of each collection), renewed after 7 days | `iconos.rs` | Yes (re-downloaded when the picker opens). |
 | `mtgjson/nombres.sqlite` | Optional offline card names in other languages, built from MTGJSON | `fuentes/mtgjson.rs` | Yes (a Settings action also removes it). |
 | `perfiles/<name>/` (+ `webview/`) | The cache of a debug instance (`PB_PERFIL`), with its own WebView data directory so instances do not share `localStorage` | `red/perfil.rs`, `lib.rs` (`crear_ventana`) | Yes. |
 

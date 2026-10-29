@@ -52,6 +52,7 @@
 - [State-Stores](State-Stores) · [Stores de estado](Stores-de-estado)
 - [Internationalization](Internationalization) · [Internacionalización](Internacionalización)
 - [Themes-and-Skins](Themes-and-Skins) · [Temas y skins](Temas-y-skins)
+- [Icons](Icons) · [Iconos](Iconos)
 - [Settings-and-Shell](Settings-and-Shell) · [Ajustes y shell](Ajustes-y-shell)
 - [Tutorials](Tutorials) · [Tutoriales](Tutoriales)
 - [Decklist-Panel](Decklist-Panel) · [Panel de la lista del mazo](Panel-de-la-lista-del-mazo)

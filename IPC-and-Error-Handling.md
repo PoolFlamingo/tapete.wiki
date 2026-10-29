@@ -225,6 +225,9 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 | `red_estado` | `EstadoRed { papel, codigo, sala, empezada, puedeCeder }`: whether this app hosts, plays or watches, the code to invite (host only), who is in the room (host only; a guest gets it through `red://aviso`; each row has an `id` for choosing seats and teams) and, for the host, whether leaving now hands the game over to another player (`puedeCeder`) instead of closing it. |
 | `red_crear` | Opens an online game as host: starts the node, serves whoever comes with the code and returns it (`PB1-…`). `Busy` `partida` if a game or room is already open. |
 | `red_unirse` | Job. Joins with a `PeticionUnion` (code, nickname, role, deck, list, format): prepares the deck (if playing) and connects. Events `mesa://progress`, `mesa://done`; a refusal from the host is `Rejected` with its `motivo`. |
+| `red_apodo` | Changes this app's name in the waiting room: the host tells everyone at once, a guest asks the host (`AlHost::Apodo`). `NotFound` `sin_sala` without a room. |
+| `red_anfitrion_deck` | The host changes the deck name it is seen with in the waiting room (`None`: none). `NotFound` `sin_sala` if there is no room or it has started. |
+| `red_deck` | Job. A guest changes the deck (and list) it plays with in the waiting room: prepares it and sends it to the host. Events `mesa://progress`, `mesa://done`. |
 | `red_vuelta` | The online game this guest dropped out of and can go back to (`Option<VueltaRed>`: nickname and time), from `red/vuelta.rs`. |
 | `red_vuelta_olvidar` | Forgets that game. |
 | `red_volver` | Job. Joins that game again with its code, as a player without a deck (the host recognises the node and gives the seat back); also with the table open after losing the connection. `NotFound` `sin_vuelta` without one; a `Rejected` from the host forgets it. |

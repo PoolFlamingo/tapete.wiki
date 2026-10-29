@@ -225,6 +225,9 @@ Los ficheros están bajo `src-tauri/src/commands/`. «Trabajo» significa que el
 | `red_estado` | `EstadoRed { papel, codigo, sala, empezada, puedeCeder }`: si esta app es anfitrión, jugador o espectador, el código para invitar (solo el anfitrión), quién hay en la sala (solo el anfitrión; el invitado lo recibe por `red://aviso`; cada fila lleva un `id` para elegir asientos y equipos) y, para el anfitrión, si al salir ahora la partida pasa a otro jugador (`puedeCeder`) en vez de cerrarse. |
 | `red_crear` | Abre una partida en red como anfitrión: levanta el nodo, atiende a quien llegue con el código y lo devuelve (`PB1-…`). `Busy` `partida` si ya hay una partida o una sala abiertas. |
 | `red_unirse` | Trabajo. Se une con una `PeticionUnion` (código, apodo, rol, deck, lista, formato): prepara el deck (si juega) y conecta. Eventos `mesa://progress`, `mesa://done`; un rechazo del anfitrión es `Rejected` con su `motivo`. |
+| `red_apodo` | Cambia el nombre de esta app en la sala de espera: el anfitrión se lo dice a todos al momento, un invitado se lo pide al anfitrión (`AlHost::Apodo`). `NotFound` `sin_sala` sin sala. |
+| `red_anfitrion_deck` | El anfitrión cambia el nombre del deck con el que se le ve en la sala de espera (`None`: ninguno). `NotFound` `sin_sala` si no hay sala o ya empezó. |
+| `red_deck` | Trabajo. Un invitado cambia el deck (y la lista) con el que juega en la sala de espera: lo prepara y se lo manda al anfitrión. Eventos `mesa://progress`, `mesa://done`. |
 | `red_vuelta` | La partida en red de la que este invitado se cayó y a la que puede volver (`Option<VueltaRed>`: apodo y hora), de `red/vuelta.rs`. |
 | `red_vuelta_olvidar` | Olvida esa partida. |
 | `red_volver` | Trabajo. Se vuelve a unir a esa partida con su código, como jugador sin deck (el anfitrión reconoce el nodo y le devuelve el asiento); también con la mesa abierta tras perder la conexión. `NotFound` `sin_vuelta` si no la hay; un `Rejected` del anfitrión la olvida. |

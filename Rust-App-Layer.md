@@ -36,6 +36,7 @@ sequenceDiagram
     ST->>ST: registro::iniciar(app_log_dir)
     ST->>ST: AppState::open(paths): dirs, library.db + migrations, rellenar_refs, BlobStore, Recursos, Scryfall, Externo
     ST->>TAU: manage(AppState)
+    ST->>ST: mesa::historial::instalar (save finished games to the history, then copy their replay images)
     ST->>ST: spawn task: original::completar (missing Original frames)
     ST->>ST: spawn thread: after 3 s show window if still hidden
     TAU->>WV: create window (visible false, background 1d1b19)
@@ -64,7 +65,7 @@ Logging is initialised in `setup` by `registro::iniciar(&app_log_dir)`: appends 
 
 | Field | Type | Meaning |
 |---|---|---|
-| `db` | `store::db::Db` | SQLite connection behind a `Mutex`; WAL, `foreign_keys=ON`, `synchronous=NORMAL`; migrations applied on open (`MIGRACIONES` 1–5; only append, never edit a shipped one). Long jobs release the lock between steps. |
+| `db` | `store::db::Db` | SQLite connection behind a `Mutex`; WAL, `foreign_keys=ON`, `synchronous=NORMAL`; migrations applied on open (`MIGRACIONES` 1–8; only append, never edit a shipped one). Long jobs release the lock between steps. |
 | `blobs` | `store::blobs::BlobStore` | Content-addressed image store under `paths.data/blobs`. |
 | `paths` | `Paths { data, cache }` | `app_data_dir` (library, images, resources) and `app_cache_dir` (deletable derivatives). |
 | `scryfall` | `Arc<Scryfall>` | Rate-limited, retrying client for `api.scryfall.com` and image downloads. |
@@ -210,7 +211,7 @@ Other platform dependencies: `gtk` on Linux and `arboard` elsewhere, both for re
 | `error.rs` | `AppError`, `ErrorCode`, `From` impls | [IPC and Error Handling](IPC-and-Error-Handling) |
 | `state.rs`, `jobs.rs`, `registro.rs` | Shared state, job flags, log file | this page |
 | `protocol.rs`, `render.rs` | `pbimg://` and renders | this page, [Live Preview](Live-Preview) |
-| `store/` (`db`, `blobs`, `decks`, `presets`, `settings`, `colecciones`, `etiquetas`, `migrations/`) | SQLite library and blob store | [Storage and Blobs](Storage-and-Blobs) |
+| `store/` (`db`, `blobs`, `decks`, `presets`, `settings`, `colecciones`, `etiquetas`, `listas`, `partidas`, `migrations/`) | SQLite library and blob store | [Storage and Blobs](Storage-and-Blobs) |
 | `package.rs` | `.pbdeck` ZIP packages | [Deck Package Format](Deck-Package-Format) |
 | `biblioteca.rs` | Per-deck details for the library (colors, class, price, languages), cached by `updated_at` | [Deck Library](Deck-Library) |
 | `scryfall/` (`client`, `rate`, `cache`, `models`, `resolve`, `busquedas`, `fichas`, `fichas_auto`, `nombres`) | Scryfall access, name catalogue, list resolution | [Scryfall Integration](Scryfall-Integration) |
@@ -231,7 +232,7 @@ Other platform dependencies: `gtk` on Linux and `arboard` elsewhere, both for re
 - **Hold `state.trabajo()` for every long job** or `blob_gc` and `update_install` may run under it. An open game counts as busy by itself (`hay_partida()`).
 - **`cache_clear` must only touch `renders/`.** A new cache location for deck-critical data would break this guarantee; put it in `app_data_dir` and the blob store instead.
 - **Add new protocol routes with a test** in `protocol.rs` for both acceptance and rejection (traversal, bad hash length, uppercase hex, bad widths are already covered).
-- **Do not edit shipped migrations**; append the next number (`0008_*.sql`) and add it to `MIGRACIONES` in `store/db.rs`.
+- **Do not edit shipped migrations**; append the next number (`0009_*.sql`) and add it to `MIGRACIONES` in `store/db.rs`.
 - **Blob store versus cache**: the blob store is in `app_data_dir` because decks depend on it; GC keeps images younger than 24 h (`GRACIA_MS`) and anything referenced by `deck_cards`, `decks.default_back_blob`, `blob_refs`, or the generic back setting.
 - **Release builds hide the console on Windows**; use the log file in `app_log_dir` to debug network behaviour.
 

@@ -108,7 +108,7 @@ Hypergeometric distribution with log-binomials (`ln_comb`). `exacta(total, succe
 
 ## Screen: `src/features/stats/`
 
-`StatsDialog` (`stats-dialog.tsx`) opens when `useUi.dialogo.tipo === "estadisticas"` (button in the preview toolbar, disabled for an empty deck). On open (and whenever the deck's cards or the chosen kind change) it calls `deck_stats` with the card list from the deck store; a `vigente` flag discards late answers. It shows a spinner (and keeps showing the previous result while refreshing), a deck-kind selector ("Automatic: <detected>", Commander 100, Constructed 60, Limited 40), and a EUR/USD toggle that only affects display.
+`StatsDialog` (`stats-dialog.tsx`) opens when `useUi.dialogo.tipo === "estadisticas"` (button in the preview toolbar, disabled for an empty deck). On open (and whenever the deck's cards or the chosen kind change) it calls `deck_stats` with the card list from the deck store; a `vigente` flag discards late answers. It shows a spinner (and keeps showing the previous result while refreshing), a deck-kind selector ("Automatic: <detected>", Commander 100, Constructed 60, Limited 40), and a EUR/USD toggle that only affects display. If `deck_stats` fails, the error is shown with «Reintentar», which repeats the call (an `intento` counter in the effect's dependencies) instead of forcing the dialog to be closed and opened again.
 
 | Tab | File | Shows |
 |---|---|---|

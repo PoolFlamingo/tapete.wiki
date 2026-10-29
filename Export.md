@@ -158,11 +158,11 @@ The PDF test `la_carta_sale_en_el_pdf_con_su_tamano_en_milimetros` (`pdf/compose
 
 ### Presets (`presets.tsx`) <a id="presets"></a>
 
-`Presets` is a generic "load / save / delete" control over `preset_list`, `preset_save`, `preset_delete`, with `PresetKind`: `frontOffsets`, `backOffsets` (JSON `Offset[]`) and `print` (JSON of the whole `PrintSettings`). They live in the local library DB (table `presets`, `store/presets.rs`), not in the deck, so they apply to any deck. Loading a print preset merges it over the current settings (`{ ...actual, ...s }`) after checking it has a `paper` field; a corrupt JSON shows "That preset is damaged". Gotcha: because it spreads, a preset saved by an older version lacks newer fields and keeps the current values for them.
+`Presets` is a generic "load / save / delete" control over `preset_list`, `preset_save`, `preset_delete`, with `PresetKind` (deleting asks first, «¿Borrar el preset «{n}»?»): `frontOffsets`, `backOffsets` (JSON `Offset[]`) and `print` (JSON of the whole `PrintSettings`). They live in the local library DB (table `presets`, `store/presets.rs`), not in the deck, so they apply to any deck. Loading a print preset merges it over the current settings (`{ ...actual, ...s }`) after checking it has a `paper` field; a corrupt JSON shows "That preset is damaged". Gotcha: because it spreads, a preset saved by an older version lacks newer fields and keeps the current values for them.
 
 ## Other export formats (`menu-exportar.tsx`)
 
-The "Export PDF" button is split: the three dots (`MenuExportar`) offer:
+With no real card in the deck (blank slots do not count) the "Export PDF" button is disabled and its tooltip says «El deck está vacío.»: there is nothing to print. The button is split: the three dots (`MenuExportar`) offer:
 
 | Item | Does |
 |---|---|

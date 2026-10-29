@@ -218,7 +218,8 @@ All pure functions; the screen only calls them inside `useMemo`.
 - **Grid** (`vista-cuadricula.tsx`): cover thumbnails through `urlMiniatura(d.thumbnail, PORTADA, …)` (neutral edit parameters, 244 or 488 px by card size) mounted only when visible (`useVisible`, with the `RaizScroll` of the main `ScrollArea`).
 - **List** (`vista-lista.tsx`): `COLUMNAS` (name, colours, class, cards, average cost, price, language, own, modified, opened). The "own" cell also shows the number of designed cards after a pencil icon (`lucide:pencil`). `queCaben(ancho)` measures the available width with a `ResizeObserver` and drops lower-priority columns (`quitar` order) until the rest fit. Clicking a sortable header changes the sort.
 - **Footer** (`Pie`): visible deck count ("Showing a of b"), total cards, and an estimated total price (EUR if any deck has it, otherwise USD).
-- **Import/export**: "Import .pbdeck" (`deck_import_package`) and per-deck "Export .pbdeck" (`deck_export_package`; file dialogs through `src/lib/dialogos.ts`).
+- **Import/export**: "Import .pbdeck" (`deck_import_package`) and per-deck "Export .pbdeck" (`deck_export_package`; file dialogs through `src/lib/dialogos.ts`). While a package is being imported the button is disabled with a spinning icon (a big package takes a while and a second click would import it twice), and the success toast (««{n}» importado») carries an «Abrir» action that opens the new deck.
+- **No decks at all**: `ZonaDecks` shows «No hay decks guardados» with the hint «Los decks se guardan solos mientras trabajas: pega una lista o añade cartas en la pestaña «Deck».» and a «Empezar un deck» button that switches to the Deck view, so an empty library is not a dead end (the same component, and so the same state, appears in the deck picker of «Jugar»).
 - **Delete**: if the open deck is deleted, a new empty deck is created and opened.
 
 ## `.pbdeck` carries tags, notes and language

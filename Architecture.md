@@ -166,12 +166,13 @@ The app asks Tauri for directories in `lib.rs` setup and stores them in `state::
 
 | Location | Content | Source | Deletable without data loss? |
 |---|---|---|---|
-| `app_data_dir/library.db` | SQLite (WAL): `decks`, `deck_cards`, `blobs`, `blob_refs`, `presets`, `app_settings`, `scryfall_cards`, `tags`, `deck_tags`; migrations `0001`–`0007` in `src-tauri/src/store/migrations/` | `state.rs` → `AppState::open`, `store/db.rs` → `Db` | No |
+| `app_data_dir/library.db` | SQLite (WAL): `decks`, `deck_cards`, `blobs`, `blob_refs`, `presets`, `app_settings`, `scryfall_cards`, `tags`, `deck_tags`, `deck_listas`, `partidas`, `partida_decks`, `partida_imagenes`; migrations `0001`–`0008` in `src-tauri/src/store/migrations/` | `state.rs` → `AppState::open`, `store/db.rs` → `Db` | No |
 | `app_data_dir/blobs/<2 hex>/<sha256>.<ext>` | Every image used by a deck (Scryfall PNGs, uploads, generated, designed) | `store/blobs.rs` → `BlobStore` | No |
 | `app_data_dir/fuentes/`, `marcos/`, `simbolos/` | Designer resources: imported fonts, frame packs (including downloaded packs and the "Original" frames), mana symbols | `diseno/recursos.rs` → `Recursos` | Re-downloadable, but user imports are lost |
 | `app_data_dir/letras-cjk/` | Noto Sans JP/KR/SC/TC (`<code>.ttf`) and their OFL licence, downloaded the first time a deck uses Japanese, Korean or Chinese as design language | `diseno/letras_cjk.rs`, read by `diseno/recursos.rs` | Yes (re-downloaded and SHA-256 checked) |
 | `app_data_dir/modelos/` | OCR models, downloaded the first time OCR is used | `ocr.rs` | Yes (re-downloaded) |
 | `app_data_dir/temas/` | Installed tweakcn themes (`<id>.json`) and their fonts (`fuentes/<hash>.woff2`) | `temas.rs` | Themes uninstalled |
+| `app_data_dir/partidas/actual.json.gz`, `partidas/imagenes/` | The game table's game in progress; copies of the own images that history replays paint | `mesa/guardada.rs`, `mesa/imagenes.rs` ([Game Table](Game-Table)) | The game in progress is lost; history replays lose those images |
 | `app_data_dir/iconos/elegidos.json`; `app_cache_dir/iconos/` | Iconify icons chosen by the user (kept for offline use); the picker's catalogue, renewed weekly | `iconos.rs` ([Icons](Icons)) | Cache yes; the chosen ones need the network again |
 | `app_cache_dir/renders/` | Thumbnail JPEGs keyed by `RenderSpec::key()`; `t/` search-result thumbnails; `b/` reduced artwork | `render.rs`, `protocol.rs`, `diseno/vista.rs` | Yes (`cache_clear`) |
 | `app_cache_dir/scryfall-card-names.json`, `scryfall-set-codes.json` | Scryfall name and set catalogues, renewed weekly | `scryfall/nombres.rs` | Yes |

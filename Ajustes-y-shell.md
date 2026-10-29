@@ -14,27 +14,27 @@ Código: `src/features/shell/` y `src/features/settings/`.
 | `scroll-por-vista.ts` | `useScrollPorVista(vista, raiz)`: recuerda el scroll de cada vista y lo devuelve al volver a ella (más abajo). |
 | `confirmar-cierre.tsx` | `ConfirmarCierre`: la guarda que pregunta antes de cerrar la ventana cuando se perdería algo (más abajo). |
 | `use-deck-inicial.ts` | `useDeckInicial()`: arranque del mazo, el autoguardado, el plan y las teclas de deshacer/rehacer. |
-| `save-indicator.tsx` | `SaveIndicator`: «Guardado / Guardando… / Sin guardar / Error al guardar». |
+| `save-indicator.tsx` | `SaveIndicator`: «Guardado / Guardando… / Sin guardar / Error al guardar» (la última es un botón que reintenta). |
 | `actualizacion-automatica.tsx` | Bucle de actualización automática, toasts de actualización, `BotonActualizar`, `PuntoActualizacion`, `useAvisoAjustes`. |
 
 ### Barra superior (cabecera de `AppShell`, 48 px de alto)
 
 De izquierda a derecha:
 
-1. Logo y título («Proxy Builder», subtítulo «Scryfall · listo para imprimir»).
+1. Logo y título («Proxy Builder», subtítulo «Scryfall · listo para imprimir»; el subtítulo se oculta por debajo del punto `lg` para que una ventana estrecha deje sitio al nombre del deck).
 2. Un `ToggleGroup` de selección única ligado a `useUi().vista`: **Deck**, **Diseñar**, **Biblioteca**, **Jugar** (icono `lucide:swords`, la mesa de juego; lleva una pequeña etiqueta «Beta», `t("Beta")` en `shell.json`, mientras la mesa siga en beta). `onValueChange` solo acepta estos cuatro valores (pulsar el elemento activo devuelve un valor vacío que se ignora, así que siempre hay uno seleccionado).
-3. `NombreDeck` (oculto en las vistas Biblioteca y Jugar): un `Input` que edita `deck.name`. Confirma al perder el foco o con Enter, Escape revierte; un valor vacío revierte; los cambios pasan por `useDeck.setSinHistorial({ name })` (se guarda, no se puede deshacer).
-4. A la derecha: `SaveIndicator`, `BotonActualizar`, el botón de **ayuda** (botón de icono `lucide:circle-help`, con tooltip y `aria-label` «Tutorial de esta pantalla»; llama a `useUi().abrirTutorial(vista)` con la pantalla actual, véase [Tutoriales](Tutoriales)) y el botón de **Ajustes**.
+3. `NombreDeck` (oculto en las vistas Biblioteca y Jugar): un `Input` que edita `deck.name`. Confirma al perder el foco o con Enter, Escape revierte; un valor vacío revierte; los cambios pasan por `useDeck.setSinHistorial({ name })` (se guarda, no se puede deshacer). Mide 16 rem pero puede encogerse hasta 6 rem (`min-w-24 shrink`) en una ventana estrecha.
+4. A la derecha: `SaveIndicator`, `BotonActualizar`, el botón de **ayuda** (botón de icono `lucide:circle-help`, con tooltip y `aria-label` «Tutorial de esta pantalla»; llama a `useUi().abrirTutorial(vista)` con la pantalla actual, véase [Tutoriales](Tutoriales)) y el botón de **Ajustes** (por debajo de `lg`, solo su icono; el tooltip dice entonces «Ajustes», salvo que lleve el aviso de actualización).
 
 Varios de estos elementos llevan un atributo `data-tutorial` (`pestanas`, `nombre-deck`, `ayuda`, `ajustes`): son las anclas que rodea el recorrido del deck.
 
-`SaveIndicator` lee `useDeck().guardado` / `errorGuardado`; no renderiza nada hasta que hay un mazo abierto y, si hay error, envuelve la etiqueta en un tooltip con `mensaje(error)`.
+`SaveIndicator` lee `useDeck().guardado` / `errorGuardado`; no renderiza nada hasta que hay un mazo abierto. Con error, la etiqueta pasa a ser un botón pequeño que vuelve a llamar a `guardarAhora()`, con un tooltip de `mensaje(error)` más «Pulsa para reintentar.»: un autoguardado fallido (disco lleno, base de datos bloqueada) se puede reintentar ahí mismo en vez de esperar al siguiente cambio.
 
 ### Área principal
 
 `vista === "deck"`: `ResizablePanelGroup` horizontal con `izquierda` (lista, 22 % por defecto, mín. 260 px), `centro` (vista previa, mín. 360 px), `derecha` (exportar, 22 % por defecto, mín. 260 px) y dos asas con agarraderas. Los tamaños se persisten en `localStorage["proxybuilder.paneles"]` mediante `useDefaultLayout`. Las demás vistas son un simple cambio según `vista`: `disenar`, `mesa` y, para cualquier otro valor, `biblioteca` pintan la pantalla que les pasa `App`. `mesa` es `MesaScreen` (`src/features/mesa/mesa-screen.tsx`, [Mesa de juego](Mesa-de-juego)): pregunta una vez a Rust con `mesa_estado` y, hasta saberlo, no pinta nada; sin partida abierta enseña la entrada `EntradaMesa` y, si la hay, la mesa. Salir de la pestaña deja la partida abierta en Rust y la guarda (`guardar()` al desmontarse); al volver se retoma tal cual.
 
-La entrada (`src/features/mesa/entrada.tsx`) tiene la lista de decks de la biblioteca (buscador, «Historial» de las partidas terminadas, el deck abierto más recientemente ya elegido), la tarjeta «Partida a medias» cuando hay una partida guardada («Seguir la partida» / «Descartar»), el nombre del jugador, el formato, la lista para jugar (obligatoria en Commander si el deck pasa de 100 cartas), las vidas, el mulligan, las ayudas del turno, la intensidad del sparring y «Tapete de este deck…», y cuatro formas de empezar: «Solitario» (pregunta antes si sustituiría la partida guardada), «Con amigos…» (servidor de salas), «Partida local…» y «En red…» («Con amigos…» y «En red…» pasan a «Volver a la sala» mientras haya una sala suya abierta). La ventana tiene un mínimo de 960 x 640 y un tamaño por defecto de 1440 x 900 (`src-tauri/tauri.conf.json`).
+La entrada (`src/features/mesa/entrada.tsx`) tiene la lista de decks de la biblioteca (buscador, «Historial» de las partidas terminadas, el deck abierto más recientemente ya elegido), la tarjeta «Partida a medias» cuando hay una partida guardada («Seguir la partida» / «Descartar»), el nombre del jugador, el formato, la lista para jugar (obligatoria en Commander si el deck pasa de 100 cartas), las vidas, el mulligan, las ayudas del turno, la intensidad del sparring y «Tapete de este deck…», y cuatro formas de empezar: «Solitario» (pregunta antes si sustituiría la partida guardada, igual que empezar una partida local), «Con amigos…» (servidor de salas), «Partida local…» y «En red…» («Con amigos…» pasa a «Volver a la sala de amigos» y «En red…» a «Volver a la partida en red» mientras haya una sala suya abierta). Las opciones tienen su propio desplazamiento y los botones de empezar se quedan fijos debajo; un botón de empezar desactivado dice por qué en su tooltip. La ventana tiene un mínimo de 960 x 640 y un tamaño por defecto de 1440 x 900 (`src-tauri/tauri.conf.json`).
 
 ### Scroll por vista (`scroll-por-vista.ts`)
 
@@ -114,7 +114,7 @@ Decisión: la ventana se crea **oculta** con un color de fondo oscuro y se muest
 
 ## Diálogo de Ajustes (`src/features/settings/settings-dialog.tsx`)
 
-Lo abre el botón de **Ajustes** (`AppShell` guarda `open` en estado local). `DialogContent` es `sm:max-w-3xl` con `cambiosSinGuardar={false}` (no hay nada que perder al cerrar). La cabecera muestra la versión leída una vez con `getVersion()` de `@tauri-apps/api/app` («Proxy Builder v2.5.3») y, cuando hay una actualización descargada, el botón `ReiniciarParaActualizar`.
+Lo abre el botón de **Ajustes** (`AppShell` guarda `open` en estado local). `DialogContent` es `sm:max-w-3xl` con `cambiosSinGuardar={false}` (no hay nada que perder al cerrar). La cabecera muestra la versión leída una vez con `getVersion()` de `@tauri-apps/api/app` («Proxy Builder v2.5.3») y, cuando hay una actualización descargada, el botón `ReiniciarParaActualizar`. Su descripción dice lo que hay dentro: «Idioma, aspecto, mesa de juego, actualizaciones y almacenamiento.».
 
 Cuerpo, de arriba abajo:
 
@@ -125,6 +125,7 @@ Cuerpo, de arriba abajo:
 | Nombres en otros idiomas | `NombresIdiomas` (`nombres-idiomas.tsx`) | Descarga opcional del índice de nombres de MTGJSON. | En disco, por Rust (véase abajo). |
 | Apariencia | `Appearance` (`appearance.tsx`) | Modo, escala, scroll suave, skin, filigrana, fondo, material, efectos, tema de color, «Más temas…». | Claves de `localStorage` listadas en [Temas y skins](Temas-y-skins). |
 | Mesa de juego (cerrada al principio) | `AjustesMesa` (`mesa.tsx`) | Seis grupos, más abajo. | `useUi().mesa` en `proxybuilder.preferencias`, salvo el aspecto de los dados (Rust) y la identidad en red (Rust); véase [Mesa de juego](Mesa-de-juego). |
+| Almacenamiento | `Almacenamiento` (`almacenamiento.tsx`) | Tamaño de la caché de miniaturas y «Limpiar caché de miniaturas»; «Liberar espacio» (imágenes que no usa ningún deck). Véase más abajo. | Nada (solo acciones). |
 
 ### Sección de actualizaciones (`Actualizaciones`)
 
@@ -140,7 +141,7 @@ El mismo `SelectorIdioma` elige el **idioma de diseño** en el panel de exportar
 
 ### Nombres en otros idiomas (`NombresIdiomas`)
 
-Descarga opcional (aproximadamente del tamaño que muestra el botón, «Descargar (unos {mb} MB)») del índice de nombres por idioma de MTGJSON, guardado como SQLite por Rust, de modo que las cartas escritas por su nombre impreso en español (u otro idioma) que Scryfall no tiene se puedan encontrar en local, tanto en la lista como al vincular. Sin él, la app pregunta en línea a magicthegathering.io, que es más lento. Comandos: `names_index_info`, `names_index_download` (evento de progreso `names://progress` con fases; durante la fase de «lectura» la barra está llena y el texto dice «Preparando el índice…»), `names_index_remove`. Muestra el número de nombres descargados. Véanse [Fuentes externas](Fuentes-externas) e [Identificación de cartas y OCR](Identificación-de-cartas-y-OCR).
+Descarga opcional (aproximadamente del tamaño que muestra el botón, «Descargar (unos {mb} MB)») del índice de nombres por idioma de MTGJSON, guardado como SQLite por Rust, de modo que las cartas escritas por su nombre impreso en español (u otro idioma) que Scryfall no tiene se puedan encontrar en local, tanto en la lista como al vincular. Sin él, la app pregunta en línea a magicthegathering.io, que es más lento. Comandos: `names_index_info`, `names_index_download` (evento de progreso `names://progress` con fases; durante la fase de «lectura» la barra está llena y el texto dice «Preparando el índice…»), `names_index_remove` (tras una confirmación, «¿Quitar los nombres en otros idiomas?», porque recuperarlos es volver a descargarlos). Muestra el número de nombres descargados. Véanse [Fuentes externas](Fuentes-externas) e [Identificación de cartas y OCR](Identificación-de-cartas-y-OCR).
 
 ### Sección de apariencia
 
@@ -214,12 +215,12 @@ Todos los diálogos de ficheros pasan por `src/lib/dialogos.ts`; nunca llames di
 
 Mecánica: `carpeta_inicial({ tipo, nombre })` (Rust, `src-tauri/src/commands/carpetas.rs`) devuelve la carpeta guardada si todavía existe (unida con `nombre` si se da); si no, `nombre` o `null`. `carpeta_recordar({ tipo, ruta })` guarda el directorio de la ruta (la propia ruta si es un directorio; si no, su carpeta padre) bajo `carpeta_importar` o `carpeta_exportar` en `app_settings`. `TipoCarpeta` es `"importar" | "exportar"` (tipo generado). Las carpetas de importar y de exportar son separadas a propósito, para que exportar un PDF al Escritorio no redirija la siguiente importación de imágenes. Los fallos de cualquiera de los dos comandos se tragan (el diálogo simplemente se abre en su ubicación por defecto). Lo usan `features/decklist/acciones.ts`, `features/export/acciones.ts`, `features/export/menu-exportar.tsx`, `features/library/library-screen.tsx` y los diálogos del diseñador. Tests: `src/lib/__tests__/dialogos.test.ts` y el test unitario `la_carpeta_de_una_ruta` de `commands/carpetas.rs`.
 
-## Mantenimiento de la caché y del almacén de imágenes (no está en Ajustes)
+## Mantenimiento de la caché y del almacén de imágenes
 
-No hay ninguna sección de «almacenamiento» en el diálogo de Ajustes. Dos acciones de mantenimiento viven donde son relevantes:
+Dos acciones de mantenimiento viven donde son relevantes y **además** están juntas en Ajustes > «Almacenamiento» (`src/features/settings/almacenamiento.tsx`), que es donde se buscan; los dos sitios llaman a los mismos comandos:
 
-- **Limpiar la caché de miniaturas** («Limpiar caché de miniaturas»): en el panel de la lista (`decklist-panel.tsx`), un diálogo de confirmación muestra el tamaño y el número de ficheros de `cache_stats` y luego `cache_clear` vacía solo la caché de renderizados derivados; las imágenes de los mazos nunca se tocan.
-- **Liberar las imágenes sin usar** («Liberar espacio»): en la pantalla de la biblioteca, `blob_gc` elimina los blobs que ningún mazo referencia (Rust conserva los recientes durante 24 h); el toast informa del número y de los megabytes.
+- **Limpiar la caché de miniaturas** («Limpiar caché de miniaturas»): en el panel de la lista (`decklist-panel.tsx`) y en Ajustes (que además enseña el tamaño actual, «Caché de miniaturas: {mb}»), un diálogo de confirmación muestra el tamaño y el número de ficheros de `cache_stats` y luego `cache_clear` vacía solo la caché de renderizados derivados; las imágenes de los mazos nunca se tocan.
+- **Liberar las imágenes sin usar** («Liberar espacio»): en la pantalla de la biblioteca y en Ajustes, `blob_gc` elimina los blobs que ningún mazo referencia (Rust conserva los recientes durante 24 h); el toast informa del número y de los megabytes.
 
 Motivo: las imágenes de los mazos viven en el almacén de blobs (son datos), la caché solo guarda derivados y siempre se puede borrar. Véase [Almacenamiento y blobs](Almacenamiento-y-blobs).
 

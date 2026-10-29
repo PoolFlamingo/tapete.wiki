@@ -29,6 +29,7 @@ Las migraciones son ficheros SQL con `include_str!` listados en orden en `MIGRAC
 | 5 | `0005_listas_juego.sql` | Tabla `deck_listas (deck_id, id, nombre, comandantes, cartas, updated_at)`, clave primaria `(deck_id, id)`, `deck_id` referencia a `decks(id)` con `ON DELETE CASCADE`: las listas para jugar de la mesa de juego ([Mesa de juego](Mesa-de-juego)). |
 | 6 | `0006_partidas.sql` | Tablas `partidas` (una fila por partida terminada: hora de inicio y de fin, formato y modo como valores JSON, jugadores y ganadores como JSON, cómo acabó, una nota, rondas, duración, versión del catálogo y `registro`, el registro comprimido o `NULL`) y `partida_decks (partida_id, jugador, deck_id, puesto)`, clave primaria `(partida_id, jugador)`, con `partida_id` referenciando `partidas(id)` `ON DELETE CASCADE`; índices `partidas_terminada` y `partida_decks_deck`: el historial de partidas ([Mesa de juego](Mesa-de-juego)). |
 | 7 | `0007_icono_etiqueta.sql` | Columna `tags.icon` (`TEXT`, `NULL` = sin icono): el id de Iconify del icono de una etiqueta de la biblioteca (`game-icons:crown`); véanse [Biblioteca de mazos](Biblioteca-de-mazos) e [Iconos](Iconos). |
+| 8 | `0008_partida_imagenes.sql` | Tabla `partida_imagenes (partida_id, sha)`, clave primaria `(partida_id, sha)`, `partida_id` con referencia a `partidas(id)` `ON DELETE CASCADE`, índice `partida_imagenes_sha`: las imágenes propias (por SHA-256) que pinta la repetición de una partida del historial, cuyas copias viven en `app_data_dir/partidas/imagenes/` (véase [Mesa de juego](Mesa-de-juego)). |
 
 Test: `abrir_dos_veces_aplica_la_migracion_una_sola_vez` (`db.rs`) también ejecuta `PRAGMA integrity_check`.
 
@@ -47,6 +48,7 @@ erDiagram
     presets ||--o{ blob_refs : "owner_kind=preset"
     decks ||--o{ blob_refs : "owner_kind=mesa (tapete de la mesa)"
     partidas ||--o{ partida_decks : "ON DELETE CASCADE"
+    partidas ||--o{ partida_imagenes : "ON DELETE CASCADE"
     decks {
         text id PK
         text name
@@ -147,6 +149,10 @@ erDiagram
         text deck_id
         int puesto
     }
+    partida_imagenes {
+        text partida_id FK
+        text sha
+    }
 ```
 
 Notas sobre las tablas:
@@ -157,6 +163,7 @@ Notas sobre las tablas:
 - `scryfall_cards` es una caché de metadatos (TTL de una semana, `scryfall/cache.rs`; los precios se refrescan a las 24 h). Ten en cuenta que, aunque es una caché, vive dentro de `library.db` en `app_data_dir`, porque las estadísticas y la biblioteca funcionan sin conexión a partir de ella (`commands/stats.rs`, `biblioteca.rs`).
 - `deck_listas` (`store/listas.rs`) guarda las listas para jugar de la mesa de juego: `comandantes` y `cartas` son arrays JSON de ids de copias del deck (`DeckCard.id`). Viven aparte del deck, como las etiquetas, porque `decks::save` reescribe el deck en cada autoguardado y las pisaría; los ids que ya no están en el deck solo se avisan al comprobar la lista. `guardar` inserta o sustituye por `(deck_id, id)` (un id nuevo si viene vacío) con el nombre limpio y cortado a 60 caracteres.
 - `partidas` y `partida_decks` (`store/partidas.rs`) son el historial de la mesa de juego. `registro` es la `PartidaGuardada` de la partida (el mismo JSON comprimido que la partida guardada, `mesa/guardada.rs`) o `NULL` cuando quien la guardó nunca tuvo la partida entera (un invitado en red). `partida_decks` no tiene clave foránea a `decks` a propósito: borrar un deck deja sus partidas, con el nombre del deck escrito dentro del JSON de los jugadores. Guardar una partida con un id que ya existe la reemplaza (y a sus `partida_decks`); jugar nunca toca `decks.updated_at`. Cada jugador del JSON lleva también la lista para jugar usada (`listaId`, `lista`, `cartasLista`), escrita desde `deck_listas` al guardar la partida; las filas guardadas antes se leen sin ellos.
+- `partida_imagenes` (`store/partidas.rs`) apunta, por cada partida con repetición, las huellas de las imágenes propias que pinta (`NuevaPartida.imagenes`). No es un dueño de `blob_refs`: esas imágenes no son blobs sino imágenes de la mesa (JPEG saneados, también las de los demás jugadores), copiadas fuera de la caché a `app_data_dir/partidas/imagenes/`. `partidas::borrar` borra la partida en una transacción y devuelve las huellas que ya no usa ninguna otra fila, para que el comando borre esas copias; una huella que comparten dos partidas se queda hasta que se va la última.
 - `tags.color` es uno de `COLORES` (`gray red orange amber green teal sky blue violet pink`); un color desconocido se queda en gris; los nombres de etiqueta se recortan, se limitan a 40 caracteres, son únicos sin distinguir mayúsculas y `create` devuelve la etiqueta existente si el nombre ya existe. `tags.icon` se pone aparte con `etiquetas::icono` (`tag_icon_set`), que solo acepta un id de Iconify válido (`iconos::id_valido`) o `NULL`; `update` lo conserva.
 - Las fechas son milisegundos desde 1970 (`store::ahora_ms`).
 
@@ -275,6 +282,7 @@ Todo lo que sigue es relativo al `app_data_dir` o `app_cache_dir` de la platafor
 | `marcos/<id>/` | Packs de marcos: `original` (marcos de Card Conjurer, descargado), packs descargables como Balatro y packs importados por el usuario | `diseno/original.rs`, `diseno/descargables.rs`, `diseno/recursos.rs` | Los descargados: sí (se vuelven a descargar y se comprueba su SHA-256). Los packs importados por el usuario: no hay copia en ningún otro sitio. |
 | `packs-extras/<id>/` | Contenido extra de los packs descargables (reversos, fichas, cartas hechas), guardado aparte del pack | `diseno/descargables.rs` | Sí (se vuelve a descargar). |
 | `partidas/actual.json.gz` | La partida en curso de la mesa (`PartidaGuardada`): versión del catálogo, configuración, decks preparados, partida inicial, eventos, hora del guardado y el marcador del «al mejor de», como JSON en gzip escrito de forma atómica. Se escribe al abrir la partida, cada 50 eventos (`CADA`), a los 20 s con eventos sin guardar (`CADA_MS`) y cuando se fuerza (`mesa_guardar`, que la pantalla llama al salir de la pestaña o cerrar la ventana; `mesa_salir` con `guardar`; `mesa_siguiente_partida`). No lo escribe un invitado en red (la partida la guarda el anfitrión) ni durante una repetición. Lo borra `mesa_salir` sin `guardar` (no al salir de una repetición). Las partidas terminadas van a la tabla `partidas` | `mesa/guardada.rs`, `commands/mesa.rs` | Sí, pero se pierde la partida en curso. Un fichero de un catálogo más nuevo se rechaza con `Unsupported` (`motivo: version`). |
+| `partidas/imagenes/<xx>/<sha256>.jpg` | Copias de las imágenes propias de la mesa que pintan las repeticiones del historial de partidas (tabla `partida_imagenes`), escritas tras guardar una partida terminada; una imagen que falte en la caché (`app_cache_dir/mesa/`) se repone desde aquí | `mesa/imagenes.rs` (`guardar_para_historial`, `servir`, `olvidar_de_historial`), `store/partidas.rs` | Solo junto con las partidas del historial: sin ellas esas repeticiones salen con cartas vacías. Cada copia se borra con la última partida que la usa. |
 | `identidad/clave` | La clave de iroh de la instalación (32 bytes, ed25519, permisos 0600, escrita de forma atómica): la identidad del jugador en red y en el servidor de salas. Al importar una identidad, la clave anterior se queda en `identidad/clave.anterior` | `red/identidad.rs` | Solo si aceptas ser un jugador nuevo (los playgroups pedirían otra invitación). Expórtala antes (Ajustes > Mesa de juego) para conservarla. |
 | `perfiles/<nombre>/` | Otra carpeta de datos entera para una instancia de debug (`PB_PERFIL`; nunca en release) | `red/perfil.rs` | Sí. |
 | `letras-cjk/<código>.ttf`, `letras-cjk/Noto-CJK-OFL.txt` | Noto Sans JP/KR/SC/TC para las cartas diseñadas en japonés, coreano y chino (`ja`, `ko`, `zhs`, `zht`; unos 10–18 MB cada una) y su licencia OFL, bajadas la primera vez que un deck usa uno de esos idiomas de diseño | `diseno/letras_cjk.rs`, `diseno/recursos.rs` (`guardar_cjk`, `leer_cjk`) | Sí (se vuelven a bajar y se comprueba su SHA-256 al elegir otra vez el idioma; mientras, esas cartas enseñan el aviso de que faltan letras). |
@@ -285,7 +293,7 @@ Todo lo que sigue es relativo al `app_data_dir` o `app_cache_dir` de la platafor
 | Ruta | Contenido | Lo crea | ¿Se puede borrar? |
 |---|---|---|---|
 | `renders/` (+ `t/`, `d/`, `c/`, `b/`, `m/`) | Miniaturas derivadas, vistas previas del diseñador e imágenes reducidas de la mesa de juego | `render.rs`, `protocol.rs`, `diseno/vista.rs`, `mesa/imagenes.rs` | Sí (botón en el panel de la lista). |
-| `mesa/` (`<xx>/<sha256>.jpg`, `s/<id>-<cara>.jpg`, `i/<clave>.json`) | Caras de las cartas de la mesa de juego preparadas a 745 px (`ANCHO_MESA`, JPEG 85), impresiones de Scryfall, tapetes reducidos a 1920 px de ancho (`ANCHO_TAPETE`, clave del índice `t-<blob>`; el tapete en sí sigue en `blobs/`) y el índice de clave de preparación a imagen | `mesa/imagenes.rs`, `mesa/preparar.rs`, `mesa/tapete.rs` | Sí (se vuelven a preparar al empezar o seguir una partida). |
+| `mesa/` (`<xx>/<sha256>.jpg`, `s/<id>-<cara>.jpg`, `i/<clave>.json`) | Caras de las cartas de la mesa de juego preparadas a 745 px (`ANCHO_MESA`, JPEG 85), impresiones de Scryfall, tapetes reducidos a 1920 px de ancho (`ANCHO_TAPETE`, clave del índice `t-<blob>`; el tapete en sí sigue en `blobs/`) y el índice de clave de preparación a imagen | `mesa/imagenes.rs`, `mesa/preparar.rs`, `mesa/tapete.rs` | Sí (se vuelven a preparar al empezar o seguir una partida; las de las repeticiones del historial vuelven de `partidas/imagenes/`). |
 | `mesa/s/<id de Scryfall>-<cara>.jpg` | Las caras de Scryfall que enseña «Originales en mi idioma» (y las que una partida en red baja de Scryfall), tal como se bajaron | `mesa/imagenes.rs`, `mesa/originales.rs` | Sí (se vuelven a bajar al enseñarlas). |
 | `mesa/r/<xx>/<sha256>.jpg` | En una partida en red, los bytes de las imágenes propias de los demás tal como llegaron (los que dan la SHA-256, para pasárselos a otro); la copia saneada que se ve va a `mesa/<xx>/` | `red/imagenes.rs` | Sí (se vuelven a pedir al enseñarlas). |
 | `scryfall-card-names.json`, `scryfall-set-codes.json` | Catálogo de nombres de cartas y códigos de sets de Scryfall para el reconocimiento local del OCR, renovado cada semana | `scryfall/nombres.rs` | Sí (se vuelve a descargar cuando hace falta; requiere red). |

@@ -158,11 +158,11 @@ El test del PDF `la_carta_sale_en_el_pdf_con_su_tamano_en_milimetros` (`pdf/comp
 
 ### Presets (`presets.tsx`) <a id="presets"></a>
 
-`Presets` es un control genérico de «cargar / guardar / borrar» sobre `preset_list`, `preset_save`, `preset_delete`, con `PresetKind`: `frontOffsets`, `backOffsets` (JSON `Offset[]`) y `print` (JSON de todo `PrintSettings`). Viven en la base de datos de la biblioteca local (tabla `presets`, `store/presets.rs`), no en el mazo, así que valen para cualquier mazo. Cargar un preset de impresión lo mezcla sobre los ajustes actuales (`{ ...actual, ...s }`) tras comprobar que tiene un campo `paper`; un JSON corrupto muestra «Ese preset está dañado». Trampa: como se hace con spread, un preset guardado por una versión anterior carece de los campos más nuevos y conserva para ellos los valores actuales.
+`Presets` es un control genérico de «cargar / guardar / borrar» sobre `preset_list`, `preset_save`, `preset_delete`, con `PresetKind` (borrar pregunta antes, «¿Borrar el preset «{n}»?»): `frontOffsets`, `backOffsets` (JSON `Offset[]`) y `print` (JSON de todo `PrintSettings`). Viven en la base de datos de la biblioteca local (tabla `presets`, `store/presets.rs`), no en el mazo, así que valen para cualquier mazo. Cargar un preset de impresión lo mezcla sobre los ajustes actuales (`{ ...actual, ...s }`) tras comprobar que tiene un campo `paper`; un JSON corrupto muestra «Ese preset está dañado». Trampa: como se hace con spread, un preset guardado por una versión anterior carece de los campos más nuevos y conserva para ellos los valores actuales.
 
 ## Otros formatos de exportación (`menu-exportar.tsx`)
 
-El botón «Exportar PDF» va partido: los tres puntos (`MenuExportar`) ofrecen:
+Sin ninguna carta de verdad en el deck (los huecos no cuentan) el botón «Exportar PDF» está desactivado y su tooltip dice «El deck está vacío.»: no hay nada que imprimir. El botón va partido: los tres puntos (`MenuExportar`) ofrecen:
 
 | Elemento | Qué hace |
 |---|---|

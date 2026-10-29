@@ -29,6 +29,7 @@ Migrations are `include_str!` SQL files listed in order in `MIGRACIONES` (`store
 | 5 | `0005_listas_juego.sql` | Table `deck_listas (deck_id, id, nombre, comandantes, cartas, updated_at)`, primary key `(deck_id, id)`, `deck_id` referencing `decks(id)` `ON DELETE CASCADE`: the game table's game lists ([Game Table](Game-Table)). |
 | 6 | `0006_partidas.sql` | Tables `partidas` (one row per finished game: start and end times, format and mode as JSON values, players and winners as JSON, how it ended, a note, rounds, duration, catalogue version and `registro`, the compressed record or `NULL`) and `partida_decks (partida_id, jugador, deck_id, puesto)`, primary key `(partida_id, jugador)`, `partida_id` referencing `partidas(id)` `ON DELETE CASCADE`; indexes `partidas_terminada` and `partida_decks_deck`: the game history ([Game Table](Game-Table#end-of-the-game-history-and-replay)). |
 | 7 | `0007_icono_etiqueta.sql` | Column `tags.icon` (`TEXT`, `NULL` = no icon): the Iconify id of a library tag's icon (`game-icons:crown`), see [Deck Library](Deck-Library) and [Icons](Icons). |
+| 8 | `0008_partida_imagenes.sql` | Table `partida_imagenes (partida_id, sha)`, primary key `(partida_id, sha)`, `partida_id` referencing `partidas(id)` `ON DELETE CASCADE`, index `partida_imagenes_sha`: the own images (by SHA-256) a history replay paints, whose copies live in `app_data_dir/partidas/imagenes/` (see [Game Table](Game-Table)). |
 
 Test: `abrir_dos_veces_aplica_la_migracion_una_sola_vez` (`db.rs`) also runs `PRAGMA integrity_check`.
 
@@ -47,6 +48,7 @@ erDiagram
     presets ||--o{ blob_refs : "owner_kind=preset"
     decks ||--o{ blob_refs : "owner_kind=mesa (game table mat)"
     partidas ||--o{ partida_decks : "ON DELETE CASCADE"
+    partidas ||--o{ partida_imagenes : "ON DELETE CASCADE"
     decks {
         text id PK
         text name
@@ -147,6 +149,10 @@ erDiagram
         text deck_id
         int puesto
     }
+    partida_imagenes {
+        text partida_id FK
+        text sha
+    }
 ```
 
 Notes on the tables:
@@ -157,6 +163,7 @@ Notes on the tables:
 - `scryfall_cards` is a metadata cache (TTL one week, `scryfall/cache.rs`; prices refresh after 24 h). Note that despite being a cache it lives inside `library.db` in `app_data_dir`, because statistics and the library work offline from it (`commands/stats.rs`, `biblioteca.rs`).
 - `deck_listas` (`store/listas.rs`) keeps the game lists of the game table: `comandantes` and `cartas` are JSON arrays of copy ids of the deck (`DeckCard.id`). They live apart from the deck, like tags, because `decks::save` rewrites the deck on every autosave and would overwrite them; ids no longer in the deck are only warned about when the list is checked. `guardar` upserts by `(deck_id, id)` (a new id when empty) with the name trimmed and capped at 60 characters.
 - `partidas` and `partida_decks` (`store/partidas.rs`) are the history of the game table. `registro` is the `PartidaGuardada` of the game (the same gzip JSON as the saved game, `mesa/guardada.rs`) or `NULL` when whoever saved it never had the whole game (a guest online). `partida_decks` has no foreign key to `decks` on purpose: deleting a deck keeps its games, with the deck name written inside the players' JSON. Saving a game with an id that exists replaces it (and its `partida_decks`); playing never touches `decks.updated_at`. Each player in the JSON also carries the play list used (`listaId`, `lista`, `cartasLista`), written from `deck_listas` when the game is saved; rows saved before that read without them.
+- `partida_imagenes` (`store/partidas.rs`) lists, per game with a replay, the hashes of the own images it paints (`NuevaPartida.imagenes`). It is not a `blob_refs` owner: these images are not blobs but table images (sanitised JPEGs, other players' included), copied out of the cache to `app_data_dir/partidas/imagenes/`. `partidas::borrar` deletes the game in one transaction and returns the hashes that no other row still uses, so the command can delete those copies; a hash shared by two games stays until the last one goes.
 - `tags.color` is one of `COLORES` (`gray red orange amber green teal sky blue violet pink`); an unknown colour falls back to gray; tag names are trimmed, capped at 40 characters, unique case-insensitively, and `create` returns the existing tag if the name already exists. `tags.icon` is set apart with `etiquetas::icono` (`tag_icon_set`), which only accepts a valid Iconify id (`iconos::id_valido`) or `NULL`; `update` keeps it.
 - Dates are milliseconds since 1970 (`store::ahora_ms`).
 
@@ -275,6 +282,7 @@ Everything below is relative to the platform's `app_data_dir` or `app_cache_dir`
 | `marcos/<id>/` | Frame packs: `original` (Card Conjurer frames, downloaded), downloadable packs such as Balatro, and packs imported by the user | `diseno/original.rs`, `diseno/descargables.rs`, `diseno/recursos.rs` | Downloaded ones: yes (re-downloaded and SHA-256 checked). User-imported packs: no backup elsewhere. |
 | `packs-extras/<id>/` | Extra content of downloadable packs (backs, tokens, ready-made cards), kept apart from the pack | `diseno/descargables.rs` | Yes (re-downloaded). |
 | `partidas/actual.json.gz` | The game in progress on the table (`PartidaGuardada`): catalogue version, config, prepared decks, initial game, events, save time and the best-of score, as gzip JSON written atomically. Written when the game opens, every 50 events (`CADA`), after 20 s with unsaved events (`CADA_MS`) and when forced (`mesa_guardar`, which the screen calls when leaving the tab or closing the window; `mesa_salir` with `guardar`; `mesa_siguiente_partida`). Not written by a guest online (the host keeps the game) or during a replay. Deleted by `mesa_salir` without `guardar` (not when leaving a replay). Finished games go to the `partidas` table instead | `mesa/guardada.rs`, `commands/mesa.rs` | Yes, but the game in progress is lost. A file from a newer catalogue is refused with `Unsupported` (`motivo: version`). |
+| `partidas/imagenes/<xx>/<sha256>.jpg` | Copies of the own table images that the replays of the game history paint (table `partida_imagenes`), written after a finished game is saved; a missing cache image (`app_cache_dir/mesa/`) is restored from here | `mesa/imagenes.rs` (`guardar_para_historial`, `servir`, `olvidar_de_historial`), `store/partidas.rs` | Only together with the history games: without them those replays show empty cards. Each copy is deleted with the last game that uses it. |
 | `identidad/clave` | The installation's iroh key (32 bytes, ed25519, mode 0600, written atomically): the player's identity online and on the room server. Importing an identity keeps the previous key in `identidad/clave.anterior` | `red/identidad.rs` | Only if you accept being a new player (playgroups would need a new invitation). Export it first (Settings > Game table) to keep it. |
 | `perfiles/<name>/` | A whole separate data directory for a debug instance (`PB_PERFIL`; never in release) | `red/perfil.rs` | Yes. |
 | `letras-cjk/<code>.ttf`, `letras-cjk/Noto-CJK-OFL.txt` | Noto Sans JP/KR/SC/TC for designed cards in Japanese, Korean and Chinese (`ja`, `ko`, `zhs`, `zht`; about 10–18 MB each) and their OFL licence, downloaded the first time a deck uses one of those design languages | `diseno/letras_cjk.rs`, `diseno/recursos.rs` (`guardar_cjk`, `leer_cjk`) | Yes (re-downloaded and SHA-256 checked when the language is chosen again; meanwhile those cards show the missing-fonts warning). |
@@ -285,7 +293,7 @@ Everything below is relative to the platform's `app_data_dir` or `app_cache_dir`
 | Path | Content | Created by | Safe to delete? |
 |---|---|---|---|
 | `renders/` (+ `t/`, `d/`, `c/`, `b/`, `m/`) | Derived thumbnails, designer previews and reduced game table images | `render.rs`, `protocol.rs`, `diseno/vista.rs`, `mesa/imagenes.rs` | Yes (button in the decklist panel). |
-| `mesa/` (`<xx>/<sha256>.jpg`, `s/<id>-<face>.jpg`, `i/<key>.json`) | Game table card faces prepared at 745 px (`ANCHO_MESA`, JPEG 85), Scryfall prints, mats reduced to 1920 px wide (`ANCHO_TAPETE`, index key `t-<blob>`; the mat itself stays in `blobs/`), and the index from preparation key to image | `mesa/imagenes.rs`, `mesa/preparar.rs`, `mesa/tapete.rs` | Yes (prepared again when a game starts or is resumed). |
+| `mesa/` (`<xx>/<sha256>.jpg`, `s/<id>-<face>.jpg`, `i/<key>.json`) | Game table card faces prepared at 745 px (`ANCHO_MESA`, JPEG 85), Scryfall prints, mats reduced to 1920 px wide (`ANCHO_TAPETE`, index key `t-<blob>`; the mat itself stays in `blobs/`), and the index from preparation key to image | `mesa/imagenes.rs`, `mesa/preparar.rs`, `mesa/tapete.rs` | Yes (prepared again when a game starts or is resumed; the images of history replays come back from `partidas/imagenes/`). |
 | `mesa/s/<scryfall id>-<face>.jpg` | Scryfall faces shown by «Originals in my language» (and the ones an online game downloads from Scryfall), as downloaded | `mesa/imagenes.rs`, `mesa/originales.rs` | Yes (downloaded again when shown). |
 | `mesa/r/<xx>/<sha256>.jpg` | In an online game, the bytes of other players' own images as received (the ones whose SHA-256 matches, to pass on); the sanitised copy shown on screen goes to `mesa/<xx>/` | `red/imagenes.rs` | Yes (asked for again when shown). |
 | `scryfall-card-names.json`, `scryfall-set-codes.json` | Catalogue of Scryfall card names and set codes for local OCR matching, renewed weekly | `scryfall/nombres.rs` | Yes (re-downloaded when needed; needs network). |

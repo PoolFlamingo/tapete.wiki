@@ -14,27 +14,27 @@ Code: `src/features/shell/` and `src/features/settings/`.
 | `scroll-por-vista.ts` | `useScrollPorVista(vista, raiz)`: remembers the scroll of each view and puts it back when returning (below). |
 | `confirmar-cierre.tsx` | `ConfirmarCierre`: the guard that asks before the window closes when something would be lost (below). |
 | `use-deck-inicial.ts` | `useDeckInicial()`: boot of deck, autosave, plan, undo/redo keys. |
-| `save-indicator.tsx` | `SaveIndicator`: "Saved / Saving... / Unsaved / Couldn't save". |
+| `save-indicator.tsx` | `SaveIndicator`: "Saved / Saving... / Unsaved / Couldn't save" (the last one is a button that retries). |
 | `actualizacion-automatica.tsx` | Auto-update loop, update toasts, `BotonActualizar`, `PuntoActualizacion`, `useAvisoAjustes`. |
 
 ### Top bar (`AppShell` header, 48 px high)
 
 Left to right:
 
-1. Logo and title ("Proxy Builder", subtitle "Scryfall . print-ready").
+1. Logo and title ("Proxy Builder", subtitle "Scryfall . print-ready"; the subtitle is hidden below the `lg` breakpoint so a narrow window keeps room for the deck name).
 2. A single-select `ToggleGroup` bound to `useUi().vista`: **Deck**, **Design** ("Diseñar"), **Library** ("Biblioteca"), **Play** ("Jugar", `lucide:swords` icon, the game table; it carries a small "Beta" pill, `t("Beta")` in `shell.json`, while the game table is still in beta). Only these four values are accepted by `onValueChange` (clicking the active item returns an empty value that is ignored, so one is always selected).
-3. `NombreDeck` (hidden in the Library and Play views): an `Input` that edits `deck.name`. Commit on blur or Enter, Escape reverts; an empty value reverts; changes go through `useDeck.setSinHistorial({ name })` (saved, not undoable).
-4. Right side: `SaveIndicator`, `BotonActualizar`, the **help** button (ghost icon button with `lucide:circle-help`, tooltip and `aria-label` "Tutorial for this screen"; it calls `useUi().abrirTutorial(vista)` for the current screen, see [Tutorials](Tutorials)) and the **Settings** button.
+3. `NombreDeck` (hidden in the Library and Play views): an `Input` that edits `deck.name`. Commit on blur or Enter, Escape reverts; an empty value reverts; changes go through `useDeck.setSinHistorial({ name })` (saved, not undoable). It is 16 rem wide but may shrink down to 6 rem (`min-w-24 shrink`) in a narrow window.
+4. Right side: `SaveIndicator`, `BotonActualizar`, the **help** button (ghost icon button with `lucide:circle-help`, tooltip and `aria-label` "Tutorial for this screen"; it calls `useUi().abrirTutorial(vista)` for the current screen, see [Tutorials](Tutorials)) and the **Settings** button (below `lg` only its icon; the tooltip then says «Ajustes» unless it carries the update notice).
 
 Several of these elements carry a `data-tutorial` attribute (`pestanas`, `nombre-deck`, `ayuda`, `ajustes`): they are the anchors the deck tour outlines.
 
-`SaveIndicator` reads `useDeck().guardado` / `errorGuardado`; it renders nothing until a deck is open, and on error wraps the label in a tooltip with `mensaje(error)`.
+`SaveIndicator` reads `useDeck().guardado` / `errorGuardado`; it renders nothing until a deck is open. On error the label becomes a small button that calls `guardarAhora()` again, with a tooltip of `mensaje(error)` plus «Pulsa para reintentar.»: a failed autosave (a full disk, a locked database) can be retried on the spot instead of waiting for the next change.
 
 ### Main area
 
 `vista === "deck"`: `ResizablePanelGroup` horizontal with `izquierda` (decklist, default 22 %, min 260 px), `centro` (preview, min 360 px), `derecha` (export, default 22 %, min 260 px) and two handles with grips. Sizes persist in `localStorage["proxybuilder.paneles"]` through `useDefaultLayout`. The other views are a plain switch on `vista`: `disenar`, `mesa` and, for anything else, `biblioteca` render the screen `App` passes in. `mesa` is `MesaScreen` (`src/features/mesa/mesa-screen.tsx`, [Game Table](Game-Table)): it asks Rust `mesa_estado` once and, until then, renders nothing; with no game open it shows the entrance `EntradaMesa`, otherwise the table. Leaving the tab keeps the game open in Rust and saves it (`guardar()` on unmount); coming back picks it up as it was.
 
-The entrance (`src/features/mesa/entrada.tsx`) has the deck list of the library (search box, «Historial» of finished games, the most recently opened deck preselected), the «Partida a medias» card when a saved game exists («Seguir la partida» / «Descartar»), the player name, format, list to play (required in Commander when the deck has more than 100 cards), lives, mulligan, the turn helps, the sparring intensity and «Tapete de este deck…», and four ways to start: «Solitario» (asks first if it would replace the saved game), «Con amigos…» (rooms server), «Partida local…» and «En red…» («Con amigos…» and «En red…» turn into «Volver a la sala» while one of their rooms is open). The window minimum is 960 x 640 and the default 1440 x 900 (`src-tauri/tauri.conf.json`).
+The entrance (`src/features/mesa/entrada.tsx`) has the deck list of the library (search box, «Historial» of finished games, the most recently opened deck preselected), the «Partida a medias» card when a saved game exists («Seguir la partida» / «Descartar»), the player name, format, list to play (required in Commander when the deck has more than 100 cards), lives, mulligan, the turn helps, the sparring intensity and «Tapete de este deck…», and four ways to start: «Solitario» (asks first if it would replace the saved game, as does starting a local game), «Con amigos…» (rooms server), «Partida local…» and «En red…» («Con amigos…» turns into «Volver a la sala de amigos» and «En red…» into «Volver a la partida en red» while one of their rooms is open). The options scroll on their own and the start buttons stay fixed below; a disabled start button says why in its tooltip. The window minimum is 960 x 640 and the default 1440 x 900 (`src-tauri/tauri.conf.json`).
 
 ### Scroll per view (`scroll-por-vista.ts`)
 
@@ -114,7 +114,7 @@ Decision: the window is created **hidden** with a dark background colour and sho
 
 ## Settings dialog (`src/features/settings/settings-dialog.tsx`)
 
-Opened by the **Settings** button (`AppShell` keeps `open` in local state). `DialogContent` is `sm:max-w-3xl` with `cambiosSinGuardar={false}` (nothing to lose when closing). The header shows the version read once with `getVersion()` from `@tauri-apps/api/app` ("Proxy Builder v2.5.3") and, when an update is downloaded, the `ReiniciarParaActualizar` button.
+Opened by the **Settings** button (`AppShell` keeps `open` in local state). `DialogContent` is `sm:max-w-3xl` with `cambiosSinGuardar={false}` (nothing to lose when closing). The header shows the version read once with `getVersion()` from `@tauri-apps/api/app` ("Proxy Builder v2.5.3") and, when an update is downloaded, the `ReiniciarParaActualizar` button. Its description lists what is inside: «Idioma, aspecto, mesa de juego, actualizaciones y almacenamiento.».
 
 Body, top to bottom:
 
@@ -125,6 +125,7 @@ Body, top to bottom:
 | Names in other languages | `NombresIdiomas` (`nombres-idiomas.tsx`) | Optional download of the MTGJSON name index. | On disk by Rust (see below). |
 | Appearance | `Appearance` (`appearance.tsx`) | Mode, scale, smooth scroll, skin, filigree, background, material, effects, colour theme, "More themes...". | `localStorage` keys listed in [Themes and Skins](Themes-and-Skins). |
 | Game table («Mesa de juego», closed at first) | `AjustesMesa` (`mesa.tsx`) | Six groups, below. | `useUi().mesa` in `proxybuilder.preferencias`, except the dice look (Rust) and the online identity (Rust); see [Game Table](Game-Table). |
+| Storage («Almacenamiento») | `Almacenamiento` (`almacenamiento.tsx`) | Thumbnail cache size and «Limpiar caché de miniaturas»; «Liberar espacio» (images no deck uses). See below. | Nothing (actions only). |
 
 ### Updates section (`Actualizaciones`)
 
@@ -140,7 +141,7 @@ The same `SelectorIdioma` picks the **design language** in the export panel and 
 
 ### Names in other languages (`NombresIdiomas`)
 
-Optional download (about the size shown on the button, "Download (about N MB)") of the MTGJSON per-language name index, stored as SQLite by Rust, so cards typed by their Spanish (or other language) printed name that Scryfall lacks can be found locally, both in the list and when linking. Without it the app asks magicthegathering.io online, which is slower. Commands: `names_index_info`, `names_index_download` (progress event `names://progress` with phases; during the "reading" phase the bar is full and the text says "Preparing the index..."), `names_index_remove`. Shows the count of downloaded names. See [External Sources](External-Sources) and [Card Identification and OCR](Card-Identification-and-OCR).
+Optional download (about the size shown on the button, "Download (about N MB)") of the MTGJSON per-language name index, stored as SQLite by Rust, so cards typed by their Spanish (or other language) printed name that Scryfall lacks can be found locally, both in the list and when linking. Without it the app asks magicthegathering.io online, which is slower. Commands: `names_index_info`, `names_index_download` (progress event `names://progress` with phases; during the "reading" phase the bar is full and the text says "Preparing the index..."), `names_index_remove` (after a confirmation, «¿Quitar los nombres en otros idiomas?», since getting them back means downloading them again). Shows the count of downloaded names. See [External Sources](External-Sources) and [Card Identification and OCR](Card-Identification-and-OCR).
 
 ### Appearance section
 
@@ -214,12 +215,12 @@ All file dialogs go through `src/lib/dialogos.ts`; never call `@tauri-apps/plugi
 
 Mechanics: `carpeta_inicial({ tipo, nombre })` (Rust `src-tauri/src/commands/carpetas.rs`) returns the stored folder if it still exists (joined with `nombre` if given), otherwise `nombre` or `null`. `carpeta_recordar({ tipo, ruta })` stores the directory of the path (the path itself if it is a directory, else its parent) under `carpeta_importar` or `carpeta_exportar` in `app_settings`. `TipoCarpeta` is `"importar" | "exportar"` (generated type). Import and export folders are deliberately separate, so exporting a PDF to Desktop does not redirect the next image import. Failures of either command are swallowed (the dialog just opens at its default location). Used by `features/decklist/acciones.ts`, `features/export/acciones.ts`, `features/export/menu-exportar.tsx`, `features/library/library-screen.tsx` and the designer dialogs. Tests: `src/lib/__tests__/dialogos.test.ts` and `commands/carpetas.rs` unit test `la_carpeta_de_una_ruta`.
 
-## Cache and image-store maintenance (not in Settings)
+## Cache and image-store maintenance
 
-There is no "storage" section in the Settings dialog. Two maintenance actions live where they are relevant:
+Two maintenance actions live where they are relevant and are **also** gathered in Settings > «Almacenamiento» (`src/features/settings/almacenamiento.tsx`), which is where people look for them; both places call the same commands:
 
-- **Clear thumbnail cache**: in the decklist panel (`decklist-panel.tsx`), a confirmation dialog shows size and file count from `cache_stats` and then `cache_clear` empties only the derived renders cache; deck images are never touched.
-- **Free unused images**: in the Library screen, `blob_gc` removes blobs no deck references (the Rust side keeps recent ones for 24 h); the toast reports count and megabytes.
+- **Clear thumbnail cache**: in the decklist panel (`decklist-panel.tsx`) and in Settings (which also shows the current size, «Caché de miniaturas: {mb}»), a confirmation dialog shows size and file count from `cache_stats` and then `cache_clear` empties only the derived renders cache; deck images are never touched.
+- **Free unused images**: in the Library screen and in Settings, `blob_gc` removes blobs no deck references (the Rust side keeps recent ones for 24 h); the toast reports count and megabytes.
 
 Rationale: deck images live in the blob store (they are data), the cache only holds derivatives and can always be deleted. See [Storage and Blobs](Storage-and-Blobs).
 

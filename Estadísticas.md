@@ -108,7 +108,7 @@ Distribución hipergeométrica con log-binomiales (`ln_comb`). `exacta(total, su
 
 ## Pantalla: `src/features/stats/`
 
-`StatsDialog` (`stats-dialog.tsx`) se abre cuando `useUi.dialogo.tipo === "estadisticas"` (botón de la barra de herramientas de la vista previa, desactivado con un mazo vacío). Al abrirse (y siempre que cambien las cartas del mazo o la clase elegida) llama a `deck_stats` con la lista de cartas del store del mazo; una bandera `vigente` descarta las respuestas tardías. Muestra un spinner (y sigue mostrando el resultado anterior mientras se actualiza), un selector de clase de mazo («Automático: <detectado>», «Commander (100)», «Construido (60)», «Limitado (40)») y un interruptor EUR/USD que solo afecta a la visualización.
+`StatsDialog` (`stats-dialog.tsx`) se abre cuando `useUi.dialogo.tipo === "estadisticas"` (botón de la barra de herramientas de la vista previa, desactivado con un mazo vacío). Al abrirse (y siempre que cambien las cartas del mazo o la clase elegida) llama a `deck_stats` con la lista de cartas del store del mazo; una bandera `vigente` descarta las respuestas tardías. Muestra un spinner (y sigue mostrando el resultado anterior mientras se actualiza), un selector de clase de mazo («Automático: <detectado>», «Commander (100)», «Construido (60)», «Limitado (40)») y un interruptor EUR/USD que solo afecta a la visualización. Si `deck_stats` falla, se enseña el error con «Reintentar», que repite la llamada (un contador `intento` en las dependencias del efecto) en vez de obligar a cerrar y abrir el diálogo.
 
 | Pestaña | Fichero | Muestra |
 |---|---|---|

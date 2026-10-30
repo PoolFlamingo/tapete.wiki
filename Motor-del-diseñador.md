@@ -224,7 +224,7 @@ Textos del motor que no son datos de carta:
 
 ### Huella del render y emoji
 
-`efectivo::huella` calcula la huella de `solo_su_idioma(e, lang)`: el diseño sin los textos de los idiomas que no se pintan, así editar un idioma nunca repinta otro. En español e inglés el diseño reducido es exactamente el de antes de haber más idiomas (también se quitan los demás), así que sus huellas, y sus renders en caché, no cambiaron. Si el diseño serializado lleva algún emoji (`emoji::es_emoji`), se añade `|emoji-noto` a la huella: cambiar de letra de emoji solo repinta las cartas con emoji, en vez de todas, como pasaría subiendo `VERSION_MOTOR`.
+`efectivo::huella` calcula la huella de `solo_su_idioma(e, lang)`: el diseño sin los textos de los idiomas que no se pintan, así editar un idioma nunca repinta otro. En español e inglés el diseño reducido es exactamente el de antes de haber más idiomas (también se quitan los demás), así que sus huellas, y sus renders en caché, no cambiaron. Si el diseño serializado lleva algún emoji (`emoji::es_emoji`), se añade `|emoji-noto` a la huella: cambiar de letra de emoji solo repinta las cartas con emoji, en vez de todas, como pasaría subiendo `VERSION_MOTOR`. El mismo recurso marca otros repintados acotados: `|ficha-estilo-del-pack` (fichas), `|mdfc-sin-pestana` y `|tramos-del-pack` (caras con cuerpo de leveler, estación o prototipo, porque sus cajas de F/R de sección usan ahora la caja del propio pack).
 
 ### Tests de compatibilidad
 

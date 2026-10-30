@@ -79,7 +79,7 @@ All nine palettes (`W U B R G gold artifact land colorless`) are mandatory. Huec
 - Directory: `app_data_dir/marcos/<id>/`. `leer_packs` loads `builtin` (embedded) plus every directory there at startup; a directory that fails validation is silently skipped.
 - `Recursos::importar_pack(ruta)`: reads a folder or `.zip` (`leer_zip`: per-file caps of 8 MiB for json/svg and 32 MiB for png, exceeding one fails with `InvalidInput` / `motivo: "pack_grande"`; entries with `..` are skipped; if everything sits in one top-level folder, that prefix is stripped; the caps are not applied to folder imports), validates, **sanitises the id** to `[A-Za-z0-9_-]`, rejects an empty id or `builtin` (`motivo: "pack_id"`), replaces any existing directory of that id, writes files atomically (`escribir_atomico`) and registers the pack. Importing the same id again replaces it.
 - `quitar_pack(id)`: refuses `builtin` and ids containing `/`, `\` or `.`.
-- `PackInfo { id, nombre, importado, estilos, estilos_propios, origen }` goes to the UI; `importado` is false only for builtin. `estilos_propios` lists own styles with their names per language code (`EstiloPropio.nombres`), `base` and variants (`VariantePack.nombres`), passed as the pack wrote them; the UI picks the interface language, else English, else the id (`nombreEnIdioma` in `src/features/disenar/estilos.ts`).
+- `PackInfo { id, nombre, importado, estilos, estilos_propios, sustitutos, origen }` goes to the UI; `importado` is false only for builtin. `estilos_propios` lists own styles with their names per language code (`EstiloPropio.nombres`), `base` and variants (`VariantePack.nombres`), passed as the pack wrote them; the UI picks the interface language, else English, else the id (`nombreEnIdioma` in `src/features/disenar/estilos.ts`). `sustitutos` maps each built-in style the pack lacks to the own style it is painted with (`Pack::propio_para`), so the style selector shows the frame actually drawn.
 
 ## Units, expressions and variables
 
@@ -124,6 +124,7 @@ Hueco expressions can use `yReglas`, `altoReglas`, `yTipo` and `subeCaja` in sum
 | `sustituir` | map char to char | characters the pack font lacks and their replacements, applied only with this pack (set into `Maquetador.sustituir`) |
 | `plantillaPie` | map language code to template | the pack's default footer per design language (falls back to `en`). Used only when the collection's template is the factory default (`pie_del_pack`). See [Texts per language](#texts-per-language) |
 | `separacionCoste` | float | gap between cost symbols as a fraction of symbol side (default 0.05) |
+| `estiloPorDefecto` | string | an own style (must exist and not be one of the four built-in ids) that stands in for a built-in style the pack does not define; see the resolution order below |
 
 ### Palettes (`PaletaDef`)
 
@@ -241,7 +242,7 @@ Two kinds:
   - `mazmorra`: like the printed dungeons, only the title (centred) and the map. `arte` is 0 x 0, there is no `tipo` or `emblema` hueco, and the `reglas` hueco covers the whole area from under the title to above the footer; the engine draws the floor plan (rooms, walls, doors) inside it, on top of whatever the layout's layers paint there (see [Designer-Composition](Designer-Composition#painting-a-dungeon-pintar_mazmorra)). Leaving out the type line works because a pack layout replaces the style completely: there is no fallback to the style's huecos.
   - `secuelaAbajo`: title, an art window, type line and rules, top to bottom; the piece is pasted rotated to the right, so its title ends up along the card's right edge, as on the printed cards. The engine paints the second design face's artwork in that window, like the printed aftermath cards. A pack whose `secuelaAbajo` keeps a 0 x 0 `arte` simply leaves that half without artwork.
 
-Resolution order (`render::estilo_para`): own style from the pack (else warning `EstiloNoEnElPack` and the built-in style), else the pack's built-in-style entry, else the builtin pack's, else the pack's `borderless`. Layout request priority: the card's own request (`ficha`, `saga`…), then the chosen variant if the style has a layout with that id, then the first matching `layoutSi`. A missing token layout falls back to the builtin pack's style silently; any other missing layout falls back to the builtin pack's complete layout and, if none exists, `PackSinLayout` is reported (not for `alto`).
+Resolution order (`render::estilo_para`): own style from the pack (else warning `EstiloNoEnElPack` and the built-in style), else the pack's built-in-style entry, else an own style that stands in for it (`Pack::propio_para`: among own styles whose `base` is that built-in style, `estiloPorDefecto` if it is one of them, else the first by id; if none is based on it, `estiloPorDefecto`), else the builtin pack's, else the pack's `borderless`. The stand-in step exists so a themed pack (Balatro, which defines only own styles) never paints a card with the house frame plus its own fonts and symbols; packs without own styles (builtin, Original) skip it. Layout request priority: the card's own request (`ficha`, `saga`…), then the chosen variant if the style has a layout with that id, then the first matching `layoutSi`. A missing token layout falls back to the builtin pack's style silently; any other missing layout falls back to the builtin pack's complete layout and, if none exists, `PackSinLayout` is reported (not for `alto`).
 
 ### Scaling (`Escalado`)
 
@@ -300,7 +301,7 @@ Behaviour:
 
 ### Balatro
 
-The only downloadable pack so far (`id: balatro`, version 2, `escalado: pixel`). Pixel-art frames themed after the game, built from seven PSD templates, each exposed as an own style: `joker`, `planeswalker`, `espectral`, `tarot`, `planeta`, `vale`, `tierra` (the ids stay in Spanish because saved designs refer to them; display names come from the pack's per-language `nombre` maps). Six inherit from `classic`, `tierra` from `fullArt`. It uses:
+The only downloadable pack so far (`id: balatro`, version 2, `escalado: pixel`). Pixel-art frames themed after the game, built from seven PSD templates, each exposed as an own style: `joker`, `planeswalker`, `espectral`, `tarot`, `planeta`, `vale`, `tierra` (the ids stay in Spanish because saved designs refer to them; display names come from the pack's per-language `nombre` maps). Six inherit from `classic`, `tierra` from `fullArt`. The repository's `pack.json` declares `estiloPorDefecto: joker`, so a card left on a built-in style draws with `joker` (Full art with `tierra`); with a pinned commit that predates that field, the first classic-based style by id (`espectral`) is used instead. It uses:
 
 - `layouts`: every style has a `ficha` layout; `tierra` also `basica`, selected by `layoutSi` when the card is a basic land.
 - 31 own symbols (`W U B R G C T`, `0` to `20`, `X Y Z`) drawn as poker chips, with `separacionCoste` 0.122.

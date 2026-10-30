@@ -146,7 +146,7 @@ Internals:
 - `quitar_letra` / `quitar_pack` delete files then bump state; cards that used them fall back to house resources (and show a warning).
 - `ImagenesDelAlmacen { db, blobs, cache }` implements the engine's `Imagenes` trait: `blob hash -> Arc<RgbaImage>` via `BlobStore::locate`, decoding with `proxy_core::imaging::decode::decode`. `CacheImagenes` keeps the last 12 decoded images (`MAX_CACHE`), FIFO eviction, because artwork is large.
 
-`PackInfo` (exposed to the screen) lists `estilos` and `estilos_propios: Vec<EstiloPropio>` — the pack's own styles (those not in `proxy_core::diseno::pack::ESTILOS_DE_SERIE`) with `id`, `nombres`, a `base` built-in style and `variantes` (`VariantePack { id, nombres }`). `nombres` is the pack's map language code -> name, passed through as is; the screen picks the interface language, then English, then the id (`nombreEnIdioma` in `src/features/disenar/estilos.ts`). See [Frame Packs](Frame-Packs).
+`PackInfo` (exposed to the screen) lists `estilos` and `estilos_propios: Vec<EstiloPropio>` — the pack's own styles (those not in `proxy_core::diseno::pack::ESTILOS_DE_SERIE`) with `id`, `nombres`, a `base` built-in style and `variantes` (`VariantePack { id, nombres }`). `nombres` is the pack's map language code -> name, passed through as is; the screen picks the interface language, then English, then the id (`nombreEnIdioma` in `src/features/disenar/estilos.ts`). `sustitutos` maps each built-in style the pack lacks to the own style it is painted with (`Pack::propio_para`). See [Frame Packs](Frame-Packs).
 
 ## Painting and the render hash (`pintar.rs`)
 

@@ -146,7 +146,7 @@ Internos:
 - `quitar_letra` / `quitar_pack` borran ficheros y luego actualizan el estado; las cartas que los usaban recurren a los recursos de la casa (y muestran un aviso).
 - `ImagenesDelAlmacen { db, blobs, cache }` implementa el trait `Imagenes` del motor: `hash de blob -> Arc<RgbaImage>` mediante `BlobStore::locate`, decodificando con `proxy_core::imaging::decode::decode`. `CacheImagenes` guarda las últimas 12 imágenes decodificadas (`MAX_CACHE`), con expulsión FIFO, porque las ilustraciones son grandes.
 
-`PackInfo` (expuesto a la pantalla) lista `estilos` y `estilos_propios: Vec<EstiloPropio>` — los estilos propios del pack (los que no están en `proxy_core::diseno::pack::ESTILOS_DE_SERIE`) con `id`, `nombres`, un estilo integrado `base` y `variantes` (`VariantePack { id, nombres }`). `nombres` es el mapa código de idioma -> nombre del pack, tal cual; la pantalla elige el del idioma de la interfaz, luego el inglés y luego el id (`nombreEnIdioma` en `src/features/disenar/estilos.ts`). Véase [Packs de marcos](Packs-de-marcos).
+`PackInfo` (expuesto a la pantalla) lista `estilos` y `estilos_propios: Vec<EstiloPropio>` — los estilos propios del pack (los que no están en `proxy_core::diseno::pack::ESTILOS_DE_SERIE`) con `id`, `nombres`, un estilo integrado `base` y `variantes` (`VariantePack { id, nombres }`). `nombres` es el mapa código de idioma -> nombre del pack, tal cual; la pantalla elige el del idioma de la interfaz, luego el inglés y luego el id (`nombreEnIdioma` en `src/features/disenar/estilos.ts`). `sustitutos` asocia cada estilo integrado que le falta al pack con el estilo propio con el que se pinta (`Pack::propio_para`). Véase [Packs de marcos](Packs-de-marcos).
 
 ## Pintado y hash de renderizado (`pintar.rs`)
 

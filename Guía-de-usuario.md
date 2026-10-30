@@ -343,6 +343,7 @@ En macOS la tecla Comando hace de Ctrl (el código comprueba `metaKey`). El text
 ## Solución de problemas
 
 - **Una carta dice «no encontrada»**: comprueba el nombre; prueba la búsqueda de cartas («Añadir carta») o un ajuste de idioma distinto. La casilla conserva un aviso hasta que se arregla.
+- **Scryfall va en el navegador pero no en la app**: el error dice ahora el porqué. «No se ha podido conectar con el servidor…» es que la app no llegó (cortafuegos, antivirus o un proxy; se usa el proxy del sistema de Windows y macOS). «El servidor ha rechazado la petición (error 403)…» es que el Cloudflare de Scryfall rechazó esa red: suele ser una VPN, un proxy o una conexión bloqueada o marcada; prueba con otra red. Las líneas que empiezan por `red:` en `proxy-builder.log` (en Windows, `%LOCALAPPDATA%\com.estigio.proxybuilder\logs\`) llevan el detalle entero.
 - **La actualización dice que no es compatible**: estás ejecutando una compilación que no viene de un instalador (compilación de desarrollo) o un binario suelto.
 - **La actualización pide contraseña en Linux**: es lo esperado con `.deb`/`.rpm` (se instalan con `pkexec`).
 - **Al cerrar sale «¿Cerrar Proxy Builder?»**: se perdería o interrumpiría algo (un trabajo en marcha, una actualización bajando, cambios sin guardar en la carta o en una ventana). Lee la lista: cancela para volver y terminar o guardar, o «Cerrar igualmente».

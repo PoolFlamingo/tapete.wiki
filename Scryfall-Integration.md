@@ -28,7 +28,9 @@ Rules documented in the module header and implemented in `Scryfall::enviar`:
 
 - **Rate limit.** Every request to `api.scryfall.com` first awaits `Limitador::turno()`: a mutex-guarded timestamp; the caller sleeps until at least 100 ms (`Duration::from_millis(100)` in `Scryfall::new`) after the previous request. One limiter for the whole app, so concurrent jobs share the budget.
 - **Images are different.** Downloads (`CardApi::download`) skip the limiter (`con_ritmo = false`) because card images are served by Scryfall's CDN (`*.scryfall.io`), but they are bounded to 6 at a time by a semaphore (`DESCARGAS_A_LA_VEZ`).
-- **Retries.** HTTP 429 and any 5xx are retried up to `MAX_REINTENTOS = 3` times, waiting 0.5 s, 1 s, 2 s, or the `Retry-After` header (seconds form) when present. After the last retry: 429 -> `ErrorCode::RateLimited`; other failures -> `ErrorCode::Network` with `estado`.
+- **Retries.** HTTP 429 and any 5xx are retried up to `MAX_REINTENTOS = 3` times, waiting 0.5 s, 1 s, 2 s, or the `Retry-After` header (seconds form) when present. After the last retry: 429 -> `ErrorCode::RateLimited`; other failures -> `ErrorCode::Network` from `error::estado_http` (`motivo` + `estado`).
+- **Network failures say why.** Every `reqwest` error goes through `error::red`, which sets `motivo` (`conexion`: never reached the server, i.e. DNS, firewall, antivirus or proxy; `tiempo`: timed out; `respuesta`: the body could not be read or decoded; `otro`), puts the whole chain of causes in `detalle` (the `Display` of `reqwest::Error` hides them) and writes a `red: fallo` line to the log. A non-retried error status goes through `error::estado_http`: 401/403 is `motivo: rechazo`, anything else `motivo: estado`. Why: Scryfall sits behind Cloudflare, which can answer some IPs (VPNs, shared or flagged addresses, some countries' networks) with an instant 403 challenge that a browser passes and the app cannot; before this split the user saw "no connection" while the browser worked.
+- **Proxy and timeouts.** `reqwest` is built with `default-features = false` (no OpenSSL) plus `system-proxy`, so the proxy configured in Windows or macOS is used like the browser does (another dependency, `tauri-plugin-updater`, already turned it on through Cargo's feature unification; it is listed explicitly so it does not depend on that). The connect timeout is 20 s: on Windows the TLS handshake also asks the system for the certificate's revocation status (up to 10 s when the network slows it down), and that happens inside the connect timeout. The whole request still has 30 s.
 - **404 is not an error.** `enviar` returns `None`; `json()` turns that into `Ok(None)` and the callers decide. This is why a search with zero results (Scryfall answers 404) yields an empty list, and why `card()` returns `Option<ScryCard>`.
 - **Timeouts.** 30 s total, 10 s connect. User agent `ProxyBuilder/<version>`.
 - **Audit log.** Every real request is logged with `tracing` (`metodo`, `host`, `ruta`, `estado`, message "red"), so one can check that opening a saved deck downloads nothing.
@@ -155,9 +157,12 @@ A local index of every card name (about 30 000 English names from `/catalog/card
 
 | Condition | Code | Where |
 |---|---|---|
-| Offline, DNS, TLS, timeout | `Network` (`detalle`) | any call |
+| Offline, DNS, TLS, firewall, proxy | `Network` (`motivo: conexion`, `detalle`) | any call |
+| Timeout | `Network` (`motivo: tiempo`, `detalle`) | any call |
+| Body that cannot be read or decoded | `Network` (`motivo: respuesta`, `detalle`) | any call |
+| 401/403 (Cloudflare challenge, VPN, blocked network) | `Network` (`motivo: rechazo`, `estado`) | `enviar` |
 | 429 after 3 retries | `RateLimited` | `enviar` |
-| Other non-2xx, non-404 (e.g. 400 for a bad query) | `Network` (`estado`) | `enviar` |
+| Other non-2xx, non-404 (e.g. 400 for a bad query) | `Network` (`motivo: estado`, `estado`) | `enviar` |
 | Card id not found | `NotFound` (`carta`) | `card_fetch`, `card_link` |
 | Job cancelled | `Cancelled` | `resolve` |
 | DB write fails | `Db` | `cache::guardar` |

@@ -343,6 +343,7 @@ On macOS the Command key acts as Ctrl (the code checks `metaKey`). Interface tex
 ## Troubleshooting
 
 - **A card says "not found"**: check the name; try the card search ("Añadir carta") or a different language setting. The slot keeps a warning until fixed.
+- **Scryfall works in the browser but not in the app**: the error now says why. «No se ha podido conectar con el servidor…» means the app never reached it (firewall, antivirus or a proxy; the system proxy of Windows and macOS is used). «El servidor ha rechazado la petición (error 403)…» means Scryfall's Cloudflare refused this network: usually a VPN, a proxy or a blocked or flagged connection; try another network. Lines starting with `red:` in `proxy-builder.log` (Windows: `%LOCALAPPDATA%\com.estigio.proxybuilder\logs\`) carry the full detail.
 - **Update says it is unsupported**: you are running a build that did not come from an installer (dev build), or from a bare binary.
 - **Update asks for a password on Linux**: expected for `.deb`/`.rpm` (installed with `pkexec`).
 - **"Close Proxy Builder?" appears when closing**: something would be lost or interrupted (a running job, an update downloading, unsaved changes in the card or in a window). Read the list: cancel to go back and finish or save, or "Close anyway".

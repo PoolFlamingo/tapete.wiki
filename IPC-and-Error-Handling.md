@@ -292,7 +292,7 @@ It derives `Serialize` and `TS`, so a failed `invoke` rejects with the JSON obje
 
 | Code | Meaning | Typical sources |
 |---|---|---|
-| `Network` | No connection or server not answering | `scryfall/client.rs` (`red()`, 5xx after retries, `estado` param), `diseno/letras_libres.rs`, `diseno/original.rs`, updater (`Reqwest`, `Network`) |
+| `Network` | No connection or server not answering; with `motivo` from `error::red` / `error::estado_http`, a sentence per cause | `error.rs` (`red`, `estado_http`), used by `scryfall/client.rs`, `fuentes/mod.rs`, `commands/cards.rs` (Archidekt), `ocr.rs`, `diseno/{letras_libres,letras_cjk,original}.rs`; updater (`Reqwest`, `Network`) |
 | `RateLimited` | HTTP 429 after retries | `scryfall/client.rs` |
 | `NotFound` | Card, deck, blob, theme, update version missing | `render.rs` `leer_blob` (`blob` param), `card_link`, `actualizar.rs` |
 | `Io` | Disk read or write | `From<std::io::Error>`, `export_open` failures |
@@ -307,7 +307,7 @@ It derives `Serialize` and `TS`, so a failed `invoke` rejects with the JSON obje
 | `Rejected` | The game table refuses that action. `params.motivo` is either the engine's `Rechazo` (`NoExiste`, `SinPermiso`, `ZonaVacia`, `FueraDeTurno`, `Limite`, `NoSePuede`, written with `{:?}`) or a reason of the app layer in snake_case: the session (`repeticion`, `como`, `red`, `no_existe`, `no_anfitrion`), the best-of match (`invitado`, `sin_encuentro`, `sin_terminar`, `encuentro_terminado`, `cambio`), the replay (`partida_abierta`, `sin_registro`, `sin_terminar`, `no_es_repeticion`), a spectator acting (`espectador`), a direct-code host without the majority (`sin_mayoria`), and the host's refusal to a guest (`codigo`, `version`, `llena`, `empezada`, `sin_deck`, `ritmo`, `sin_partida`, `expulsado`, `no_activo`…) | `mesa/sesion.rs` (`impl From<Rechazo> for AppError`), `mesa/encuentro.rs`, `mesa/repeticion.rs`, `commands/mesa.rs` (`mesa_accion`, `repeticion_abrir`, `repeticion_actual`, `mesa_info_carta`), `red/invitado.rs`, `salas_sala_expulsar_jugador` |
 | `Server` | The room server said no; `params.code` is the protocol code (`version`, `firma`, `limite`, `no_existe`, `caducada`, `llena`, `sin_permiso`, `ya_empezada`, `expulsado`, `mensaje`), with the server's `params` | `red/servidor/cliente.rs` (`pedir`, and the handshake, which carries only `code`) |
 
-Parameter keys used across the app (counted by grep): `detalle` (free-form technical detail, most common), `motivo` (machine reason such as `card_does_not_fit`, `invalid_settings`, `too_large`, `corrupt`), `estado` (HTTP status), `blob`, `url`, `fichero`, `deck`, `carta`, `ficha`, plus pack-loading keys (`estilo`, `hueco`, `falta`, `color`, `version`). **Gotcha:** the Spanish sentences in `src/lib/errores.ts` contain no `{placeholders}`, so these params are currently not shown to the user; they are for logs, tests and future texts.
+Parameter keys used across the app (counted by grep): `detalle` (free-form technical detail, most common), `motivo` (machine reason such as `card_does_not_fit`, `invalid_settings`, `too_large`, `corrupt`), `estado` (HTTP status), `blob`, `url`, `fichero`, `deck`, `carta`, `ficha`, plus pack-loading keys (`estilo`, `hueco`, `falta`, `color`, `version`). **Gotcha:** most sentences in `src/lib/errores.ts` contain no `{placeholders}`, so these params are usually not shown to the user; they are for logs, tests and future texts. The exception is `estado` in the `Network` `rechazo` and `estado` sentences.
 
 ### `proxy-core` errors and conversion
 
@@ -346,6 +346,8 @@ A job command never rejects for work failures; its `done` event carries `error: 
 ### Online play reasons
 
 The texts of `src/lib/errores.ts::MOTIVOS` also cover online play: `Network` with `motivo` `sin_servidor`, `sin_respuesta` or `desconectado`; `NotFound` `sin_sala`; `InvalidInput` `codigo` (a direct code that does not parse), `deck` and `identidad` (an imported file that is not an identity); `Rejected` from the host (`codigo`, `version`, `llena`, `empezada`, `sin_deck`, `ritmo`, `espectador`, `sin_partida`, `expulsado`, `no_anfitrion`, besides the engine's reasons; a refusal of an action sent later reaches a guest as `MensajeMesa::Rechazo`, not as the error of `mesa_accion`); and every `Server` code, `expulsado` included. `red` and `como` (looking or acting as another player online) have no sentence of their own. Network notices go as events (`red://aviso`, `salas://…`), not errors. See [Online Play](Online-Play).
+
+Plain HTTP failures (Scryfall, Archidekt, external sources, downloads) build their `Network` error with `crate::error::red(reqwest::Error)` or `crate::error::estado_http(StatusCode)`, never by hand, so the screen can tell them apart: `conexion` (could not connect: check the connection, firewall or antivirus), `tiempo` (timed out), `respuesta` (an answer the app does not understand), `rechazo` (401/403, shown with `{estado}`: usually a VPN, a proxy or a blocked network) and `estado` (any other error status, with `{estado}`). Both functions also write a `warn` line to `proxy-builder.log` with the host and the full chain of causes, which is what to ask for when someone reports a network problem. The code stays `Network`, so retries and `matches!(e.code, ErrorCode::Network | …)` keep working. See [Scryfall Integration](Scryfall-Integration).
 
 ## ts-rs bindings
 

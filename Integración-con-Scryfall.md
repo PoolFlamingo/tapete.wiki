@@ -28,7 +28,9 @@ Reglas documentadas en la cabecera del módulo e implementadas en `Scryfall::env
 
 - **Límite de ritmo.** Toda petición a `api.scryfall.com` espera primero a `Limitador::turno()`: una marca de tiempo protegida por un mutex; quien llama duerme hasta que pasen al menos 100 ms (`Duration::from_millis(100)` en `Scryfall::new`) desde la petición anterior. Un solo limitador para toda la app, así que los trabajos concurrentes comparten el presupuesto.
 - **Las imágenes son distintas.** Las descargas (`CardApi::download`) se saltan el limitador (`con_ritmo = false`) porque las imágenes de las cartas las sirve el CDN de Scryfall (`*.scryfall.io`), pero se limitan a 6 a la vez con un semáforo (`DESCARGAS_A_LA_VEZ`).
-- **Reintentos.** El HTTP 429 y cualquier 5xx se reintentan hasta `MAX_REINTENTOS = 3` veces, esperando 0,5 s, 1 s, 2 s, o la cabecera `Retry-After` (en su forma de segundos) cuando está presente. Tras el último reintento: 429 -> `ErrorCode::RateLimited`; los demás fallos -> `ErrorCode::Network` con `estado`.
+- **Reintentos.** El HTTP 429 y cualquier 5xx se reintentan hasta `MAX_REINTENTOS = 3` veces, esperando 0,5 s, 1 s, 2 s, o la cabecera `Retry-After` (en su forma de segundos) cuando está presente. Tras el último reintento: 429 -> `ErrorCode::RateLimited`; los demás fallos -> `ErrorCode::Network` de `error::estado_http` (`motivo` y `estado`).
+- **Los fallos de red dicen el porqué.** Todo error de `reqwest` pasa por `error::red`, que pone `motivo` (`conexion`: no se llegó al servidor, es decir, DNS, cortafuegos, antivirus o proxy; `tiempo`: se pasó el plazo; `respuesta`: el cuerpo no se pudo leer ni decodificar; `otro`), mete la cadena entera de causas en `detalle` (el `Display` de `reqwest::Error` las esconde) y escribe una línea `red: fallo` en el registro. Un estado de error que no se reintenta pasa por `error::estado_http`: 401/403 es `motivo: rechazo` y cualquier otro `motivo: estado`. Por qué: Scryfall está detrás de Cloudflare, que puede contestar a algunas IP (VPN, direcciones compartidas o marcadas, redes de algunos países) con un reto 403 al instante que el navegador pasa y la app no; antes de separarlos, la persona veía «sin conexión» mientras el navegador funcionaba.
+- **Proxy y plazos.** `reqwest` va con `default-features = false` (sin OpenSSL) y `system-proxy`, así que usa el proxy que tenga puesto Windows o macOS, como el navegador (otra dependencia, `tauri-plugin-updater`, ya lo encendía porque Cargo une las funciones de todas; se pide a mano para no depender de ella). El plazo para conectar es de 20 s: en Windows el TLS también pide al sistema el estado de revocación del certificado (hasta 10 s si la red lo frena), y eso cae dentro del plazo de conexión. La petición entera sigue teniendo 30 s.
 - **El 404 no es un error.** `enviar` devuelve `None`; `json()` lo convierte en `Ok(None)` y quienes llaman deciden. Por eso una búsqueda sin resultados (Scryfall responde 404) da una lista vacía, y por eso `card()` devuelve `Option<ScryCard>`.
 - **Tiempos de espera.** 30 s en total, 10 s de conexión. User agent `ProxyBuilder/<version>`.
 - **Registro de auditoría.** Cada petición real se registra con `tracing` (`metodo`, `host`, `ruta`, `estado`, mensaje «red»), de modo que se puede comprobar que abrir un mazo guardado no descarga nada.
@@ -155,9 +157,12 @@ Un índice local de todos los nombres de carta (unos 30 000 nombres en inglés d
 
 | Condición | Código | Dónde |
 |---|---|---|
-| Sin conexión, DNS, TLS, tiempo de espera | `Network` (`detalle`) | cualquier llamada |
+| Sin conexión, DNS, TLS, cortafuegos, proxy | `Network` (`motivo: conexion`, `detalle`) | cualquier llamada |
+| Tiempo de espera | `Network` (`motivo: tiempo`, `detalle`) | cualquier llamada |
+| Cuerpo que no se puede leer ni decodificar | `Network` (`motivo: respuesta`, `detalle`) | cualquier llamada |
+| 401/403 (reto de Cloudflare, VPN, red bloqueada) | `Network` (`motivo: rechazo`, `estado`) | `enviar` |
 | 429 tras 3 reintentos | `RateLimited` | `enviar` |
-| Otro no 2xx que no sea 404 (p. ej. 400 por una consulta incorrecta) | `Network` (`estado`) | `enviar` |
+| Otro no 2xx que no sea 404 (p. ej. 400 por una consulta incorrecta) | `Network` (`motivo: estado`, `estado`) | `enviar` |
 | Id de carta no encontrado | `NotFound` (`carta`) | `card_fetch`, `card_link` |
 | Trabajo cancelado | `Cancelled` | `resolve` |
 | Falla la escritura en la base de datos | `Db` | `cache::guardar` |

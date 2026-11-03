@@ -69,6 +69,7 @@ Todos están registrados en `src-tauri/src/lib.rs` y tipados en `src/lib/ipc.ts`
 | `fonts_free_list`, `font_free_download(id)` | El catálogo OFL de `src-tauri/assets/letras-libres.json` (`diseno/letras_libres.rs`). |
 | `original_info`, `original_download` | Marcos «Original» (capas de Card Conjurer), descargados bajo demanda; el progreso va por el evento `original://progress` (`diseno/original.rs`). |
 | `packs_downloadable_list`, `pack_downloadable_download(id)`, `pack_extra_use(id, ruta)` | Packs del repositorio de packs (Balatro), manifiesto `src-tauri/assets/packs-descargables.json`; el progreso va por `packs://progress` (`diseno/descargables.rs`). `pack_extra_use` copia un extra (reverso, ficha, carta terminada) al almacén de blobs y devuelve una `FaceImage`. |
+| `packs_missing(deck_id)` | Los packs conocidos (Original, los del manifiesto) que pide el deck guardado y no están instalados, como `PackFaltante`; la pantalla avisa con un botón para descargarlos (`descargables::faltan`). Ver [Packs de marcos](Packs-de-marcos). |
 | `symbols_status(refresh)` | Se asegura de que los símbolos de maná de Scryfall estén presentes (los descarga si faltan, si tienen más de 30 días o si `refresh`) y devuelve `SimbolosInfo { cargados, fecha }`. |
 
 ### Ilustración

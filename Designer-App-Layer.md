@@ -69,6 +69,7 @@ All are registered in `src-tauri/src/lib.rs` and typed in `src/lib/ipc.ts`. Erro
 | `fonts_free_list`, `font_free_download(id)` | The OFL catalogue in `src-tauri/assets/letras-libres.json` (`diseno/letras_libres.rs`). |
 | `original_info`, `original_download` | "Original" frames (Card Conjurer layers), downloaded on demand; progress on event `original://progress` (`diseno/original.rs`). |
 | `packs_downloadable_list`, `pack_downloadable_download(id)`, `pack_extra_use(id, ruta)` | Packs from the packs repository (Balatro), manifest `src-tauri/assets/packs-descargables.json`; progress on `packs://progress` (`diseno/descargables.rs`). `pack_extra_use` copies an extra (back, token, finished card) into the blob store and returns a `FaceImage`. |
+| `packs_missing(deck_id)` | The known packs (Original, the manifest's) that the saved deck asks for and are not installed, as `PackFaltante`; the screen warns with a download button (`descargables::faltan`). See [Frame Packs](Frame-Packs). |
 | `symbols_status(refresh)` | Ensure Scryfall mana symbols are present (downloads if missing or older than 30 days, or if `refresh`), then return `SimbolosInfo { cargados, fecha }`. |
 
 ### Artwork

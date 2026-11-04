@@ -223,11 +223,21 @@ Tests: `guardar_y_reabrir_135_cartas_da_lo_mismo`, `no_se_guarda_una_carta_con_u
 4. It is the generic back (`app_settings.generic_back_blob`).
 5. It was created less than 24 hours ago.
 
-Why the grace period: an image may belong to a download whose deck has not been saved yet. Why `ocupado`: `gc` returns `ErrorCode::Busy` while a resolve/export job is running (`AppState::ocupado()`), because the job may hold hashes that no deck row references yet. `ocupado()` is also true while a game is open on the table ([Game Table](Game-Table)). The only caller is `blob_gc` (`commands/library.rs`), triggered by the "free unused images" action in the library screen (`src/features/library/library-screen.tsx`); there is no automatic GC. The file is removed first (a missing file is fine), then the `blobs` row.
+Why the grace period: an image may belong to a download whose deck has not been saved yet. Why `ocupado`: `gc` returns `ErrorCode::Busy` while a resolve/export job is running (`AppState::ocupado()`), because the job may hold hashes that no deck row references yet. `ocupado()` is also true while a game is open on the table ([Game Table](Game-Table)). The only caller is `blob_gc` (`commands/library.rs`), triggered from the «Liberar espacio» dialog (`src/features/library/liberar-dialog.tsx`); there is no automatic GC. The file is removed first (a missing file is fine), then the `blobs` row.
 
 `blob_refs` owners: `owner_kind = 'deck'` (rewritten on every `decks::save` from `CardDesign::blobs()`), `'preset'` (a collection's emblem, written in `colecciones::save`, removed in `colecciones::delete`) and `'mesa'` (the game table mat: `owner_id` is the deck id or `general`; written and removed by `mesa/tapete.rs::guardar`, and removed with its deck in `decks::delete`; with `owner_id = 'dados'`, the image of the player's dice, written by `mesa/dados.rs::guardar`) and `'red'` (`owner_id = 'avatar'`, the online avatar, written and removed by `red/identidad.rs::guardar`). The mat cannot use `'deck'` because `decks::save` rewrites a deck's `'deck'` references on every save and would drop it. Test: `la_limpieza_solo_borra_lo_huerfano_y_viejo`.
 
 Gotcha: any new place that stores a blob hash must be reflected in one of the four protections above, or GC will eventually delete the image and the deck will fail to save or print (`save` refuses to store a reference to a missing blob, so you will usually notice at the next save).
+
+### Optimizing images in place (`optimizar.rs`)
+
+«Liberar espacio» can also convert the images of chosen decks, with the rules of [Deck Package Format](Deck-Package-Format), and **delete the originals from this device. It cannot be undone**, so the order is what protects the data:
+
+1. Every JPEG is made and stored first (`optimizar`). No deck has changed yet: cancelling or a failure here leaves the library as it was, and what is left over is collected by `gc`.
+2. Each deck is rewritten in one transaction (`decks::save_imagenes`), which keeps `updated_at` and the lineage time: the content is the same, and otherwise another device would see a newer version.
+3. `BlobStore::borrar_sin_usar` deletes an original only if nothing uses it (`usos`: another deck, a collection, the table, the generic back), without `gc`'s 24 h grace because these are known to have just stopped being needed.
+
+`estimar` counts only what really frees up: an original another deck still uses stays, and its JPEG takes space too. An image where it does not pay off (transparency, flat colours) is recorded in `optimizar.descartadas` and not offered again, because finding out means reading it. It refuses with `Busy` during a job or a game. The screen does not allow it from the Design view (a card being edited holds hashes of its own), and an open deck goes through `prestarDeck` with `conservar: false`, since undo would point at deleted images. Saved games are unaffected: the table uses its own images (`mesa/imagenes.rs`).
 
 ## Render cache (`app_cache_dir/renders/`)
 
@@ -256,7 +266,7 @@ Accessed through `store/settings.rs` (`get`, `set`, upsert) and, from the screen
 | `carpeta_importar`, `carpeta_exportar` | `commands/carpetas.rs` | Last folder used by import / export file dialogs (kept separately). |
 | `mesa.tapete.<deck id>`, `mesa.tapete` | `mesa/tapete.rs` | The game table mat of a deck, or the general one: JSON `{ blob, velo, desenfoque }`. The deck key is removed in `decks::delete`. |
 | `mesa.dados` | `mesa/dados.rs` | The look of the player's dice and coin (`AspectoDados`, JSON). |
-| `red.apodo`, `red.avatar` | `red/identidad.rs` | Nickname and avatar blob hash used online. |
+| `red.apodo`, `red.avatar` | `red/identidad.rs` | The device's name when passing decks (empty: the system's, `pasar::nombre_equipo`) and the avatar blob hash. |
 
 Other UI preferences (theme, skin, language, panel sizes, library view) are **not** here; they are `localStorage` keys with the prefix `proxybuilder.` (for example `proxybuilder.lang`, `proxybuilder.theme`, `proxybuilder.preferencias`, `proxybuilder.biblioteca`), see [Settings-and-Shell](Settings-and-Shell) and [Themes-and-Skins](Themes-and-Skins).
 
@@ -338,6 +348,7 @@ Nothing about an exchange is stored apart from the decks it creates and their li
 | Unsupported or corrupt image bytes | `Unsupported` / `Image` (`motivo = corrupt`). |
 | Image larger than 12000 px on a side | `Image` (`motivo = too_large`). |
 | `blob_gc` while a job runs or a game is open | `Busy`. |
+| `optimizar_lanzar` while a job runs or a game is open | `Busy`; nothing changes. |
 | Stored JSON that no longer deserializes | `Db` (with `detalle`). |
 | Poisoned DB mutex | `Internal`. |
 

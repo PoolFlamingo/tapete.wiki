@@ -221,6 +221,7 @@ Otras dependencias de plataforma: `gtk` en Linux y `arboard` en el resto, ambas 
 | `protocol.rs`, `render.rs` | `pbimg://` y renders | esta página, [Vista previa en vivo](Vista-previa-en-vivo) |
 | `store/` (`db`, `blobs`, `decks`, `presets`, `settings`, `colecciones`, `etiquetas`, `listas`, `partidas`, `linaje`, `migrations/`) | Biblioteca SQLite y almacén de blobs | [Almacenamiento y blobs](Almacenamiento-y-blobs) |
 | `package.rs` | Paquetes ZIP `.pbdeck` | [Formato del paquete de mazo](Formato-del-paquete-de-mazo) |
+| `optimizar.rs` | Optimizar las imágenes de los decks en el propio equipo | [Almacenamiento y blobs](Almacenamiento-y-blobs) |
 | `biblioteca.rs` | Detalles por mazo para la biblioteca (colores, clase, precio, idiomas), en caché por `updated_at` | [Biblioteca de mazos](Biblioteca-de-mazos) |
 | `scryfall/` (`client`, `rate`, `cache`, `models`, `resolve`, `busquedas`, `fichas`, `fichas_auto`, `nombres`) | Acceso a Scryfall, catálogo de nombres, resolución de listas | [Integración con Scryfall](Integración-con-Scryfall) |
 | `archidekt.rs` | Importación desde una URL de Archidekt (ids exactos de Scryfall) | [Integración con Scryfall](Integración-con-Scryfall) |

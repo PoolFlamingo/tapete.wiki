@@ -221,6 +221,7 @@ Other platform dependencies: `gtk` on Linux and `arboard` elsewhere, both for re
 | `protocol.rs`, `render.rs` | `pbimg://` and renders | this page, [Live Preview](Live-Preview) |
 | `store/` (`db`, `blobs`, `decks`, `presets`, `settings`, `colecciones`, `etiquetas`, `listas`, `partidas`, `linaje`, `migrations/`) | SQLite library and blob store | [Storage and Blobs](Storage-and-Blobs) |
 | `package.rs` | `.pbdeck` ZIP packages | [Deck Package Format](Deck-Package-Format) |
+| `optimizar.rs` | Optimizing deck images in place | [Storage and Blobs](Storage-and-Blobs) |
 | `biblioteca.rs` | Per-deck details for the library (colors, class, price, languages), cached by `updated_at` | [Deck Library](Deck-Library) |
 | `scryfall/` (`client`, `rate`, `cache`, `models`, `resolve`, `busquedas`, `fichas`, `fichas_auto`, `nombres`) | Scryfall access, name catalogue, list resolution | [Scryfall Integration](Scryfall-Integration) |
 | `archidekt.rs` | Import from an Archidekt URL (exact Scryfall ids) | [Scryfall Integration](Scryfall-Integration) |

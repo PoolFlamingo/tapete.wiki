@@ -28,6 +28,7 @@ Dónde vive cada área del repositorio y qué página de la wiki la documenta. L
 | `src-tauri/src/commands/` (`cards`, `carpetas`, `decklist`, `diseno`, `export`, `fichero`, `fuentes`, `iconos`, `identify`, `layout`, `library`, `mesa`, `pasar`, `sistema`, `stats`, `temas`, `actualizar`) | Comandos de Tauri por área | [IPC y manejo de errores](IPC-y-manejo-de-errores) |
 | `src-tauri/src/store/` (`db`, `decks`, `blobs`, `colecciones`, `etiquetas`, `listas`, `partidas`, `linaje`, `presets`, `settings`, `migrations/0001…0009`) | Persistencia SQLite y almacén de blobs | [Almacenamiento y blobs](Almacenamiento-y-blobs) |
 | `src-tauri/src/package.rs` | Importación/exportación de `.pbdeck` (con las listas para jugar) | [Formato del paquete de mazo](Formato-del-paquete-de-mazo) |
+| `src-tauri/src/optimizar.rs` | Optimizar las imágenes de los decks en el propio equipo (y el diálogo `src/features/library/liberar-dialog.tsx`) | [Almacenamiento y blobs](Almacenamiento-y-blobs) |
 | `src-tauri/src/biblioteca.rs` | Detalles de los mazos sin conexión para la biblioteca | [Biblioteca de mazos](Biblioteca-de-mazos) |
 | `src-tauri/src/scryfall/` (`client`, `rate`, `cache`, `models`, `resolve`, `busquedas`, `fichas`, `fichas_auto`, `nombres`) | Cliente de Scryfall y resolución | [Integración con Scryfall](Integración-con-Scryfall) |
 | `src-tauri/src/archidekt.rs` | Importación de mazos de Archidekt | [Parseo de la lista del mazo](Parseo-de-la-lista-del-mazo) |
@@ -57,7 +58,7 @@ Dónde vive cada área del repositorio y qué página de la wiki la documenta. L
 | `src-tauri/crates/proxy-core/src/model.rs` | Modelo del mazo y regla `cuentan` | [Modelo del mazo](Modelo-del-mazo) |
 | `src-tauri/crates/proxy-core/src/paper.rs`, `src-tauri/crates/proxy-core/src/units.rs` | Tamaños de papel y conversiones de unidades | [Motor de maquetación](Motor-de-maquetación) |
 | `src-tauri/crates/proxy-core/src/layout/` (`plan`, `grid`, `arrange`) | `PagePlan` | [Motor de maquetación](Motor-de-maquetación) |
-| `src-tauri/crates/proxy-core/src/imaging/` (`frame`, `bleed`, `corners`, `edges`, `adjust`, `blur`, `decode`, `encode`, `probe`, `pipeline`, `mitades`) | Procesado de imagen | [Imagen y PDF](Imagen-y-PDF) |
+| `src-tauri/crates/proxy-core/src/imaging/` (`frame`, `bleed`, `corners`, `edges`, `adjust`, `blur`, `compactar`, `decode`, `encode`, `probe`, `pipeline`, `mitades`) | Procesado de imagen | [Imagen y PDF](Imagen-y-PDF) |
 | `src-tauri/crates/proxy-core/src/pdf/` (`compose`, `estimate`, `calibration`) | Generación del PDF | [Imagen y PDF](Imagen-y-PDF), [Exportación](Exportación) |
 | `src-tauri/crates/proxy-core/src/decklist/` (`mod`, `exportar`) | Parser y exportador de listas | [Parseo de la lista del mazo](Parseo-de-la-lista-del-mazo) |
 | `src-tauri/crates/proxy-core/src/stats/` (`mod`, `funciones`, `mana`, `prob`) | Estadísticas | [Estadísticas](Estadísticas) |

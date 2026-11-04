@@ -223,11 +223,21 @@ Tests: `guardar_y_reabrir_135_cartas_da_lo_mismo`, `no_se_guarda_una_carta_con_u
 4. Es el reverso genérico (`app_settings.generic_back_blob`).
 5. Se creó hace menos de 24 horas.
 
-Por qué el periodo de gracia: una imagen puede pertenecer a una descarga cuyo mazo aún no se ha guardado. Por qué `ocupado`: `gc` devuelve `ErrorCode::Busy` mientras hay un trabajo de resolución o exportación en marcha (`AppState::ocupado()`), porque el trabajo puede tener hashes que ninguna fila de mazo referencia todavía. `ocupado()` también es verdadero mientras hay una partida abierta en la mesa ([Mesa de juego](Mesa-de-juego)). El único que la llama es `blob_gc` (`commands/library.rs`), lanzado por la acción «Liberar espacio» de la pantalla de la biblioteca (`src/features/library/library-screen.tsx`); no hay recolección automática. Primero se elimina el fichero (si falta no pasa nada) y después la fila de `blobs`.
+Por qué el periodo de gracia: una imagen puede pertenecer a una descarga cuyo mazo aún no se ha guardado. Por qué `ocupado`: `gc` devuelve `ErrorCode::Busy` mientras hay un trabajo de resolución o exportación en marcha (`AppState::ocupado()`), porque el trabajo puede tener hashes que ninguna fila de mazo referencia todavía. `ocupado()` también es verdadero mientras hay una partida abierta en la mesa ([Mesa de juego](Mesa-de-juego)). El único que la llama es `blob_gc` (`commands/library.rs`), lanzado desde el diálogo «Liberar espacio» (`src/features/library/liberar-dialog.tsx`); no hay recolección automática. Primero se elimina el fichero (si falta no pasa nada) y después la fila de `blobs`.
 
 Los propietarios de `blob_refs`: `owner_kind = 'deck'` (se reescribe en cada `decks::save` a partir de `CardDesign::blobs()`), `'preset'` (el emblema de una colección, escrito en `colecciones::save` y eliminado en `colecciones::delete`) y `'mesa'` (el tapete de la mesa de juego: `owner_id` es el id del deck o `general`; lo escribe y lo quita `mesa/tapete.rs::guardar`, y se borra con su deck en `decks::delete`; con `owner_id = 'dados'`, la imagen de los dados del jugador, que escribe `mesa/dados.rs::guardar`) y `'red'` (`owner_id = 'avatar'`, el avatar para jugar en red, que escribe y quita `red/identidad.rs::guardar`). El tapete no puede usar `'deck'` porque `decks::save` reescribe las referencias `'deck'` de un deck en cada guardado y lo borraría. Test: `la_limpieza_solo_borra_lo_huerfano_y_viejo`.
 
 Trampa conocida: cualquier lugar nuevo que guarde un hash de blob debe quedar reflejado en una de las cuatro protecciones anteriores, o la recolección acabará borrando la imagen y el mazo fallará al guardarse o imprimirse (`save` se niega a guardar una referencia a un blob inexistente, así que normalmente lo notarás en el siguiente guardado).
+
+### Optimizar las imágenes en el propio equipo (`optimizar.rs`)
+
+«Liberar espacio» también puede convertir las imágenes de los decks elegidos, con las reglas de [Formato del paquete de mazo](Formato-del-paquete-de-mazo), y **borrar los originales de este equipo. No se puede deshacer**, así que lo que protege los datos es el orden:
+
+1. Primero se hacen y se guardan todos los JPEG (`optimizar`). Ningún deck ha cambiado aún: cancelar o un fallo aquí deja la biblioteca como estaba, y lo que sobre lo recoge `gc`.
+2. Cada deck se reescribe en una transacción (`decks::save_imagenes`), que conserva `updated_at` y la hora del linaje: el contenido es el mismo y, si no, otro equipo vería una versión más nueva.
+3. `BlobStore::borrar_sin_usar` borra un original solo si no lo usa nadie (`usos`: otro deck, una colección, la mesa, el reverso genérico), sin las 24 h de gracia de `gc` porque se sabe que acaban de dejar de hacer falta.
+
+`estimar` cuenta solo lo que se libera de verdad: un original que sigue usando otro deck se queda, y su JPEG ocupa además. Una imagen en la que no compensa (transparencia, colores planos) se apunta en `optimizar.descartadas` y no se vuelve a ofrecer, porque saberlo obliga a leerla. Se rechaza con `Busy` durante un trabajo o una partida. La pantalla no lo deja desde la vista Diseñar (una carta en edición tiene sus propias huellas), y un deck abierto pasa por `prestarDeck` con `conservar: false`, porque deshacer apuntaría a imágenes borradas. Las partidas guardadas no se ven afectadas: la mesa usa sus propias imágenes (`mesa/imagenes.rs`).
 
 ## Caché de renderizado (`app_cache_dir/renders/`)
 
@@ -256,7 +266,7 @@ Se accede mediante `store/settings.rs` (`get`, `set`, upsert) y, desde la pantal
 | `carpeta_importar`, `carpeta_exportar` | `commands/carpetas.rs` | Última carpeta usada por los diálogos de fichero de importar / exportar (se guardan por separado). |
 | `mesa.tapete.<id del deck>`, `mesa.tapete` | `mesa/tapete.rs` | El tapete de la mesa de juego de un deck, o el general: JSON `{ blob, velo, desenfoque }`. La clave del deck se borra en `decks::delete`. |
 | `mesa.dados` | `mesa/dados.rs` | El aspecto de los dados y la moneda del jugador (`AspectoDados`, JSON). |
-| `red.apodo`, `red.avatar` | `red/identidad.rs` | El apodo y la huella del blob del avatar para jugar en red. |
+| `red.apodo`, `red.avatar` | `red/identidad.rs` | El nombre del equipo al pasar decks (vacío: el del sistema, `pasar::nombre_equipo`) y la huella del blob del avatar. |
 
 Otras preferencias de la interfaz (tema, skin, idioma, tamaños de paneles, vista de la biblioteca) **no** están aquí; son claves de `localStorage` con el prefijo `proxybuilder.` (por ejemplo `proxybuilder.lang`, `proxybuilder.theme`, `proxybuilder.preferencias`, `proxybuilder.biblioteca`), véanse [Ajustes y shell](Ajustes-y-shell) y [Temas y skins](Temas-y-skins).
 
@@ -338,6 +348,7 @@ De un intercambio no se guarda nada aparte de los decks que crea y su linaje (`d
 | Bytes de imagen no admitidos o corruptos | `Unsupported` / `Image` (`motivo = corrupt`). |
 | Imagen de más de 12000 px por lado | `Image` (`motivo = too_large`). |
 | `blob_gc` mientras corre un trabajo o hay una partida abierta | `Busy`. |
+| `optimizar_lanzar` mientras corre un trabajo o hay una partida abierta | `Busy`; no cambia nada. |
 | JSON guardado que ya no se deserializa | `Db` (con `detalle`). |
 | Mutex de la base de datos envenenado | `Internal`. |
 

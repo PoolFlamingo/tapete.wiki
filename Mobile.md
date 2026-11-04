@@ -176,6 +176,7 @@ What only Android does is written in Kotlin in one small plugin of our own, `src
 | `multicast(uso, si)` | holds a Wi-Fi `MulticastLock` (without it Android filters the multicast packets that "devices nearby" discovery needs) while the nearby search or «Recibir» is open. The Kotlin side has a single lock with no counter, so Rust counts who uses it (`UsoMulticast::Buscar` / `Recibir`, a set: asking twice for the same use does not count twice) and only takes it with the first use and releases it with the last, so closing «Recibir» does not leave the search without it |
 | `instalar_apk(ruta)` | hands the downloaded APK to the system installer; if the app may not install packages it opens that setting instead and fails with `Unsupported`, `motivo: instalar_permiso` |
 | `nombre_de_uri(uri)` | the display name of a `content://` |
+| `nombre_equipo()` | the device's name, or else make and model, to introduce itself to other devices |
 | (`escucharAbiertos`, `onNewIntent`) | pick up the URI of a file opened from another app |
 
 On desktop each one is a no-op (`Ok`) when there is nothing to do (screen, bars, multicast) or returns `Unsupported` when it makes no sense without Android; a command that uses them treats `Unsupported` as "nothing to do" when that is the case. Why our own plugin and not `tauri-plugin-sharekit` or `tauri-plugin-android-installer`: they were pre-release or very new, and these are three short intents; our own depends on no third party and is the place where an iOS equivalent would live (an `ios/` folder in Swift).

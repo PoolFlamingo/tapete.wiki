@@ -28,6 +28,7 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `src-tauri/src/commands/` (`cards`, `carpetas`, `decklist`, `diseno`, `export`, `fichero`, `fuentes`, `iconos`, `identify`, `layout`, `library`, `mesa`, `pasar`, `sistema`, `stats`, `temas`, `actualizar`) | Tauri commands by area | [IPC-and-Error-Handling](IPC-and-Error-Handling) |
 | `src-tauri/src/store/` (`db`, `decks`, `blobs`, `colecciones`, `etiquetas`, `listas`, `partidas`, `linaje`, `presets`, `settings`, `migrations/0001…0009`) | SQLite persistence and blob store | [Storage-and-Blobs](Storage-and-Blobs) |
 | `src-tauri/src/package.rs` | `.pbdeck` import/export (with game lists) | [Deck-Package-Format](Deck-Package-Format) |
+| `src-tauri/src/optimizar.rs` | Optimizing deck images in place (and the dialog `src/features/library/liberar-dialog.tsx`) | [Storage-and-Blobs](Storage-and-Blobs) |
 | `src-tauri/src/biblioteca.rs` | Offline deck details for the library | [Deck-Library](Deck-Library) |
 | `src-tauri/src/scryfall/` (`client`, `rate`, `cache`, `models`, `resolve`, `busquedas`, `fichas`, `fichas_auto`, `nombres`) | Scryfall client and resolution | [Scryfall-Integration](Scryfall-Integration) |
 | `src-tauri/src/archidekt.rs` | Archidekt deck import | [Decklist-Parsing](Decklist-Parsing) |
@@ -57,7 +58,7 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `src-tauri/crates/proxy-core/src/model.rs` | Deck model and `cuentan` rule | [Deck-Model](Deck-Model) |
 | `src-tauri/crates/proxy-core/src/paper.rs`, `src-tauri/crates/proxy-core/src/units.rs` | Paper sizes and unit conversions | [Layout-Engine](Layout-Engine) |
 | `src-tauri/crates/proxy-core/src/layout/` (`plan`, `grid`, `arrange`) | `PagePlan` | [Layout-Engine](Layout-Engine) |
-| `src-tauri/crates/proxy-core/src/imaging/` (`frame`, `bleed`, `corners`, `edges`, `adjust`, `blur`, `decode`, `encode`, `probe`, `pipeline`, `mitades`) | Image processing | [Imaging-and-PDF](Imaging-and-PDF) |
+| `src-tauri/crates/proxy-core/src/imaging/` (`frame`, `bleed`, `corners`, `edges`, `adjust`, `blur`, `compactar`, `decode`, `encode`, `probe`, `pipeline`, `mitades`) | Image processing | [Imaging-and-PDF](Imaging-and-PDF) |
 | `src-tauri/crates/proxy-core/src/pdf/` (`compose`, `estimate`, `calibration`) | PDF generation | [Imaging-and-PDF](Imaging-and-PDF), [Export](Export) |
 | `src-tauri/crates/proxy-core/src/decklist/` (`mod`, `exportar`) | List parser and exporter | [Decklist-Parsing](Decklist-Parsing) |
 | `src-tauri/crates/proxy-core/src/stats/` (`mod`, `funciones`, `mana`, `prob`) | Statistics | [Statistics](Statistics) |

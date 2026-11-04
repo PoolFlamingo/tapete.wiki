@@ -150,7 +150,7 @@ Cuerpo, de arriba abajo:
 | Nombres en otros idiomas | `NombresIdiomas` (`nombres-idiomas.tsx`) | Descarga opcional del índice de nombres de MTGJSON. | En disco, por Rust (véase abajo). |
 | Apariencia | `Appearance` (`appearance.tsx`) | Modo, escala, scroll suave, skin, filigrana, fondo, material, efectos, tema de color, «Más temas…». | Claves de `localStorage` listadas en [Temas y skins](Temas-y-skins). |
 | Mesa de juego (cerrada al principio) | `AjustesMesa` (`mesa.tsx`) | Seis grupos, más abajo. | `useUi().mesa` en `proxybuilder.preferencias`, salvo el aspecto de los dados (Rust) y la identidad en red (Rust); véase [Mesa de juego](Mesa-de-juego). |
-| Almacenamiento | `Almacenamiento` (`almacenamiento.tsx`) | Tamaño de la caché de miniaturas y «Limpiar caché de miniaturas»; «Liberar espacio» (imágenes que no usa ningún deck). Véase más abajo. | Nada (solo acciones). |
+| Almacenamiento | `Almacenamiento` (`almacenamiento.tsx`) | Tamaño de la caché de miniaturas y «Limpiar caché de miniaturas»; «Liberar espacio» (abre `DialogoLiberar`: imágenes que no usa ningún deck y optimizar las de los decks). Véase más abajo. | Nada (solo acciones). |
 
 En el móvil el diálogo va a pantalla completa (`DialogoAdaptable`) y las secciones de arriba no se apilan: `ListaSecciones` enseña una fila grande por sección (Idioma, Actualizaciones, Nombres en otros idiomas, Apariencia, Mesa de juego, Almacenamiento) y tocar una entra en ella, con `BarraSeccion` para volver. El «atrás» de Android dentro de una sección vuelve a la lista en vez de cerrar el diálogo (`volverConEscape`, [Móvil](Móvil)). Dentro de una sección, `Seccion` admite `fija` (siempre abierta y sin botón de plegar, porque la sección ya tiene su pantalla) y `Fila` pasa su `ayuda` por `ConAyuda`, de modo que la explicación de un ajuste se alcanza con un toque en táctil.
 
@@ -249,7 +249,7 @@ Mecánica: `carpeta_inicial({ tipo, nombre })` (Rust, `src-tauri/src/commands/ca
 Dos acciones de mantenimiento viven donde son relevantes y **además** están juntas en Ajustes > «Almacenamiento» (`src/features/settings/almacenamiento.tsx`), que es donde se buscan; los dos sitios llaman a los mismos comandos:
 
 - **Limpiar la caché de miniaturas** («Limpiar caché de miniaturas»): en el panel de la lista (`decklist-panel.tsx`) y en Ajustes (que además enseña el tamaño actual, «Caché de miniaturas: {mb}»), un diálogo de confirmación muestra el tamaño y el número de ficheros de `cache_stats` y luego `cache_clear` vacía solo la caché de renderizados derivados; las imágenes de los mazos nunca se tocan.
-- **Liberar las imágenes sin usar** («Liberar espacio»): en la pantalla de la biblioteca y en Ajustes, `blob_gc` elimina los blobs que ningún mazo referencia (Rust conserva los recientes durante 24 h); el toast informa del número y de los megabytes.
+- **Liberar espacio**: la pantalla de la biblioteca y Ajustes abren el mismo diálogo (`features/library/liberar-dialog.tsx`), que también optimiza las imágenes de los decks ([Almacenamiento y blobs](Almacenamiento-y-blobs)); `blob_gc` elimina los blobs que ningún mazo referencia (Rust conserva los recientes durante 24 h); el toast informa del número y de los megabytes.
 
 Motivo: las imágenes de los mazos viven en el almacén de blobs (son datos), la caché solo guarda derivados y siempre se puede borrar. Véase [Almacenamiento y blobs](Almacenamiento-y-blobs).
 

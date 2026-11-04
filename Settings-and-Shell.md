@@ -150,7 +150,7 @@ Body, top to bottom:
 | Names in other languages | `NombresIdiomas` (`nombres-idiomas.tsx`) | Optional download of the MTGJSON name index. | On disk by Rust (see below). |
 | Appearance | `Appearance` (`appearance.tsx`) | Mode, scale, smooth scroll, skin, filigree, background, material, effects, colour theme, "More themes...". | `localStorage` keys listed in [Themes and Skins](Themes-and-Skins). |
 | Game table («Mesa de juego», closed at first) | `AjustesMesa` (`mesa.tsx`) | Six groups, below. | `useUi().mesa` in `proxybuilder.preferencias`, except the dice look (Rust) and the online identity (Rust); see [Game Table](Game-Table). |
-| Storage («Almacenamiento») | `Almacenamiento` (`almacenamiento.tsx`) | Thumbnail cache size and «Limpiar caché de miniaturas»; «Liberar espacio» (images no deck uses). See below. | Nothing (actions only). |
+| Storage («Almacenamiento») | `Almacenamiento` (`almacenamiento.tsx`) | Thumbnail cache size and «Limpiar caché de miniaturas»; «Liberar espacio» (opens `DialogoLiberar`: images no deck uses, and optimizing deck images). See below. | Nothing (actions only). |
 
 On a phone the dialog is full screen (`DialogoAdaptable`) and the sections above are not stacked: `ListaSecciones` shows one big row per section (Language, Updates, Names in other languages, Appearance, Game table, Storage) and tapping one enters it, with `BarraSeccion` to go back. Android's back inside a section returns to the list instead of closing the dialog (`volverConEscape`, [Mobile](Mobile)). Inside a section, `Seccion` takes `fija` (always open, no fold button, since the section already has its own screen) and `Fila` takes its `ayuda` through `ConAyuda`, so the explanation of a setting is reachable with a tap on touch.
 
@@ -249,7 +249,7 @@ Mechanics: `carpeta_inicial({ tipo, nombre })` (Rust `src-tauri/src/commands/car
 Two maintenance actions live where they are relevant and are **also** gathered in Settings > «Almacenamiento» (`src/features/settings/almacenamiento.tsx`), which is where people look for them; both places call the same commands:
 
 - **Clear thumbnail cache**: in the decklist panel (`decklist-panel.tsx`) and in Settings (which also shows the current size, «Caché de miniaturas: {mb}»), a confirmation dialog shows size and file count from `cache_stats` and then `cache_clear` empties only the derived renders cache; deck images are never touched.
-- **Free unused images**: in the Library screen and in Settings, `blob_gc` removes blobs no deck references (the Rust side keeps recent ones for 24 h); the toast reports count and megabytes.
+- **Free up space**: the Library screen and Settings open the same dialog (`features/library/liberar-dialog.tsx`), which also optimizes deck images ([Storage and Blobs](Storage-and-Blobs)); `blob_gc` removes blobs no deck references (the Rust side keeps recent ones for 24 h); the toast reports count and megabytes.
 
 Rationale: deck images live in the blob store (they are data), the cache only holds derivatives and can always be deleted. See [Storage and Blobs](Storage-and-Blobs).
 

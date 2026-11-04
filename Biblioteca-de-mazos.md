@@ -166,7 +166,8 @@ Trampas conocidas:
 | `deck_lang_set` | `decks`, `lang?` | | `None` lo borra; solo los códigos de `etiquetas::IDIOMAS` (`es en fr de it pt ja ko ru zhs zht ph`), si no `InvalidInput` con `motivo = "idioma"` |
 | `deck_cover_set` | `id`, `card?` | | `None` = la primera carta |
 | `deck_export_package`, `deck_import_package` | | | `.pbdeck`, véase abajo |
-| `blob_gc` | | `GcReport` | Botón «Liberar espacio»: borra las imágenes que ningún mazo usa y de más de 24 h; falla con `Busy` mientras corre un trabajo (`state.ocupado()`) |
+| `blob_gc` | | `GcReport` | En el diálogo «Liberar espacio»: borra las imágenes que ningún mazo usa y de más de 24 h; falla con `Busy` mientras corre un trabajo (`state.ocupado()`) |
+| `optimizar_decks`, `optimizar_estimar`, `optimizar_lanzar` | ids | `DeckOptimizable[]`, `EstimacionOptimizar`, id del trabajo | La parte de optimizar del diálogo «Liberar espacio» (`liberar-dialog.tsx`); véase [Almacenamiento y blobs](Almacenamiento-y-blobs) |
 
 Iconos de etiqueta (migración `0007_icono_etiqueta.sql`, `Tag.icon`): opcionales, cualquier icono de Iconify elegido con el selector de iconos (véase [Iconos](Iconos)), guardado como su id; los datos del icono los guarda Rust en `app_data_dir/iconos/elegidos.json` para que se vea sin red. En el store, `crearEtiqueta(nombre, color, icono)` crea la etiqueta y luego llama a `tag_icon_set` si se eligió un icono (si la etiqueta ya existía, solo si el icono es otro), y `editarEtiqueta(id, nombre, color, icono)` solo lo llama cuando se pasa `icono` (`undefined` lo deja como está).
 

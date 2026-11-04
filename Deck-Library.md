@@ -166,7 +166,8 @@ Gotchas:
 | `deck_lang_set` | `decks`, `lang?` | | `None` clears; only codes in `etiquetas::IDIOMAS` (`es en fr de it pt ja ko ru zhs zht ph`), else `InvalidInput` with `motivo = "idioma"` |
 | `deck_cover_set` | `id`, `card?` | | `None` = first card |
 | `deck_export_package`, `deck_import_package` | | | `.pbdeck`, see below |
-| `blob_gc` | | `GcReport` | "Free up space" button: deletes images no deck uses and older than 24 h; fails with `Busy` while a job runs (`state.ocupado()`) |
+| `blob_gc` | | `GcReport` | In the "Free up space" dialog: deletes images no deck uses and older than 24 h; fails with `Busy` while a job runs (`state.ocupado()`) |
+| `optimizar_decks`, `optimizar_estimar`, `optimizar_lanzar` | ids | `DeckOptimizable[]`, `EstimacionOptimizar`, job id | The optimizing part of the «Liberar espacio» dialog (`liberar-dialog.tsx`); see [Storage and Blobs](Storage-and-Blobs) |
 
 Tag icons (migration `0007_icono_etiqueta.sql`, `Tag.icon`): optional, any Iconify icon chosen with the icon picker (see [Icons](Icons)), stored as its id; the icon data itself is kept by Rust in `app_data_dir/iconos/elegidos.json` so it shows offline. In the store, `crearEtiqueta(nombre, color, icono)` creates the tag and then calls `tag_icon_set` if an icon was chosen (if the tag already existed, only when the icon differs), and `editarEtiqueta(id, nombre, color, icono)` calls it only when `icono` is passed (`undefined` leaves it unchanged).
 

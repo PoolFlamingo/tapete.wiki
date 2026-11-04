@@ -57,10 +57,13 @@ Decision: filtering, sorting and grouping happen in the web view (pure functions
 | `src/features/library/barra-herramientas.tsx` | Search, sort, group, filters popover (`PanelFiltros`), view toggle (takes the screen `titulo`), active-filter chips (`FiltrosActivos`) |
 | `src/features/library/barra-lateral.tsx` | Tag sidebar (`BarraLateral`) |
 | `src/features/library/vista-cuadricula.tsx`, `vista-lista.tsx` | Grid (`VistaCuadricula`, `TarjetaDeck`) and table (`VistaLista`) views |
-| `src/features/library/menu-deck.tsx` | Shared deck menu: `MenuDeck` (dropdown) and `MenuContextualDeck` (right click) over one `Items` component; the right-click one is rendered with `ContenidoContextual`, which ignores the pointer for 250 ms after opening ([Live Preview](Live-Preview)) |
+| `src/features/library/menu-deck.tsx` | Shared deck menu: `BotonMenuDeck` (the "..." button with its menu: a dropdown with the mouse, a `HojaMenu` on a phone) and `MenuContextualDeck` (right click) over one `Items` component; the right-click one is rendered with `ContenidoContextual`, which ignores the pointer for 250 ms after opening ([Live Preview](Live-Preview)) |
 | `src/features/library/propiedades-dialog.tsx` | Properties dialog (name, tags, notes, cover, summary) |
 | `src/features/library/etiqueta-dialog.tsx` | Create / edit tag dialog |
 | `src/features/library/piezas.tsx` | Small pieces: tag chips, colour pips, `IDIOMAS` (the native names of `IDIOMAS_SCRYFALL` from `src/lib/idiomas.ts`, plus a translated "Phyrexian" for `ph`, which is not an app language), `CLASES`, `FORMATOS`, `useFecha`, `useHace`, `useDinero` (dates, relative times and prices formatted with `localeDe(lang)`, the interface language's locale) |
+| `src/features/library/disposicion.ts` | Pure layout counts for the phone and tablet (`clasesCuadricula`, `columnasQueCaben`); tested in `__tests__/disposicion.test.ts` |
+| `src/features/library/lateral-movil.ts` | `useLateralMovil`: opens the tag sheet from the toolbar button (also used by the Play tab) |
+| `src/features/library/abrir-pbdeck.ts` | `useAbrirPbdeck`: a `.pbdeck` opened from another app on Android opens the import dialog |
 | `src/features/library/__tests__/organizar.test.ts` | Tests for `organizar.ts` |
 
 ## Data model
@@ -210,7 +213,7 @@ All pure functions; the screen only calls them inside `useMemo`.
 
 - **Opening a deck**: clicking a card/row opens it (`abrirDeck(id)` from `src/stores/deck-store.ts` saves the current deck first, calls `deck_open`, stores `last_deck_id`, then `useUi.setVista("deck")`). With any selection active, a click toggles selection instead (open via the menu, or double click in the list view).
 - **Selection and keyboard** (a `window` keydown handler, ignored inside dialogs, menus and text fields): Ctrl+F focuses search, Ctrl+A selects everything visible, Esc clears search text or selection, Delete asks to delete the selection.
-- **Shared menu** (`menu-deck.tsx`): a single `Items` component renders against two primitive sets (`DESPLEGABLE` for the `...` dropdown, `CONTEXTUAL` for right click), so both menus are identical. If the clicked deck is part of a multi-selection, the actions (favourite, tags, language, delete) apply to all selected decks (`ids`); single-deck actions (open, properties, rename, duplicate, export `.pbdeck`) are hidden when several are selected. Tags are checkbox items that show an indeterminate state when only some of the selected decks have the tag, and keep the menu open (`preventDefault`) so several can be toggled.
+- **Shared menu** (`menu-deck.tsx`): a single `Items` component renders against three primitive sets (`DESPLEGABLE` for the `...` dropdown, `CONTEXTUAL` for right click, `HOJA` for the phone sheet, made of `ItemHoja`, `SubHoja`, `CasillaHoja`... of `components/hoja-menu.tsx`), so all menus are identical. The views use `BotonMenuDeck`, which picks the dropdown or, on a phone, a bottom sheet titled with the deck's name. If the clicked deck is part of a multi-selection, the actions (favourite, tags, language, delete) apply to all selected decks (`ids`); single-deck actions (open, properties, rename, duplicate, export `.pbdeck`) are hidden when several are selected. Tags are checkbox items that show an indeterminate state when only some of the selected decks have the tag, and keep the menu open (`preventDefault`) so several can be toggled.
 - **Tag sidebar** (`barra-lateral.tsx`): "All decks", "Favourites", "No tag" and each tag with its count (its icon in the tag's colour instead of the colour dot when it has one: `piezas.tsx::PuntoEtiqueta` takes the same width, so rows stay aligned; the same in the deck menu and the chips); click filters, Ctrl+click picks several; each tag has a menu to edit colour/name or delete. Creating a new deck while exactly one tag filter is active gives the deck that tag.
 - **Tag dialog** (`etiqueta-dialog.tsx`): an icon button (`SelectorIcono`, clearable) next to the name field, the colour swatches and a live chip preview; creating a tag with a name that exists just applies the existing one to the selected decks; renaming onto another tag's name is blocked (`bloqueada`).
 - **Properties dialog** (`propiedades-dialog.tsx`): name, tags, notes and cover. It loads cards via `deck_peek` and offers one card per distinct front image as a cover choice; saving only calls the commands whose value changed (`deck_rename`, `deck_notes_set`, `deck_cover_set`; choosing the first card stores `null`). It also shows the summary built from `DeckDetails` (class, colours, lands, average cost, estimated price, languages, own/linked images, designed/ready, double-faced, dates).
@@ -221,6 +224,18 @@ All pure functions; the screen only calls them inside `useMemo`.
 - **Import/export**: "Import .pbdeck" (`deck_import_package`) and per-deck "Export .pbdeck" (`deck_export_package`; file dialogs through `src/lib/dialogos.ts`). While a package is being imported the button is disabled with a spinning icon (a big package takes a while and a second click would import it twice), and the success toast (««{n}» importado») carries an «Abrir» action that opens the new deck.
 - **No decks at all**: `ZonaDecks` shows «No hay decks guardados» with the hint «Los decks se guardan solos mientras trabajas: pega una lista o añade cartas en la pestaña «Deck».» and a «Empezar un deck» button that switches to the Deck view, so an empty library is not a dead end (the same component, and so the same state, appears in the deck picker of «Jugar»).
 - **Delete**: if the open deck is deleted, a new empty deck is created and opened.
+
+## On a phone and tablet
+
+The same screen, rearranged (`useFormato()`, see [Mobile](Mobile)); the desktop behaviour above does not change.
+
+- **Grid.** On a phone, two columns (one below 360 px of width) whatever the card size; the size buttons are for the desktop. With the phone on its side (600 px or more) it is auto-fill columns of about 170 px, so that two huge covers that do not fit in height are not what comes out. Other formats keep the auto-fill columns (`clasesCuadricula`). The list view keeps only the name and the columns marked `movil` and, if even those do not fit, only the name (`columnasQueCaben`); the "..." button gets a bigger target with the finger.
+- **Toolbar.** On top, the phone's usual `BarraSuperior`: the title "Library", the main action **New deck** and a "..." (`BotonMenu`) with **Send / Receive**, **Import .pbdeck** and **Free up space** (the `menu` rows that `LibraryScreen` passes to `BarraHerramientas`). Below it, a row with the search field and two icon buttons: **Tags** opens the tag sidebar as a bottom sheet (`HojaLateral`, a `HojaMenu`, `useLateralMovil`) and **Filters and sort** opens another `HojaMenu` (`HojaFiltrosYOrden`) with the same filters, sort and grouping as the desktop popover; a badge counts the active filters. Why the "...": with all actions as icons in a row, the bar did not fit a phone and the library spilled sideways. In the tag list "Ctrl + click to pick several" becomes "Tap several to combine them" and a tap on a tag always adds to the combination. On its side both rows become one (`enUnaFila`), to leave the height to the decks.
+- **Selection by long press, and the "one gesture per element" decision.** With a finger, **holding a deck selects it** and enters selection mode; from then on, taps add or remove decks (`entrarSeleccion` → `entrarEnSeleccion` in `organizar.ts`) and the selection bar appears at the bottom (stacked, with icon-only buttons). The deck menu is reached through the "..." button and "Actions", never through the long press. Why: the plan was to put both selection and the menu on the long press, but one element cannot give two meanings to the same gesture; Radix opens a context menu at 700 ms and our selection at 500 ms would fire first and make the menu unreachable. On the Play tab, where decks have no checkboxes, the long press still opens the context menu (`MenuContextualDeck` is disabled only when `eligeAlMantener`). If the product decision goes the other way, it is a small change in the two views.
+- **Send and receive.** A **Send / Receive** button (`BotonPasar` on desktop and tablet, a row of the "..." on a phone) opens the dialog to pass decks between devices, and the deck menu (dropdown and context menu, for one or several selected decks) has **Share...**, which opens the same dialog already pointed at those decks ([Deck Sharing](Deck-Sharing)).
+- **Importing.** "Import .pbdeck" uses the system file picker on Android. A `.pbdeck` opened from another app (Files, a message) opens the import dialog of Deck Sharing, which asks how to import it instead of importing silently.
+- **Dialogs and menus** are `DialogoAdaptable` / `HojaMenu`; touch targets are 2.5 rem; tag swatches are bigger with the finger.
+- **Deck names.** The cards, the list, the properties dialog and the deck menu's title show names through `useNombreDeck()`: a deck still called "Untitled deck" in any language is shown in the current one, and "Duplicate" names the copy from that shown name ([Mobile](Mobile)).
 
 ## `.pbdeck` carries tags, notes and language
 
@@ -238,6 +253,7 @@ All pure functions; the screen only calls them inside `useMemo`.
 
 ## Tests
 
+- `src/features/library/__tests__/disposicion.test.ts`: the phone grid columns and which list columns fit.
 - `src/features/library/__tests__/organizar.test.ts`: `filtrar` (text accent-insensitive across name/cover/notes/tags/cards, tag any/all, colours in the three modes, class, format, language incl. manual override, designs/own), `ordenar` (dates, name, price, missing values last, favourites first, colours), `agrupar` (tag, colour, language, class), `contar`, `normalizar`, `seleccionar`.
 - Rust: `biblioteca.rs` (`cuenta_idiomas_propias_y_guarda_en_memoria`), `store/etiquetas.rs` (create returns existing, rename conflicts, bulk tagging and cascade delete, date invariants, language), `store/decks.rs` (`la_portada_elegida_y_lo_que_se_lleva_la_copia`, `duplicar_renombrar_y_borrar`), `package.rs` (`las_etiquetas_y_las_notas_viajan`).
 
@@ -256,4 +272,6 @@ All pure functions; the screen only calls them inside `useMemo`.
 - [State Stores](State-Stores)
 - [Rust App Layer](Rust-App-Layer)
 - [Frontend Architecture](Frontend-Architecture)
+- [Mobile](Mobile)
+- [Deck Sharing](Deck-Sharing)
 - [Icons](Icons)

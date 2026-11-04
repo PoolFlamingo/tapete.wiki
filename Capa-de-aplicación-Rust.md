@@ -2,7 +2,7 @@
 
 [English](Rust-App-Layer) · **Español**
 
-El crate de la app (`proxy-builder`, librería `proxy_builder_lib`, en `src-tauri/`) conecta Tauri con el crate puro `proxy-core`: construye la ventana y los plugins, es dueño de `AppState` (base de datos, almacén de blobs, clientes HTTP, trabajos), sirve el protocolo de imagen `pbimg://` y registra todos los comandos. Esta página cubre la secuencia de arranque, el estado compartido, el protocolo y la caché de renders, la configuración de Tauri (ventana, CSP, capabilities, plugins) y un mapa de módulos del crate.
+El crate de la app (`proxy-builder`, librería `proxy_builder_lib`, en `src-tauri/`) conecta Tauri con el crate puro `proxy-core`: construye la ventana y los plugins, es dueño de `AppState` (base de datos, almacén de blobs, clientes HTTP, trabajos), sirve el protocolo de imagen `pbimg://` y registra todos los comandos. Esta página cubre la secuencia de arranque, el estado compartido, el protocolo y la caché de renders, la configuración de Tauri (ventana, CSP, capabilities, plugins), la capa que hace que el mismo crate funcione en Android y un mapa de módulos del crate.
 
 ## Puntos de entrada
 
@@ -51,10 +51,10 @@ sequenceDiagram
 Detalles y motivos:
 
 1. **La ventana arranca oculta y oscura.** `tauri.conf.json` fija `"visible": false` y `"backgroundColor": "#1d1b19"`. Así se evita un destello blanco mientras carga el WebView.
-2. **El plugin window-state no debe hacerla visible.** `tauri_plugin_window_state::Builder` se configura con `StateFlags::all() & !StateFlags::VISIBLE`, de modo que un flag «visible» guardado no pueda mostrar la ventana antes de tiempo. La misma máscara la usa `actualizar.rs` → `guardar_ventana` antes de reiniciar para actualizar. El plugin solo se añade con `#[cfg(desktop)]` y es una dependencia solo de escritorio en `Cargo.toml`.
+2. **El plugin window-state no debe hacerla visible.** `tauri_plugin_window_state::Builder` se configura con `StateFlags::all() & !StateFlags::VISIBLE`, de modo que un flag «visible» guardado no pueda mostrar la ventana antes de tiempo. La misma máscara la usa `actualizar.rs` → `guardar_ventana` antes de reiniciar para actualizar. El plugin solo se añade con `#[cfg(desktop)]` y es una dependencia solo de escritorio en `Cargo.toml` (Android no tiene ventana que recordar).
 3. **Tres formas independientes de mostrar la ventana**, para que nunca pueda quedarse oculta: `on_page_load` (Rust la muestra en `PageLoadEvent::Finished`), `ensenarVentana()` al final de `src/main.tsx` (llama a `getCurrentWindow().show()`, permitido por la capability `core:window:allow-show`) y un hilo de reserva en `setup` que la muestra a los 3 s si `is_visible()` es falso. Por qué no esperar al primer fotograma pintado: WebKitGTK no da fotogramas de `requestAnimationFrame` a una ventana oculta, lo que antes retrasaba la ventana hasta el respaldo de 3 s. El tema se aplica a `<html>` antes de que React monte (`ponerTemaAntesDeMontar`), así que mostrarla pronto no produce destellos.
 4. **Los fallos de `setup` abortan la app.** Los errores de `AppState::open` se convierten a `String` y se devuelven desde `setup`; `run()` entonces imprime `Proxy Builder no ha podido arrancar: …` por stderr y sale con estado 1 (no hay ventana donde mostrar un error).
-5. **Orden de los plugins**: opener, dialog y updater se registran primero; `.manage(actualizar::Actualizador::default())` registra el estado propio del actualizador.
+5. **Orden de los plugins**: en escritorio va primero single-instance (el plugin lo exige, y no con `PB_PERFIL`); luego opener, dialog, `fs` (usado solo desde Rust, para leer y escribir un `content://`) y updater; `.manage(actualizar::Actualizador::default())` registra el estado propio del actualizador; en móvil siguen `android-extra` y `barcode-scanner`; deep-link va el último. La ventana principal no la crea Tauri desde la configuración: `tauri.conf.json` la tiene con `create: false` y `crear_ventana` de `lib.rs` la construye con esa configuración en `setup`, para que un perfil de `PB_PERFIL` pueda darle su propia carpeta de datos del WebView y su título.
 6. **Cuando el shell está montado**, `src/features/shell/use-deck-inicial.ts` arranca el autoguardado (`iniciarAutoguardado`, 800 ms) y el store del plan (`iniciarPlan`, 100 ms), y después `abrirDeckInicial` abre el último mazo del ajuste `last_deck_id` o crea uno.
 
 El registro se inicializa en `setup` con `registro::iniciar(&app_log_dir)`: añade a `proxy-builder.log`, con `tracing_subscriber::fmt` hacia ese fichero (sin ANSI, sin target, nivel INFO, `try_init` para que un segundo inicio sea inofensivo). Su propósito declarado es demostrar que un mazo guardado no descarga nada: cada petición a Scryfall se registra como una línea con método, host, ruta y estado (`scryfall/client.rs`). Los fallos al crear el directorio o el fichero se ignoran en silencio. Otros módulos registran con `tracing::info!/warn!` (actualizador, temas, símbolos, modelos de OCR, fuentes externas).
@@ -65,7 +65,7 @@ El registro se inicializa en `setup` con `registro::iniciar(&app_log_dir)`: aña
 
 | Campo | Tipo | Significado |
 |---|---|---|
-| `db` | `store::db::Db` | Conexión SQLite tras un `Mutex`; WAL, `foreign_keys=ON`, `synchronous=NORMAL`; migraciones aplicadas al abrir (`MIGRACIONES` 1–8; solo se añaden, nunca se edita una ya publicada). Los trabajos largos sueltan el lock entre pasos. |
+| `db` | `store::db::Db` | Conexión SQLite tras un `Mutex`; WAL, `foreign_keys=ON`, `synchronous=NORMAL`; migraciones aplicadas al abrir (`MIGRACIONES` 1–9; solo se añaden, nunca se edita una ya publicada). Los trabajos largos sueltan el lock entre pasos. |
 | `blobs` | `store::blobs::BlobStore` | Almacén de imágenes direccionado por contenido bajo `paths.data/blobs`. |
 | `paths` | `Paths { data, cache }` | `app_data_dir` (biblioteca, imágenes, recursos) y `app_cache_dir` (derivados borrables). |
 | `scryfall` | `Arc<Scryfall>` | Cliente con límite de frecuencia y reintentos para `api.scryfall.com` y las descargas de imágenes. |
@@ -80,6 +80,7 @@ El registro se inicializa en `setup` con `registro::iniciar(&app_log_dir)`: aña
 | `mesa` | `Mutex<Option<mesa::sesion::Sesion>>` | La sesión de la mesa de juego, si hay una partida abierta ([Mesa de juego](Mesa-de-juego)). |
 | `red` | `red::Red` | La red: la clave de la instalación, el nodo de iroh (se levanta al hacer falta), el papel P2P (`Sala`), el cliente del servidor de salas y su sala (`Salon`) ([Juego en línea](Juego-en-línea)). |
 | `mirada` | `Mutex<Option<red::mirada::Mirada>>` | Lo que ve un espectador (sin sesión, solo la vista y sus parches). |
+| `pasar` | `pasar::Pasar` | Lo que está en marcha al pasar decks entre equipos: la búsqueda de equipos cerca, el lado que recibe y el que envía ([Pasar decks](Pasar-decks)). |
 | `trabajos` (privado) | `AtomicUsize` | Número de trabajos largos en marcha; véanse `trabajo()` / `ocupado()`. `ocupado()` es verdadero mientras corre un trabajo **o** hay una partida abierta (`hay_partida()`), así no corren ni la limpieza de blobs ni una actualización (que reinicia la app). |
 
 `AppState::open(paths)` crea ambos directorios, abre `library.db`, ejecuta una vez `store::decks::rellenar_refs` (rellena `blob_refs` para que la GC proteja las imágenes diseñadas), construye el almacén de blobs y los recursos del diseñador, y los dos clientes HTTP. Los tests construyen un `AppState` sobre directorios de `tempfile` (véanse los ayudantes `estado()` en `render.rs`, `commands/cards.rs`, `diseno/*.rs`).
@@ -172,25 +173,30 @@ El escritor atómico genérico es `store/blobs.rs` → `escribir_atomico(destino
 |---|---|
 | `productName`, `identifier`, `version` | `Proxy Builder`, un identificador de paquete en DNS inverso (léelo en el fichero), `2.5.3` (se mantiene a la par con `Cargo.toml` y `package.json`; véase [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)) |
 | `build` | `beforeDevCommand: pnpm dev`, `devUrl: http://localhost:1420`, `beforeBuildCommand: pnpm build`, `frontendDist: ../dist` |
-| `app.windows[0]` | label `main`, 1440x900, mínimo 960x640, `visible: false`, `backgroundColor: #1d1b19` |
+| `app.windows[0]` | label `main`, 1440x900, mínimo 960x640, `visible: false`, `backgroundColor: #1d1b19`, `create: false` (la construye `crear_ventana`) |
+| `tauri.android.conf.json` | Un parche de fusión JSON que solo se aplica en las compilaciones de Android. Un parche de fusión reemplaza las listas enteras, así que repite `app.windows` completo (la misma ventana sin el tamaño mínimo de escritorio) y pone `bundle.android.minSdkVersion` a 26. |
+| `plugins.deep-link` | `desktop.schemes` y, para móviles, `mobile` con el esquema `proxybuilder` (`appLink: false`: un esquema propio, sin enlaces web verificados). En Android el `intent-filter` correspondiente está en el `AndroidManifest.xml`. |
 | `app.security.csp` | `default-src 'self'`; `script-src 'self' 'wasm-unsafe-eval'`; `img-src 'self' pbimg: http://pbimg.localhost data: blob:`; `style-src 'self' 'unsafe-inline'`; `font-src 'self' data: pbimg: http://pbimg.localhost`; `connect-src ipc: http://ipc.localhost`; `object-src 'none'`; `base-uri 'self'`; `form-action 'none'`. `devCsp` es `null` (el HMR de Vite funciona en desarrollo). |
 | `bundle` | `targets: all`, `createUpdaterArtifacts: true`, categoría Utility; el paquete Debian tiene `depends: []` (aquí no se fuerza WebKitGTK como dependencia) |
 | `plugins.updater` | Clave pública de Minisign, endpoint `https://github.com/PoolFlamingo/proxy-builder/releases/latest/download/latest.json`, `requireSignedVersion: true`, `installMode: passive` en Windows |
 
 Consecuencias de la CSP: el WebView no puede hacer `fetch` de nada fuera del IPC, no puede cargar scripts ni imágenes remotos y no puede enviar formularios. `'wasm-unsafe-eval'` deja al WebView compilar WebAssembly (la física de los dados 3D, véase [Mesa de juego](Mesa-de-juego)); no permite `eval` de JavaScript. `style-src 'unsafe-inline'` hace falta por los estilos en línea de React y el `<style>` inyectado para los temas instalados. Las letras de los temas instalados vienen de `pbimg://…/f/…`. El test `la_configuracion_del_actualizador_es_valida` de `src-tauri/src/actualizar.rs` lee `tauri.conf.json` y falla si cambian la firma del actualizador, la forma del endpoint o la cabecera de la clave pública.
 
-### `src-tauri/capabilities/default.json`
+### `src-tauri/capabilities/`
 
-Se aplica a la ventana `main` y concede únicamente: `core:default`, `core:window:allow-show`, `core:window:allow-destroy`, `core:window:allow-set-fullscreen`, `opener:default`, `dialog:default`, `window-state:default`. La descripción enuncia la regla: **ningún permiso `fs`; todo el acceso a disco pasa por comandos de Rust.** `core:window:allow-show` deja que `main.tsx` muestre la ventana; `core:window:allow-destroy` deja que la guarda de cierre (`ConfirmarCierre`, [Ajustes y shell](Ajustes-y-shell)) la cierre: con un escuchante de JavaScript en `onCloseRequested`, Tauri deja de cerrar la ventana por su cuenta y lo hace `destroy()`, y ese permiso no está incluido en `core:default` ni en `core:window:default`, así que sin la entrada explícita la ventana no se podría cerrar (la compilación valida el identificador). `core:window:allow-set-fullscreen` es para el botón de pantalla completa de la mesa de juego (`src/features/mesa/barra-mesa.tsx`). El plugin del actualizador no tiene entrada de capability porque solo se usa desde Rust (`actualizar.rs`, `commands/actualizar.rs`). Los comandos propios registrados con `generate_handler!` no están limitados por una lista de permisos por comando en esta configuración (la app no define un conjunto de permisos propio; **Deducido** de que el fichero de capabilities solo contiene permisos de plugins y del core).
+Tres ficheros, todos para la ventana `main`. `default.json` (todas las plataformas) concede únicamente: `core:default`, `core:window:allow-show`, `core:window:allow-destroy`, `core:window:allow-set-fullscreen`, `opener:default`, `dialog:default`. `escritorio.json` (`platforms`: `linux`, `macOS`, `windows`) añade `window-state:default`: salió de `default.json` porque ese permiso no existe en Android, donde el plugin no está, y la compilación valida cada identificador. `movil.json` (`android`, `iOS`) añade `barcode-scanner:default`, para la cámara que lee el QR de «Recibir un deck» (`src/lib/escaner.ts`, la única entrada a ese plugin). La descripción enuncia la regla: **ningún permiso `fs`; todo el acceso a disco pasa por comandos de Rust.** `core:window:allow-show` deja que `main.tsx` muestre la ventana; `core:window:allow-destroy` deja que la guarda de cierre (`ConfirmarCierre`, [Ajustes y shell](Ajustes-y-shell)) la cierre: con un escuchante de JavaScript en `onCloseRequested`, Tauri deja de cerrar la ventana por su cuenta y lo hace `destroy()`, y ese permiso no está incluido en `core:default` ni en `core:window:default`, así que sin la entrada explícita la ventana no se podría cerrar (la compilación valida el identificador). `core:window:allow-set-fullscreen` es para el botón de pantalla completa de la mesa de juego (`src/features/mesa/barra-mesa.tsx`). El plugin del actualizador no tiene entrada de capability porque solo se usa desde Rust (`actualizar.rs`, `commands/actualizar.rs`). Los comandos propios registrados con `generate_handler!` no están limitados por una lista de permisos por comando en esta configuración (la app no define un conjunto de permisos propio; **Deducido** de que el fichero de capabilities solo contiene permisos de plugins y del core).
 
 ### Plugins
 
 | Plugin (crate) | Usado desde | Para |
 |---|---|---|
-| `tauri-plugin-dialog` | JS (`src/lib/dialogos.ts`) | Diálogos de abrir/guardar/carpeta |
+| `tauri-plugin-dialog` | JS (`src/lib/dialogos.ts`) | Diálogos de abrir/guardar/carpeta (en Android devuelven un `content://`, véase [IPC y manejo de errores](IPC-y-manejo-de-errores)) |
+| `tauri-plugin-fs` | Solo Rust (`fichero.rs`) | Abre un `content://` y da un `File` de verdad; al WebView no se le concede ningún permiso `fs:` |
+| `tauri-plugin-android-extra` (propio, `plugins/android-extra/`, solo móvil) | Solo Rust (`android.rs`) | Compartir, instalar un APK, pantalla encendida y completa, bloqueo de multicast de la Wi-Fi, nombre de un `content://`, ficheros abiertos desde otra app (véase abajo) |
+| `tauri-plugin-barcode-scanner` (móvil) | JS (`src/lib/escaner.ts`) | La cámara que lee un QR |
 | `tauri-plugin-opener` | Rust (`OpenerExt` en `commands/export.rs`, `commands/temas.rs`) | Abrir ficheros exportados, mostrarlos en su carpeta, abrir la página de la comunidad de tweakcn |
 | `tauri-plugin-updater` | Solo Rust (`actualizar.rs`) | Comprobar, descargar, verificar la firma, instalar |
-| `tauri-plugin-deep-link` (escritorio) | Solo Rust (`enlace.rs`, montado en `lib.rs`) | Enlaces de invitación `proxybuilder://`; sin entrada en las capacidades porque la pantalla nunca lo llama |
+| `tauri-plugin-deep-link` | Solo Rust (`enlace.rs`, montado en `lib.rs`) | Enlaces de invitación `proxybuilder://`, también en Android (sección `mobile` de la configuración); sin entrada en las capacidades porque la pantalla nunca lo llama |
 | `tauri-plugin-single-instance` (escritorio, feature `deep-link`) | Solo Rust (`lib.rs`), no con `PB_PERFIL` | Un segundo arranque pasa sus argumentos (el enlace) a la app abierta |
 | `tauri-plugin-window-state` (escritorio) | Plugin + `save_window_state` de Rust | Recordar tamaño, posición, maximizada; nunca la visibilidad |
 
@@ -201,6 +207,8 @@ Otras dependencias de plataforma: `gtk` en Linux y `arboard` en el resto, ambas 
 - `[profile.dev] debug = "line-tables-only"`, `split-debuginfo = "packed"`, dependencias con `debug = false`: mantiene `target/` pequeño.
 - `[profile.dev.package."*"] opt-level = 2`: las dependencias (image, resize, PDF) se compilan optimizadas incluso en desarrollo, porque el procesado de imagen sin optimizar vuelve inutilizable la vista previa bajo `pnpm tauri dev`.
 - `reqwest` usa `rustls` con `default-features = false`; el CI falla si aparece OpenSSL en `cargo tree`.
+- Dependencias según el destino: single-instance y window-state solo fuera de Android e iOS; `gtk` en Linux y `arboard` en Windows y macOS (imagen del portapapeles: un móvil no la tiene); `webpki-root-certs`, `webpki-roots` y `barcode-scanner` solo en móvil.
+- `actualizar-local` es la única feature de Cargo, no hay ninguna por defecto y nunca se activa en el CI ni en una release (un test de `actualizar.rs` lee `Cargo.toml`, los dos workflows y `package.json` para asegurarlo): véase [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas).
 - Dependencias de la mesa de juego: `getrandom` (la semilla de cada partida, de la entropía del sistema), `regex` (el «+N/+N» fijo de auras y equipos) y `flate2` con el motor `zlib-rs` (la partida guardada; el mismo zlib-rs que ya trae `zip`).
 
 ## Mapa de módulos del crate de la app
@@ -211,7 +219,7 @@ Otras dependencias de plataforma: `gtk` en Linux y `arboard` en el resto, ambas 
 | `error.rs` | `AppError`, `ErrorCode`, implementaciones de `From` | [IPC y manejo de errores](IPC-y-manejo-de-errores) |
 | `state.rs`, `jobs.rs`, `registro.rs` | Estado compartido, flags de trabajos, fichero de registro | esta página |
 | `protocol.rs`, `render.rs` | `pbimg://` y renders | esta página, [Vista previa en vivo](Vista-previa-en-vivo) |
-| `store/` (`db`, `blobs`, `decks`, `presets`, `settings`, `colecciones`, `etiquetas`, `listas`, `partidas`, `migrations/`) | Biblioteca SQLite y almacén de blobs | [Almacenamiento y blobs](Almacenamiento-y-blobs) |
+| `store/` (`db`, `blobs`, `decks`, `presets`, `settings`, `colecciones`, `etiquetas`, `listas`, `partidas`, `linaje`, `migrations/`) | Biblioteca SQLite y almacén de blobs | [Almacenamiento y blobs](Almacenamiento-y-blobs) |
 | `package.rs` | Paquetes ZIP `.pbdeck` | [Formato del paquete de mazo](Formato-del-paquete-de-mazo) |
 | `biblioteca.rs` | Detalles por mazo para la biblioteca (colores, clase, precio, idiomas), en caché por `updated_at` | [Biblioteca de mazos](Biblioteca-de-mazos) |
 | `scryfall/` (`client`, `rate`, `cache`, `models`, `resolve`, `busquedas`, `fichas`, `fichas_auto`, `nombres`) | Acceso a Scryfall, catálogo de nombres, resolución de listas | [Integración con Scryfall](Integración-con-Scryfall) |
@@ -221,10 +229,74 @@ Otras dependencias de plataforma: `gtk` en Linux y `arboard` en el resto, ambas 
 | `diseno/` | Parte de la app del diseñador de cartas (borradores, renderizado con recursos, vista previa en vivo, ilustración, exportación a PNG, lote, descarga de packs y letras, portapapeles) | [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador) |
 | `temas.rs` | Temas y letras de tweakcn | [Temas y skins](Temas-y-skins) |
 | `iconos.rs` | Iconos de Iconify del selector de iconos (catálogo en caché en `app_cache_dir/iconos/`, elegidos en `app_data_dir/iconos/elegidos.json`, limpieza del SVG) | [Iconos](Iconos) |
-| `actualizar.rs` | Envoltorio del actualizador | [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas) |
+| `actualizar.rs` | Envoltorio del actualizador (instaladores de escritorio y el APK de Android) | [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas) |
+| `tls.rs` | El TLS de cada plataforma, el único sitio que crea un cliente HTTP o un verificador | esta página, «Android y la capa móvil» |
+| `ciclo.rs` | Ciclo de vida de Android: guardar al irse, reconectar al volver | esta página |
+| `android.rs` y `plugins/android-extra/` | El contrato con el plugin de Kotlin: compartir, instalar un APK, pantalla, multicast, nombres, ficheros abiertos desde fuera | esta página |
+| `fichero.rs`, `abrir.rs`, `commands/fichero.rs` | Ficheros elegidos como ruta o `content://`; abrir un `.pbdeck` desde otra app; compartir | [IPC y manejo de errores](IPC-y-manejo-de-errores), [Exportación](Exportación) |
+| `pasar/` (`encontrar`, `recibir`, `enviar`, `imagenes`, `protocolo`, `tipos`), `store/linaje.rs` y `commands/pasar.rs` | Pasar decks entre equipos por el nodo de iroh compartido; la tabla del linaje de los decks | [Pasar decks](Pasar-decks) |
 | `enlace.rs` | Enlaces de invitación `proxybuilder://unirse/<código>`: validación, `enlace_pendiente`, `enlace_invitacion` | [Juego en línea](Juego-en-línea) |
 | `mesa/` (`sesion`, `preparar`, `imagenes`, `guardada`, `tapete`, `ejemplo`) | La sesión de la mesa de juego alrededor del crate `mesa`, la preparación de decks e imágenes, la partida guardada y el tapete | [Mesa de juego](Mesa-de-juego) |
 | `red/` (`perfil`, `identidad`, `nodo`, `protocolo`, `codigo`, `anfitrion`, `invitado`, `mirada`, `imagenes`, `latencia`, `mesa`, `colores`, `servidor/`) y `commands/{red,salas}.rs` | El juego en red: perfiles de debug, identidad, nodo de iroh, protocolo de la partida, código directo, host e invitado, espectadores, imágenes por la red, el cliente del servidor de salas y la sala en la app | [Juego en línea](Juego-en-línea) |
+
+## Android y la capa móvil
+
+El mismo crate compila para Android (`pnpm tauri android build`, proyecto en `src-tauri/gen/android/`, que está versionado: minSdk 26, paquete `com.estigio.proxybuilder`, `intent-filter` para `proxybuilder://` y para los ficheros `.pbdeck`, un `FileProvider` sobre la caché). Hay un solo crate de la app y un solo código Rust; lo que cambia va tras `cfg(mobile)` / `cfg(target_os = "android")` y en los ficheros de abajo. El comportamiento de escritorio no debe cambiar (el ciclo de vida, el TLS y los ganchos de Kotlin no hacen nada allí). Véase [Móvil](Móvil) para el conjunto, incluido el lado de la pantalla.
+
+```mermaid
+flowchart LR
+    S["pantalla (React)"] -- "call()" --> C["commands/*"]
+    C --> F["fichero.rs: ruta o content://"]
+    C --> A["android.rs"]
+    A -- "register_android_plugin" --> K["plugins/android-extra (Kotlin)"]
+    K -- "Channel: fichero abierto desde fuera" --> AB["abrir.rs"]
+    W["WindowEvent::Suspended / Resumed"] --> CI["ciclo.rs"]
+    CI -- "ciclo://pausa, ciclo://vuelta" --> S
+    CI --> M["guardar la partida / network_change()"]
+    T["tls.rs"] --> H["clientes HTTP, actualizador, WebSocket de salas, iroh"]
+```
+
+### `tls.rs`: un solo sitio para el TLS
+
+Hay tres consumidores de TLS: los clientes HTTP (`reqwest`, el actualizador entre ellos), el WebSocket del servidor de salas (`rustls`) y el nodo de iroh. `src-tauri/src/tls.rs` da a cada uno su configuración (`reqwest(builder)`, `rustls()`, `iroh()`), y un test (`nadie_crea_un_cliente_ni_un_verificador_fuera_de_tls_rs`) falla si cualquier otro fichero construye a mano un cliente o un verificador.
+
+- **Escritorio:** el verificador del sistema (`rustls-platform-verifier`, `CaTlsConfig::system()`): los certificados en los que el sistema ya confía, con su revocación.
+- **Android (e iOS, hasta que se pruebe allí):** los certificados raíz de Mozilla incrustados en la app (`webpki-root-certs` para `reqwest`, `webpki-roots` para `rustls`, `CaTlsConfig::embedded()` para iroh).
+
+Por qué: el verificador de la plataforma entra en pánico en Android si no se inicializa con su propia parte de Kotlin, y inicializarlo exige un contexto JNI al arrancar. Las raíces incrustadas no necesitan ni Kotlin ni JNI en el arranque. El precio es que una autoridad que alguien haya instalado a mano en el teléfono no es de fiar, cosa que esta app no necesita (solo habla con Scryfall, GitHub, las fuentes de [Fuentes externas](Fuentes-externas), el servidor de salas y los relés de iroh). El actualizador recibe su cliente con `UpdaterBuilder::configure_client(tls::reqwest)`.
+
+### `ciclo.rs`: ir a segundo plano
+
+Un móvil no avisa de que va a congelar o matar el proceso (en Android 14 y posteriores una app en caché se congela unos diez segundos después de salir de la pantalla y se cierran sus sockets TCP), así que guardar no puede esperar a un cierre que no llega. `ciclo::evento` es el `on_window_event` de la app:
+
+- `WindowEvent::Suspended`: guarda la partida abierta si hay algo sin guardar (`commands::mesa::guardar_si_toca`) y emite `ciclo://pausa`; la pantalla (`src/lib/ciclo-de-vida.ts`) guarda el deck y la carta que se diseña.
+- `WindowEvent::Resumed`: emite `ciclo://vuelta` y avisa al nodo de iroh de que la red puede haber cambiado (`red.cambio_de_red()`, es decir, `Endpoint::network_change()`), porque Android no avisa al código nativo de los cambios de red. Una partida en red reconecta como tras un corte.
+- Nunca se llama a `iroh::dns::install_android_jni_context`: `tao` ya inicializa el contexto de Android y hacerlo dos veces entra en pánico.
+
+### `android.rs` y `plugins/android-extra/`
+
+`plugins/android-extra/` es el plugin de Tauri propio del proyecto (miembro del workspace; su primer Kotlin). `AndroidExtraPlugin.kt` hace lo que Tauri y sus plugins oficiales no hacen: `compartir` (`ACTION_SEND` de un fichero de la caché por el `FileProvider`, tras el selector del sistema), `pantallaEncendida` (`FLAG_KEEP_SCREEN_ON`), `pantallaCompleta` (esconde las barras del sistema; un gesto desde el borde las enseña un momento), `multicast` (un `MulticastLock` de la Wi-Fi: sin él Android tira los paquetes mDNS que encuentran los equipos cerca; se suelta al destruir la actividad; el plugin tiene un solo lock sin contador, así que `android::multicast(app, uso, si)` cuenta en Rust quién lo usa, `UsoMulticast::Buscar` y `Recibir`, y solo lo coge con el primero y lo suelta con el último), `instalarApk`, `nombreDeUri` (el `DISPLAY_NAME` de un `content://`, que lleva la extensión que la URI puede no tener) y `escucharAbiertos` (los ficheros que otra app abre con esta, `ACTION_VIEW`, entregados por un `Channel`; el que llega antes de que Rust escuche se guarda y se entrega cuando lo hace; el intent de arranque se ignora si lleva `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`, porque volver desde Recientes tras morir el proceso entrega otra vez el intent original y ese fichero ya se importó).
+
+La regla: **solo Rust llama al plugin**, por `src-tauri/src/android.rs`, una función por comando. El plugin no declara permisos para el WebView, así que la pantalla no puede alcanzarlo; ella pregunta «¿es un móvil?» con `src/lib/plataforma.ts` y hace todo lo demás por los comandos de [IPC y manejo de errores](IPC-y-manejo-de-errores). Fuera de Android cada función no hace nada y devuelve `Ok` (pantalla encendida, multicast, escuchar ficheros abiertos, nada que retocar) o devuelve `Unsupported` (`detalle: android`) donde no tiene sentido sin Android (compartir, instalar, pantalla completa). Un comando que llama a una función del segundo tipo debe decidir si `Unsupported` es un fallo; `app_pantalla_completa` lo toma como «nada que hacer».
+
+`instalar_apk` tiene un resultado más: si el sistema no deja a la app instalar paquetes (`canRequestPackageInstalls()` es falso) el plugin abre el ajuste de «instalar apps desconocidas» de esta app y contesta `lanzado: false`; Rust lo convierte en `Unsupported` con `motivo: instalar_permiso`, y la persona vuelve y pulsa Instalar otra vez ([Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)).
+
+### Ficheros, abrir desde fuera y compartir
+
+`fichero.rs` (rutas y `content://`), `commands/fichero.rs` (`fichero_temporal`, `compartir_fichero`, que solo comparte un `content://` o un fichero dentro de `app_cache_dir` y si no falla con `InvalidInput`, `motivo: compartir_fuera`, para que la vista web no pueda hacer compartir la base de datos ni la clave del nodo) y `abrir.rs` (un `.pbdeck` abierto desde otra app: `pbdeck://abierto`, `pbdeck_pendiente`) se describen en [IPC y manejo de errores](IPC-y-manejo-de-errores). `abrir.rs` solo se arranca en Android (`abrir::escuchar` en `setup`). Dos `intent-filter` del manifiesto traen ficheros hasta aquí: uno para URI `content`/`file` cuyo nombre acaba en `.pbdeck` (varios tipos MIME, porque Android da a un `.pbdeck` cualquiera de `zip`, `x-zip-compressed` u `octet-stream`; cuatro `pathPattern` con cero a tres puntos más, porque el comparador de Android no reintenta y `mi.deck.pbdeck` no casaría con uno solo) y un segundo, limitado al proveedor de Descargas, porque las URI que reparte (`.../document/msf:1234`) no tienen nombre con el que casar. Efecto secundario del segundo: la app se ofrece para cualquier zip o binario abierto desde Descargas, y Rust rechaza lo que no sea un paquete al leerlo (`package::import` no se fía de su entrada).
+
+### Dos configuraciones del mismo crate
+
+| Qué | Escritorio | Android |
+|---|---|---|
+| Estado de la ventana | `tauri-plugin-window-state` (+ capability `escritorio`) | ninguno |
+| Instancia única, registro de `proxybuilder://` en ejecución | sí | lo hacen el sistema y el manifiesto |
+| Actualizador | el instalador de la plataforma | el APK (abajo, y [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)) |
+| Imagen del portapapeles | `gtk` / `arboard` | ninguna |
+| Diálogos | rutas | `content://` |
+| TLS | verificador del sistema | raíces incrustadas |
+
+**Deducido:** iOS está preparado (`Plataforma::Ios`, dependencias solo de móvil bajo `cfg(any(android, ios))`) pero no se ha compilado nada para él; véase [Móvil](Móvil).
 
 ## Invariantes y trampas conocidas
 
@@ -232,7 +304,7 @@ Otras dependencias de plataforma: `gtk` en Linux y `arboard` en el resto, ambas 
 - **Mantén `state.trabajo()` en cada trabajo largo** o `blob_gc` y `update_install` podrían ejecutarse bajo él. Una partida abierta cuenta como ocupado por sí sola (`hay_partida()`).
 - **`cache_clear` solo debe tocar `renders/`.** Una nueva ubicación de caché para datos críticos del mazo rompería esta garantía; ponlos en `app_data_dir` y en el almacén de blobs.
 - **Añade las rutas nuevas del protocolo con un test** en `protocol.rs` tanto de aceptación como de rechazo (el path traversal, las longitudes de hash incorrectas, el hexadecimal en mayúsculas y los anchos incorrectos ya están cubiertos).
-- **No edites migraciones ya publicadas**; añade el número siguiente (`0009_*.sql`) y añádelo a `MIGRACIONES` en `store/db.rs`.
+- **No edites migraciones ya publicadas**; añade el número siguiente (`0010_*.sql`) y añádelo a `MIGRACIONES` en `store/db.rs`.
 - **Almacén de blobs frente a caché**: el almacén de blobs está en `app_data_dir` porque los mazos dependen de él; la GC conserva las imágenes de menos de 24 h (`GRACIA_MS`) y todo lo referenciado por `deck_cards`, `decks.default_back_blob`, `blob_refs` o el ajuste del reverso genérico.
 - **Las compilaciones release ocultan la consola en Windows**; usa el fichero de registro en `app_log_dir` para depurar el comportamiento de red.
 
@@ -248,11 +320,14 @@ Otras dependencias de plataforma: `gtk` en Linux y `arboard` en el resto, ambas 
 | `src-tauri/src/actualizar.rs` | La configuración del actualizador en `tauri.conf.json` es válida |
 | `src-tauri/src/commands/library.rs` | La carpeta de la caché está bajo la caché, no bajo los datos |
 | `src-tauri/src/commands/carpetas.rs` | `la_carpeta_de_una_ruta` |
+| `src-tauri/src/tls.rs` | `nadie_crea_un_cliente_ni_un_verificador_fuera_de_tls_rs`: ningún fichero salvo `tls.rs` contiene `Client::builder()` (si no va envuelto en `tls::reqwest(`), `with_platform_verifier` ni `CaTlsConfig::` |
+| `src-tauri/src/fichero.rs`, `abrir.rs`, `commands/sistema.rs` | El manejo de `content://` contra un `Acceso` simulado; solo cuentan como ficheros abiertos los `content://` de tamaño razonable y uno pendiente se entrega una sola vez; la pantalla completa sin Android no es un fallo |
 
 ## Por dónde empezar para ampliarlo
 
 - Comando o trabajo nuevo: [IPC y manejo de errores](IPC-y-manejo-de-errores).
 - Recurso compartido nuevo: añade un campo a `AppState` e inicialízalo en `AppState::open`; haz que los tests lo construyan mediante `Paths` sobre directorios temporales.
+- Algo que solo Android puede hacer: una función `@Command` en `plugins/android-extra/android/src/main/java/.../AndroidExtraPlugin.kt`, su envoltorio en `src-tauri/plugins/android-extra/src/movil.rs` y una función en `android.rs` con su gemela fuera de Android (`Unsupported` donde no tiene sentido sin Android, `Ok` donde solo retoca la ventana). Nunca se llama al plugin desde la pantalla.
 - Plugin nuevo: añade el crate, `.plugin(...)` en `lib.rs`, un permiso en `capabilities/default.json` solo si lo usa el WebView, y actualiza la CSP solo si necesita orígenes nuevos (evítalo; es preferible un comando de Rust).
 
 ## Véase también
@@ -267,3 +342,7 @@ Otras dependencias de plataforma: `gtk` en Linux y `arboard` en el resto, ambas 
 - [Juego en línea](Juego-en-línea)
 - [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)
 - [Preparación del entorno de desarrollo](Preparación-del-entorno-de-desarrollo)
+- [Móvil](Móvil)
+- [Pasar decks](Pasar-decks)
+- [Exportación](Exportación)
+- [Fuentes externas](Fuentes-externas)

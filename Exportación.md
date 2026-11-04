@@ -4,7 +4,7 @@
 
 Exportar convierte el mazo en pantalla en uno o varios PDF listos para imprimir, y también exporta el mazo como lista de texto (Moxfield, Arena, MTGO, texto plano) o como paquete `.pbdeck`. La exportación a PDF es un trabajo en segundo plano largo, paralelo y cancelable, con eventos de progreso, que nunca deja un fichero a medio escribir con el nombre definitivo.
 
-Código fuente: `src-tauri/src/commands/export.rs` (trabajo), `src-tauri/src/jobs.rs` (ids y banderas de cancelación), `src/features/export/` (panel derecho, alineación de filas, presets, menú de «más formas de exportar»), `src/lib/trabajos.ts` y `src/stores/trabajo-store.ts` (la fontanería del trabajo en la pantalla), `src-tauri/crates/proxy-core/src/decklist/exportar.rs` (texto de la lista). Los ajustes viven en `PrintSettings` (`src-tauri/crates/proxy-core/src/model.rs`).
+Código fuente: `src-tauri/src/commands/export.rs` (trabajo), `src-tauri/src/jobs.rs` (ids y banderas de cancelación), `src/features/export/` (panel derecho, alineación de filas, presets, menú de «más formas de exportar»), `src/lib/trabajos.ts` y `src/stores/trabajo-store.ts` (la fontanería del trabajo en la pantalla), `src-tauri/crates/proxy-core/src/decklist/exportar.rs` (texto de la lista), `src-tauri/src/fichero.rs` y `src-tauri/src/commands/fichero.rs` (donde la ruta elegida puede ser un `content://` de Android, y compartir; véase «Exportar en el móvil» más abajo). Los ajustes viven en `PrintSettings` (`src-tauri/crates/proxy-core/src/model.rs`).
 
 ![Exportando](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/exportando.jpg)
 
@@ -14,15 +14,16 @@ Comandos de Tauri (registrados en `src-tauri/src/lib.rs`):
 
 | Comando | Dónde | Qué hace |
 |---|---|---|
-| `export_pdf(deck, path) -> u32` | `commands/export.rs` | Inicia el trabajo en una tarea bloqueante y devuelve el `job_id` de inmediato. Progreso en `export://progress`, resultado en `export://done`. |
+| `export_pdf(deck, path, zip?) -> u32` | `commands/export.rs` | Inicia el trabajo en una tarea bloqueante y devuelve el `job_id` de inmediato. Progreso en `export://progress`, resultado en `export://done`. `path` es una ruta de fichero o, en Android, una URI `content://`; `zip: true` fuerza que los trozos vayan en un ZIP (véase «Exportar en el móvil»). |
 | `export_cancel(job_id) -> bool` | igual | Activa la bandera de cancelación del trabajo (`Jobs::cancelar`); `false` si el trabajo ya no existe. |
-| `export_estimate(deck) -> ExportEstimate { bytes, images, pages }` | igual | Tamaño aproximado del PDF antes de exportar (véase más abajo). |
-| `card_export_image(card, back, settings, deck_back, path) -> String` | `commands/imagen.rs` | Guarda una cara de una carta como imagen (clic derecho → «Exportar imagen»): la misma imagen que llevaría el PDF (retoques, oscurecido, cartas diseñadas pintadas por el motor) a los PPP de la calidad del PDF y sin sangrado. El formato sale de la extensión (`png`, `jpg`, `webp`, `tif`, `bmp`; ninguna → PNG; otra → `InvalidInput`). El reverso es el propio de la carta, la otra cara de una DFC o el del deck. |
-| `export_calibration(settings, path, texts) -> String` | igual | Escribe la hoja de calibración duplex ([Imagen y PDF](Imagen-y-PDF)). |
-| `export_open(path)`, `export_reveal(path)` | igual | Abren un fichero exportado con el visor del sistema / lo muestran en su carpeta. Solo se aceptan ficheros `.pdf` y `.pbdeck` que existan (`exportado()`); si no, `InvalidInput`. |
+| `export_estimate(deck) -> ExportEstimate { bytes, images, pages, files, memory, lowMemory }` | igual | Tamaño aproximado del PDF, cuántos PDF saldrán y la memoria que hará falta, antes de exportar (véase más abajo). |
+| `card_export_image(card, back, settings, deck_back, path) -> String` | `commands/imagen.rs` | Guarda una cara de una carta como imagen (clic derecho → «Exportar imagen»): la misma imagen que llevaría el PDF (retoques, oscurecido, cartas diseñadas pintadas por el motor) a los PPP de la calidad del PDF y sin sangrado. El formato sale de la extensión (`png`, `jpg`, `webp`, `tif`, `bmp`; ninguna → PNG; otra → `InvalidInput`); en Android sale del nombre del `content://` elegido, que da Android. El reverso es el propio de la carta, la otra cara de una DFC o el del deck. |
+| `export_calibration(settings, path, texts) -> String` | igual | Escribe la hoja de calibración duplex ([Imagen y PDF](Imagen-y-PDF)); `path` puede ser un `content://`. |
+| `export_open(path)`, `export_reveal(path)` | igual | Abren un fichero exportado con el visor del sistema / lo muestran en su carpeta. Solo se aceptan ficheros `.pdf` y `.pbdeck` que existan (`exportado()`); si no, `InvalidInput`. En Android `export_open` abre el fichero compartiéndolo (el sistema deja elegir el visor; `ACTION_VIEW` con una ruta no funciona allí) y `export_reveal` contesta `Unsupported` (no hay carpeta que enseñar). |
 | `deck_list_text(deck, format) -> String` | `commands/decklist.rs` | El mazo como texto de lista para copiar. |
-| `deck_list_save(deck, format, path)` | igual | Escribe la lista en un `.txt` (la ruta debe ser absoluta y acabar en `.txt`). |
-| `deck_export_package(id, path) -> u64` | `commands/library.rs` | Guarda el `.pbdeck` a partir del mazo almacenado ([Formato del paquete de mazo](Formato-del-paquete-de-mazo)). |
+| `deck_list_save(deck, format, path)` | igual | Escribe la lista en un `.txt` (la ruta debe ser absoluta y acabar en `.txt`; un `content://` se escribe tal cual, porque su nombre se puso en el diálogo). |
+| `fichero_temporal(nombre) -> String`, `compartir_fichero(ruta)` | `commands/fichero.rs` | El camino de «Compartir» en el móvil: una ruta nueva dentro de la caché donde se escribe lo exportado, y la hoja de compartir del sistema para un fichero (una ruta o un `content://`). Véase «Exportar en el móvil». |
+| `deck_export_package(id, path) -> u64` | `commands/library.rs` | Guarda el `.pbdeck` a partir del mazo almacenado ([Formato del paquete de mazo](Formato-del-paquete-de-mazo)); `path` puede ser un `content://`. |
 | `preset_list / preset_save / preset_delete` | `commands/library.rs`, `store/presets.rs` | Presets de impresión con nombre (véase «Presets» más abajo). |
 
 Eventos (tipos en `src/bindings/`, declarados en `src/lib/ipc.ts`):
@@ -59,8 +60,8 @@ sequenceDiagram
 
 ### Lado de la pantalla (`src/features/export/acciones.ts`)
 
-1. `pedirDestino` pregunta dónde guardar mediante `guardarParaExportar` de `src/lib/dialogos.ts` (que recuerda en Rust la última carpeta de exportación). Nombre por defecto: `nombreSeguro(deck.name, "pdf")`, que sustituye los caracteres que rechazan los sistemas de ficheros.
-2. `export-panel.tsx` llama a `export_estimate`; por encima de `AVISO_BYTES` (500 MiB) muestra un diálogo con tres opciones: «Bajar a JPEG 90», «Bajar a 300 PPP» (ambas cambian los ajustes del mazo y luego exportan) o «Exportar igualmente».
+1. `pedirDestino` pregunta dónde guardar mediante `guardarParaExportar` de `src/lib/dialogos.ts` (que recuerda en Rust la última carpeta de exportación). Nombre por defecto: `nombreSeguro(deck.name, "pdf")`, que sustituye los caracteres que rechazan los sistemas de ficheros y, si el deck aún tiene el nombre de fábrica («Deck sin título» en cualquiera de los 15 idiomas, `nombreVisible` de `src/lib/nombre-deck.ts`), lo pone en el idioma de ahora, como en pantalla.
+2. `export-panel.tsx` llama a `export_estimate`; por encima de `AVISO_BYTES` (500 MiB) **o** cuando la estimación dice `lowMemory` (`pideAviso` en `acciones.ts`) muestra un diálogo con tres opciones: «Bajar a JPEG 90», «Bajar a 300 PPP» (ambas cambian los ajustes del mazo y luego exportan) o «Exportar igualmente».
 3. `exportarA(destino, t)` lee la instantánea del mazo del store del mazo y lanza `{ code: "Busy" }` si `useTrabajo` ya tiene un trabajo. Marca el trabajo como iniciado y luego llama a `lanzarTrabajo`.
 4. Al terminar: un error `Cancelled` muestra «Exportación cancelada»; cualquier otro error se lanza (quien llama muestra `mensaje(e)` en un aviso); si va bien, se muestra un aviso (toast) con el tamaño, la ruta, «Abrir» (`export_open`) y «Mostrar en carpeta» (`export_reveal`).
 
@@ -91,11 +92,24 @@ Decisión: el mazo que se envía es la instantánea en memoria, no lo que hay en
 
 ### División del PDF
 
-`PrintSettings.splitEvery` (`Option<u32>`, en la interfaz «Partir cada» N «hojas»; vacío significa un solo fichero). `trozos(plan, n)` agrupa las páginas por `page.sheet / n`, de modo que el anverso y el reverso de una hoja siempre quedan en el mismo fichero. Nombres de salida: `ruta_trozo` conserva la ruta elegida cuando hay un solo fichero; si no, `<stem> (1).pdf`, `<stem> (2).pdf`... junto a ella. `ExportResult.paths` lista todos los ficheros escritos. Test `partir_cada_dos_hojas`. Una cancelación tras escribir algunos trozos deja esos trozos anteriores (cada uno se escribió de forma atómica); **Deducido** de la estructura del bucle en `exportar`.
+`PrintSettings.splitEvery` (`Option<u32>`, en la interfaz «Partir cada» N «hojas»; vacío significa un solo fichero). `trozos(plan, n)` agrupa las páginas por `page.sheet / n`, de modo que el anverso y el reverso de una hoja siempre quedan en el mismo fichero. Nombres de salida: `ruta_trozo` conserva la ruta elegida cuando hay un solo fichero; si no, `<stem> (1).pdf`, `<stem> (2).pdf`... junto a ella. `ExportResult.paths` lista todos los ficheros escritos. Test `partir_cada_dos_hojas`. En Android los trozos van en cambio en un solo ZIP (más abajo). Una cancelación tras escribir algunos trozos deja esos trozos anteriores (cada uno se escribió de forma atómica); **Deducido** de la estructura del bucle en `exportar`.
 
 ### Estimación
 
-`export_estimate` vuelve a ejecutar `plan` y `encargo(.., None)` (sin referencias de diseño, de modo que las cartas diseñadas se cuentan por su blob de miniatura guardado) y multiplica `pdf::estimate::bytes_por_imagen(...)` por el número de especificaciones distintas. Es una aproximación, usada solo para avisar por encima de 500 MiB. Test `la_estimacion_cuenta_imagenes_distintas`.
+`export_estimate` vuelve a ejecutar `plan` y `encargo(.., None)` (sin referencias de diseño, de modo que las cartas diseñadas se cuentan por su blob de miniatura guardado) y multiplica `pdf::estimate::bytes_por_imagen(...)` por el número de especificaciones distintas. Es una aproximación, usada solo para avisar. Test `la_estimacion_cuenta_imagenes_distintas`.
+
+También contesta dos cosas pensando en el móvil. `files` es el número de PDF que saldrán (`trozos(plan, splitEvery).len()`), para que la pantalla pida un ZIP en vez de un PDF antes de lanzar el trabajo. `memory` y `lowMemory` son el **aviso de memoria**: `memoria_necesaria` suma todas las imágenes ya codificadas (krilla las guarda enteras hasta escribir) más, por hilo de trabajo, la carta decodificada y sus copias de trabajo (`ancho x alto x 4 x 3` bytes), y `cabe_en_memoria` dice que no cabe cuando eso pasa del 60 % de la memoria libre que da `sysinfo` (`memoria_libre`; 0 significa que no se sabe y nunca avisa). Por qué: en un móvil con poca memoria Android mata la app a mitad de la exportación, sin error que enseñar, así que el aviso va antes. Reutiliza el mismo diálogo que el aviso de tamaño, con una frase más. Tests `la_memoria_necesaria_suma_las_imagenes_y_el_trabajo_de_cada_hilo` y `un_deck_de_100_cartas_a_600_ppp_en_png_no_cabe_en_2_gb_y_a_300_si`.
+
+## Exportar en el móvil (Android)
+
+En Android el diálogo de guardar no devuelve una ruta sino una URI `content://`: un permiso que el sistema concede a ese único fichero, sin carpeta a su lado y sin extensión. Todo lo que exporta pasa por `src-tauri/src/fichero.rs` ([IPC y manejo de errores](IPC-y-manejo-de-errores)) y en escritorio nada cambia (una ruta es una ruta).
+
+- **Escribir un PDF.** `exportar_en` (`commands/export.rs`): cuando `path` es una URI (o `zip` está activo) el PDF se compone en una carpeta temporal de la caché con `fichero::temporal` y solo después se copia al destino con `fichero::copiar_a`. Motivo: un `content://` no se puede renombrar, así que la escritura atómica de `escribir_atomico` (`.part` y renombrar) no existe allí. El resultado da la URI como única ruta.
+- **PDF partido y PNG van en un ZIP.** Con `splitEvery` la exportación escribiría varios ficheros, y junto a un `content://` no se pueden crear ficheros. Por eso la pantalla pide un `.zip` (`pedirDestino` en `acciones.ts` llama a `saldraPartido`, que lee `files` de `export_estimate`) y `zip_de_trozos` empaqueta los trozos con `fichero::zip_de_lista`. La exportación de PNG del diseñador hace lo mismo: Android no tiene selector de carpetas, así que `elegirDestinoDeImagenes` (`src/lib/dialogos.ts`) pide un ZIP y `png_en_zip` (`commands/diseno.rs`) comprime las carpetas `es/`, `en/`... con `fichero::zip_de_carpeta`. Los PDF y las imágenes ya van comprimidos, así que se guardan tal cual (`Stored`), sin deflate.
+- **Compartir.** Junto a «Guardar» el móvil ofrece «Compartir» (en el menú de «más formas» de `menu-exportar.tsx`: compartir el PDF, la lista como texto, el `.pbdeck`; y como acción del aviso de «guardado», en lugar de «Abrir» y «Mostrar en carpeta»). La pantalla pide a `fichero_temporal` una ruta en la caché, exporta allí (`exportarA(..., { compartir: true, zip })`, que se salta el aviso de «guardado») y llama a `compartir_fichero`. Rust copia a la caché un fichero que no esté en ella (`para_compartir`: el `FileProvider` del proyecto de Android solo ve la caché), saca el tipo MIME de la extensión (`mime_de`) y pide al plugin de Android un `ACTION_SEND` ([Capa de aplicación Rust](Capa-de-aplicación-Rust)). La copia se queda en la caché hasta el siguiente barrido: la otra app la lee cuando quiere.
+- **Lo que no hay en el móvil.** «Mostrar en carpeta» (`export_reveal`) y «Abrir» con el visor del sistema no existen; «Exportar imagen» escribe en el `content://` elegido como cualquier otro fichero.
+
+La calidad de impresión de fábrica sigue siendo 600 PPP también en el móvil (el aviso de memoria es la única protección). **Deducido:** si se quiere un valor menor de fábrica para móviles sigue siendo una decisión de producto.
 
 ## Panel de ajustes (`src/features/export/export-panel.tsx`)
 
@@ -188,11 +202,14 @@ El texto de la lista lo escribe `proxy_core::decklist::exportar` (`FormatoLista:
 | Error al escribir el PDF | `ErrorCode::Pdf` con `detalle`. |
 | Cancelar | `ErrorCode::Cancelled`, que la interfaz trata como «Exportación cancelada». |
 | Hay otro trabajo en marcha | La interfaz lanza `Busy` antes de llamar a Rust. |
+| Móvil con poca memoria libre | No es un fallo: el diálogo de tamaño añade una frase (`lowMemory`) y decide la persona. |
+| No se puede abrir o escribir el `content://` elegido | `ErrorCode::Io` con `detalle` (`io_uri` lo apunta en el registro). |
+| «Mostrar en carpeta» en Android | `ErrorCode::Unsupported` (`detalle: content`). |
 | Diseño perdido entre la planificación y el renderizado | `ErrorCode::Internal` («diseno perdido»). |
 
 ## Tests
 
-- Rust: tests de `src-tauri/src/commands/export.rs` (`exportar_veinte_cartas_en_duplex`, `exportar_cartas_disenadas`, `una_dfc_disenada_sale_con_cada_cara_en_su_sitio`, `un_plano_disenado_sale_grande_en_su_hoja`, `cancelar_no_toca_el_destino`, `partir_cada_dos_hojas`, `la_estimacion_cuenta_imagenes_distintas`, `la_hoja_de_calibracion_se_escribe` y un test de principio a fin), tests de `src-tauri/crates/proxy-core/src/decklist/exportar.rs`, `src-tauri/src/jobs.rs`.
+- Rust: tests de `src-tauri/src/commands/export.rs` (`exportar_veinte_cartas_en_duplex`, `exportar_cartas_disenadas`, `una_dfc_disenada_sale_con_cada_cara_en_su_sitio`, `un_plano_disenado_sale_grande_en_su_hoja`, `cancelar_no_toca_el_destino`, `partir_cada_dos_hojas`, `la_estimacion_cuenta_imagenes_distintas`, `la_hoja_de_calibracion_se_escribe` y un test de principio a fin), tests de `src-tauri/crates/proxy-core/src/decklist/exportar.rs`, `src-tauri/src/jobs.rs`; para el móvil, `los_trozos_de_un_pdf_partido_van_en_un_zip` y los tests de memoria de `commands/export.rs`, y los `Acceso` simulados de `fichero.rs`.
 - Frontend: `src/features/export/__tests__/acciones.test.ts` (bus de eventos simulado).
 
 ## Por dónde empezar para ampliarlo
@@ -210,3 +227,6 @@ El texto de la lista lo escribe `proxy_core::decklist::exportar` (`FormatoLista:
 - [Parseo de la lista del mazo](Parseo-de-la-lista-del-mazo)
 - [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador)
 - [IPC y manejo de errores](IPC-y-manejo-de-errores)
+- [Capa de aplicación Rust](Capa-de-aplicación-Rust)
+- [Móvil](Móvil)
+- [Pasar decks](Pasar-decks)

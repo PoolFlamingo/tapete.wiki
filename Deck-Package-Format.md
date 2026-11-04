@@ -2,7 +2,7 @@
 
 **English** · [Español](Formato-del-paquete-de-mazo)
 
-A `.pbdeck` file is a ZIP that carries one deck together with every image it uses, so it can be moved to another computer (or backed up) without losing anything. Code: `src-tauri/src/package.rs` (`export`, `import`, `blobs_del_deck`), commands `deck_export_package` / `deck_import_package` in `src-tauri/src/commands/library.rs`.
+A `.pbdeck` file is a ZIP that carries one deck together with every image it uses, so it can be moved to another computer (or backed up) without losing anything. Code: `src-tauri/src/package.rs` (`export`, `import`, `blobs_del_deck`), commands `deck_export_package` / `deck_import_package` in `src-tauri/src/commands/library.rs`, and, for the import dialog, sharing and passing decks, `paquete_leer`, `paquete_importar`, `deck_paquete_info`, `deck_paquete_guardar` and `deck_paquete_compartir` in `src-tauri/src/commands/pasar.rs`. On Android the paths are `content://` URIs and go through `src-tauri/src/fichero.rs`.
 
 The format is deliberately boring: a JSON manifest plus the original image files named by their SHA-256. Import distrusts everything in the file.
 
@@ -26,7 +26,7 @@ Serialized from the private `Manifiesto` struct (pretty-printed JSON):
 | `version` | u32 | Package version, currently `VERSION = 2`. |
 | `deck` | `Deck` | The whole [Deck-Model](Deck-Model) value, as JSON (cards, settings, default back, `decklistText`, marks, designs...). |
 | `colecciones` | `Vec<Collection>` | The designer collections referenced by the designs in the deck (`design.collection`). `#[serde(default)]`. |
-| `biblioteca` | optional | Library data: `etiquetas` (`[{nombre, color, icono?}]`; `icono`, an Iconify id, is written only when the tag has one), `notas` (string), `idioma` (optional language override), `listas` (the game table's game lists, `[ListaDeJuego]` with copy ids of this deck; omitted when empty). `#[serde(default)]`; every inner field also defaults. |
+| `biblioteca` | optional | Library data: `etiquetas` (`[{nombre, color, icono?}]`; `icono`, an Iconify id, is written only when the tag has one), `notas` (string), `idioma` (optional language override), `linaje`, `actualizado` and `portada` (see «Import options, lineage and «without proxies»»), `listas` (the game table's game lists, `[ListaDeJuego]` with copy ids of this deck; omitted when empty). `#[serde(default)]`; every inner field also defaults. |
 
 Short example of the shape (abridged):
 
@@ -47,7 +47,7 @@ Short example of the shape (abridged):
 | Not included | Consequence on the other computer |
 |---|---|
 | Imported fonts and frame packs (`app_data_dir/fuentes`, `marcos/`) | Designs fall back to the built-in ones ("the house" fonts and packs). |
-| Favourite flag, chosen cover card | Not part of `Biblioteca`. |
+| Favourite flag | Not part of `Biblioteca`. (The chosen cover card does travel, as `portada`.) |
 | Card ids | Regenerated on import. |
 | Scryfall metadata cache | Not needed: `CardMeta` is inside each card. |
 
@@ -58,7 +58,7 @@ Short example of the shape (abridged):
 | 1 | Deck + images. |
 | 2 | Designer data (`DeckCard.design`) and the collections they use (`colecciones`). |
 
-`biblioteca` (tags, notes, and later the language override and the game lists) was added **without** bumping `version`: it is optional, and serde ignores unknown fields in older apps, which simply do not see it. The same pattern is used for later `Deck` fields (see [Deck-Model](Deck-Model)).
+`biblioteca` (tags, notes, and later the language override, the game lists, the lineage, its time and the cover) was added **without** bumping `version`: it is optional, and serde ignores unknown fields in older apps, which simply do not see it. The same pattern is used for later `Deck` fields (see [Deck-Model](Deck-Model)).
 
 Import rules, in order (`package::import`):
 
@@ -122,9 +122,41 @@ Step-by-step behaviour:
 - **Completeness.** Every hash in `blobs_del_deck(&deck)` must either be in the ZIP or already exist locally (`blobs.locate`), else `InvalidInput` (`motivo = falta_imagen`). This check does not cover collection emblems; those are verified later by `colecciones::save` (`blob_missing`).
 - **Images.** `put_bytes` stores each image (rejecting non-images with `Unsupported`/`Image` and sides over 12000 px). The origin is looked up in the deck (`deck_origen`), so a Scryfall image keeps `ScryfallPng`/`ScryfallLarge` (and therefore edge-darkening behaviour); unknown ones become `Upload`. Existing blobs are deduplicated for free.
 - **Collections.** A collection whose `id` already exists locally is **not** replaced: this computer's version wins. Others are saved through `colecciones::save`, which also writes the emblem into `blob_refs`.
-- **Deck identity.** The imported deck always gets a new uuid and every card a new uuid (so importing the same file twice yields two independent decks). If a deck with exactly the same `name` exists, it is renamed to `"<name> (importado)"` (this Spanish suffix is hard-coded in `package.rs`, which departs from the rule that Rust never writes user-facing prose).
+- **Deck identity.** The imported deck always gets a new uuid and every card a new uuid (so importing the same file twice yields two independent decks). If a deck with exactly the same `name` exists, it is renamed to `"<name> (importado)"` (this Spanish suffix is hard-coded in `package.rs`, which departs from the rule that Rust never writes user-facing prose). With `Destino::Reemplazar` no deck is created: the existing one is rewritten and keeps its id and name (see «Import options, lineage and «without proxies»»).
 - **Library data.** Tags: each name is created or matched case-insensitively to an existing local tag; an existing tag keeps its local colour and its local icon; the package's icon is only set on a tag that has none. Notes are applied if non-empty. The language override is applied only if it is one of the supported codes (`etiquetas::IDIOMAS`), otherwise ignored. Game lists are saved again with a new id and their copy ids translated to the new card ids (`nuevos`, the map built while renumbering the cards); ids that are not in the deck are dropped ([Game Table](Game-Table)).
 - **Result.** The new `Deck` is returned and the library reloads. The command opens the file with `BufReader`.
+
+## Import options, lineage and «without proxies» (`import_con`, `Opciones`)
+
+Since lineage and passing decks ([Deck Sharing](Deck-Sharing)), importing is `package::import_con(reader, blobs, db, &Opciones)`; `import` is the same with the defaults. The screen no longer calls a bare import: the library's «Importar .pbdeck», a file opened from another app and a package received from another computer all open one dialog (`features/pasar/importar-dialog.tsx`) that first **reads** the file without importing (`paquete_leer` → `package::resumen`: name, card count, whether it carries proxies, what it would weigh without them, lineage, time, and a small cover) and then imports with what the person chose (`paquete_importar`). `deck_import_package` is still registered (**Inferred:** nothing on the screen calls it now).
+
+| Option | Effect |
+|---|---|
+| `solo_originales` | The deck goes through `proxy_core::compartir::sin_proxies` and the collections are dropped; if the deck has no default back, the app's generic one is used. Only the images that remain are stored. |
+| `destino: Nuevo` | A new deck (new ids). It keeps the **lineage and time** the package carries (a lineage from outside is only accepted if it is a short id, `linaje_sano`). |
+| `destino: GuardarLosDos` | A new, separate deck: its own lineage, as a duplicate. |
+| `destino: Reemplazar(id)` | The deck with that id is rewritten (see below). Its existence is checked before anything is touched. |
+
+New optional fields of `Biblioteca` (all `#[serde(default)]`, written only when present, so `VERSION` stays at 2 and an older app simply ignores them): `linaje` (the deck's lineage, shared by every copy of the same deck), `actualizado` (the time in ms of the version's last save, on the computer where it was made) and `portada` (the chosen cover card, by its id in the package). A package without them (from before) imports as a new deck whose lineage is its own id. Which lineage and what «newer» means are explained in [Deck Sharing](Deck-Sharing); the table is `deck_linaje` ([Storage and Blobs](Storage-and-Blobs)).
+
+**Replacing** (`Destino::Reemplazar`) keeps what belongs to this computer and takes the rest from the package:
+
+- Kept: the deck's **id** and **name**, its **tags, favourite, notes, language override and game history**.
+- Taken: the cards (with new card ids), the deck's settings and default back, the **game lists** of the package (the local ones pointed at card ids that no longer exist, so they are deleted first) and the **cover** if the package has one (otherwise none). The lineage stays and `actualizado` becomes the package's.
+- The tags, favourite, notes and language of a package are **only applied to a new deck**; a replaced one is not touched.
+- **A failed replace undoes itself.** Before rewriting, `import_con` keeps a `Copia` of the local deck (the deck, its play lists, its cover and its lineage); if any step after saving the new content fails, `Copia::restaurar` writes them back and the error is returned. Why not a transaction: each step (`decks`, `listas`, `etiquetas`, `linaje`) asks for the database connection on its own. A new deck that fails halfway is simply deleted.
+- **If the replaced deck is the one open**, the screen first lends it to Rust (`prestarDeck(id, { conservar: false })`, [State Stores](State-Stores)): pending changes are saved, the autosave does not write over what Rust is writing, and afterwards the deck is reloaded from Rust.
+
+Exporting has matching variants: `export_con(…, sin_proxies)` (`deck_paquete_guardar`, `deck_paquete_compartir`), `export_en_fichero` (writes straight to a file one image at a time, to send it without holding the ZIP in memory) and `tamano_estimado` (the sum of the images with or without proxies, without building anything, for the offer). `miniatura` makes the small JPEG cover. The export of a deck now also writes its lineage, time and cover.
+
+### Opening a `.pbdeck` from another app (Android)
+
+The `.pbdeck` has no MIME type of its own, so the manifest (`src-tauri/gen/android/app/src/main/AndroidManifest.xml`) has two `VIEW` `intent-filter`s on the main activity:
+
+1. `content` and `file` URIs with `application/zip`, `application/x-zip-compressed` or `application/octet-stream` and a path ending in `.pbdeck` (`pathPattern` only works with a `host`, hence `host="*"`). There are four patterns, with zero to three more dots before `.pbdeck`: Android's `PatternMatcher` does not backtrack, its `.*` stops at the first dot, and a name such as `my.deck.pbdeck` would not match `.*\\.pbdeck` alone.
+2. The same types for `content` from the Downloads provider only (`com.android.providers.downloads.documents`): its URIs are numeric (`…/document/msf:1234`) with no file name, so the path pattern cannot match. Side effect: the app appears in «Abrir con» for any binary in Downloads, and Rust refuses anything that is not a package when reading it.
+
+The `android-extra` plugin collects the URI of the intent and `abrir.rs` stores it and emits `pbdeck://abierto`; if the app was started by that file, the screen was not listening yet and asks for it once with `pbdeck_pendiente`. When the activity is recreated from Recents after the process died, Android hands over the original intent again; the plugin ignores an intent with `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`, so the same file does not open the import dialog a second time. **Nothing is imported at that point**: it opens the import dialog above. The URI is a `content://`, which `fichero.rs` copies to the cache before reading (a ZIP needs `Seek`, and a cloud provider may give a pipe); the copy is deleted afterwards.
 
 ## Safety limits and trust model
 
@@ -154,6 +186,12 @@ Known gaps to be aware of (read from the code; **Inferred** where noted as risk)
 | `las_listas_para_jugar_viajan_con_los_ids_nuevos` | A game list travels, follows the new card ids and loses an id that was not in the deck. |
 | `un_deck_disenado_viaja_con_su_arte_y_su_coleccion` | Designs, art, emblem and collection survive, and `blob_refs` protects the art from GC on the new machine. |
 | `el_mismo_deck_da_el_mismo_fichero` | Deterministic output. |
+| `el_linaje_hace_ida_y_vuelta_entre_equipos` | Export, import elsewhere, export and import back: same lineage and time. |
+| `guardar_los_dos_es_otro_linaje_y_un_duplicado_tambien` | «Guardar los dos» and a duplicate get their own lineage. |
+| `un_linaje_raro_de_fuera_se_ignora` | A crafted lineage is not accepted. |
+| `reemplazar_conserva_lo_de_aqui_y_toma_las_cartas_las_listas_y_la_portada` | What replacing keeps and takes. |
+| `solo_originales_no_guarda_las_imagenes_propias_y_pesa_menos` | Import without proxies. |
+| a package from 3.2.3 without lineage | Still imports, as a new deck. |
 | `una_imagen_alterada_se_rechaza` | Hash validation. |
 | `una_ruta_con_puntos_se_rechaza` | Zip-slip. |
 | `sin_manifiesto_o_de_otro_formato_no_entra` | Manifest and format checks. |
@@ -169,6 +207,8 @@ Known gaps to be aware of (read from the code; **Inferred** where noted as risk)
 - [Deck-Model](Deck-Model)
 - [Storage-and-Blobs](Storage-and-Blobs)
 - [Deck-Library](Deck-Library)
+- [Deck-Sharing](Deck-Sharing)
+- [Mobile](Mobile)
 - [Export](Export)
 - [Designer-App-Layer](Designer-App-Layer)
 - [IPC-and-Error-Handling](IPC-and-Error-Handling)

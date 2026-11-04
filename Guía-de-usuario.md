@@ -24,6 +24,7 @@ Todo lo pesado (consultas a Scryfall, descargas, procesado de imagen, PDF, estad
 - [El editor de cartas (pestaña Diseñar)](#el-editor-de-cartas-pestaña-diseñar)
 - [Jugar con un deck (pestaña Jugar)](#jugar-con-un-deck-pestaña-jugar)
 - [Ajustes](#ajustes)
+- [En el móvil o la tableta](#en-el-móvil-o-la-tableta)
 - [Dónde viven tus datos](#dónde-viven-tus-datos)
 - [Atajos de teclado y ratón](#atajos-de-teclado-y-ratón)
 - [Solución de problemas](#solución-de-problemas)
@@ -37,6 +38,7 @@ Los instaladores de cada versión están adjuntos en la página *Releases* del r
 | Linux (x86_64) | `.deb`, `.rpm`, AppImage | Compilado en Ubuntu 22.04 con WebKitGTK 4.1. Instalar una actualización desde un `.deb`/`.rpm` pide tu contraseña (mediante `pkexec`). |
 | Windows (x86_64) | Instalador NSIS (`.exe`), MSI | El actualizador ejecuta el instalador en modo `passive` (`plugins.updater.windows.installMode`). |
 | macOS | Paquete `.app` (y el DMG que genera Tauri), para Apple Silicon (`aarch64-apple-darwin`) e Intel (`x86_64-apple-darwin`) | Dos compilaciones separadas, una por arquitectura. |
+| Android (8.0 o más nuevo, ARM de 64 bits) | `.apk` | No está en ninguna tienda: se descarga de la misma página de *Releases*. Véase [En el móvil o la tableta](#en-el-móvil-o-la-tableta). |
 
 Trampas conocidas que importan a un usuario:
 
@@ -313,6 +315,51 @@ El engranaje abre un diálogo (`src/features/settings/settings-dialog.tsx`, `Set
 
 Las mismas dos acciones están también en el panel de la lista (limpiar la caché) y en la biblioteca (liberar espacio): vaciar la caché nunca hace perder las imágenes de los mazos (véase [Almacenamiento y blobs](Almacenamiento-y-blobs)).
 
+## En el móvil o la tableta
+
+Proxy Builder también funciona en móviles y tabletas Android. Es la misma app con los mismos mazos, reorganizada para una pantalla táctil; todo lo de esta guía vale, con los gestos de abajo en lugar del ratón. La referencia con los porqués es [Móvil](Móvil).
+
+![Hojas en un móvil](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/movil/hojas.jpg)
+
+### Instalar
+
+1. En el teléfono, abre la página de *Releases* del repositorio en el navegador y descarga el `.apk` de la última versión.
+2. Abre el fichero descargado. Android te pedirá permitir la instalación de apps desde esa fuente (tu navegador o el gestor de ficheros): permítela una vez. Si pregunta también por un análisis de seguridad, puedes continuar.
+3. Abre Proxy Builder. Las actualizaciones llegan después dentro de la app: **Ajustes > Actualizaciones** (o el botón de actualizar) baja la versión nueva e **Instalar** se la entrega a Android, que te pide confirmar y vuelve a abrir la app.
+
+La app no está en Google Play. Solo el `.apk` oficial se instala encima de una copia existente, y desinstalar la app borra su biblioteca, así que exporta antes tus mazos como ficheros `.pbdeck` si quieres una copia.
+
+### Cómo cambian las pantallas
+
+- **Móvil.** Las cuatro pantallas son pestañas abajo (Deck, Diseñar, Biblioteca, Jugar) con **Más** para Ajustes, el tutorial y las actualizaciones. En Deck, tres pestañas: **Lista**, **Hojas** y **Exportar**. Los diálogos ocupan toda la pantalla. En Android la app va siempre a pantalla completa (las barras del sistema están escondidas; desliza desde el borde para verlas un momento), todas las pantallas tienen la misma barra de arriba con su acción principal y un botón **...** para lo demás, y los menús suben desde abajo como hojas con un botón de cerrar arriba a la derecha.
+- **Tableta.** Deck enseña la lista y las hojas una al lado de la otra, y **Exportar** se abre con un botón de la barra de arriba. La lista de cartas de Diseñar se abre con un botón.
+- **Diseñar en el móvil** tiene las mismas seis pestañas y opciones que en el ordenador. De pie, la carta va arriba y el formulario debajo; de lado, la carta ocupa todo el alto y el formulario queda a su derecha. Renumerar, diseñar todo el deck, exportar imágenes, las colecciones y las letras y packs están en el menú «⋯» de la carta.
+- **Jugar en el móvil** enseña un tablero a la vez, con una barra para cambiar de jugador, una **Mano** a pantalla completa y una pantalla de vida. Gira el teléfono para jugar; la partida sigue abierta si te vas a otra app. En **Jugar**, los decks ocupan la pantalla y un panel con el nombre, el formato y la lista para jugar queda abajo (a la derecha si el teléfono está de lado); la vida, el mulligan y las demás opciones están en el botón **Opciones**. Tocar una carta de la mesa la enseña entera y en grande, con el botón de cerrar a su lado.
+
+### Gestos
+
+| En lugar de... | En la pantalla táctil |
+|---|---|
+| Clic derecho | **Mantener pulsado** (medio segundo, más o menos) |
+| Pasar el ratón para ver una pista | Una **i** pequeña junto a la explicación; mantén pulsado un botón de icono para ver su nombre |
+| Pasar el ratón por una carta para leerla en la mesa | **Tocarla** |
+| Ctrl+clic para elegir varios | Mantén pulsado un mazo en la Biblioteca para empezar a elegir y **toca** más |
+| Arrastrar una carta en las hojas | Arrástrala por su **asa** (sale en la carta seleccionada); un **toque** en la carta seleccionada abre su menú |
+| Ctrl+rueda para hacer zoom en las hojas | **Pellizcar** con dos dedos |
+| Arrastrar la ilustración en Diseñar | Arrástrala con un dedo; **pellizca** para agrandarla o encogerla |
+| Zoom en la mesa | **Dos dedos** sobre el campo de batalla |
+| Atajos de teclado | Los botones y los menús; los atajos que salen en los menús se ocultan |
+
+La primera vez que salen hojas, el zoom ajusta una hoja al ancho de la pantalla. El botón o gesto **atrás** cierra lo que esté abierto (diálogo, menú, hoja), luego vuelve una pantalla y, al final, pide pulsarlo otra vez para salir. La app guarda tu deck y la carta que diseñas cuando te vas de ella, así que no se pierde nada si Android la cierra en segundo plano.
+
+### Ficheros y compartir
+
+- Importar y exportar usan el selector de ficheros de Android. Un PDF partido en varios ficheros, o las imágenes PNG, salen en un solo **ZIP**.
+- Tras exportar, **Compartir** manda el fichero a otra app (un visor de PDF, mensajes, un servicio de impresión). **Abrir con** un `.pbdeck` desde tu app de ficheros lo importa, preguntando antes cómo.
+- Para pasar un deck a otro aparato, usa **Enviar / Recibir** en la Biblioteca o **Compartir…** en el menú de un deck: véase [Pasar decks](Pasar-decks).
+- No se puede pegar una imagen del portapapeles ni soltar ficheros sobre la app; usa «Añadir imágenes».
+- Los PDF grandes necesitan memoria: la app avisa antes de un PDF que quizá no quepa. Bajar la calidad a JPEG 90 ayuda.
+
 ## Dónde viven tus datos
 
 La app usa las carpetas por aplicación estándar del sistema operativo para el identificador `com.estigio.proxybuilder` (`identifier` de `tauri.conf.json`):
@@ -323,7 +370,7 @@ La app usa las carpetas por aplicación estándar del sistema operativo para el 
 | Carpeta de caché de la app | `renders/` (miniaturas y derivados), `mesa/` (las imágenes de las cartas de la mesa de juego), catálogo de nombres de Scryfall | Sí: se reconstruye |
 | Carpeta de registros de la app | `proxy-builder.log` (se registra cada petición de red, lo que permite comprobar que un mazo guardado no descarga nada) | Sí |
 
-Los mazos son locales y privados. Para llevar un mazo de un ordenador a otro: exporta el `.pbdeck` desde la biblioteca o desde el menú de exportación e impórtalo en la otra máquina. Véase [Almacenamiento y blobs](Almacenamiento-y-blobs).
+Los mazos son locales y privados. Para llevar un mazo de un ordenador a otro: exporta el `.pbdeck` desde la biblioteca o desde el menú de exportación e impórtalo en la otra máquina, o pásalo directamente con **Enviar / Recibir** ([Pasar decks](Pasar-decks)). Véase [Almacenamiento y blobs](Almacenamiento-y-blobs).
 
 ## Atajos de teclado y ratón
 
@@ -344,6 +391,7 @@ En macOS la tecla Comando hace de Ctrl (el código comprueba `metaKey`). El text
 
 - **Una carta dice «no encontrada»**: comprueba el nombre; prueba la búsqueda de cartas («Añadir carta») o un ajuste de idioma distinto. La casilla conserva un aviso hasta que se arregla.
 - **Scryfall va en el navegador pero no en la app**: el error dice ahora el porqué. «No se ha podido conectar con el servidor…» es que la app no llegó (cortafuegos, antivirus o un proxy; se usa el proxy del sistema de Windows y macOS). «El servidor ha rechazado la petición (error 403)…» es que el Cloudflare de Scryfall rechazó esa red: suele ser una VPN, un proxy o una conexión bloqueada o marcada; prueba con otra red. Las líneas que empiezan por `red:` en `proxy-builder.log` (en Windows, `%LOCALAPPDATA%\com.estigio.proxybuilder\logs\`) llevan el detalle entero.
+- **En Android, «Instalar» abre una pantalla de ajustes**: Android necesita que permitas a Proxy Builder instalar apps; permítelo, vuelve y toca **Instalar** otra vez.
 - **La actualización dice que no es compatible**: estás ejecutando una compilación que no viene de un instalador (compilación de desarrollo) o un binario suelto.
 - **La actualización pide contraseña en Linux**: es lo esperado con `.deb`/`.rpm` (se instalan con `pkexec`).
 - **Al cerrar sale «¿Cerrar Proxy Builder?»**: se perdería o interrumpiría algo (un trabajo en marcha, una actualización bajando, cambios sin guardar en la carta o en una ventana). Lee la lista: cancela para volver y terminar o guardar, o «Cerrar igualmente».
@@ -357,5 +405,5 @@ En macOS la tecla Comando hace de Ctrl (el código comprueba `metaKey`). El text
 - [Arquitectura](Arquitectura), [Arquitectura del frontend](Arquitectura-del-frontend)
 - [Panel de la lista del mazo](Panel-de-la-lista-del-mazo), [Exportación](Exportación), [Estadísticas](Estadísticas), [Biblioteca de mazos](Biblioteca-de-mazos)
 - [Visión general del diseñador](Visión-general-del-diseñador), [Packs de marcos](Packs-de-marcos)
-- [Mesa de juego](Mesa-de-juego), [Motor de la mesa](Motor-de-la-mesa)
+- [Mesa de juego](Mesa-de-juego), [Motor de la mesa](Motor-de-la-mesa), [Móvil](Móvil), [Pasar decks](Pasar-decks)
 - [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas), [Preparación del entorno de desarrollo](Preparación-del-entorno-de-desarrollo)

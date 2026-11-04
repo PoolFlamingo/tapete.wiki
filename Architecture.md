@@ -2,7 +2,7 @@
 
 **English** · [Español](Arquitectura)
 
-Proxy Builder is a Tauri 2 desktop app: a React/TypeScript front end that only draws screens and holds screen state, an app crate (`proxy-builder`) that owns I/O (SQLite, disk, network, Tauri), and a pure crate (`proxy-core`) that owns every deterministic computation (parsing, page geometry, image processing, PDF, statistics, card-design engine). This page is the whole-system view; each box links to the page that goes deep.
+Proxy Builder is a Tauri 2 app, for desktop and Android: a React/TypeScript front end that only draws screens and holds screen state, an app crate (`proxy-builder`) that owns I/O (SQLite, disk, network, Tauri), and a pure crate (`proxy-core`) that owns every deterministic computation (parsing, page geometry, image processing, PDF, statistics, card-design engine). This page is the whole-system view; each box links to the page that goes deep.
 
 ## The three layers
 
@@ -14,7 +14,7 @@ Proxy Builder is a Tauri 2 desktop app: a React/TypeScript front end that only d
 | Game engine crate `mesa` | `src-tauri/crates/mesa/src/` | The game table: model, action catalogue, deterministic randomness, visibility, undo and replay (see [Game Engine](Game-Engine)) | Same as `proxy-core`, plus any clock or outside randomness |
 | Room server (separate repository) | `server/` (ignored by the app) | Identity without accounts, playgroups, invitations, rooms, signalling, host election and migration, the relay callout (see [Online Play](Online-Play)) | Carry the game itself: games are P2P between the apps |
 
-The Rust crates are members of one Cargo workspace declared in `src-tauri/Cargo.toml` (`members = [".", "crates/proxy-core", "crates/mesa"]`). `proxy-core` has its own error enums (`LayoutError`, `ImagingError`, `PdfError`, `ProbeError`, `DisenoError`, `PackError`, `LineError`) and the app converts them to `AppError` with `From` impls (see [IPC and Error Handling](IPC-and-Error-Handling)).
+The Rust crates are members of one Cargo workspace declared in `src-tauri/Cargo.toml` (`members = [".", "crates/proxy-core", "crates/mesa", "plugins/android-extra"]`). `proxy-core` has its own error enums (`LayoutError`, `ImagingError`, `PdfError`, `ProbeError`, `DisenoError`, `PackError`, `LineError`) and the app converts them to `AppError` with `From` impls (see [IPC and Error Handling](IPC-and-Error-Handling)).
 
 ```mermaid
 flowchart TB
@@ -85,8 +85,43 @@ These come from `CLAUDE.md`; each is an invariant that code review and CI enforc
 | Shared types come from Rust: `#[derive(TS)] #[ts(export)]` and `pnpm bindings` write `src/bindings/`. Never edited by hand. | Front/back type drift is impossible to ship silently. | `.cargo/config.toml` sets `TS_RS_EXPORT_DIR` |
 | The screen talks to Rust only through `call()` in `src/lib/ipc.ts`. | The `Commands` interface makes the compiler check command names and argument/return types. | `src/lib/ipc.ts` |
 | The WebView never goes to the internet; all network is done by Rust. | Single place for rate limiting, allow-lists, redaction, logging; strict CSP. | `tauri.conf.json` CSP (`connect-src` is only `ipc:`); `scryfall/client.rs`; `fuentes::Externo` |
+| TLS is configured in one file, `src-tauri/src/tls.rs`: no other file builds an HTTP client, a `rustls` verifier or an iroh certificate setup (a test checks it). | Desktop uses the system verifier; Android embeds Mozilla's roots, because the system one panics there without its Kotlin side. | `tls.rs`, [Rust App Layer](Rust-App-Layer) |
+| Every command that reads or writes a file the person chose goes through `src-tauri/src/fichero.rs`, never `std::fs` on a dialog path. | On Android a dialog gives a `content://`, not a path; one door keeps desktop behaviour intact and mobile working. | `fichero.rs`, [IPC and Error Handling](IPC-and-Error-Handling) |
+| What only Android does (share, install an APK, screen flags, multicast lock, names of `content://`) lives in an own Kotlin plugin, `src-tauri/plugins/android-extra/`, and is called only from Rust through `android.rs`. | The screen keeps talking to Rust only; on desktop those calls are no-ops or `Unsupported`. | `android.rs`, [Rust App Layer](Rust-App-Layer) |
+| One iroh node per installation, for the game and for moving decks. | Two nodes would mean two identities, two sets of relay connections and two accept loops fighting for the same connections; the deck protocol (`proxy-builder/deck/1`) is one more ALPN on the node of the table (`proxy-builder/mesa/1`). | `red/nodo.rs`, `pasar/`, [Deck Sharing](Deck-Sharing) |
 | Everything outside Scryfall is downloaded through `fuentes::Externo`: closed allow-list of site and path, every redirect re-checked, size caps, images always decoded and re-encoded. | Limits the blast radius of a compromised or changed third-party site. | [External Sources](External-Sources) |
 | Changes to the maintainer's tree arrive as uncommitted edits; the cloud workflow never pushes. | Process rule, not code. | See [Conventions](Conventions) and [Testing and CI](Testing-and-CI) |
+
+## The mobile layer
+
+One code base serves desktop, tablet and phone; the phone is not a second app. What differs, and where:
+
+```mermaid
+flowchart LR
+    subgraph SCREEN["Screen (one React app)"]
+        FMT["lib/formato.ts: size (desktop, tablet, phone) + touch"]
+        COMP["components: Hoja, DialogoAdaptable, ayuda-tactil, pulsacion-larga..."]
+        PL["lib/plataforma.ts: is this a phone?"]
+    end
+    subgraph RUST["App crate"]
+        CMD["commands/*"]
+        FI["fichero.rs"]
+        AN["android.rs"]
+        TLS["tls.rs"]
+        CI["ciclo.rs"]
+        PA["pasar/ (shares the iroh node of the table)"]
+    end
+    KT["plugins/android-extra (Kotlin)"]
+    SCREEN -- "call()" --> CMD
+    CMD --> FI
+    CMD --> AN --> KT
+    CI -- "ciclo://pausa / vuelta" --> SCREEN
+```
+
+- **One interface that changes by format**, never separate screens: the hook `useFormato()` decides desktop, tablet or phone from the window width in CSS pixels (dp on Android) and from whether the device is touch, and sets attributes on `<html>`; components adapt (full-screen dialogs on a phone, sheets, long press instead of right click). Desktop does not change. See [Mobile](Mobile) and [Frontend Architecture](Frontend-Architecture).
+- **Rust still does everything heavy.** A phone runs the same parsing, rendering, PDF and network code; the mobile specifics are only the layer above (file access, lifecycle, TLS, the Kotlin plugin).
+- **No "close" on a phone.** Android may freeze or kill the process after the app leaves the screen, so `ciclo.rs` saves when the app goes to the background and reconnects when it comes back.
+- **One node, several protocols.** Playing online and moving decks use the same iroh endpoint, told apart by ALPN; only one accept loop runs at a time, and `pasar::ceder` hands the node over to whoever is entitled to it.
 
 ## Process boundaries
 
@@ -166,7 +201,7 @@ The app asks Tauri for directories in `lib.rs` setup and stores them in `state::
 
 | Location | Content | Source | Deletable without data loss? |
 |---|---|---|---|
-| `app_data_dir/library.db` | SQLite (WAL): `decks`, `deck_cards`, `blobs`, `blob_refs`, `presets`, `app_settings`, `scryfall_cards`, `tags`, `deck_tags`, `deck_listas`, `partidas`, `partida_decks`, `partida_imagenes`; migrations `0001`–`0008` in `src-tauri/src/store/migrations/` | `state.rs` → `AppState::open`, `store/db.rs` → `Db` | No |
+| `app_data_dir/library.db` | SQLite (WAL): `decks`, `deck_cards`, `blobs`, `blob_refs`, `presets`, `app_settings`, `scryfall_cards`, `tags`, `deck_tags`, `deck_listas`, `partidas`, `partida_decks`, `partida_imagenes`; migrations `0001`–`0009` in `src-tauri/src/store/migrations/` (the last adds `deck_linaje`, which tells which decks on different devices are the same one) | `state.rs` → `AppState::open`, `store/db.rs` → `Db` | No |
 | `app_data_dir/blobs/<2 hex>/<sha256>.<ext>` | Every image used by a deck (Scryfall PNGs, uploads, generated, designed) | `store/blobs.rs` → `BlobStore` | No |
 | `app_data_dir/fuentes/`, `marcos/`, `simbolos/` | Designer resources: imported fonts, frame packs (including downloaded packs and the "Original" frames), mana symbols | `diseno/recursos.rs` → `Recursos` | Re-downloadable, but user imports are lost |
 | `app_data_dir/letras-cjk/` | Noto Sans JP/KR/SC/TC (`<code>.ttf`) and their OFL licence, downloaded the first time a deck uses Japanese, Korean or Chinese as design language | `diseno/letras_cjk.rs`, read by `diseno/recursos.rs` | Yes (re-downloaded and SHA-256 checked) |
@@ -174,6 +209,8 @@ The app asks Tauri for directories in `lib.rs` setup and stores them in `state::
 | `app_data_dir/temas/` | Installed tweakcn themes (`<id>.json`) and their fonts (`fuentes/<hash>.woff2`) | `temas.rs` | Themes uninstalled |
 | `app_data_dir/partidas/actual.json.gz`, `partidas/imagenes/` | The game table's game in progress; copies of the own images that history replays paint | `mesa/guardada.rs`, `mesa/imagenes.rs` ([Game Table](Game-Table)) | The game in progress is lost; history replays lose those images |
 | `app_data_dir/iconos/elegidos.json`; `app_cache_dir/iconos/` | Iconify icons chosen by the user (kept for offline use); the picker's catalogue, renewed weekly | `iconos.rs` ([Icons](Icons)) | Cache yes; the chosen ones need the network again |
+| `app_cache_dir/fichero/<uuid>/` | Copies of the files the person chose on Android (a `content://` read as a file) and the files written before copying them to their destination or sharing them; swept after a day | `fichero.rs` | Yes |
+| `app_cache_dir/actualizacion/` | The Android update package once downloaded | `actualizar.rs` | Yes |
 | `app_cache_dir/renders/` | Thumbnail JPEGs keyed by `RenderSpec::key()`; `t/` search-result thumbnails; `b/` reduced artwork | `render.rs`, `protocol.rs`, `diseno/vista.rs` | Yes (`cache_clear`) |
 | `app_cache_dir/scryfall-card-names.json`, `scryfall-set-codes.json` | Scryfall name and set catalogues, renewed weekly | `scryfall/nombres.rs` | Yes |
 | `app_cache_dir/cockatrice-tokens.xml`; `app_cache_dir/mtgjson/nombres.sqlite` | Token catalogue and the multi-language name index | `fuentes/cockatrice.rs`, `fuentes/mtgjson.rs` | Yes |
@@ -192,6 +229,8 @@ Versions are the declared ranges in the manifests; the resolved versions in `src
 |---|---|---|---|
 | Shell | Tauri | `tauri = "2"` | 2.12.3 |
 | Plugins | `tauri-plugin-dialog`, `-opener`, `-updater`, `-window-state` | `"2"` | 2.8.2, 2.7.1, 2.14.0, 2.5.0 (window-state desktop only) |
+| Plugins for the phone | `tauri-plugin-fs` (Rust only, `content://`), `tauri-plugin-barcode-scanner` (QR), the project's own `tauri-plugin-android-extra` (Kotlin) | | `-fs` and `-barcode-scanner` `"2"`; Android needs JDK 21, SDK 37 and NDK 28.2 ([Development Setup](Development-Setup)) |
+| Local network | `iroh`, `iroh-mdns-address-lookup`, `qrcode` | | Online play, nearby devices and QR codes ([Online Play](Online-Play), [Deck Sharing](Deck-Sharing)) |
 | Types | `ts-rs` | `"12"` | 12.0.1 |
 | Database | `rusqlite` with `bundled` SQLite | `"0.40"` | 0.40.2 |
 | HTTP | `reqwest` (rustls, no OpenSSL; CI asserts `cargo tree -i openssl` is empty) | `"0.13"` | 0.13.5 |
@@ -233,6 +272,8 @@ Versions are the declared ranges in the manifests; the resolved versions in `src
 | Statistics dialog | [Statistics](Statistics) |
 | Card designer | [Designer Overview](Designer-Overview), [Designer Engine](Designer-Engine), [Designer Composition](Designer-Composition), [Frame Packs](Frame-Packs), [Designer App Layer](Designer-App-Layer), [Designer UI](Designer-UI) |
 | Front end structure, stores, i18n, themes, settings | [Frontend Architecture](Frontend-Architecture), [State Stores](State-Stores), [Internationalization](Internationalization), [Themes and Skins](Themes-and-Skins), [Settings and Shell](Settings-and-Shell) |
+| The phone and tablet layouts, Android, touch, lifecycle | [Mobile](Mobile) |
+| Moving decks between devices | [Deck Sharing](Deck-Sharing) |
 | Feature screens | [Decklist Panel](Decklist-Panel), [Add Card and Variants](Add-Card-and-Variants), [Set Browser](Set-Browser), [Deck Library](Deck-Library), [Card Editor Dialog](Card-Editor-Dialog) |
 | Dev setup, CI, releases, conventions | [Development Setup](Development-Setup), [Testing and CI](Testing-and-CI), [Releases and Auto Updates](Releases-and-Auto-Updates), [Conventions](Conventions) |
 
@@ -252,3 +293,5 @@ Versions are the declared ranges in the manifests; the resolved versions in `src
 - [Glossary](Glossary)
 - [File Index](File-Index)
 - [Online Play](Online-Play)
+- [Mobile](Mobile)
+- [Deck Sharing](Deck-Sharing)

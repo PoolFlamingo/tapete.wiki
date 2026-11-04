@@ -2,7 +2,7 @@
 
 [English](Architecture) · **Español**
 
-Proxy Builder es una aplicación de escritorio Tauri 2: un frontend React/TypeScript que solo pinta pantallas y guarda el estado de pantalla, un crate de la app (`proxy-builder`) que se encarga de la E/S (SQLite, disco, red, Tauri) y un crate puro (`proxy-core`) que se encarga de todo cálculo determinista (parseo, geometría de página, procesado de imagen, PDF, estadísticas, motor de diseño de cartas). Esta página es la vista de todo el sistema; cada caja enlaza a la página que profundiza en ella.
+Proxy Builder es una aplicación Tauri 2, para escritorio y Android: un frontend React/TypeScript que solo pinta pantallas y guarda el estado de pantalla, un crate de la app (`proxy-builder`) que se encarga de la E/S (SQLite, disco, red, Tauri) y un crate puro (`proxy-core`) que se encarga de todo cálculo determinista (parseo, geometría de página, procesado de imagen, PDF, estadísticas, motor de diseño de cartas). Esta página es la vista de todo el sistema; cada caja enlaza a la página que profundiza en ella.
 
 ## Las tres capas
 
@@ -14,7 +14,7 @@ Proxy Builder es una aplicación de escritorio Tauri 2: un frontend React/TypeSc
 | Crate del motor de la mesa `mesa` | `src-tauri/crates/mesa/src/` | La mesa de juego: modelo, catálogo de acciones, azar determinista, visibilidad, deshacer y repetición (véase [Motor de la mesa](Motor-de-la-mesa)) | Lo mismo que `proxy-core`, y además reloj o azar de fuera |
 | Servidor de salas (repositorio aparte) | `server/` (ignorado por la app) | Identidad sin cuentas, playgroups, invitaciones, salas, señalización, elección y migración del host, el callout del relé (ver [Juego en línea](Juego-en-línea)) | Llevar la partida: las partidas son P2P entre las apps |
 
-Los crates de Rust son miembros de un mismo workspace de Cargo declarado en `src-tauri/Cargo.toml` (`members = [".", "crates/proxy-core", "crates/mesa"]`). `proxy-core` tiene sus propios enums de error (`LayoutError`, `ImagingError`, `PdfError`, `ProbeError`, `DisenoError`, `PackError`, `LineError`) y la app los convierte a `AppError` con implementaciones de `From` (véase [IPC y manejo de errores](IPC-y-manejo-de-errores)).
+Los crates de Rust son miembros de un mismo workspace de Cargo declarado en `src-tauri/Cargo.toml` (`members = [".", "crates/proxy-core", "crates/mesa", "plugins/android-extra"]`). `proxy-core` tiene sus propios enums de error (`LayoutError`, `ImagingError`, `PdfError`, `ProbeError`, `DisenoError`, `PackError`, `LineError`) y la app los convierte a `AppError` con implementaciones de `From` (véase [IPC y manejo de errores](IPC-y-manejo-de-errores)).
 
 ```mermaid
 flowchart TB
@@ -85,8 +85,43 @@ Vienen de `CLAUDE.md`; cada una es un invariante que la revisión de código y e
 | Los tipos compartidos vienen de Rust: `#[derive(TS)] #[ts(export)]` y `pnpm bindings` escriben `src/bindings/`. No se editan a mano. | Es imposible que el desfase de tipos entre frontend y backend llegue sin que se note. | `.cargo/config.toml` define `TS_RS_EXPORT_DIR` |
 | La pantalla habla con Rust solo por `call()` de `src/lib/ipc.ts`. | La interfaz `Commands` hace que el compilador compruebe los nombres de comando y los tipos de argumentos y resultado. | `src/lib/ipc.ts` |
 | El WebView nunca sale a internet; toda la red la hace Rust. | Un único sitio para limitar la frecuencia, las listas permitidas, la redacción y el registro; CSP estricta. | CSP de `tauri.conf.json` (`connect-src` es solo `ipc:`); `scryfall/client.rs`; `fuentes::Externo` |
+| El TLS se configura en un solo fichero, `src-tauri/src/tls.rs`: ningún otro fichero construye un cliente HTTP, un verificador de `rustls` ni la configuración de certificados de iroh (lo comprueba un test). | Escritorio usa el verificador del sistema; Android incrusta las raíces de Mozilla, porque el del sistema entra en pánico allí sin su parte de Kotlin. | `tls.rs`, [Capa de aplicación Rust](Capa-de-aplicación-Rust) |
+| Todo comando que lee o escribe un fichero que elige la persona pasa por `src-tauri/src/fichero.rs`, nunca `std::fs` sobre una ruta de diálogo. | En Android un diálogo da un `content://`, no una ruta; una sola puerta mantiene intacto el escritorio y hace que funcione el móvil. | `fichero.rs`, [IPC y manejo de errores](IPC-y-manejo-de-errores) |
+| Lo que solo hace Android (compartir, instalar un APK, banderas de pantalla, bloqueo de multicast, nombres de `content://`) vive en un plugin propio de Kotlin, `src-tauri/plugins/android-extra/`, y solo se llama desde Rust por `android.rs`. | La pantalla sigue hablando solo con Rust; en escritorio esas llamadas no hacen nada o dan `Unsupported`. | `android.rs`, [Capa de aplicación Rust](Capa-de-aplicación-Rust) |
+| Un nodo de iroh por instalación, para la partida y para pasar decks. | Dos nodos serían dos identidades, dos juegos de conexiones a relés y dos bucles de `accept` peleándose por las mismas conexiones; el protocolo de decks (`proxy-builder/deck/1`) es un ALPN más en el nodo de la mesa (`proxy-builder/mesa/1`). | `red/nodo.rs`, `pasar/`, [Pasar decks](Pasar-decks) |
 | Todo lo que no es Scryfall se descarga por `fuentes::Externo`: lista permitida cerrada de sitio y ruta, cada redirección se vuelve a comprobar, topes de tamaño, imágenes siempre decodificadas y recodificadas. | Limita el radio de daño de un sitio de terceros comprometido o cambiado. | [Fuentes externas](Fuentes-externas) |
 | Los cambios al árbol del mantenedor llegan como ediciones sin commit; el flujo en la nube nunca hace push. | Regla de proceso, no de código. | Véanse [Convenciones](Convenciones) y [Tests y CI](Tests-y-CI) |
+
+## La capa móvil
+
+Un solo código sirve a escritorio, tableta y móvil; el móvil no es una segunda app. Qué cambia y dónde:
+
+```mermaid
+flowchart LR
+    subgraph SCREEN["Pantalla (una sola app React)"]
+        FMT["lib/formato.ts: tamaño (escritorio, tableta, móvil) + tacto"]
+        COMP["components: Hoja, DialogoAdaptable, ayuda-tactil, pulsacion-larga..."]
+        PL["lib/plataforma.ts: ¿es un móvil?"]
+    end
+    subgraph RUST["Crate de la app"]
+        CMD["commands/*"]
+        FI["fichero.rs"]
+        AN["android.rs"]
+        TLS["tls.rs"]
+        CI["ciclo.rs"]
+        PA["pasar/ (comparte el nodo de iroh de la mesa)"]
+    end
+    KT["plugins/android-extra (Kotlin)"]
+    SCREEN -- "call()" --> CMD
+    CMD --> FI
+    CMD --> AN --> KT
+    CI -- "ciclo://pausa / vuelta" --> SCREEN
+```
+
+- **Una interfaz que cambia por formato**, nunca pantallas aparte: el hook `useFormato()` decide escritorio, tableta o móvil por el ancho de la ventana en píxeles CSS (dp en Android) y por si el dispositivo es táctil, y pone atributos en `<html>`; los componentes se adaptan (diálogos a pantalla completa en el móvil, hojas, pulsación larga en vez de clic derecho). El escritorio no cambia. Véanse [Móvil](Móvil) y [Arquitectura del frontend](Arquitectura-del-frontend).
+- **Rust sigue haciendo todo lo pesado.** Un móvil ejecuta el mismo código de parseo, renderizado, PDF y red; lo propio del móvil es solo la capa de arriba (acceso a ficheros, ciclo de vida, TLS, el plugin de Kotlin).
+- **En el móvil no hay «cerrar».** Android puede congelar o matar el proceso después de que la app salga de la pantalla, así que `ciclo.rs` guarda al pasar a segundo plano y reconecta al volver.
+- **Un nodo, varios protocolos.** Jugar en línea y pasar decks usan el mismo endpoint de iroh, distinguidos por ALPN; solo corre un bucle de `accept` a la vez, y `pasar::ceder` entrega el nodo a quien le toca.
 
 ## Límites de proceso
 
@@ -166,7 +201,7 @@ La app pide a Tauri los directorios en el `setup` de `lib.rs` y los guarda en `s
 
 | Ubicación | Contenido | Origen | ¿Se puede borrar sin perder datos? |
 |---|---|---|---|
-| `app_data_dir/library.db` | SQLite (WAL): `decks`, `deck_cards`, `blobs`, `blob_refs`, `presets`, `app_settings`, `scryfall_cards`, `tags`, `deck_tags`, `deck_listas`, `partidas`, `partida_decks`, `partida_imagenes`; migraciones `0001`–`0008` en `src-tauri/src/store/migrations/` | `state.rs` → `AppState::open`, `store/db.rs` → `Db` | No |
+| `app_data_dir/library.db` | SQLite (WAL): `decks`, `deck_cards`, `blobs`, `blob_refs`, `presets`, `app_settings`, `scryfall_cards`, `tags`, `deck_tags`, `deck_listas`, `partidas`, `partida_decks`, `partida_imagenes`; migraciones `0001`–`0009` en `src-tauri/src/store/migrations/` (la última añade `deck_linaje`, que dice qué decks de equipos distintos son el mismo) | `state.rs` → `AppState::open`, `store/db.rs` → `Db` | No |
 | `app_data_dir/blobs/<2 hex>/<sha256>.<ext>` | Todas las imágenes que usa un mazo (PNG de Scryfall, subidas, generadas, diseñadas) | `store/blobs.rs` → `BlobStore` | No |
 | `app_data_dir/fuentes/`, `marcos/`, `simbolos/` | Recursos del diseñador: letras importadas, packs de marcos (incluidos los packs descargados y los marcos «Original»), símbolos de maná | `diseno/recursos.rs` → `Recursos` | Se pueden volver a descargar, pero se pierden las importaciones del usuario |
 | `app_data_dir/letras-cjk/` | Noto Sans JP/KR/SC/TC (`<código>.ttf`) y su licencia OFL, bajadas la primera vez que un deck usa el japonés, el coreano o el chino como idioma de diseño | `diseno/letras_cjk.rs`, las lee `diseno/recursos.rs` | Sí (se vuelven a bajar y se comprueba su SHA-256) |
@@ -174,6 +209,8 @@ La app pide a Tauri los directorios en el `setup` de `lib.rs` y los guarda en `s
 | `app_data_dir/temas/` | Temas de tweakcn instalados (`<id>.json`) y sus letras (`fuentes/<hash>.woff2`) | `temas.rs` | Se desinstalan los temas |
 | `app_data_dir/partidas/actual.json.gz`, `partidas/imagenes/` | La partida en curso de la mesa de juego; copias de las imágenes propias que pintan las repeticiones del historial | `mesa/guardada.rs`, `mesa/imagenes.rs` ([Mesa de juego](Mesa-de-juego)) | Se pierde la partida en curso; las repeticiones del historial pierden esas imágenes |
 | `app_data_dir/iconos/elegidos.json`; `app_cache_dir/iconos/` | Iconos de Iconify elegidos por la persona (guardados para verlos sin red); el catálogo del selector, renovado cada semana | `iconos.rs` ([Iconos](Iconos)) | La caché sí; los elegidos vuelven a necesitar la red |
+| `app_cache_dir/fichero/<uuid>/` | Copias de los ficheros que la persona eligió en Android (un `content://` leído como fichero) y de los ficheros escritos antes de copiarlos a su destino o compartirlos; se barren pasado un día | `fichero.rs` | Sí |
+| `app_cache_dir/actualizacion/` | El paquete de actualización de Android una vez bajado | `actualizar.rs` | Sí |
 | `app_cache_dir/renders/` | JPEG de miniaturas con clave `RenderSpec::key()`; `t/` miniaturas de resultados de búsqueda; `b/` ilustración reducida | `render.rs`, `protocol.rs`, `diseno/vista.rs` | Sí (`cache_clear`) |
 | `app_cache_dir/scryfall-card-names.json`, `scryfall-set-codes.json` | Catálogos de nombres y de códigos de set de Scryfall, renovados cada semana | `scryfall/nombres.rs` | Sí |
 | `app_cache_dir/cockatrice-tokens.xml`; `app_cache_dir/mtgjson/nombres.sqlite` | Catálogo de fichas y el índice de nombres en varios idiomas | `fuentes/cockatrice.rs`, `fuentes/mtgjson.rs` | Sí |
@@ -192,6 +229,8 @@ Las versiones son los rangos declarados en los manifiestos; donde importa se ind
 |---|---|---|---|
 | Shell | Tauri | `tauri = "2"` | 2.12.3 |
 | Plugins | `tauri-plugin-dialog`, `-opener`, `-updater`, `-window-state` | `"2"` | 2.8.2, 2.7.1, 2.14.0, 2.5.0 (window-state solo en escritorio) |
+| Plugins del móvil | `tauri-plugin-fs` (solo Rust, `content://`), `tauri-plugin-barcode-scanner` (QR), el propio `tauri-plugin-android-extra` (Kotlin) | | `-fs` y `-barcode-scanner` `"2"`; Android necesita JDK 21, SDK 37 y NDK 28.2 ([Preparación del entorno de desarrollo](Preparación-del-entorno-de-desarrollo)) |
+| Red local | `iroh`, `iroh-mdns-address-lookup`, `qrcode` | | Juego en línea, equipos cerca y códigos QR ([Juego en línea](Juego-en-línea), [Pasar decks](Pasar-decks)) |
 | Tipos | `ts-rs` | `"12"` | 12.0.1 |
 | Base de datos | `rusqlite` con SQLite `bundled` | `"0.40"` | 0.40.2 |
 | HTTP | `reqwest` (rustls, sin OpenSSL; el CI comprueba que `cargo tree -i openssl` esté vacío) | `"0.13"` | 0.13.5 |
@@ -233,6 +272,8 @@ Las versiones son los rangos declarados en los manifiestos; donde importa se ind
 | Diálogo de estadísticas | [Estadísticas](Estadísticas) |
 | Diseñador de cartas | [Visión general del diseñador](Visión-general-del-diseñador), [Motor del diseñador](Motor-del-diseñador), [Composición del diseñador](Composición-del-diseñador), [Packs de marcos](Packs-de-marcos), [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador), [Interfaz del diseñador](Interfaz-del-diseñador) |
 | Estructura del frontend, stores, i18n, temas, ajustes | [Arquitectura del frontend](Arquitectura-del-frontend), [Stores de estado](Stores-de-estado), [Internacionalización](Internacionalización), [Temas y skins](Temas-y-skins), [Ajustes y shell](Ajustes-y-shell) |
+| Los diseños de móvil y tableta, Android, tacto, ciclo de vida | [Móvil](Móvil) |
+| Pasar decks entre equipos | [Pasar decks](Pasar-decks) |
 | Pantallas de funciones | [Panel de la lista del mazo](Panel-de-la-lista-del-mazo), [Añadir carta y variantes](Añadir-carta-y-variantes), [Explorador de sets](Explorador-de-sets), [Biblioteca de mazos](Biblioteca-de-mazos), [Diálogo Editar carta](Diálogo-Editar-carta) |
 | Entorno de desarrollo, CI, releases, convenciones | [Preparación del entorno de desarrollo](Preparación-del-entorno-de-desarrollo), [Tests y CI](Tests-y-CI), [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas), [Convenciones](Convenciones) |
 
@@ -252,3 +293,5 @@ Las versiones son los rangos declarados en los manifiestos; donde importa se ind
 - [Glosario](Glosario)
 - [Índice de ficheros](Índice-de-ficheros)
 - [Juego en línea](Juego-en-línea)
+- [Móvil](Móvil)
+- [Pasar decks](Pasar-decks)

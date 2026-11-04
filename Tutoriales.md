@@ -8,8 +8,9 @@ Cada una de las cuatro pantallas (Deck, Diseñar, Biblioteca, Jugar) tiene un re
 
 | Fichero | Qué hace |
 |---|---|
-| `src/features/tutorial/pasos.ts` | `type Paso = { ancla?, titulo, texto }` y `PASOS: Record<Vista, Paso[]>`, los pasos de cada pantalla. |
-| `src/features/tutorial/tutorial.tsx` | `Tutorial` (montado una vez), su `Recorrido` interno (la capa y la tarjeta), `useTutorialInicial()` (la apertura de la primera visita) y las ayudas `zona` (medir un ancla) y `sitioTarjeta` (colocar la tarjeta). |
+| `src/features/tutorial/logica.ts` | La parte pura: `sitioTarjeta` (dónde va la tarjeta en escritorio y tableta), `ladoMovil` (arriba o abajo en el móvil), `PasoBase` (el tipo de paso, con el `tactil` opcional) y `aplicarFormato` (elige la versión táctil de cada paso). Con test en `__tests__/logica.test.ts`. |
+| `src/features/tutorial/pasos.ts` | `type Paso = PasoBase` (`{ ancla?, titulo, texto, tactil? }` y `PASOS: Record<Vista, Paso[]>`, los pasos de cada pantalla. |
+| `src/features/tutorial/tutorial.tsx` | `Tutorial` (montado una vez), su `Recorrido` interno (la capa y la tarjeta), `useTutorialInicial()` (la apertura de la primera visita) y la ayuda `zona` (medir un ancla); la colocación sale de `logica.ts`. |
 | `src/stores/ui-store.ts` | `tutorial: Vista \| null` (el recorrido abierto), `abrirTutorial(v)` y la preferencia guardada `tutorialesVistos: Vista[]`. Véase [Stores de estado](Stores-de-estado). |
 | `src/features/shell/app-shell.tsx` | El botón de ayuda (icono `lucide:circle-help`, tooltip «Tutorial de esta pantalla»), `<Tutorial />` y la llamada a `useTutorialInicial()`. Véase [Ajustes y shell](Ajustes-y-shell). |
 | `src/i18n/<código>/tutorial.json` | Las cadenas del recorrido, un área de i18n propia en los 15 idiomas. Véase [Internacionalización](Internacionalización). |
@@ -79,6 +80,14 @@ flowchart LR
 - **Teclado**: un `keydown` en `window` en fase de **captura** atiende Escape (cerrar), flecha derecha (siguiente, o cerrar en el último paso) y flecha izquierda (anterior), y llama a `preventDefault` + `stopPropagation` con ellas. Por qué en captura: las pantallas tienen sus propias flechas (Alt+flechas en Diseñar, la selección en las hojas) y no deben reaccionar con el recorrido abierto. Las demás teclas pasan sin tocarse.
 - `Tutorial` pinta `Recorrido` con `key={vista}`, así que abrir el recorrido de otra pantalla empieza en el paso 1.
 
+## Táctil y móvil (`Paso.tactil`)
+
+Algunos pasos describen el ratón o el teclado («clic derecho en una carta», «Ctrl + rueda»). Con el dedo ese texto sería falso, así que un paso puede llevar un `tactil: { ancla?, titulo?, texto? }` opcional, que sustituye exactamente los campos que cambian. `aplicarFormato(pasos, tactil)` (`logica.ts`) devuelve la lista del aparato actual: con ratón los pasos quedan intactos (y se quita la clave `tactil`); con dedo cada paso toma el título y el texto de su alternativa, y también el ancla si la da (`ancla: ""` significa «sin zona», así que la tarjeta sale en el centro). Hoy 14 pasos tienen versión táctil (por ejemplo el de las hojas dice «mantén pulsada una carta» en vez de «clic derecho», y los de la biblioteca pierden el «Ctrl + clic»). Regla: **un paso nuevo que nombre el ratón o el teclado lleva `tactil: { texto }`** (los textos táctiles también se traducen, en `tutorial.json`).
+
+En el móvil (`tamano === "movil"`) la tarjeta es distinta, porque no hay sitio al lado de una zona: ocupa todo el ancho (márgenes de 16 px), va arriba o abajo, en el lado contrario a la zona resaltada (`ladoMovil`: si el centro de la zona está en la mitad de abajo, la tarjeta va arriba), por encima de las zonas seguras, y su texto se desplaza en un `ScrollArea` limitado al 36 % del alto. En tableta y móvil el elemento resaltado se trae a la vista antes de medirlo (puede estar dentro de un panel que se desplaza). En escritorio no cambia nada.
+
+Un ancla que no está montada da una tarjeta centrada, como antes. En el móvil pasa más a menudo porque la disposición enseña una cosa a la vez: por ejemplo `exportar-boton` y las anclas `lista-*` solo existen cuando su pestaña (Lista, Hojas, Exportar) o su hoja está en pantalla (`tactil.ancla` existe para apuntar un paso así a otra ancla, pero ningún paso lo usa todavía). La mesa del móvil añade las anclas `mesa-asientos` (la barra de asientos), `mesa-pantalla-vida`, `mesa-mano-completa` y `mesa-pasar` (ahora un botón redondo); existen solo con una partida abierta en un móvil. En el móvil la pestaña «Más» lleva el ancla `ajustes`, y el paso `ayuda` (el botón de ayuda de la barra de arriba) no tiene elemento que rodear allí, así que sale centrado.
+
 ## Cuándo se abre y qué se recuerda
 
 - `abrirTutorial(v)` pone `tutorial` y, si `v` no es nulo y aún no está en `tutorialesVistos`, lo añade; luego guarda las preferencias. Por eso un recorrido cuenta como visto en cuanto se abre, aunque el usuario lo cierre en el primer paso: se ofrece una vez, sin insistir. `abrirTutorial(null)` lo cierra.
@@ -94,6 +103,8 @@ flowchart LR
 
 ## Tests
 
+`src/features/tutorial/__tests__/logica.test.ts`: la colocación de la tarjeta (centrada sin zona, a la derecha de la zona, debajo, nunca fuera por abajo), el lado en el móvil (contrario a la zona, abajo sin ella) y `aplicarFormato` (con ratón deja los pasos como están, con dedo cambia texto, título y ancla, un ancla vacía significa sin zona).
+
 `src/stores/__tests__/ui-store.test.ts`: abrir un recorrido lo apunta como visto una sola vez y la lista se guarda, mientras que el recorrido abierto no (`abrir un tutorial lo apunta como visto (una vez) y se recuerda; el abierto no`), y las claves de preferencias guardadas incluyen `tutorialesVistos`. La capa no tiene test automático (depende de medidas de maquetación que el entorno `node` de Vitest no tiene).
 
 ## Véase también
@@ -105,3 +116,4 @@ flowchart LR
 - [Temas y skins](Temas-y-skins)
 - [Arquitectura del frontend](Arquitectura-del-frontend)
 - [Mesa de juego](Mesa-de-juego)
+- [Móvil](Móvil)

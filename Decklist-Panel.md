@@ -32,6 +32,8 @@ Decision: the button logic lives in `acciones.ts`, outside the components. Why: 
 
 Header buttons: "Sets" (opens the [Set Browser](Set-Browser) via `useUi.getState().abrir({ tipo: "sets" })`), "Example" (`setSinHistorial({ decklistText: EJEMPLO })`), "Clear" (empties only the text box; the deck's cards are untouched).
 
+**On a phone** (Deck → List) the panel is another arrangement of the same pieces (`editor`, `bloqueCargar`, `secciones`, `dialogos` are built once and placed by each layout). On top, the phone's usual `BarraSuperior` "Card list" with the set browser as an icon button and a "..." (`BotonMenu`) whose rows are "Insert an example list" and "Empty the box (the deck's cards aren't touched)". Below it, **one column that scrolls** inside a `ScrollArea`: the text box at a fixed `38dvh` (at least 10 rem), the load strip and the three sections, and the `PiePanel` at the bottom. There is no resize handle: with a finger the height is not shared out, and two nested scroll areas would fight over the same gesture. See [Mobile](Mobile).
+
 The footer `PiePanel` shows either the running job (`useTrabajo` -> `trabajo.fase`, `hechas/total`, a `Progress` bar and a Cancel button, disabled until `trabajo.jobId` is known) or "N cards · P sheets" (`useDeck` card count and `usePlan` `plan.sheets`), plus a "N marked" count of cards with `DeckCard.marca` and the last action message (`useUi.ultimaAccion`, auto-cleared after 8 s).
 
 ## The text box and live parsing

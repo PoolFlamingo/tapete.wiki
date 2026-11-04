@@ -14,8 +14,11 @@ Código: `src/features/shell/` y `src/features/settings/`.
 | `scroll-por-vista.ts` | `useScrollPorVista(vista, raiz)`: recuerda el scroll de cada vista y lo devuelve al volver a ella (más abajo). |
 | `confirmar-cierre.tsx` | `ConfirmarCierre`: la guarda que pregunta antes de cerrar la ventana cuando se perdería algo (más abajo). |
 | `use-deck-inicial.ts` | `useDeckInicial()`: arranque del mazo, el autoguardado, el plan y las teclas de deshacer/rehacer. |
-| `save-indicator.tsx` | `SaveIndicator`: «Guardado / Guardando… / Sin guardar / Error al guardar» (la última es un botón que reintenta). |
+| `save-indicator.tsx` | `SaveIndicator`: «Guardado / Guardando… / Sin guardar / Error al guardar» (la última es un botón que reintenta). `compacto` (móvil): solo el icono; el texto queda para el lector de pantalla. |
 | `actualizacion-automatica.tsx` | Bucle de actualización automática, toasts de actualización, `BotonActualizar`, `PuntoActualizacion`, `useAvisoAjustes`. |
+| `barra-movil.tsx` | `BarraInferiorMovil` (la barra de pestañas de abajo del móvil) y `HojaMas` (la hoja «Más», una `HojaMenu` de `FilaMenu`; el puntito de la actualización es la marca de la fila de Ajustes): véase «El shell según el formato». |
+| `atras-shell.ts` | Las acciones de «atrás» de Android del shell: `destinoDeAtras` (desde Diseñar, «atrás» va a Deck), `atrasPorDefecto` y `crearSalidaConDobleToque` («Pulsa otra vez para salir»). |
+| `mesa-completa.ts` | `useMesaAPantallaCompleta()` (una partida abierta en el móvil esconde las barras del shell) y `salirDeLaMesa()` (vuelve a la pantalla de la que se vino; la partida sigue abierta). |
 
 ### Barra superior (cabecera de `AppShell`, 48 px de alto)
 
@@ -35,6 +38,28 @@ Varios de estos elementos llevan un atributo `data-tutorial` (`pestanas`, `nombr
 `vista === "deck"`: `ResizablePanelGroup` horizontal con `izquierda` (lista, 22 % por defecto, mín. 260 px), `centro` (vista previa, mín. 360 px), `derecha` (exportar, 22 % por defecto, mín. 260 px) y dos asas con agarraderas. Los tamaños se persisten en `localStorage["proxybuilder.paneles"]` mediante `useDefaultLayout`. Las demás vistas son un simple cambio según `vista`: `disenar`, `mesa` y, para cualquier otro valor, `biblioteca` pintan la pantalla que les pasa `App`. `mesa` es `MesaScreen` (`src/features/mesa/mesa-screen.tsx`, [Mesa de juego](Mesa-de-juego)): pregunta una vez a Rust con `mesa_estado` y, hasta saberlo, no pinta nada; sin partida abierta enseña la entrada `EntradaMesa` y, si la hay, la mesa. Salir de la pestaña deja la partida abierta en Rust y la guarda (`guardar()` al desmontarse); al volver se retoma tal cual.
 
 La entrada (`src/features/mesa/entrada.tsx`) tiene la lista de decks de la biblioteca (buscador, «Historial» de las partidas terminadas, el deck abierto más recientemente ya elegido), la tarjeta «Partida a medias» cuando hay una partida guardada («Seguir la partida» / «Descartar»), el nombre del jugador, el formato, la lista para jugar (obligatoria en Commander si el deck pasa de 100 cartas), las vidas, el mulligan, las ayudas del turno, la intensidad del sparring y «Tapete de este deck…», y cuatro formas de empezar: «Solitario» (pregunta antes si sustituiría la partida guardada, igual que empezar una partida local), «Con amigos…» (servidor de salas), «Partida local…» y «En red…» («Con amigos…» pasa a «Volver a la sala de amigos» y «En red…» a «Volver a la partida en red» mientras haya una sala suya abierta). Las opciones tienen su propio desplazamiento y los botones de empezar se quedan fijos debajo; un botón de empezar desactivado dice por qué en su tooltip. La ventana tiene un mínimo de 960 x 640 y un tamaño por defecto de 1440 x 900 (`src-tauri/tauri.conf.json`).
+
+### El shell según el formato
+
+`AppShell` lee `useFormato()` ([Móvil](Móvil)) y pinta una de tres disposiciones de las mismas pantallas. Escritorio es exactamente la disposición descrita arriba.
+
+| Formato | Disposición |
+|---|---|
+| Escritorio | Cabecera con el selector de cuatro pantallas y tres paneles redimensionables en Deck. |
+| Tableta **con dedo** (`tamano === "tableta" && tactil`) | Cabecera compacta (el título y los textos de los botones se encogen), dos paneles en Deck (lista y hojas; sus anchos se guardan en `proxybuilder.paneles-tableta`) y **Exportar en una hoja lateral** (`Hoja`) que abre un botón «Exportar» de la cabecera. Una ventana de escritorio estrecha con ratón se queda con la disposición de escritorio, porque la de tableta es para el dedo, no para el sitio. |
+| Móvil | Una cabecera de 3 rem con la forma de `BarraSuperior` (el nombre del deck como campo editable y el indicador de guardado como icono, `SaveIndicator compacto`; solo en Deck), la pantalla, y una **barra de pestañas de abajo** (`BarraInferiorMovil`): Deck, Diseñar, Biblioteca, Jugar y «Más». De lado, la barra es un **carril a la izquierda** (`lado`) y las pestañas de Deck van dentro de la cabecera. Deck se parte en tres pestañas (Lista, Hojas, Exportar). «Más» abre una hoja con Ajustes, el tutorial de la pantalla en que se está y el botón de actualizar, más el aviso de actualización si lo hay. |
+
+Detalles que explican las decisiones:
+
+- El alto de la raíz con dedo es `min(100%, var(--alto-visible, 100dvh) - env(safe-area-inset-top))`: `#root` ya reserva las zonas seguras (0 en Android, donde la app va siempre a pantalla completa y la actividad deja fuera la muesca; véase [Móvil](Móvil)) y, con el teclado abierto, `--alto-visible` (de `lib/teclado.ts`) lo encoge a lo que se ve. La barra de pestañas se esconde con el teclado (`data-teclado`).
+- La raíz del móvil es `w-full overflow-clip` y su `main`, `min-w-0`: nada de lo de dentro puede ensanchar el documento y desplazar en horizontal toda la pantalla (`clip` y no `hidden`, para que no sea un contenedor de scroll que el navegador mueva al enfocar algo).
+- El nombre del deck de la cabecera pasa por `useNombreDeck()` (`lib/use-nombre-deck.ts`): el de fábrica, «Deck sin título», se enseña en el idioma de ahora hasta que se renombre el deck; si no se toca el campo, lo guardado no cambia.
+- Los avisos (sonner) se suben por encima de la barra de pestañas en el móvil (`index.css`); si no, quedarían debajo.
+- Una partida abierta en el móvil esconde la cabecera y la barra de pestañas (`useMesaAPantallaCompleta`): la mesa ocupa toda la pantalla y su barra lleva su propio botón de salir, que llama a `salirDeLaMesa()`.
+- El «atrás» de Android: `AppShell` registra (solo con dedo) un manejador que, desde Diseñar, vuelve a Deck, y pone «Pulsa otra vez para salir» como el de por defecto, que guarda el deck y la carta abierta antes de `app_salir`. Las capas abiertas (diálogos, hojas, menús) las cierra antes `lib/atras.ts`; véase [Móvil](Móvil).
+- En el móvil, salir de Diseñar con una carta sin guardar no pregunta: se guarda primero y luego cambia la pantalla (la pregunta «¿Descartar los cambios?» de más abajo es de escritorio y tableta).
+- El campo del nombre del deck confirma su texto al irse la app a segundo plano (un oyente de `visibilitychange` en fase de captura), para que el nombre escrito no se pierda antes de que `lib/ciclo-de-vida.ts` guarde el deck.
+- El botón de ayuda de la cabecera pasa a ser «Tutorial de esta pantalla» dentro de la hoja «Más» en el móvil.
 
 ### Scroll por vista (`scroll-por-vista.ts`)
 
@@ -127,6 +152,8 @@ Cuerpo, de arriba abajo:
 | Mesa de juego (cerrada al principio) | `AjustesMesa` (`mesa.tsx`) | Seis grupos, más abajo. | `useUi().mesa` en `proxybuilder.preferencias`, salvo el aspecto de los dados (Rust) y la identidad en red (Rust); véase [Mesa de juego](Mesa-de-juego). |
 | Almacenamiento | `Almacenamiento` (`almacenamiento.tsx`) | Tamaño de la caché de miniaturas y «Limpiar caché de miniaturas»; «Liberar espacio» (imágenes que no usa ningún deck). Véase más abajo. | Nada (solo acciones). |
 
+En el móvil el diálogo va a pantalla completa (`DialogoAdaptable`) y las secciones de arriba no se apilan: `ListaSecciones` enseña una fila grande por sección (Idioma, Actualizaciones, Nombres en otros idiomas, Apariencia, Mesa de juego, Almacenamiento) y tocar una entra en ella, con `BarraSeccion` para volver. El «atrás» de Android dentro de una sección vuelve a la lista en vez de cerrar el diálogo (`volverConEscape`, [Móvil](Móvil)). Dentro de una sección, `Seccion` admite `fija` (siempre abierta y sin botón de plegar, porque la sección ya tiene su pantalla) y `Fila` pasa su `ayuda` por `ConAyuda`, de modo que la explicación de un ajuste se alcanza con un toque en táctil.
+
 ### Sección de actualizaciones (`Actualizaciones`)
 
 - Llama a `useActualizacion.iniciar()` al montar. Si `soportada === false` muestra «Solo en la app instalada: esta copia no viene de un instalador (por ejemplo, en desarrollo).» y nada más.
@@ -136,6 +163,8 @@ Cuerpo, de arriba abajo:
 - La línea de estado dice que, en las instalaciones `.deb`/`.rpm`, el sistema pedirá la contraseña al reiniciar (`ActualizacionInfo.pidePermiso`).
 
 Los detalles de la máquina de estados están en [Stores de estado](Stores-de-estado); el actualizador de Rust, las comprobaciones de firma y el formato de las releases, en [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas). La instalación se rechaza con `Busy` mientras corre un trabajo largo (el mazo se guarda antes y el paso vuelve a `lista`). Con una partida abierta en la mesa la pantalla ni lo pide: la instalación queda en cola (`alSalirDeLaMesa`, toast «Se instalará al salir de la mesa.») y se hace al salir de la mesa; Rust la sigue rechazando con `Busy` `motivo: partida` como red de seguridad. Buscar y bajar no se bloquean.
+
+**En Android** el actualizador funciona distinto, con la misma pantalla. La sección «Actualizaciones» dice «Android te pedirá confirmar cada instalación»; el botón dice «Instalar» en vez de «Reiniciar y actualizar» (`instalaElSistema` en el store del actualizador, del campo `instala_el_sistema` de la información de actualización de Rust), porque no se reinicia nada: la app descarga el APK, vuelve a comprobar su firma y se lo da al instalador del sistema, que pide confirmación y relanza la app él mismo. Si el sistema aún no deja a esta app instalar paquetes, Rust abre ese ajuste de Android y contesta `Unsupported` con `motivo: instalar_permiso`; la pantalla no lo muestra como un error y la persona vuelve a tocar «Instalar» después. Cualquier otro fallo ofrece «Bajar desde GitHub» (`update_open_release`). El empaquetado y la firma, en [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas).
 
 El mismo `SelectorIdioma` elige el **idioma de diseño** en el panel de exportar y en la vista previa de Diseñar (`src/features/export/export-panel.tsx`, `src/features/disenar/vista-previa.tsx`): los idiomas de la interfaz, del diseño y del deck comparten los códigos de Scryfall de `src/lib/idiomas.ts`, así que un solo componente sirve para los tres. Las banderas son imágenes de Noto Color Emoji (`Bandera` en `src/components/emoji.tsx`), no la letra de emoji del sistema, porque la Segoe UI Emoji de Windows no tiene banderas; véase [Arquitectura del frontend](Arquitectura-del-frontend).
 
@@ -200,7 +229,7 @@ Los textos de los toasts leen el idioma actual a través de una ref (`textos.cur
 | Tamaño, posición y maximizado de la ventana | automático | `tauri-plugin-window-state` (la visibilidad, excluida) |
 | Ajustes de impresión (tamaño de página, tamaño de carta, márgenes, sangrado, guías de corte, etc.) y presets de exportación | Panel de exportar | Dentro del mazo (`Deck.settings`, se guarda con el mazo); presets en Rust (comandos `preset_*`). Véase [Exportación](Exportación). |
 
-Valores de fábrica que conviene conocer (son decisiones de producto, no accidentes): idioma de la interfaz inglés; tema Amber Minimal en modo oscuro con material mate; zoom de la vista previa 80 %; calidad de la vista previa 488 px; «preguntar antes de sustituir cartas» activado; actualización automática activada. Los valores por defecto de impresión (2 mm de separación, sangrado 0, guías de corte desactivadas, «Rellenar las esquinas» desactivado) viven en el código de layout/exportación, véase [Motor de maquetación](Motor-de-maquetación).
+Valores de fábrica que conviene conocer (son decisiones de producto, no accidentes): idioma de la interfaz inglés; tema Amber Minimal en modo oscuro con material mate; zoom de la vista previa 80 % (en el móvil, la primera vez que salen hojas el zoom ajusta la hoja al ancho de la pantalla); calidad de la vista previa 488 px (244 px con dedo en un móvil o tableta; un portátil táctil cuenta como escritorio y se queda en 488); con dedo la mesa de juego arranca con las sombras apagadas y los dados en CSS 3D (`mesaDeFabricaPara` en `ui-store.ts`; lo que la persona haya guardado manda); «preguntar antes de sustituir cartas» activado; actualización automática activada. Los valores por defecto de impresión (2 mm de separación, sangrado 0, guías de corte desactivadas, «Rellenar las esquinas» desactivado) viven en el código de layout/exportación, véase [Motor de maquetación](Motor-de-maquetación).
 
 ## Carpetas recordadas (diálogos de ficheros)
 
@@ -248,4 +277,4 @@ Motivo: las imágenes de los mazos viven en el almacén de blobs (son datos), la
 - [Arquitectura del frontend](Arquitectura-del-frontend), [Stores de estado](Stores-de-estado), [Temas y skins](Temas-y-skins), [Internacionalización](Internacionalización), [Tutoriales](Tutoriales)
 - [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas), [Almacenamiento y blobs](Almacenamiento-y-blobs), [Fuentes externas](Fuentes-externas)
 - [Interfaz del diseñador](Interfaz-del-diseñador), [Mesa de juego](Mesa-de-juego), [Juego en línea](Juego-en-línea), [Capa de aplicación Rust](Capa-de-aplicación-Rust), [Tests y CI](Tests-y-CI)
-- [Guía de usuario](Guía-de-usuario), [Exportación](Exportación)
+- [Guía de usuario](Guía-de-usuario), [Exportación](Exportación), [Móvil](Móvil)

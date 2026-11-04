@@ -8,8 +8,9 @@ Each of the four screens (Deck, Design, Library, Play) has a short guided tour: 
 
 | File | Responsibility |
 |---|---|
-| `src/features/tutorial/pasos.ts` | `type Paso = { ancla?, titulo, texto }` and `PASOS: Record<Vista, Paso[]>`, the steps of each screen. |
-| `src/features/tutorial/tutorial.tsx` | `Tutorial` (mounted once), its inner `Recorrido` (the overlay and card), `useTutorialInicial()` (first-visit opening), and the helpers `zona` (measure an anchor) and `sitioTarjeta` (place the card). |
+| `src/features/tutorial/logica.ts` | The pure part: `sitioTarjeta` (card placement on desktop and tablet), `ladoMovil` (top or bottom on a phone), `PasoBase` (the step type, with the optional `tactil`) and `aplicarFormato` (picks the touch version of each step). Tested in `__tests__/logica.test.ts`. |
+| `src/features/tutorial/pasos.ts` | `type Paso = PasoBase` (`{ ancla?, titulo, texto, tactil? }` and `PASOS: Record<Vista, Paso[]>`, the steps of each screen. |
+| `src/features/tutorial/tutorial.tsx` | `Tutorial` (mounted once), its inner `Recorrido` (the overlay and card), `useTutorialInicial()` (first-visit opening), and the helper `zona` (measure an anchor); placement comes from `logica.ts`. |
 | `src/stores/ui-store.ts` | `tutorial: Vista \| null` (the open tour), `abrirTutorial(v)`, and the persisted preference `tutorialesVistos: Vista[]`. See [State-Stores](State-Stores). |
 | `src/features/shell/app-shell.tsx` | The help button (`lucide:circle-help` icon, tooltip "Tutorial de esta pantalla"), `<Tutorial />` and the `useTutorialInicial()` call. See [Settings-and-Shell](Settings-and-Shell). |
 | `src/i18n/<code>/tutorial.json` | The tour's strings, an i18n area of its own in the 15 languages. See [Internationalization](Internationalization). |
@@ -79,6 +80,14 @@ flowchart LR
 - **Keyboard**: a `keydown` listener on `window` in the **capture** phase handles Escape (close), ArrowRight (next, or close on the last step) and ArrowLeft (back), and calls `preventDefault` + `stopPropagation` for them. Why capture: the screens have their own arrow handlers (Alt+arrows in Design, selection in the sheets) and they must not react while the tour is open. Other keys pass through untouched.
 - `Tutorial` renders `Recorrido` with `key={vista}`, so opening another screen's tour starts from step 1.
 
+## Touch and phone (`Paso.tactil`)
+
+Some steps describe the mouse or the keyboard ("right click on a card", "Ctrl + wheel"). With a finger that text would be wrong, so a step may carry an optional `tactil: { ancla?, titulo?, texto? }`, a replacement for exactly the fields that change. `aplicarFormato(pasos, tactil)` (`logica.ts`) returns the list for the current device: with a mouse the steps are untouched (and the `tactil` key is dropped); with touch each step takes its alternative's title and text, and its anchor too if it gives one (`ancla: ""` means "no area", so the card is centred). 14 steps have a touch version today (for example the sheets step says "hold a card" instead of "right click", and the library steps drop "Ctrl + click"). Rule: **a new step that names the mouse or the keyboard carries `tactil: { texto }`** (the touch texts are also translated, in `tutorial.json`).
+
+On a phone (`tamano === "movil"`) the card is different, because there is no room beside an area: it spans the full width (16 px margins), sits at the top or the bottom, on the side opposite to the highlighted area (`ladoMovil`: the area's middle in the lower half puts the card on top), above the safe areas, and its text scrolls in a `ScrollArea` limited to 36 % of the height. On tablet and phone the highlighted element is scrolled into view before measuring (it may be inside a panel that scrolls). On desktop nothing changes.
+
+An anchor that is not mounted gives a centred card, as before. On a phone this happens more often because the layout shows one thing at a time: for example `exportar-boton` and the `lista-*` anchors only exist when their tab (List, Sheets, Export) or sheet is on screen. (`tactil.ancla` exists for pointing such a step at another anchor, but no step uses it yet). The phone table adds anchors `mesa-asientos` (the seats bar), `mesa-pantalla-vida`, `mesa-mano-completa` and `mesa-pasar` (now a round button); they exist only with a game open on a phone. On a phone the "More" tab carries the `ajustes` anchor, and the `ayuda` step (the help button of the top bar) has no element to outline there, so it shows centred.
+
 ## When it opens and what is remembered
 
 - `abrirTutorial(v)` sets `tutorial` and, when `v` is not null and not yet in `tutorialesVistos`, appends it; then it saves the preferences. A tour therefore counts as seen as soon as it opens, even if the user closes it at the first step: it is offered once, never nagging. `abrirTutorial(null)` closes.
@@ -94,6 +103,8 @@ flowchart LR
 
 ## Tests
 
+`src/features/tutorial/__tests__/logica.test.ts`: card placement (centred without an area, right of the area, below, never off the bottom), the phone side (opposite to the area, bottom without one) and `aplicarFormato` (mouse leaves the steps alone, touch changes text, title and anchor, an empty anchor means no area).
+
 `src/stores/__tests__/ui-store.test.ts`: opening a tour marks it as seen once and the list is persisted, while the open tour is not (`abrir un tutorial lo apunta como visto (una vez) y se recuerda; el abierto no`), and the persisted preference keys include `tutorialesVistos`. The overlay itself has no automated test (it depends on layout measurements that Vitest's `node` environment does not have).
 
 ## See also
@@ -105,3 +116,4 @@ flowchart LR
 - [Themes-and-Skins](Themes-and-Skins)
 - [Frontend-Architecture](Frontend-Architecture)
 - [Game-Table](Game-Table)
+- [Mobile](Mobile)

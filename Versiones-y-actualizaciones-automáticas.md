@@ -2,7 +2,7 @@
 
 [English](Releases-and-Auto-Updates) · **Español**
 
-Cómo se saca una versión (`pnpm release`), qué construye el workflow `release`, cómo se firman los instaladores para el actualizador de la app y cómo la app instalada encuentra, descarga e instala una versión más nueva. El actualizador vive en Rust (`src-tauri/src/actualizar.rs`, `commands/actualizar.rs`); el frontend solo lo maneja y muestra el progreso.
+Cómo se saca una versión (`pnpm release`), qué construye el workflow `release` (los instaladores de escritorio y el APK de Android), cómo se firman y cómo la app instalada encuentra, descarga e instala una versión más nueva. El actualizador vive en Rust (`src-tauri/src/actualizar.rs`, `commands/actualizar.rs`); el frontend solo lo maneja y muestra el progreso.
 
 ## Visión general
 
@@ -18,7 +18,8 @@ sequenceDiagram
     GH-->>S: ci.yml en verde para ese commit
     S->>GH: lanza release.yml
     GH-->>GH: construye y firma los instaladores, los sube al borrador vX con latest.json
-    S->>GH: pone las notas en el borrador y en latest.json
+    GH-->>GH: trabajo android (tras los de escritorio): APK firmado y su .sig al mismo borrador
+    S->>GH: pone las notas en el borrador y en latest.json, y añade la entrada android-aarch64
     M->>S: confirma la publicación
     S->>GH: gh release edit --draft=false --latest (crea la etiqueta vX)
     A->>GH: GET releases/latest/download/latest.json
@@ -31,6 +32,7 @@ Decisiones clave y su motivo:
 - **Las versiones las saca `scripts/release.mjs` y el workflow `release` es solo manual.** Un disparador por etiqueta lo reconstruía todo al publicar el borrador (publicar crea la etiqueta), así que el workflow se ejecuta únicamente por `workflow_dispatch`.
 - **Los borradores no cuentan para el actualizador.** La app lee `releases/latest/download/latest.json`; el «latest» de GitHub ignora los borradores, así que las apps instaladas solo ven una versión cuando el borrador se publica.
 - **Sin firma de código del SO** (SmartScreen y Gatekeeper avisarán; véase [Guía de usuario](Guía-de-usuario)). La firma que importa aquí es la firma minisign del actualizador.
+- **El APK de Android forma parte de la misma versión.** Lo construye el trabajo `android` del mismo workflow en el mismo borrador, y figura en el mismo `latest.json` como `android-aarch64`. Quién escribe qué en `latest.json` es deliberado; véase «El APK de Android» más abajo.
 
 ## El script de versiones
 
@@ -53,12 +55,12 @@ Pasos, en orden:
 3. **Subir la versión** en cuatro sitios: `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` (la entrada del paquete `proxy-builder`). `versionActual()` se niega a empezar si no coinciden.
 4. **Commit `Version X.Y.Z` y push de `main`.**
 5. **Esperar a la ejecución de CI** de ese commit (`ci.yml`) y fallar si falla (`gh run watch --exit-status`, con la salida en directo para que la terminal no parezca colgada).
-6. **Lanzar `release.yml`** sobre `main` y esperar (unos diez minutos).
-7. **Validar el borrador**: debe ser un borrador, su `targetCommitish` debe ser igual al commit enviado y debe contener un recurso `latest.json` (si no, probablemente falta el secreto de firma).
-8. **Poner las notas** en el borrador (`componer(notas)` añade el texto fijo) y **reescribir las `notes` de `latest.json`** con las notas reales (`notasDelActualizador`), y volver a subirlo con `--clobber`. El `latest.json` del propio workflow lleva el texto fijo, que no significa nada dentro de la app.
+6. **Lanzar `release.yml`** sobre `main` y esperar (unos diez minutos). Si la ejecución falla, `esperarEjecucion` (con `toleraAndroid`) lee sus trabajos (`gh run view --json jobs`) y los clasifica con `fallosDeRelease` (`scripts/release-notas.mjs`, pura y con tests: los trabajos fallidos, cancelados o que agotaron el tiempo, separados en el que se llama `android` y los de escritorio). **Si solo falló `android`** (lo típico: faltan los secretos `ANDROID_KEY_*`) avisa y sigue **sin el APK**: `latest.json` no lleva la entrada `android-aarch64`, así que los móviles no ven esta versión, y un `.apk` suelto que quede en el borrador hay que borrarlo antes de publicar. **Si falló alguno de escritorio**, corta como antes y dice cuáles. Por qué: los instaladores de escritorio son la versión principal y no tienen que esperar al móvil; una versión con el escritorio roto nunca debe salir.
+7. **Validar el borrador**: debe ser un borrador, su `targetCommitish` debe ser igual al commit enviado si el trabajo `android` salió bien, debe contener el APK (`Proxy-Builder_<versión>_android-arm64.apk`) y su `.sig` (si no, probablemente faltan los secretos `ANDROID_KEY_*`) y un recurso `latest.json` (si no, probablemente falta el secreto de firma).
+8. **Poner las notas** en el borrador (`componer(notas)` añade el texto fijo) y **reescribir `latest.json`**: sus `notes` con las notas reales (`notasDelActualizador`) y, si el trabajo `android` salió bien, la entrada de Android (`conAndroid`: clave `android-aarch64`, la URL de descarga del APK de esta versión y el contenido de su `.sig`), y volver a subirlo con `--clobber`. El `latest.json` del propio workflow lleva el texto fijo, que no significa nada dentro de la app.
 9. **Preguntar si publicar** (`s`/`si`/`y`/`yes`), o publicar directamente con `--publicar`. Publicar: `gh release edit vX --draft=false --latest`, lo que crea la etiqueta. Si lo rechazas, el script imprime el comando para publicar más tarde.
 
-Ayudantes en `scripts/release-notas.mjs` (con tests unitarios en `scripts/__tests__/release-notas.test.mjs`, que no necesitan ni git ni gh): `leerArgs`, `limpiarNotas` (quita los comentarios `<!-- -->` y colapsa las líneas en blanco), `plantilla`, `componer` (las notas más `TEXTO_FIJO`, el texto que también pone `release.yml`), `notasDelActualizador` (lanza una excepción si el JSON no es de la versión esperada o no tiene `platforms`).
+Ayudantes en `scripts/release-notas.mjs` (con tests unitarios en `scripts/__tests__/release-notas.test.mjs`, que no necesitan ni git ni gh): `leerArgs`, `limpiarNotas` (quita los comentarios `<!-- -->` y colapsa las líneas en blanco), `plantilla`, `componer` (las notas más `TEXTO_FIJO`, el texto que también pone `release.yml`), `notasDelActualizador` (lanza una excepción si el JSON no es de la versión esperada o no tiene `platforms`), `nombreApk(version)` y `conAndroid(json, version, repo, firma)` (lanza una excepción si el JSON no es el de esa versión o la firma está vacía o no es base64; no toca nada de lo que ya hay).
 
 Retomar una versión a medias: **Deducido:** como cada paso posterior al push es una operación `gh` separada, una versión interrumpida se puede terminar a mano desde el borrador (`gh release edit`, subiendo un `latest.json` corregido); el script no tiene una opción para retomar. El lockfile debe ir en el mismo commit que el cambio de `packageManager`, según la práctica de releases del repositorio.
 
@@ -66,7 +68,7 @@ Las notas de la versión se escriben en inglés («What's changed since X»).
 
 ## El workflow `release`
 
-`.github/workflows/release.yml`; matriz de cuatro entradas (`fail-fast: false`):
+`.github/workflows/release.yml`; el trabajo `build` es una matriz de cuatro entradas (`fail-fast: false`), seguido del trabajo `android`:
 
 | Entrada | Produce |
 |---|---|
@@ -77,6 +79,21 @@ Las notas de la versión se escriben en inglés («What's changed since X»).
 
 `tauri-apps/tauri-action@v0` construye cada entrada y la sube a una release **borrador** llamada `Proxy Builder v__VERSION__` con la etiqueta `v__VERSION__`. Entorno: `GITHUB_TOKEN`, `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (la clave no tiene contraseña; el secreto puede estar vacío). Sin el secreto de la clave privada `tauri build` falla, porque `bundle.createUpdaterArtifacts` es `true`.
 
+### El APK de Android
+
+El trabajo `android` corre en `ubuntu-24.04` y tiene `needs: build`: el borrador de la release lo crea `tauri-action` en `build` y el APK se sube a él, así que el trabajo tiene que esperarlo. Pasos: Java 21 (Temurin), el SDK de Android (`android-actions/setup-android`) con la plataforma 37, las build-tools 36.0.0 y el NDK estable 28.2 instalados con `sdkmanager` (`NDK_HOME` sale de ahí), Node, Rust con el target `aarch64-linux-android`, `pnpm install --frozen-lockfile` y luego:
+
+1. **La clave de firma.** Los secretos `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` y `ANDROID_KEY_BASE64` (el `.jks` en base64) se escriben como `keystore.properties` en `src-tauri/gen/android/`, que lee `app/build.gradle.kts` (una sola `password` para el almacén y la clave). Si falta alguno el trabajo falla a propósito antes de compilar (un APK sin firmar no se puede instalar). Sin el fichero, una compilación local funciona pero saca `app-universal-release-unsigned.apk`. Un último paso (`if: always()`) borra la clave y el fichero de propiedades.
+2. **Compilar:** `pnpm tauri android build --apk --target aarch64 --ci` con `CARGO_PROFILE_RELEASE_STRIP=symbols` puesto solo en este paso. Por qué: sin ella la librería de Rust pesa unos 100 MB y el APK de release arm64 unos 102 MB; al quitar los símbolos la librería baja a unos 72 MB, y el APK la guarda sin comprimir, así que el APK baja esos mismos 28 MB. Los binarios de escritorio no cambian (la variable está solo en este paso). En las releases solo se compila `aarch64` (x86_64 es para el emulador).
+3. **Nombre, firma y comprobaciones.** Tiene que haber exactamente un APK de release, que no sea `*unsigned*`; se copia a `Proxy-Builder_<versión>_android-arm64.apk`; `apksigner verify` tiene que pasar; `aapt dump badging` tiene que enseñar un `versionCode` de `mayor*1000000 + menor*1000 + parche` (lo que Tauri saca de la versión; tiene que crecer en cada release o Android se niega a actualizar); y la firma del actualizador se hace con `pnpm tauri signer sign --app-version <versión>` con la misma clave del actualizador que los instaladores de escritorio, y da el `.sig`. `--app-version` hace falta porque `requireSignedVersion` espera la versión dentro de la firma.
+4. **Subir** el APK y el `.sig` al borrador con `gh release upload --clobber`. **No** toca `latest.json`.
+
+Por qué el trabajo no edita `latest.json`: las entradas de escritorio de `build` reescriben ese fichero en paralelo (cada una fusiona las suyas) y un cuarto escritor pisaría o sería pisado. En su lugar, `scripts/release.mjs` añade `android-aarch64` al final, cuando todos los trabajos han terminado, a partir del `.sig` que descarga.
+
+Los ficheros esperados en el borrador son ahora **19**: nueve instaladores y paquetes, siete `.sig`, `latest.json`, más el APK y su `.sig` (antes de Android eran 17). Si un trabajo falla por la red, se relanzan solo los trabajos fallidos de esa ejecución y se publica con los cinco trabajos en verde y el borrador completo.
+
+### Instaladores de escritorio y `latest.json`
+
 Con `createUpdaterArtifacts`, cada instalador recibe un fichero `.sig` de minisign, y tauri-action fusiona una entrada por instalador en `latest.json`, con claves como `linux-x86_64-deb`, `windows-x86_64-nsis`, `darwin-aarch64-app` (nombradas en el comentario del workflow). El actualizador elige la entrada que corresponde al tipo de instalador del que salió el binario en ejecución.
 
 ## Modelo de firma
@@ -84,6 +101,7 @@ Con `createUpdaterArtifacts`, cada instalador recibe un fichero `.sig` de minisi
 - Una **clave privada minisign** firma cada paquete en el momento de construirlo. Vive solo en la máquina del mantenedor y en el secreto del repositorio `TAURI_SIGNING_PRIVATE_KEY`.
 - La **clave pública** correspondiente está incrustada en `src-tauri/tauri.conf.json`, en `plugins.updater.pubkey` (base64 del fichero de clave pública de minisign).
 - **Consecuencia:** si se pierde la clave privada, las versiones instaladas rechazarán todas las actualizaciones futuras, porque solo confían en esa clave pública. Trátala como irremplazable y haz una copia de seguridad.
+- **La clave de firma de Android es un segundo secreto, aparte, y igual de insustituible.** Android solo instala una actualización si va firmada con la misma clave que la app instalada; con otra clave la instalación falla (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`) y la única salida es desinstalar, lo que borra los datos de la app (la biblioteca). Vive en un almacén de claves que guarda el mantenedor fuera del repositorio y en los secretos del repositorio `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` y `ANDROID_KEY_BASE64`. No se sustituye nunca; hay que guardar copias en dos sitios. El APK lleva así dos firmas con trabajos distintos: la de Android (quién puede actualizarlo) y el `.sig` de minisign del actualizador (una segunda barrera que comprueba la app antes de dar el fichero al sistema).
 - `requireSignedVersion: true` hace que la firma incluya la versión (lo escribe `tauri build`). Así, un atacante no puede anunciar una versión más nueva sirviendo un paquete firmado más antiguo.
 - El test de Rust `la_configuracion_del_actualizador_es_valida` (`src-tauri/src/actualizar.rs`) fija estos ajustes, véase [Tests y CI](Tests-y-CI).
 
@@ -98,6 +116,7 @@ De `src-tauri/tauri.conf.json`:
 | `plugins.updater.pubkey` | clave pública minisign (base64) |
 | `plugins.updater.requireSignedVersion` | `true` |
 | `plugins.updater.windows.installMode` | `passive` |
+| `bundle.android.minSdkVersion` (`tauri.android.conf.json`) | `26` |
 
 El plugin se registra en `src-tauri/src/lib.rs` (`tauri_plugin_updater::Builder::new().build()`) y el estado `Actualizador` se gestiona (`.manage`) ahí. **No** se expone al webview: `src-tauri/capabilities/default.json` no tiene permiso del actualizador, así que la página no puede llamar al plugin, solo a los cuatro comandos de la app. Esto sigue la regla de que todo el trabajo de red lo hace Rust ([Arquitectura](Arquitectura)).
 
@@ -107,14 +126,19 @@ El plugin se registra en `src-tauri/src/lib.rs` (`tauri_plugin_updater::Builder:
 
 | Elemento | Papel |
 |---|---|
-| `Actualizador` | Estado gestionado: `Mutex<Option<Pendiente>>`, donde `Pendiente { update: Update, paquete: Option<Vec<u8>> }` guarda la actualización encontrada y, una vez descargado, los bytes del paquete |
-| `estado(app)` → `ActualizacionEstado { soportada, actual }` | `soportada()` es `!cfg!(debug_assertions) && tauri::utils::platform::bundle_type().is_some()`: false en compilaciones de desarrollo y en binarios que no vienen de un instalador |
-| `buscar(app, estado)` → `Option<ActualizacionInfo>` | Construye el actualizador (con un hook `on_before_exit` que guarda el estado de la ventana), llama a `check()`, guarda la actualización pendiente. Devuelve `ErrorCode::Unsupported` si no es compatible. `ActualizacionInfo { version, actual, notas, fecha, pide_permiso }`; `pide_permiso` es true cuando el tipo de paquete es `Deb` o `Rpm` |
-| `bajar(estado, version, al_avanzar)` | Descarga el paquete de esa versión exacta (`Actualizador::update(version)` devuelve `NotFound` si una comprobación posterior la sustituyó) informando de `(hecho, total)`; el plugin verifica la firma durante la descarga |
+| `Actualizador` | Estado gestionado: `Mutex<Option<Pendiente>>`, donde `Pendiente { update: Update, paquete: Option<Paquete> }` guarda la actualización encontrada y, una vez descargado, el paquete: `Paquete::Memoria(Vec<u8>)` en escritorio (en memoria hasta instalarlo) o `Paquete::Apk(PathBuf)` en Android (el APK escrito en `app_cache_dir/actualizacion/`: pesa decenas de MB y el instalador del sistema lo lee de un fichero) |
+| `estado(app)` → `ActualizacionEstado { soportada, actual, instalaElSistema }` | `soportada()` es `!cfg!(debug_assertions) && (bundle_type().is_some() || es_android())`: false en compilaciones de desarrollo y en binarios que no vienen de un instalador (Android no tiene tipo de paquete: el APK es su único paquete). `instalaElSistema` es true en Android: el instalador del sistema pide confirmar y relanza la app, no hay «reiniciar» |
+| `buscar(app, estado)` → `Option<ActualizacionInfo>` | Construye el actualizador (con un hook `on_before_exit` que guarda el estado de la ventana), en Android pone el objetivo `android-<arq>` (`std::env::consts::ARCH`, es decir `android-aarch64`), llama a `check()`, guarda la actualización pendiente; si en Android ya está al día, borra un APK bajado antes. Devuelve `ErrorCode::Unsupported` si no es compatible. `ActualizacionInfo { version, actual, notas, fecha, pide_permiso }`; `pide_permiso` es true cuando el tipo de paquete es `Deb` o `Rpm` |
+| `bajar(estado, cache, version, al_avanzar)` | Descarga el paquete de esa versión exacta (`Actualizador::update(version)` devuelve `NotFound` si una comprobación posterior la sustituyó) informando de `(hecho, total)`; el plugin verifica la firma durante la descarga. En Android los bytes se escriben luego en `app_cache_dir/actualizacion/Proxy-Builder_<versión>.apk`, tras vaciar esa carpeta (solo cabe un APK) |
 | `instalar(app, estado, version)` | Toma el paquete, ejecuta `update.install` dentro de `spawn_blocking` (la instalación de un `.deb`/`.rpm` espera la contraseña de `pkexec`), restaura la actualización pendiente si falla para que el usuario pueda reintentar (p. ej. contraseña cancelada) y, si tiene éxito, llama a `app.request_restart()` para que se ejecuten los eventos de salida y el plugin window-state guarde la ventana |
+| `instalar_android` (privada) | El `instalar` de Android: busca el APK bajado de esa versión, **vuelve a comprobar la firma minisign** (`update.verify`) y se lo da a `android::instalar_apk`. Sin reinicio. El paquete se queda si la persona cancela el instalador del sistema, para poder pulsar Instalar otra vez. Si el sistema aún no deja a la app instalar paquetes, el plugin abre el ajuste de «instalar apps desconocidas» de la app y Rust contesta `Unsupported` con `motivo: instalar_permiso`: la persona lo permite, vuelve y pulsa Instalar otra vez |
 | `error(e)` | Traduce los errores del plugin: los de red a `Network`; `ReleaseNotFound`/`TargetNotFound`/`TargetsNotFound` a `NotFound` (no hay `latest.json` en la última release, o no hay paquete para este tipo de instalador); `AuthenticationFailed` a `Cancelled`; `Io` a `Io`; el resto a `Internal` |
 
-Método de instalación por tipo de instalador: el módulo documenta que descarga el paquete del instalador con el que se instaló la app (`.deb`, `.rpm`, AppImage, NSIS, MSI o `.app`) y verifica su firma. Los `.deb`/`.rpm` se instalan mediante `pkexec` (aviso de contraseña del sistema; `pide_permiso`), y en Windows el instalador cierra la app por sí mismo y la relanza (de ahí el guardado del estado de la ventana en `on_before_exit`). **Deducido:** AppImage y el `.app` de macOS los sustituye `tauri-plugin-updater` en el sitio; la mecánica exacta vive dentro de ese plugin, no en este repositorio.
+Método de instalación por tipo de instalador: el módulo documenta que descarga el paquete del instalador con el que se instaló la app (`.deb`, `.rpm`, AppImage, NSIS, MSI o `.app`) y verifica su firma. Los `.deb`/`.rpm` se instalan mediante `pkexec` (aviso de contraseña del sistema; `pide_permiso`), y en Windows el instalador cierra la app por sí mismo y la relanza (de ahí el guardado del estado de la ventana en `on_before_exit`). **Deducido:** AppImage y el `.app` de macOS los sustituye `tauri-plugin-updater` en el sitio; la mecánica exacta vive dentro de ese plugin, no en este repositorio. En Android el plugin busca y descarga (con la firma comprobada) pero no instala: eso es cosa del instalador del sistema, como se ha dicho.
+
+### Probar el actualizador en un emulador: `actualizar-local`
+
+La única feature de Cargo del crate de la app. Con ella, el actualizador lee el `latest.json` de la URL de `PB_ACTUALIZAR_URL` (en ejecución o, si falta, el valor que había al compilar) en vez del de GitHub, de modo que un emulador (x86_64, de ahí el objetivo `android-x86_64`) puede actualizarse desde un fichero servido en la máquina de desarrollo. 🛑 Nunca se activa por defecto, ni en el CI, ni en el workflow, ni en `package.json`: un test (`la_feature_de_pruebas_no_se_activa_nunca_sola`) lee `Cargo.toml`, `ci.yml`, `release.yml`, `package.json` y `tauri.conf.json` y falla si aparece la feature o un `default = [`. Sin ella no se puede cambiar la URL de actualizaciones en una compilación de release.
 
 ### Comandos `src-tauri/src/commands/actualizar.rs`
 
@@ -167,6 +191,12 @@ Estado: `soportada: boolean | null`, `actual`, `paso` (`"inactiva" | "buscando" 
 | `PuntoActualizacion()` | Puntito en el botón de Ajustes: ámbar y pulsante mientras descarga, color de acento cuando está lista |
 | `useAvisoAjustes()` | Texto del tooltip del botón de Ajustes |
 
+### Android
+
+El mismo store y las mismas pantallas sirven para Android, con `instalaElSistema` cambiando las palabras y un paso: «Instalar» en vez de «Reiniciar» (acción del aviso, botón de Ajustes) y sin reinicio, así que cuando `update_install` vuelve el paso regresa a `lista` (el instalador del sistema está en pantalla; si la persona lo cancela puede pulsar Instalar otra vez). La primera vez, `Unsupported` con `instalar_permiso` enseña su frase propia («Android necesita tu permiso para instalar la actualización: se ha abierto su ajuste. Permite instalar apps desde Proxy Builder, vuelve y pulsa «Instalar» otra vez.»). Instalar con la mesa abierta sigue esperando a que se salga de la mesa (véase abajo); Rust también contesta `Busy` allí.
+
+El flujo, de punta a punta: comprobar (el objetivo `android-aarch64` de `latest.json`) → bajar a `app_cache_dir/actualizacion/` con la firma minisign comprobada → Instalar → firma comprobada otra vez → instalador del sistema (tras el ajuste de «instalar apps desconocidas» la primera vez) → Android verifica que la clave de firma coincide y que el `versionCode` es mayor → la app se sustituye y se relanza. Android exige la misma clave de firma y un `versionCode` mayor; la firma de minisign es una segunda barrera. La biblioteca, las listas, el historial y la identidad de red sobreviven a una actualización (viven en la carpeta de datos de la app).
+
 ### Interacción con el cierre de la ventana
 
 Cerrar la ventana mientras una actualización está `bajando` o `instalando` pide confirmación (`ConfirmarCierre`, razón «Se está descargando o instalando una actualización.»; una actualización solo disponible o ya `lista` no cuenta). En sentido contrario, la guarda de cierre no bloquea actualizar: «Reiniciar y actualizar» guarda el mazo por su cuenta y reinicia desde Rust con `request_restart`, que no pasa por la petición de cierre de la ventana. Deducido: del comportamiento de Tauri; no se ha probado de extremo a extremo. Véase [Ajustes y shell](Ajustes-y-shell).
@@ -198,6 +228,10 @@ La instalación no se rechaza sin más: espera a que quien juega salga de la mes
 | Compilaciones de desarrollo | `soportada` es false; Ajustes dice que las actualizaciones solo están disponibles en la app instalada |
 | Cambiar la clave o el endpoint | Rompe todas las copias instaladas; el test de guarda falla primero |
 | Cuatro ficheros de versión | Mantenlos sincronizados; solo `release.mjs` debería cambiarlos |
+| Ficheros en el borrador | Se esperan 19 (17 antes de Android); `release.mjs` aborta si falta el APK o su `.sig` |
+| Clave de Android perdida o cambiada | Nadie puede actualizar sobre una app instalada; reinstalar borra la biblioteca. Guarda el almacén de claves y su contraseña en dos sitios |
+| El trabajo `android` falla la primera vez | Hasta entonces solo se había ejecutado en local: nombres de paquetes del SDK, caché de Gradle o los secretos son las causas habituales. Relanza solo el trabajo fallido y lee antes su registro. `pnpm release` sigue sin el APK cuando solo falla ese trabajo (paso 6) |
+| Android y orígenes desconocidos | La primera actualización pide «instalar apps desconocidas» para Proxy Builder; algunos fabricantes ponen el ajuste en otro sitio, y Play Protect puede decir «app no reconocida»: Instalar de todas formas |
 | Lockfile y `packageManager` | Haz commit del lockfile con el `packageManager` con el que se generó, o la instalación (`--frozen-lockfile`) del CI de la versión falla |
 | Relanzar trabajos fallidos | Los fallos transitorios de red en las entradas de la matriz se pueden relanzar en GitHub Actions; el borrador acumula lo que hayan subido las entradas |
 
@@ -207,3 +241,4 @@ La instalación no se rechaza sin más: espera a que quien juega salga de la mes
 - [Ajustes y shell](Ajustes-y-shell), [Stores de estado](Stores-de-estado)
 - [IPC y manejo de errores](IPC-y-manejo-de-errores), [Capa de aplicación Rust](Capa-de-aplicación-Rust)
 - [Guía de usuario](Guía-de-usuario), [Mesa de juego](Mesa-de-juego), [Juego en línea](Juego-en-línea)
+- [Móvil](Móvil)

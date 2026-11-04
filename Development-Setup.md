@@ -15,6 +15,7 @@ For what the checks do in CI see [Testing and CI](Testing-and-CI); for coding ru
 | Rust (stable) | 1.92 or later (`rust-version` in `src-tauri/Cargo.toml`, `crates/proxy-core/Cargo.toml` and `crates/mesa/Cargo.toml`) | CI uses the latest stable with `clippy` and `rustfmt` |
 | Node.js for the room server (optional) | 22.13 or later (it uses `node:sqlite`) | `server/package.json` `engines.node`; only needed to run the server or its tests (see below) |
 | Tauri system libraries (Linux) | WebKitGTK 4.1 and friends | see below |
+| JDK 21, Android SDK (platform 37, build-tools 36), NDK 28.2 (optional) | Only to build for Android; see [Android](#android) | `scripts/android-env.sh`, `.github/workflows/release.yml` |
 | Tauri prerequisites (Windows, macOS) | the standard Tauri 2 ones (WebView2, MSVC build tools / Xcode command line tools) | Inferred from Tauri 2 defaults; the repo does not pin them |
 
 Linux packages (Debian/Ubuntu), from `README.md`:
@@ -35,7 +36,7 @@ pnpm install
 pnpm tauri dev
 ```
 
-`pnpm tauri dev` runs `beforeDevCommand` (`pnpm dev`, i.e. Vite on **port 1420**, `strictPort: true`: it fails instead of picking another port) and compiles the Rust app. The first Rust build takes several minutes. Vite is told not to watch `src-tauri/` (Cargo handles that); with `TAURI_DEV_HOST` set it listens on that host with HMR on port 1421 (for mobile/remote dev; see `vite.config.ts`).
+`pnpm tauri dev` runs `beforeDevCommand` (`pnpm dev`, i.e. Vite on **port 1420**, `strictPort: true`: it fails instead of picking another port) and compiles the Rust app. The first Rust build takes several minutes. Vite is told not to watch `src-tauri/` (Cargo handles that); with `TAURI_DEV_HOST` set it listens on that host with HMR on port 1421 (for mobile/remote dev; see `vite.config.ts`). To see the phone or tablet layout on the desktop without an emulator, start the dev server with `VITE_PB_FORMATO=movil` or `VITE_PB_FORMATO=tableta` (honoured only in development, `import.meta.env.DEV`; `src/lib/formato.ts`): the layout is chosen by window width and touch, and the desktop window has a minimum width of 960 px, so without the variable the phone layout could never be seen there.
 
 `pnpm tauri build` produces installers for the current platform (`bundle.targets: "all"` in `src-tauri/tauri.conf.json`); signing for the updater needs the private key in the environment, see [Releases and Auto-Updates](Releases-and-Auto-Updates).
 
@@ -65,15 +66,17 @@ All from `package.json`:
 | `pnpm preview` | `vite preview` | Serve the built bundle |
 | `pnpm tauri` | `tauri` | Tauri CLI (`pnpm tauri dev`, `pnpm tauri build`, `pnpm tauri icon`) |
 | `pnpm bindings` | `cargo test --manifest-path src-tauri/Cargo.toml --workspace export_bindings` | Regenerate `src/bindings/*.ts` from Rust types (see below) |
-| `pnpm check` | `check:tipos`, `test`, `check:biome`, `check:title`, `idiomas`, `check:iconos`, `check:knip` in that order | Everything cheap on the frontend |
+| `pnpm check` | `check:tipos`, `test`, `check:biome`, `check:title`, `check:tactil`, `idiomas`, `check:iconos`, `check:knip` in that order | Everything cheap on the frontend |
 | `pnpm check:tipos` | `tsc --noEmit` | Type check |
 | `pnpm test` | `vitest run` | Frontend and script unit tests |
 | `pnpm check:biome` | `biome check .` | Lint + format check |
 | `pnpm check:title` | `node scripts/sin-title-nativo.mjs` | Fails on native `title=` attributes |
+| `pnpm check:tactil` | `node scripts/sin-hover-solo.mjs` | Fails on mouse-only handlers without a `// táctil:` comment (see [Testing and CI](Testing-and-CI)) |
 | `pnpm idiomas` | `node scripts/idiomas.mjs` | Fails if any interface language is missing a translation or has mismatched placeholders/plurals; `node scripts/idiomas.mjs --detalle` also lists the warnings (see [Testing and CI](Testing-and-CI)) |
 | `pnpm iconos` / `pnpm check:iconos` | `node scripts/iconos.mjs` (`--check`) | Regenerate `src/lib/iconos/incluidos.ts` from the Iconify ids written in `src/` / fail if it is stale (see [Icons](Icons)) |
 | `pnpm check:knip` | `knip` | Unused files and dependencies |
 | `pnpm check:clippy` | `cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings` | Rust lints; warnings are errors |
+| `pnpm check:clippy-android` | `bash -c '. scripts/android-env.sh && cargo clippy --manifest-path src-tauri/Cargo.toml --lib --target aarch64-linux-android -- -D warnings'` | The same lints on the Android-only branches (needs the Android environment below) |
 | `pnpm check:rust-fmt` | `cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check` | Rust format check |
 | `pnpm test:rust` | `cargo test --manifest-path src-tauri/Cargo.toml --workspace` | All Rust tests (app, `proxy-core`, `mesa`) |
 | `pnpm format` | `biome format --write .` | Reformat frontend files |
@@ -98,25 +101,27 @@ flowchart LR
 
 | Path | Responsibility |
 |---|---|
-| `src/features/<area>/` | One folder per UI area: `decklist`, `preview`, `export`, `variants`, `card-editor`, `library`, `stats`, `set-browser`, `settings`, `shell`, `disenar`, `tutorial`, `mesa` (game table), `salas` (rooms and playgroups) (see [Frontend Architecture](Frontend-Architecture)) |
+| `src/features/<area>/` | One folder per UI area: `decklist`, `preview`, `export`, `variants`, `card-editor`, `library`, `stats`, `set-browser`, `settings`, `shell`, `disenar`, `tutorial`, `mesa` (game table), `salas` (rooms and playgroups), `pasar` (send and receive decks between devices) (see [Frontend Architecture](Frontend-Architecture)) |
 | `src/stores/` | Zustand stores: `deck-store`, `plan-store`, `ui-store`, `trabajo-store`, `actualizacion-store`, `edicion-store`, `originales-store`, and for the game table and online play `mesa-store`, `vivo-store`, `chat-store`, `repeticion-store`, `red-store`, `salas-store` (see [State Stores](State-Stores)) |
-| `src/lib/` | `ipc.ts` (the only door to Rust), `trabajos.ts`, `image-url.ts`, `dialogos.ts`, `errores.ts`, themes helpers |
+| `src/lib/` | `ipc.ts` (the only door to Rust), `trabajos.ts`, `image-url.ts`, `dialogos.ts`, `errores.ts`, themes helpers, and the mobile ones: `formato.ts`, `plataforma.ts`, `atras.ts`, `ciclo-de-vida.ts`, `teclado.ts`, `escaner.ts`, `pulsacion-larga.ts` ([Mobile](Mobile)) |
 | `src/components/` | Shared components and the `ui/` primitives (shadcn-style, Radix) |
 | `src/i18n/` | Interface dictionaries, one folder per language code with one file per area, plus the translator and the lazy loader (see [Internationalization](Internationalization)) |
 | `src/bindings/` | **Generated** TypeScript types from Rust (do not edit; excluded from Biome and Knip) |
 | `src/lib/iconos/incluidos.ts` | **Generated** by `pnpm iconos`: the Iconify icons the code writes literally (do not edit; excluded from Biome) |
 | `src/themes.css`, `src/index.css`, `src/styles/`, `src/fonts.css` | Theme tokens and global CSS (excluded from Biome) |
-| `src-tauri/src/` | App crate: `lib.rs` (bootstrap + command registration only), `commands/<area>.rs`, `store/`, `scryfall/`, `fuentes/`, `diseno/`, `mesa/` (game table app layer), `red/` (online play: iroh node, protocol, identity, profiles, room server client), `enlace.rs` (`proxybuilder://` links), `ocr.rs`, `actualizar.rs`, `temas.rs`, `error.rs`, `state.rs`, `jobs.rs`, `protocol.rs`, `registro.rs` (see [Rust App Layer](Rust-App-Layer)) |
+| `src-tauri/src/` | App crate: `lib.rs` (bootstrap + command registration only), `commands/<area>.rs`, `store/`, `scryfall/`, `fuentes/`, `diseno/`, `mesa/` (game table app layer), `red/` (online play: iroh node, protocol, identity, profiles, room server client), `enlace.rs` (`proxybuilder://` links), `pasar/` (moving decks between devices), `tls.rs`, `ciclo.rs`, `android.rs`, `fichero.rs`, `abrir.rs` (the mobile layer), `ocr.rs`, `actualizar.rs`, `temas.rs`, `error.rs`, `state.rs`, `jobs.rs`, `protocol.rs`, `registro.rs` (see [Rust App Layer](Rust-App-Layer)) |
 | `src-tauri/crates/proxy-core/` | Pure core: `decklist`, `layout`, `imaging`, `pdf`, `stats`, `diseno`, `model.rs`, `paper.rs`, `units.rs`. No Tauri, no network, no database. Has the golden tests in `tests/` |
 | `src-tauri/crates/mesa/` | Pure game engine: the game, its actions, randomness and what each player sees. No Tauri, no network. Tests in `tests/` (see [Testing and CI](Testing-and-CI)) |
 | `server/` | The room server, a separate repository cloned here and ignored by the app's git (see below) |
 | `src-tauri/assets/` | Bundled assets and manifests, e.g. `letras-libres.json`, `packs-descargables.json`, `letras-cjk.json` |
-| `src-tauri/capabilities/default.json` | Tauri permissions of the main window (including `core:window:allow-destroy`, needed by the close guard); no `fs` permission, all disk access goes through Rust commands |
-| `scripts/` | `idiomas.mjs`, `sin-title-nativo.mjs`, `release.mjs`, `release-notas.mjs`, `tipos-impresos.mjs` (regenerates `crates/proxy-core/assets/tipos-impresos.json` from Scryfall, the printed type lines per language; run by hand when a set adds types, needs network and takes about ten minutes per language because of Scryfall's rate limit), `iconos.mjs` (`pnpm iconos`: the bundled Iconify icons, see [Icons](Icons)), `emoji-noto.mjs` (copies the Noto Color Emoji images the UI uses into `src/assets/emoji/`; run by hand, needs network or `--desde <clone>`, and `inkscape` on the `PATH` only when an SVG is over 64 KB and must be converted to PNG), `__tests__/`, `icono.py` and `reverso.py` (generate the app icon and the generic card back with Pillow; run by hand) |
+| `src-tauri/capabilities/` | Tauri permissions of the main window: `default.json` (including `core:window:allow-destroy`, needed by the close guard; no `fs` permission, all disk access goes through Rust commands), `escritorio.json` (desktop-only: window state) and `movil.json` (phones: the QR camera) |
+| `src-tauri/plugins/android-extra/` | The project's own Tauri plugin for what only Android does, with its Kotlin; a workspace member |
+| `src-tauri/gen/android/` | The Android project (Gradle), versioned; `keystore.properties` inside it is ignored by git |
+| `scripts/` | `idiomas.mjs`, `sin-title-nativo.mjs`, `release.mjs`, `release-notas.mjs`, `tipos-impresos.mjs` (regenerates `crates/proxy-core/assets/tipos-impresos.json` from Scryfall, the printed type lines per language; run by hand when a set adds types, needs network and takes about ten minutes per language because of Scryfall's rate limit), `iconos.mjs` (`pnpm iconos`: the bundled Iconify icons, see [Icons](Icons)), `emoji-noto.mjs` (copies the Noto Color Emoji images the UI uses into `src/assets/emoji/`; run by hand, needs network or `--desde <clone>`, and `inkscape` on the `PATH` only when an SVG is over 64 KB and must be converted to PNG), `android-env.sh` (the Android environment), `i18n-anadir.py` (adds strings to the 15 dictionaries without clashes), `sin-hover-solo.mjs` (`pnpm check:tactil`), `__tests__/`, `icono.py` and `reverso.py` (generate the app icon and the generic card back with Pillow; run by hand) |
 | `docs/` | `packs-de-marcos.md` (frame-pack format) and `presentacion/` (README screenshots; `en/` for the English ones) |
 | `.github/workflows/` | `ci.yml`, `release.yml` |
 
-`src-tauri/Cargo.toml` defines the workspace (`members = [".", "crates/proxy-core", "crates/mesa"]`) and the profiles. The app library is named `proxy_builder_lib` (the `_lib` suffix avoids a name clash with the binary on Windows).
+`src-tauri/Cargo.toml` defines the workspace (`members = [".", "crates/proxy-core", "crates/mesa", "plugins/android-extra"]`) and the profiles. The app library is named `proxy_builder_lib` (the `_lib` suffix avoids a name clash with the binary on Windows).
 
 ## The bindings flow (ts-rs)
 
@@ -140,6 +145,58 @@ flowchart LR
 - On a machine without a GPU, start the app under a virtual display: `Xvfb :99` and run with `WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1`. Without these variables the entrance animations of dialogs do not advance in a GPU-less display, so dialogs stay invisible yet open and swallow clicks. Real desktops do not need them.
 - The window starts hidden with a dark background (`tauri.conf.json`: `visible: false`, `backgroundColor`); the app shows it when the page has loaded (`on_page_load` in `src-tauri/src/lib.rs`). The window-state plugin does not persist visibility (`StateFlags::all() & !StateFlags::VISIBLE`).
 - Updates only work in an installed build: `soportada()` in `src-tauri/src/actualizar.rs` is false under `debug_assertions` (so never in `pnpm tauri dev`).
+
+## Android
+
+Building for Android is optional and only needed to work on the phone side. Everything else in this page works without it. The mobile layer is described in [Mobile](Mobile) and [Rust App Layer](Rust-App-Layer).
+
+| Piece | Version | Why that one |
+|---|---|---|
+| JDK | 21 (Temurin) | The Android Gradle plugin's lint is known to crash on 17 (some systems set `JAVA_HOME` to 17, so check it) |
+| Android SDK | platform 37, build-tools 36.0.0, platform-tools, command-line tools | The template of the Tauri Android project compiles against 37 |
+| NDK | 28.2.13676358 (stable) | Not a beta; r28 aligns the native libraries to 16 KB pages by default, which Android 15 devices with 16 KB pages require |
+| Rust targets | `aarch64-linux-android` (releases, real phones) and `x86_64-linux-android` (the emulator) | `rustup target add ...` |
+| System image for the emulator | An `x86_64` Google APIs image | Runs with KVM on Linux |
+
+Installing the packages is `sdkmanager --install "platforms;android-37.0" "build-tools;36.0.0" "ndk;28.2.13676358"`, and `.github/workflows/release.yml` does the same, so the two cannot drift apart silently.
+
+`. scripts/android-env.sh` (it has to be sourced, not run) sets `ANDROID_HOME` (edit it if your SDK lives somewhere else), `JAVA_HOME` from the `java` on the `PATH`, `NDK_HOME`/`ANDROID_NDK_HOME`, the NDK clang as compiler, archiver and linker of both Android targets (`CC_*`, `CXX_*`, `AR_*`, `CARGO_TARGET_*_LINKER`, API level 26 like the app's `minSdk`) and adds `platform-tools` and `emulator` to the `PATH`. `pnpm check:clippy-android` sources it itself.
+
+Commands once the environment is set:
+
+| Goal | Command |
+|---|---|
+| Lints of the Android branches | `pnpm check:clippy-android` |
+| APK for the emulator | `pnpm tauri android build --apk --target x86_64 --debug` (add `--ci` outside a terminal) |
+| APK for a phone | `pnpm tauri android build --apk --target aarch64` |
+| Run in the emulator with live reload | `pnpm tauri android dev` |
+
+A release-profile APK is not installable unless it is signed. For a local signed build create `src-tauri/gen/android/keystore.properties` with `keyAlias`, `password` (one for store and key) and `storeFile` (git ignores that file); without it Gradle prints a warning and produces an unsigned APK. Never commit a key; the real release key and how CI uses it are in [Releases and Auto Updates](Releases-and-Auto-Updates).
+
+### Emulators in dp
+
+The layout depends on the window size in CSS pixels, which on Android are dp, so the virtual devices are defined by their dp size and not by pixels: a phone of about 411 x 914 dp (1080 x 2400 px at 420 dpi) and a tablet of 1280 x 800 dp. Note that the tablet in landscape is 1280 dp wide, which the layout breakpoints count as desktop (on purpose); the tablet layout is tried in portrait, where the short side is 800 dp (a touch device with a short side under 600 dp counts as a phone, like Android's `sw600dp`).
+
+### Running the emulator without a window, and taking screenshots
+
+On a machine without a display (a cloud workstation, a CI-like environment):
+
+```bash
+. scripts/android-env.sh
+emulator -avd <name> -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim &
+adb wait-for-device
+adb shell getprop sys.boot_completed      # repeat until it prints 1
+adb install -r path/to/app.apk
+adb exec-out screencap -p > screen.png    # a screenshot, to look at with an image viewer
+adb shell input tap X Y                   # taps and swipes, for scripted tests
+adb emu kill                              # shut the emulator down
+```
+
+`-gpu swiftshader_indirect` renders in software (slow, but it needs no GPU). Several people or sessions sharing one machine must not run the emulator and Gradle at once: build and emulator are a shared resource. To test a link, `adb shell am start -a android.intent.action.VIEW -d "proxybuilder://unirse/<code>"`. The emulator's network does not pass multicast and a desktop cannot call into it, so between an emulator and a desktop it is always the emulator that connects (or a fixed port is forwarded with `adb emu redir add udp:...`, or the relay is used); "nearby devices" needs two real devices on the same Wi-Fi.
+
+### Updating in the emulator
+
+To try the in-app update flow without a release, build the emulator APK with the Cargo feature `actualizar-local` and point `PB_ACTUALIZAR_URL` at a `latest.json` served on the machine; never enable that feature elsewhere (see [Releases and Auto Updates](Releases-and-Auto-Updates)).
 
 ## Several instances and online play
 
@@ -166,6 +223,8 @@ pnpm dev        # tsx watch src/index.ts; GET /healthz answers ok
 It reads its own variables (`server/src/index.ts`): `PB_PUERTO` (port, default `8787`), `PB_ESCUCHA` (listen address, default `127.0.0.1`, nginx goes in front in a deployment), `PB_DB` (SQLite file, default `datos/servidor.db`; `:memory:` for tests) and `PB_RELAY_TOKEN` (the token `iroh-relay` sends in its callout). Its other scripts: `pnpm check` (tsc, vitest, biome), `pnpm test`, `pnpm protocolo:comprobar` (the contract test only), `pnpm build` and `pnpm start`. With `server/node_modules` present, the app's `pnpm test:rust` also starts the server for a real test; see [Testing and CI](Testing-and-CI).
 
 ### Several instances
+
+Two profiles are also the way to try moving decks between two desktop installations on one machine ("Receive" in one, "Send" to the nearby device or the code in the other; [Deck Sharing](Deck-Sharing)).
 
 A typical online test on one machine: the server running as above, the main instance with `PB_SERVIDOR=ws://127.0.0.1:8787/v1/ws pnpm tauri dev` (add `PB_RELAY=none` to stay on local addresses), and more instances started from the debug binary with the same variables plus a profile, e.g. `PB_PERFIL=b src-tauri/target/debug/proxy-builder` and `PB_PERFIL=c …`. On a headless machine run them all on the same `Xvfb` display with the WebKit variables above. **Inferred:** the extra instances load the frontend from Vite's dev server (`devUrl`, port 1420), so `pnpm tauri dev` (or `pnpm dev`) has to be running for them to show anything. See [Online Play](Online-Play).
 
@@ -223,3 +282,4 @@ The maintainer reviews changes in their own working tree: automated sessions lea
 - [Architecture](Architecture), [Rust App Layer](Rust-App-Layer), [Frontend Architecture](Frontend-Architecture)
 - [IPC and Error Handling](IPC-and-Error-Handling), [File Index](File-Index)
 - [Online Play](Online-Play)
+- [Mobile](Mobile)

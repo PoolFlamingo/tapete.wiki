@@ -2,7 +2,7 @@
 
 **English** · [Español](Documentación)
 
-Proxy Builder is a desktop app (Tauri 2 + Rust + React/TypeScript) for building *Magic: The Gathering* proxy decks and exporting them to a print-ready PDF. This wiki is the reference for understanding, extending, debugging and rebuilding it. The user-facing presentation is the repository `README.md`.
+Proxy Builder is a desktop and Android app (Tauri 2 + Rust + React/TypeScript) for building *Magic: The Gathering* proxy decks and exporting them to a print-ready PDF. This wiki is the reference for understanding, extending, debugging and rebuilding it. The user-facing presentation is the repository `README.md`.
 
 Every page describes the code as it is now, with real file paths and symbols, and tries to explain **why** things are built the way they are. Anything not verified in the code is marked **Inferred:**.
 
@@ -11,6 +11,8 @@ Every page describes the code as it is now, with real file paths and symbols, an
 | If you want to… | Read |
 |---|---|
 | Use the app | [User-Guide](User-Guide) |
+| Use it on a phone or tablet | [Mobile](Mobile) |
+| Move decks to another device | [Deck-Sharing](Deck-Sharing) |
 | Build and run it | [Development-Setup](Development-Setup) |
 | Understand the whole system in ten minutes | [Architecture](Architecture) |
 | Know the rules every change must follow | [Conventions](Conventions) |
@@ -22,13 +24,13 @@ Every page describes the code as it is now, with real file paths and symbols, an
 ### Project and process
 - [Development-Setup](Development-Setup): prerequisites, pnpm policy, commands, bindings, hooks.
 - [Testing-and-CI](Testing-and-CI): vitest, cargo tests, golden tests, every `pnpm check*` gate, the CI workflows.
-- [Releases-and-Auto-Updates](Releases-and-Auto-Updates): the release script, signing model, in-app updater.
+- [Releases-and-Auto-Updates](Releases-and-Auto-Updates): the release script, signing model (including the Android key), the Android APK, in-app updater.
 - [Conventions](Conventions): architecture, design-system, i18n and code rules with their rationale.
 
 ### Architecture and Rust application
 - [Architecture](Architecture): layers, process boundaries, data locations, diagrams.
 - [IPC-and-Error-Handling](IPC-and-Error-Handling): every command, `AppError`, bindings, long jobs and events.
-- [Rust-App-Layer](Rust-App-Layer): startup, `AppState`, the `pbimg://` protocol, thumbnails, Tauri configuration.
+- [Rust-App-Layer](Rust-App-Layer): startup, `AppState`, the `pbimg://` protocol, thumbnails, Tauri configuration, and the Android layer (`tls.rs`, `ciclo.rs`, the Kotlin plugin).
 
 ### Data
 - [Deck-Model](Deck-Model): `Deck`, `DeckCard`, sources, marks, print settings.
@@ -62,6 +64,10 @@ Every page describes the code as it is now, with real file paths and symbols, an
 - [Game-Engine](Game-Engine): the pure engine of the game table (`crates/mesa`): model, actions, randomness, visibility, undo and replay, teams, turn order, deaths, best-of encounters and the summary of a game.
 - [Game-Table](Game-Table): the «Jugar» tab: the session around the engine, image preparation, saving and resuming, mat, board, several players (local game, layouts, teams, formats, deaths), drag, menus, shortcuts, the log and the chat, the end summary, history and replay, sounds and settings.
 - [Online-Play](Online-Play): online games: iroh P2P with a host and guests, the direct code, the room server (identity without accounts, playgroups, rooms, host election and migration), images over the network, absentees and expelling, the own relay and deployment.
+
+### Mobile and moving decks
+- [Mobile](Mobile): the phone and tablet layouts, touch rules, the Back button, the life cycle, files and sharing on Android, TLS, limits and what has not been tried.
+- [Deck-Sharing](Deck-Sharing): sending and receiving decks between devices: nearby devices, the code and the QR, the offer, with or without proxies, replacing a deck that already exists.
 
 ### Frontend
 - [Frontend-Architecture](Frontend-Architecture): structure, shared components, build config.

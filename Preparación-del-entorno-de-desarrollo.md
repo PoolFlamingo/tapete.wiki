@@ -15,6 +15,7 @@ Para saber qué hacen las comprobaciones en CI véase [Tests y CI](Tests-y-CI); 
 | Rust (stable) | 1.92 o posterior (`rust-version` en `src-tauri/Cargo.toml`, `crates/proxy-core/Cargo.toml` y `crates/mesa/Cargo.toml`) | CI usa la última stable con `clippy` y `rustfmt` |
 | Node.js para el servidor de salas (opcional) | 22.13 o posterior (usa `node:sqlite`) | `engines.node` de `server/package.json`; solo hace falta para ejecutar el servidor o sus tests (véase abajo) |
 | Bibliotecas del sistema de Tauri (Linux) | WebKitGTK 4.1 y compañía | véase abajo |
+| JDK 21, SDK de Android (plataforma 37, build-tools 36), NDK 28.2 (opcional) | Solo para compilar para Android; véase [Android](#android) | `scripts/android-env.sh`, `.github/workflows/release.yml` |
 | Requisitos de Tauri (Windows, macOS) | los estándar de Tauri 2 (WebView2, herramientas de compilación MSVC / herramientas de línea de comandos de Xcode) | Deducido de los valores por defecto de Tauri 2; el repositorio no los fija |
 
 Paquetes de Linux (Debian/Ubuntu), de `README.md`:
@@ -35,7 +36,7 @@ pnpm install
 pnpm tauri dev
 ```
 
-`pnpm tauri dev` ejecuta `beforeDevCommand` (`pnpm dev`, es decir, Vite en el **puerto 1420**, `strictPort: true`: falla en vez de elegir otro puerto) y compila la app de Rust. La primera compilación de Rust tarda varios minutos. A Vite se le dice que no vigile `src-tauri/` (de eso se encarga Cargo); con `TAURI_DEV_HOST` definido escucha en ese host con HMR en el puerto 1421 (para desarrollo móvil/remoto; véase `vite.config.ts`).
+`pnpm tauri dev` ejecuta `beforeDevCommand` (`pnpm dev`, es decir, Vite en el **puerto 1420**, `strictPort: true`: falla en vez de elegir otro puerto) y compila la app de Rust. La primera compilación de Rust tarda varios minutos. A Vite se le dice que no vigile `src-tauri/` (de eso se encarga Cargo); con `TAURI_DEV_HOST` definido escucha en ese host con HMR en el puerto 1421 (para desarrollo móvil/remoto; véase `vite.config.ts`). Para ver el diseño de móvil o de tableta en escritorio sin emulador, arranca el servidor de desarrollo con `VITE_PB_FORMATO=movil` o `VITE_PB_FORMATO=tableta` (solo se respeta en desarrollo, `import.meta.env.DEV`; `src/lib/formato.ts`): el diseño se elige por el ancho de la ventana y por el tacto, y la ventana de escritorio tiene un ancho mínimo de 960 px, así que sin la variable el diseño de móvil nunca se vería ahí.
 
 `pnpm tauri build` produce instaladores para la plataforma actual (`bundle.targets: "all"` en `src-tauri/tauri.conf.json`); firmar para el actualizador necesita la clave privada en el entorno, véase [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas).
 
@@ -65,15 +66,17 @@ Todos de `package.json`:
 | `pnpm preview` | `vite preview` | Sirve el paquete construido |
 | `pnpm tauri` | `tauri` | CLI de Tauri (`pnpm tauri dev`, `pnpm tauri build`, `pnpm tauri icon`) |
 | `pnpm bindings` | `cargo test --manifest-path src-tauri/Cargo.toml --workspace export_bindings` | Regenera `src/bindings/*.ts` a partir de los tipos de Rust (véase abajo) |
-| `pnpm check` | `check:tipos`, `test`, `check:biome`, `check:title`, `idiomas`, `check:iconos`, `check:knip` en ese orden | Todo lo barato del frontend |
+| `pnpm check` | `check:tipos`, `test`, `check:biome`, `check:title`, `check:tactil`, `idiomas`, `check:iconos`, `check:knip` en ese orden | Todo lo barato del frontend |
 | `pnpm check:tipos` | `tsc --noEmit` | Comprobación de tipos |
 | `pnpm test` | `vitest run` | Tests unitarios del frontend y de los scripts |
 | `pnpm check:biome` | `biome check .` | Lint + comprobación de formato |
 | `pnpm check:title` | `node scripts/sin-title-nativo.mjs` | Falla ante atributos `title=` nativos |
+| `pnpm check:tactil` | `node scripts/sin-hover-solo.mjs` | Falla ante manejadores solo de ratón sin un comentario `// táctil:` (véase [Tests y CI](Tests-y-CI)) |
 | `pnpm idiomas` | `node scripts/idiomas.mjs` | Falla si a algún idioma de la interfaz le falta una traducción o no le cuadran los marcadores o los plurales; `node scripts/idiomas.mjs --detalle` lista además los avisos (véase [Tests y CI](Tests-y-CI)) |
 | `pnpm iconos` / `pnpm check:iconos` | `node scripts/iconos.mjs` (`--check`) | Regenera `src/lib/iconos/incluidos.ts` a partir de los ids de Iconify escritos en `src/` / falla si no está al día (véase [Iconos](Iconos)) |
 | `pnpm check:knip` | `knip` | Ficheros y dependencias sin usar |
 | `pnpm check:clippy` | `cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings` | Lints de Rust; los avisos son errores |
+| `pnpm check:clippy-android` | `bash -c '. scripts/android-env.sh && cargo clippy --manifest-path src-tauri/Cargo.toml --lib --target aarch64-linux-android -- -D warnings'` | Los mismos lints en las ramas solo de Android (necesita el entorno de Android de abajo) |
 | `pnpm check:rust-fmt` | `cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check` | Comprobación del formato de Rust |
 | `pnpm test:rust` | `cargo test --manifest-path src-tauri/Cargo.toml --workspace` | Todos los tests de Rust (app, `proxy-core`, `mesa`) |
 | `pnpm format` | `biome format --write .` | Reformatea los ficheros del frontend |
@@ -98,25 +101,27 @@ flowchart LR
 
 | Ruta | Responsabilidad |
 |---|---|
-| `src/features/<área>/` | Una carpeta por área de la interfaz: `decklist`, `preview`, `export`, `variants`, `card-editor`, `library`, `stats`, `set-browser`, `settings`, `shell`, `disenar`, `tutorial`, `mesa` (mesa de juego), `salas` (salas y playgroups) (véase [Arquitectura del frontend](Arquitectura-del-frontend)) |
+| `src/features/<área>/` | Una carpeta por área de la interfaz: `decklist`, `preview`, `export`, `variants`, `card-editor`, `library`, `stats`, `set-browser`, `settings`, `shell`, `disenar`, `tutorial`, `mesa` (mesa de juego), `salas` (salas y playgroups), `pasar` (enviar y recibir decks entre equipos) (véase [Arquitectura del frontend](Arquitectura-del-frontend)) |
 | `src/stores/` | Stores de Zustand: `deck-store`, `plan-store`, `ui-store`, `trabajo-store`, `actualizacion-store`, `edicion-store`, `originales-store`, y para la mesa de juego y el juego en línea `mesa-store`, `vivo-store`, `chat-store`, `repeticion-store`, `red-store`, `salas-store` (véase [Stores de estado](Stores-de-estado)) |
-| `src/lib/` | `ipc.ts` (la única puerta hacia Rust), `trabajos.ts`, `image-url.ts`, `dialogos.ts`, `errores.ts`, utilidades de temas |
+| `src/lib/` | `ipc.ts` (la única puerta hacia Rust), `trabajos.ts`, `image-url.ts`, `dialogos.ts`, `errores.ts`, utilidades de temas y las del móvil: `formato.ts`, `plataforma.ts`, `atras.ts`, `ciclo-de-vida.ts`, `teclado.ts`, `escaner.ts`, `pulsacion-larga.ts` ([Móvil](Móvil)) |
 | `src/components/` | Componentes compartidos y las primitivas de `ui/` (estilo shadcn, Radix) |
 | `src/i18n/` | Diccionarios de la interfaz, una carpeta por código de idioma con un fichero por área, más el traductor y el cargador perezoso (véase [Internacionalización](Internacionalización)) |
 | `src/bindings/` | Tipos de TypeScript **generados** desde Rust (no se editan; excluidos de Biome y de Knip) |
 | `src/lib/iconos/incluidos.ts` | **Generado** por `pnpm iconos`: los iconos de Iconify que el código escribe tal cual (no se edita; excluido de Biome) |
 | `src/themes.css`, `src/index.css`, `src/styles/`, `src/fonts.css` | Tokens de temas y CSS global (excluidos de Biome) |
-| `src-tauri/src/` | Crate de la app: `lib.rs` (solo arranque y registro de comandos), `commands/<área>.rs`, `store/`, `scryfall/`, `fuentes/`, `diseno/`, `mesa/` (la capa de la app de la mesa de juego), `red/` (juego en línea: nodo de iroh, protocolo, identidad, perfiles, cliente del servidor de salas), `enlace.rs` (enlaces `proxybuilder://`), `ocr.rs`, `actualizar.rs`, `temas.rs`, `error.rs`, `state.rs`, `jobs.rs`, `protocol.rs`, `registro.rs` (véase [Capa de aplicación Rust](Capa-de-aplicación-Rust)) |
+| `src-tauri/src/` | Crate de la app: `lib.rs` (solo arranque y registro de comandos), `commands/<área>.rs`, `store/`, `scryfall/`, `fuentes/`, `diseno/`, `mesa/` (la capa de la app de la mesa de juego), `red/` (juego en línea: nodo de iroh, protocolo, identidad, perfiles, cliente del servidor de salas), `enlace.rs` (enlaces `proxybuilder://`), `pasar/` (pasar decks entre equipos), `tls.rs`, `ciclo.rs`, `android.rs`, `fichero.rs`, `abrir.rs` (la capa móvil), `ocr.rs`, `actualizar.rs`, `temas.rs`, `error.rs`, `state.rs`, `jobs.rs`, `protocol.rs`, `registro.rs` (véase [Capa de aplicación Rust](Capa-de-aplicación-Rust)) |
 | `src-tauri/crates/proxy-core/` | Núcleo puro: `decklist`, `layout`, `imaging`, `pdf`, `stats`, `diseno`, `model.rs`, `paper.rs`, `units.rs`. Sin Tauri, sin red, sin base de datos. Tiene los tests dorados en `tests/` |
 | `src-tauri/crates/mesa/` | Motor puro de la mesa de juego: la partida, sus acciones, el azar y lo que ve cada jugador. Sin Tauri, sin red. Tests en `tests/` (véase [Tests y CI](Tests-y-CI)) |
 | `server/` | El servidor de salas, un repositorio aparte clonado aquí e ignorado por el git de la app (véase abajo) |
 | `src-tauri/assets/` | Recursos incluidos y manifiestos, p. ej. `letras-libres.json`, `packs-descargables.json`, `letras-cjk.json` |
-| `src-tauri/capabilities/default.json` | Permisos de Tauri de la ventana principal (incluido `core:window:allow-destroy`, que necesita la guarda de cierre); sin permiso `fs`, todo el acceso a disco pasa por comandos de Rust |
-| `scripts/` | `idiomas.mjs`, `sin-title-nativo.mjs`, `release.mjs`, `release-notas.mjs`, `tipos-impresos.mjs` (regenera `crates/proxy-core/assets/tipos-impresos.json` desde Scryfall, las líneas de tipo impresas por idioma; se ejecuta a mano cuando un set añade tipos, necesita red y tarda unos diez minutos por idioma por el límite de ritmo de Scryfall), `iconos.mjs` (`pnpm iconos`: los iconos de Iconify incluidos, véase [Iconos](Iconos)), `emoji-noto.mjs` (copia a `src/assets/emoji/` las imágenes de Noto Color Emoji que usa la interfaz; se ejecuta a mano, con red o con `--desde <clon>`, y pide `inkscape` en el `PATH` solo cuando un SVG pasa de 64 KB y hay que pasarlo a PNG), `__tests__/`, `icono.py` y `reverso.py` (generan el icono de la app y el reverso genérico de carta con Pillow; se ejecutan a mano) |
+| `src-tauri/capabilities/` | Permisos de Tauri de la ventana principal: `default.json` (incluido `core:window:allow-destroy`, que necesita la guarda de cierre; sin permiso `fs`, todo el acceso a disco pasa por comandos de Rust), `escritorio.json` (solo escritorio: estado de la ventana) y `movil.json` (móviles: la cámara del QR) |
+| `src-tauri/plugins/android-extra/` | El plugin de Tauri propio del proyecto para lo que solo hace Android, con su Kotlin; miembro del workspace |
+| `src-tauri/gen/android/` | El proyecto de Android (Gradle), versionado; el `keystore.properties` de dentro lo ignora git |
+| `scripts/` | `idiomas.mjs`, `sin-title-nativo.mjs`, `release.mjs`, `release-notas.mjs`, `tipos-impresos.mjs` (regenera `crates/proxy-core/assets/tipos-impresos.json` desde Scryfall, las líneas de tipo impresas por idioma; se ejecuta a mano cuando un set añade tipos, necesita red y tarda unos diez minutos por idioma por el límite de ritmo de Scryfall), `iconos.mjs` (`pnpm iconos`: los iconos de Iconify incluidos, véase [Iconos](Iconos)), `emoji-noto.mjs` (copia a `src/assets/emoji/` las imágenes de Noto Color Emoji que usa la interfaz; se ejecuta a mano, con red o con `--desde <clon>`, y pide `inkscape` en el `PATH` solo cuando un SVG pasa de 64 KB y hay que pasarlo a PNG), `android-env.sh` (el entorno de Android), `i18n-anadir.py` (añade cadenas a los 15 diccionarios sin pisarse), `sin-hover-solo.mjs` (`pnpm check:tactil`), `__tests__/`, `icono.py` y `reverso.py` (generan el icono de la app y el reverso genérico de carta con Pillow; se ejecutan a mano) |
 | `docs/` | `packs-de-marcos.md` (formato de los packs de marcos) y `presentacion/` (capturas del README; `en/` para las inglesas) |
 | `.github/workflows/` | `ci.yml`, `release.yml` |
 
-`src-tauri/Cargo.toml` define el workspace (`members = [".", "crates/proxy-core", "crates/mesa"]`) y los perfiles. La biblioteca de la app se llama `proxy_builder_lib` (el sufijo `_lib` evita un choque de nombres con el binario en Windows).
+`src-tauri/Cargo.toml` define el workspace (`members = [".", "crates/proxy-core", "crates/mesa", "plugins/android-extra"]`) y los perfiles. La biblioteca de la app se llama `proxy_builder_lib` (el sufijo `_lib` evita un choque de nombres con el binario en Windows).
 
 ## El flujo de bindings (ts-rs)
 
@@ -140,6 +145,58 @@ flowchart LR
 - En una máquina sin GPU, arranca la app bajo una pantalla virtual: `Xvfb :99` y ejecútala con `WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1`. Sin estas variables, las animaciones de entrada de los diálogos no avanzan en una pantalla sin GPU, así que los diálogos quedan invisibles pero abiertos y se tragan los clics. Los escritorios reales no las necesitan.
 - La ventana arranca oculta con fondo oscuro (`tauri.conf.json`: `visible: false`, `backgroundColor`); la app la muestra cuando la página ha cargado (`on_page_load` en `src-tauri/src/lib.rs`). El plugin window-state no persiste la visibilidad (`StateFlags::all() & !StateFlags::VISIBLE`).
 - Las actualizaciones solo funcionan en una compilación instalada: `soportada()` en `src-tauri/src/actualizar.rs` es false bajo `debug_assertions` (así que nunca en `pnpm tauri dev`).
+
+## Android
+
+Compilar para Android es opcional y solo hace falta para trabajar en el lado del móvil. Todo lo demás de esta página funciona sin ello. La capa móvil se describe en [Móvil](Móvil) y [Capa de aplicación Rust](Capa-de-aplicación-Rust).
+
+| Pieza | Versión | Por qué esa |
+|---|---|---|
+| JDK | 21 (Temurin) | Se sabe que el lint del plugin de Gradle de Android se cae con la 17 (algunos sistemas ponen `JAVA_HOME` en la 17, así que compruébalo) |
+| SDK de Android | plataforma 37, build-tools 36.0.0, platform-tools, herramientas de línea de comandos | La plantilla del proyecto Android de Tauri compila contra la 37 |
+| NDK | 28.2.13676358 (estable) | No una beta; la r28 alinea las librerías nativas a páginas de 16 KB de fábrica, que exigen los dispositivos con Android 15 y páginas de 16 KB |
+| Targets de Rust | `aarch64-linux-android` (releases, móviles reales) y `x86_64-linux-android` (el emulador) | `rustup target add ...` |
+| Imagen de sistema del emulador | Una imagen `x86_64` con Google APIs | Funciona con KVM en Linux |
+
+Instalar los paquetes es `sdkmanager --install "platforms;android-37.0" "build-tools;36.0.0" "ndk;28.2.13676358"`, y `.github/workflows/release.yml` hace lo mismo, así que los dos no pueden separarse en silencio.
+
+`. scripts/android-env.sh` (hay que cargarlo con `source`, no ejecutarlo) fija `ANDROID_HOME` (edítalo si tu SDK está en otro sitio), `JAVA_HOME` a partir del `java` del `PATH`, `NDK_HOME`/`ANDROID_NDK_HOME`, el clang del NDK como compilador, archivador y enlazador de los dos targets de Android (`CC_*`, `CXX_*`, `AR_*`, `CARGO_TARGET_*_LINKER`, nivel de API 26 como el `minSdk` de la app) y añade `platform-tools` y `emulator` al `PATH`. `pnpm check:clippy-android` lo carga él mismo.
+
+Órdenes una vez fijado el entorno:
+
+| Objetivo | Orden |
+|---|---|
+| Lints de las ramas de Android | `pnpm check:clippy-android` |
+| APK para el emulador | `pnpm tauri android build --apk --target x86_64 --debug` (añade `--ci` fuera de un terminal) |
+| APK para un móvil | `pnpm tauri android build --apk --target aarch64` |
+| Ejecutar en el emulador con recarga en vivo | `pnpm tauri android dev` |
+
+Un APK de release no se puede instalar si no está firmado. Para una compilación local firmada crea `src-tauri/gen/android/keystore.properties` con `keyAlias`, `password` (una para el almacén y la clave) y `storeFile` (git ignora ese fichero); sin él, Gradle avisa y saca un APK sin firmar. Nunca se sube una clave al repositorio; la clave real de las releases y cómo la usa el CI están en [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas).
+
+### Emuladores en dp
+
+El diseño depende del tamaño de la ventana en píxeles CSS, que en Android son dp, así que los dispositivos virtuales se definen por su tamaño en dp y no en píxeles: un móvil de unos 411 x 914 dp (1080 x 2400 px a 420 dpi) y una tableta de 1280 x 800 dp. Ojo: la tableta en horizontal mide 1280 dp de ancho, que los cortes del diseño cuentan como escritorio (a propósito); el diseño de tableta se prueba en vertical, donde el lado corto es de 800 dp (un dispositivo táctil con el lado corto por debajo de 600 dp cuenta como móvil, como el `sw600dp` de Android).
+
+### Ejecutar el emulador sin ventana y sacar capturas
+
+En una máquina sin pantalla (una estación en la nube, un entorno tipo CI):
+
+```bash
+. scripts/android-env.sh
+emulator -avd <nombre> -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim &
+adb wait-for-device
+adb shell getprop sys.boot_completed      # repítelo hasta que escriba 1
+adb install -r ruta/a/la-app.apk
+adb exec-out screencap -p > pantalla.png  # una captura, para mirarla con un visor de imágenes
+adb shell input tap X Y                   # toques y deslizamientos, para pruebas con guion
+adb emu kill                              # apagar el emulador
+```
+
+`-gpu swiftshader_indirect` pinta por software (lento, pero no necesita GPU). Varias personas o sesiones que comparten una máquina no deben ejecutar a la vez el emulador y Gradle: la compilación y el emulador son un recurso compartido. Para probar un enlace, `adb shell am start -a android.intent.action.VIEW -d "proxybuilder://unirse/<código>"`. La red del emulador no deja pasar multicast y un escritorio no puede llamar a su interior, así que entre un emulador y un escritorio siempre es el emulador quien conecta (o se reenvía un puerto fijo con `adb emu redir add udp:...`, o se usa el relé); «equipos cerca» necesita dos aparatos reales en la misma Wi-Fi.
+
+### Actualizar en el emulador
+
+Para probar el flujo de actualización de la app sin una release, compila el APK del emulador con la feature de Cargo `actualizar-local` y apunta `PB_ACTUALIZAR_URL` a un `latest.json` servido en la máquina; nunca actives esa feature en otro sitio (véase [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)).
 
 ## Varias instancias y juego en línea
 
@@ -166,6 +223,8 @@ pnpm dev        # tsx watch src/index.ts; GET /healthz contesta ok
 Lee sus propias variables (`server/src/index.ts`): `PB_PUERTO` (puerto, por defecto `8787`), `PB_ESCUCHA` (dirección en la que escucha, por defecto `127.0.0.1`; en un despliegue va nginx delante), `PB_DB` (fichero de SQLite, por defecto `datos/servidor.db`; `:memory:` para pruebas) y `PB_RELAY_TOKEN` (el token que manda `iroh-relay` en su callout). Sus otros scripts: `pnpm check` (tsc, vitest, biome), `pnpm test`, `pnpm protocolo:comprobar` (solo el test de contrato), `pnpm build` y `pnpm start`. Con `server/node_modules` presente, el `pnpm test:rust` de la app también arranca el servidor para una prueba de verdad; véase [Tests y CI](Tests-y-CI).
 
 ### Varias instancias
+
+Dos perfiles son también la forma de probar el paso de decks entre dos instalaciones de escritorio en una sola máquina («Recibir» en una, «Enviar» al equipo cercano o con el código en la otra; [Pasar decks](Pasar-decks)).
 
 Una prueba en línea típica en un solo equipo: el servidor en marcha como arriba, la instancia principal con `PB_SERVIDOR=ws://127.0.0.1:8787/v1/ws pnpm tauri dev` (añade `PB_RELAY=none` para quedarte en direcciones locales), y más instancias lanzadas desde el binario de debug con las mismas variables más un perfil, p. ej. `PB_PERFIL=b src-tauri/target/debug/proxy-builder` y `PB_PERFIL=c …`. En una máquina sin pantalla, todas en la misma pantalla de `Xvfb` con las variables de WebKit de arriba. **Deducido:** las instancias de más cargan el frontend del servidor de desarrollo de Vite (`devUrl`, puerto 1420), así que `pnpm tauri dev` (o `pnpm dev`) tiene que estar en marcha para que enseñen algo. Ver [Juego en línea](Juego-en-línea).
 
@@ -223,3 +282,4 @@ El mantenedor revisa los cambios en su propio árbol de trabajo: las sesiones au
 - [Arquitectura](Arquitectura), [Capa de aplicación Rust](Capa-de-aplicación-Rust), [Arquitectura del frontend](Arquitectura-del-frontend)
 - [IPC y manejo de errores](IPC-y-manejo-de-errores), [Índice de ficheros](Índice-de-ficheros)
 - [Juego en línea](Juego-en-línea)
+- [Móvil](Móvil)

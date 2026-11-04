@@ -2,7 +2,7 @@
 
 [English](Deck-Package-Format) · **Español**
 
-Un fichero `.pbdeck` es un ZIP que lleva un mazo junto con todas las imágenes que usa, para poder moverlo a otro ordenador (o hacer una copia de seguridad) sin perder nada. Código: `src-tauri/src/package.rs` (`export`, `import`, `blobs_del_deck`), comandos `deck_export_package` / `deck_import_package` en `src-tauri/src/commands/library.rs`.
+Un fichero `.pbdeck` es un ZIP que lleva un mazo junto con todas las imágenes que usa, para poder moverlo a otro ordenador (o hacer una copia de seguridad) sin perder nada. Código: `src-tauri/src/package.rs` (`export`, `import`, `blobs_del_deck`), comandos `deck_export_package` / `deck_import_package` en `src-tauri/src/commands/library.rs` y, para el diálogo de importar, compartir y pasar decks, `paquete_leer`, `paquete_importar`, `deck_paquete_info`, `deck_paquete_guardar` y `deck_paquete_compartir` en `src-tauri/src/commands/pasar.rs`. En Android las rutas son URI `content://` y pasan por `src-tauri/src/fichero.rs`.
 
 El formato es deliberadamente sencillo: un manifiesto JSON más los ficheros de imagen originales con el nombre de su SHA-256. La importación desconfía de todo lo que hay en el fichero.
 
@@ -26,7 +26,7 @@ Se serializa desde la struct privada `Manifiesto` (JSON con sangrado):
 | `version` | u32 | Versión del paquete, actualmente `VERSION = 2`. |
 | `deck` | `Deck` | El valor completo de [Modelo del mazo](Modelo-del-mazo), como JSON (cartas, ajustes, reverso del mazo, `decklistText`, marcas, diseños...). |
 | `colecciones` | `Vec<Collection>` | Las colecciones del diseñador a las que hacen referencia los diseños del mazo (`design.collection`). `#[serde(default)]`. |
-| `biblioteca` | opcional | Datos de la biblioteca: `etiquetas` (`[{nombre, color, icono?}]`; `icono`, un id de Iconify, solo se escribe si la etiqueta tiene uno), `notas` (string), `idioma` (anulación de idioma opcional), `listas` (las listas para jugar de la mesa de juego, `[ListaDeJuego]` con ids de copias de este deck; no se escribe si está vacío). `#[serde(default)]`; cada campo interior también tiene valor por defecto. |
+| `biblioteca` | opcional | Datos de la biblioteca: `etiquetas` (`[{nombre, color, icono?}]`; `icono`, un id de Iconify, solo se escribe si la etiqueta tiene uno), `notas` (string), `idioma` (anulación de idioma opcional), `linaje`, `actualizado` y `portada` (ver «Opciones de importación, linaje y «sin proxies»»), `listas` (las listas para jugar de la mesa de juego, `[ListaDeJuego]` con ids de copias de este deck; no se escribe si está vacío). `#[serde(default)]`; cada campo interior también tiene valor por defecto. |
 
 Ejemplo breve de la forma (abreviado):
 
@@ -47,7 +47,7 @@ Ejemplo breve de la forma (abreviado):
 | No incluido | Consecuencia en el otro ordenador |
 |---|---|
 | Letras y packs de marcos importados (`app_data_dir/fuentes`, `marcos/`) | Los diseños recurren a los incluidos (las letras y los packs «de la casa»). |
-| Indicador de favorito, carta de portada elegida | No forman parte de `Biblioteca`. |
+| Indicador de favorito | No forma parte de `Biblioteca`. (La carta de portada elegida sí viaja, como `portada`.) |
 | Ids de carta | Se regeneran al importar. |
 | Caché de metadatos de Scryfall | No hace falta: `CardMeta` está dentro de cada carta. |
 
@@ -58,7 +58,7 @@ Ejemplo breve de la forma (abreviado):
 | 1 | Mazo + imágenes. |
 | 2 | Datos del diseñador (`DeckCard.design`) y las colecciones que usan (`colecciones`). |
 
-`biblioteca` (etiquetas, notas y, más tarde, la anulación de idioma y las listas para jugar) se añadió **sin subir** `version`: es opcional, y serde ignora los campos desconocidos en las apps antiguas, que simplemente no la ven. El mismo patrón se usa para campos posteriores de `Deck` (véase [Modelo del mazo](Modelo-del-mazo)).
+`biblioteca` (etiquetas, notas y, más tarde, la anulación de idioma, las listas para jugar, el linaje, su hora y la portada) se añadió **sin subir** `version`: es opcional, y serde ignora los campos desconocidos en las apps antiguas, que simplemente no la ven. El mismo patrón se usa para campos posteriores de `Deck` (véase [Modelo del mazo](Modelo-del-mazo)).
 
 Reglas de importación, en orden (`package::import`):
 
@@ -122,9 +122,41 @@ Comportamiento paso a paso:
 - **Completitud.** Todo hash de `blobs_del_deck(&deck)` debe estar en el ZIP o existir ya en local (`blobs.locate`); si no, `InvalidInput` (`motivo = falta_imagen`). Esta comprobación no cubre los emblemas de las colecciones; esos los verifica después `colecciones::save` (`blob_missing`).
 - **Imágenes.** `put_bytes` guarda cada imagen (rechaza lo que no sea imagen con `Unsupported`/`Image` y los lados de más de 12000 px). El origen se busca en el mazo (`deck_origen`), de modo que una imagen de Scryfall conserva `ScryfallPng`/`ScryfallLarge` (y por tanto el comportamiento del oscurecimiento de bordes); las desconocidas pasan a `Upload`. Los blobs existentes se deduplican sin coste.
 - **Colecciones.** Una colección cuyo `id` ya existe en local **no** se sustituye: gana la versión de este ordenador. Las demás se guardan con `colecciones::save`, que además escribe el emblema en `blob_refs`.
-- **Identidad del mazo.** El mazo importado siempre recibe un uuid nuevo y cada carta uno nuevo (así, importar dos veces el mismo fichero da dos mazos independientes). Si existe un mazo con exactamente el mismo `name`, se renombra a `"<name> (importado)"` (este sufijo en español está fijado en `package.rs`, lo que se aparta de la regla de que Rust nunca escribe texto para el usuario).
+- **Identidad del mazo.** El mazo importado siempre recibe un uuid nuevo y cada carta uno nuevo (así, importar dos veces el mismo fichero da dos mazos independientes). Si existe un mazo con exactamente el mismo `name`, se renombra a `"<name> (importado)"` (este sufijo en español está fijado en `package.rs`, lo que se aparta de la regla de que Rust nunca escribe texto para el usuario). Con `Destino::Reemplazar` no se crea ningún mazo: se reescribe el existente, que conserva su id y su nombre (ver «Opciones de importación, linaje y «sin proxies»»).
 - **Datos de la biblioteca.** Etiquetas: cada nombre se crea o se empareja, sin distinguir mayúsculas, con una etiqueta local existente; una etiqueta existente conserva su color y su icono locales; el icono del paquete solo se le pone a una etiqueta que no tiene. Las notas se aplican si no están vacías. La anulación de idioma se aplica solo si es uno de los códigos admitidos (`etiquetas::IDIOMAS`); si no, se ignora. Las listas para jugar se vuelven a guardar con un id nuevo y con sus ids de copias traducidos a los ids nuevos de las cartas (`nuevos`, el mapa que se hace al renumerarlas); los ids que no están en el deck se quitan ([Mesa de juego](Mesa-de-juego)).
 - **Resultado.** Se devuelve el `Deck` nuevo y la biblioteca se recarga. El comando abre el fichero con `BufReader`.
+
+## Opciones de importación, linaje y «sin proxies» (`import_con`, `Opciones`)
+
+Desde el linaje y el pasar decks ([Pasar decks](Pasar-decks)), importar es `package::import_con(lector, blobs, db, &Opciones)`; `import` es lo mismo con los valores por defecto. La pantalla ya no llama a una importación a pelo: el «Importar .pbdeck» de la biblioteca, un fichero abierto desde otra app y un paquete recibido de otro equipo abren un mismo diálogo (`features/pasar/importar-dialog.tsx`) que primero **lee** el fichero sin importarlo (`paquete_leer` → `package::resumen`: nombre, número de cartas, si trae proxies, cuánto pesaría sin ellas, linaje, hora y una portada pequeña) y luego importa con lo que eligió la persona (`paquete_importar`). `deck_import_package` sigue registrado (**Deducido:** ya nada de la pantalla lo llama).
+
+| Opción | Efecto |
+|---|---|
+| `solo_originales` | El mazo pasa por `proxy_core::compartir::sin_proxies` y se descartan las colecciones; si el mazo no tiene reverso por defecto, se usa el genérico de la app. Solo se guardan las imágenes que quedan. |
+| `destino: Nuevo` | Un mazo nuevo (ids nuevos). Conserva el **linaje y la hora** que trae el paquete (un linaje de fuera solo vale si es un id corto, `linaje_sano`). |
+| `destino: GuardarLosDos` | Un mazo nuevo y aparte: linaje propio, como un duplicado. |
+| `destino: Reemplazar(id)` | Se reescribe el mazo con ese id (abajo). Se comprueba que existe antes de tocar nada. |
+
+Campos opcionales nuevos de `Biblioteca` (todos `#[serde(default)]`, solo se escriben si hay valor, así que `VERSION` sigue en 2 y una app anterior simplemente los ignora): `linaje` (el linaje del mazo, el mismo en todas las copias del mismo mazo), `actualizado` (la hora en ms del último guardado de esa versión, en el equipo donde se hizo) y `portada` (la carta elegida como portada, por su id en el paquete). Un paquete sin ellos (de antes) se importa como un mazo nuevo cuyo linaje es su propio id. Qué es el linaje y qué significa «más reciente» se explica en [Pasar decks](Pasar-decks); la tabla es `deck_linaje` ([Almacenamiento y blobs](Almacenamiento-y-blobs)).
+
+**Reemplazar** (`Destino::Reemplazar`) conserva lo que es de este equipo y toma el resto del paquete:
+
+- Se conserva: el **id** y el **nombre** del mazo, sus **etiquetas, favorito, notas, idioma a mano e historial de partidas**.
+- Se toma: las cartas (con ids de carta nuevos), los ajustes y el reverso por defecto del mazo, las **listas para jugar** del paquete (las de aquí apuntaban a ids de carta que ya no existen, así que se borran antes) y la **portada** si el paquete trae una (si no, ninguna). El linaje se queda y `actualizado` pasa a ser el del paquete.
+- Las etiquetas, el favorito, las notas y el idioma de un paquete **solo se aplican a un mazo nuevo**; uno reemplazado no se toca.
+- **Un reemplazo que falla se deshace.** Antes de reescribir, `import_con` guarda una `Copia` del mazo de aquí (el mazo, sus listas para jugar, su portada y su linaje); si algún paso tras guardar el contenido nuevo falla, `Copia::restaurar` los vuelve a escribir y se devuelve el error. Por qué no una transacción: cada paso (`decks`, `listas`, `etiquetas`, `linaje`) pide la conexión a la base por su cuenta. Un mazo nuevo que falla a medias simplemente se borra.
+- **Si el mazo reemplazado es el abierto**, la pantalla antes se lo presta a Rust (`prestarDeck(id, { conservar: false })`, [Stores de estado](Stores-de-estado)): se guarda lo pendiente, el autoguardado no escribe encima de lo que escribe Rust y al acabar el mazo se vuelve a cargar de Rust.
+
+La exportación tiene variantes a juego: `export_con(…, sin_proxies)` (`deck_paquete_guardar`, `deck_paquete_compartir`), `export_en_fichero` (escribe directamente en un fichero una imagen cada vez, para enviarlo sin tener el ZIP entero en memoria) y `tamano_estimado` (la suma de las imágenes con o sin proxies, sin construir nada, para la oferta). `miniatura` hace la portada pequeña en JPEG. La exportación de un mazo escribe ahora también su linaje, su hora y su portada.
+
+### Abrir un `.pbdeck` desde otra app (Android)
+
+El `.pbdeck` no tiene tipo MIME propio, así que el manifiesto (`src-tauri/gen/android/app/src/main/AndroidManifest.xml`) lleva dos `intent-filter` `VIEW` en la actividad principal:
+
+1. URI `content` y `file` con `application/zip`, `application/x-zip-compressed` o `application/octet-stream` y una ruta que acabe en `.pbdeck` (`pathPattern` solo funciona con un `host`, de ahí `host="*"`). Son cuatro patrones, con cero a tres puntos más antes de `.pbdeck`: el `PatternMatcher` de Android no reintenta, su `.*` se para en el primer punto y un nombre como `mi.deck.pbdeck` no casaría solo con `.*\\.pbdeck`.
+2. Los mismos tipos para `content` solo del proveedor de Descargas (`com.android.providers.downloads.documents`): sus URI son numéricas (`…/document/msf:1234`) y no llevan el nombre del fichero, así que el patrón de ruta no puede coincidir. Efecto secundario: la app sale en «Abrir con» para cualquier binario de Descargas, y Rust rechaza al leerlo todo lo que no sea un paquete.
+
+El plugin `android-extra` recoge la URI del intent y `abrir.rs` la guarda y emite `pbdeck://abierto`; si la app arrancó con ese fichero, la pantalla aún no escuchaba y lo pide una sola vez con `pbdeck_pendiente`. Cuando la actividad se vuelve a crear desde Recientes tras morir el proceso, Android entrega otra vez el intent original; el plugin ignora un intent con `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`, así que el mismo fichero no vuelve a abrir el diálogo de importar. **No se importa nada en ese momento**: se abre el diálogo de importar de arriba. La URI es un `content://`, que `fichero.rs` copia a la caché antes de leerla (un ZIP necesita `Seek`, y un proveedor en la nube puede dar una tubería); la copia se borra después.
 
 ## Límites de seguridad y modelo de confianza
 
@@ -154,6 +186,12 @@ Lagunas conocidas que conviene tener presentes (leídas del código; **Deducido*
 | `las_listas_para_jugar_viajan_con_los_ids_nuevos` | Una lista para jugar viaja, sigue los ids nuevos de las cartas y pierde un id que no estaba en el deck. |
 | `un_deck_disenado_viaja_con_su_arte_y_su_coleccion` | Los diseños, la ilustración, el emblema y la colección sobreviven, y `blob_refs` protege la ilustración de la recolección en la máquina nueva. |
 | `el_mismo_deck_da_el_mismo_fichero` | Salida determinista. |
+| `el_linaje_hace_ida_y_vuelta_entre_equipos` | Exportar, importar en otro sitio, exportar y volver a importar: mismo linaje y hora. |
+| `guardar_los_dos_es_otro_linaje_y_un_duplicado_tambien` | «Guardar los dos» y un duplicado tienen linaje propio. |
+| `un_linaje_raro_de_fuera_se_ignora` | Un linaje manipulado no se acepta. |
+| `reemplazar_conserva_lo_de_aqui_y_toma_las_cartas_las_listas_y_la_portada` | Qué conserva y qué toma reemplazar. |
+| `solo_originales_no_guarda_las_imagenes_propias_y_pesa_menos` | Importar sin proxies. |
+| un paquete de la 3.2.3 sin linaje | Se sigue importando, como mazo nuevo. |
 | `una_imagen_alterada_se_rechaza` | Validación del hash. |
 | `una_ruta_con_puntos_se_rechaza` | Zip-slip. |
 | `sin_manifiesto_o_de_otro_formato_no_entra` | Comprobaciones del manifiesto y del formato. |
@@ -169,6 +207,8 @@ Lagunas conocidas que conviene tener presentes (leídas del código; **Deducido*
 - [Modelo del mazo](Modelo-del-mazo)
 - [Almacenamiento y blobs](Almacenamiento-y-blobs)
 - [Biblioteca de mazos](Biblioteca-de-mazos)
+- [Pasar decks](Pasar-decks)
+- [Móvil](Móvil)
 - [Exportación](Exportación)
 - [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador)
 - [IPC y manejo de errores](IPC-y-manejo-de-errores)

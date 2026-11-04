@@ -24,6 +24,7 @@ Everything heavy (Scryfall lookups, downloads, image processing, PDF, statistics
 - [The card editor (Design tab)](#the-card-editor-design-tab)
 - [Playing a deck (Play tab)](#playing-a-deck-play-tab)
 - [Settings](#settings)
+- [On a phone or tablet](#on-a-phone-or-tablet)
 - [Where your data lives](#where-your-data-lives)
 - [Keyboard shortcuts and mouse](#keyboard-shortcuts-and-mouse)
 - [Troubleshooting](#troubleshooting)
@@ -37,6 +38,7 @@ Installers for each version are attached to the repository's *Releases* page. Th
 | Linux (x86_64) | `.deb`, `.rpm`, AppImage | Built on Ubuntu 22.04 with WebKitGTK 4.1. Installing an update from a `.deb`/`.rpm` asks for your password (via `pkexec`). |
 | Windows (x86_64) | NSIS setup (`.exe`), MSI | The updater runs the installer in `passive` mode (`plugins.updater.windows.installMode`). |
 | macOS | `.app` bundle (and the DMG Tauri produces), for Apple Silicon (`aarch64-apple-darwin`) and Intel (`x86_64-apple-darwin`) | Two separate builds, one per architecture. |
+| Android (8.0 or newer, 64-bit ARM) | `.apk` | Not in any app store: you download it from the same Releases page. See [On a phone or tablet](#on-a-phone-or-tablet). |
 
 Gotchas that matter to a user:
 
@@ -313,6 +315,51 @@ The gear opens a dialog (`src/features/settings/settings-dialog.tsx`, `SettingsD
 
 The same two actions are also in the decklist panel (clear the cache) and the library (free up space): clearing the cache never loses deck images (see [Storage and Blobs](Storage-and-Blobs)).
 
+## On a phone or tablet
+
+Proxy Builder also runs on Android phones and tablets. It is the same app with the same decks, rearranged for a touch screen; everything in this guide applies, with the gestures below instead of the mouse. The reference with the reasons is [Mobile](Mobile).
+
+![Sheets on a phone](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/movil/hojas.jpg)
+
+### Installing
+
+1. On the phone, open the repository's *Releases* page in the browser and download the `.apk` of the latest version.
+2. Open the downloaded file. Android will ask you to allow installing apps from that source (your browser or file manager): allow it once. If it also asks about a security scan, you can continue.
+3. Open Proxy Builder. Updates then arrive inside the app: **Settings > Updates** (or the update button) downloads the new version and **Install** hands it to Android, which asks you to confirm and reopens the app.
+
+The app is not on Google Play. Only the official `.apk` installs over an existing copy, and uninstalling the app erases its library, so export your decks as `.pbdeck` files first if you want a copy.
+
+### How the screens change
+
+- **Phone.** The four screens are tabs at the bottom (Deck, Design, Library, Play) with **More** for Settings, the tutorial and updates. In Deck, three tabs: **List**, **Sheets** and **Export**. Dialogs fill the screen. The app always runs full screen on Android (the system bars are hidden; swipe from the edge to see them for a moment), every screen has the same top bar with its main action and a **...** button for the rest, and menus open from the bottom as sheets with a close button at the top right.
+- **Tablet.** Deck shows the list and the sheets side by side, and **Export** opens from a button in the top bar. The Design card list opens from a button.
+- **Design on a phone** has the same six tabs and options as on a computer. Upright, the card is on top and the form below; on its side, the card fills the height and the form is on its right. Renumbering, designing the whole deck, exporting images, collections and fonts and packs are in the card's "..." menu.
+- **Play on a phone** shows one board at a time, with a bar to switch between players, a full-screen **Hand** and a life screen. Turn the phone sideways to play; the game stays open if you go to another app. In **Play**, the decks take the screen and a panel with the name, the format and the list to play sits at the bottom (on the right when the phone is on its side); life, mulligan and the other options are in the **Options** button. Tapping a card on the table shows it whole and large, with the close button next to it.
+
+### Gestures
+
+| Instead of... | On the touch screen |
+|---|---|
+| Right click | **Hold** (about half a second) |
+| Hover to see a hint | A small **i** next to the explanation; hold an icon button to see its name |
+| Hover over a card to read it on the table | **Tap** it |
+| Ctrl+click to pick several | Hold a deck in the Library to start selecting, then **tap** more |
+| Dragging a card on the sheets | Drag it by its **handle** (it shows on the selected card); a **tap** on the selected card opens its menu |
+| Ctrl+wheel to zoom the sheets | **Pinch** with two fingers |
+| Dragging the artwork in Design | Drag it with one finger; **pinch** to enlarge or shrink it |
+| Zoom the table | **Two fingers** on the battlefield |
+| Keyboard shortcuts | The buttons and menus; shortcuts shown in menus are hidden |
+
+The first time sheets appear, the zoom fits a sheet to the screen width. The **back** button or gesture closes whatever is open (dialog, menu, sheet), then goes back a screen, and finally asks you to press it again to leave. The app saves your deck and the card you are designing when you leave it, so nothing is lost if Android closes it in the background.
+
+### Files and sharing
+
+- Import and export use Android's own file picker. A PDF split into several files, or PNG images, come out in a single **ZIP**.
+- After exporting, **Share** sends the file to another app (a PDF viewer, messages, a printing service). **Open with** a `.pbdeck` from your files app imports it, asking first how.
+- To pass a deck to another device, use **Send / Receive** in the Library or **Share...** in a deck's menu: see [Deck Sharing](Deck-Sharing).
+- You cannot paste an image from the clipboard or drop files onto the app; use "Add images".
+- Large PDFs need memory: the app warns before a PDF that might not fit. Lowering the quality to JPEG 90 helps.
+
 ## Where your data lives
 
 The app uses the OS-standard per-app folders for the identifier `com.estigio.proxybuilder` (`tauri.conf.json` `identifier`):
@@ -323,7 +370,7 @@ The app uses the OS-standard per-app folders for the identifier `com.estigio.pro
 | App cache dir | `renders/` (thumbnails and derivatives), `mesa/` (the card images of the game table), Scryfall name catalogue | Yes: it is rebuilt |
 | App log dir | `proxy-builder.log` (every network request is logged, which lets you verify a saved deck downloads nothing) | Yes |
 
-Decks are local and private. Moving a deck between computers: export `.pbdeck` from the library or the export menu, import it on the other machine. See [Storage and Blobs](Storage-and-Blobs).
+Decks are local and private. Moving a deck between computers: export `.pbdeck` from the library or the export menu, import it on the other machine, or pass it directly with **Send / Receive** ([Deck Sharing](Deck-Sharing)). See [Storage and Blobs](Storage-and-Blobs).
 
 ## Keyboard shortcuts and mouse
 
@@ -344,6 +391,7 @@ On macOS the Command key acts as Ctrl (the code checks `metaKey`). Interface tex
 
 - **A card says "not found"**: check the name; try the card search ("Añadir carta") or a different language setting. The slot keeps a warning until fixed.
 - **Scryfall works in the browser but not in the app**: the error now says why. «No se ha podido conectar con el servidor…» means the app never reached it (firewall, antivirus or a proxy; the system proxy of Windows and macOS is used). «El servidor ha rechazado la petición (error 403)…» means Scryfall's Cloudflare refused this network: usually a VPN, a proxy or a blocked or flagged connection; try another network. Lines starting with `red:` in `proxy-builder.log` (Windows: `%LOCALAPPDATA%\com.estigio.proxybuilder\logs\`) carry the full detail.
+- **On Android, "Install" opens a settings screen**: Android needs you to allow Proxy Builder to install apps; allow it, go back and tap **Install** again.
 - **Update says it is unsupported**: you are running a build that did not come from an installer (dev build), or from a bare binary.
 - **Update asks for a password on Linux**: expected for `.deb`/`.rpm` (installed with `pkexec`).
 - **"Close Proxy Builder?" appears when closing**: something would be lost or interrupted (a running job, an update downloading, unsaved changes in the card or in a window). Read the list: cancel to go back and finish or save, or "Close anyway".
@@ -357,5 +405,5 @@ On macOS the Command key acts as Ctrl (the code checks `metaKey`). Interface tex
 - [Architecture](Architecture), [Frontend Architecture](Frontend-Architecture)
 - [Decklist Panel](Decklist-Panel), [Export](Export), [Statistics](Statistics), [Deck Library](Deck-Library)
 - [Designer Overview](Designer-Overview), [Frame Packs](Frame-Packs)
-- [Game Table](Game-Table), [Game Engine](Game-Engine)
+- [Game Table](Game-Table), [Game Engine](Game-Engine), [Mobile](Mobile), [Deck Sharing](Deck-Sharing)
 - [Releases and Auto-Updates](Releases-and-Auto-Updates), [Development Setup](Development-Setup)

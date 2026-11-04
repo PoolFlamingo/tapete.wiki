@@ -47,6 +47,10 @@
 - [Game-Table](Game-Table) · [Mesa de juego](Mesa-de-juego)
 - [Online-Play](Online-Play) · [Juego en línea](Juego-en-línea)
 
+**Mobile** · *Móvil*
+- [Mobile](Mobile) · [Móvil](Móvil)
+- [Deck-Sharing](Deck-Sharing) · [Pasar decks](Pasar-decks)
+
 **Frontend** · *Frontend*
 - [Frontend-Architecture](Frontend-Architecture) · [Arquitectura del frontend](Arquitectura-del-frontend)
 - [State-Stores](State-Stores) · [Stores de estado](Stores-de-estado)

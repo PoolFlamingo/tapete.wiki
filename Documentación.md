@@ -2,7 +2,7 @@
 
 [English](Documentation) · **Español**
 
-Proxy Builder es una aplicación de escritorio (Tauri 2 + Rust + React/TypeScript) para montar decks proxy de *Magic: The Gathering* y exportarlos a un PDF listo para imprimir. Este wiki es la referencia para entender, ampliar, depurar y rehacer la app. La presentación para usuarios es el `README.md` del repositorio.
+Proxy Builder es una aplicación de escritorio y Android (Tauri 2 + Rust + React/TypeScript) para montar decks proxy de *Magic: The Gathering* y exportarlos a un PDF listo para imprimir. Este wiki es la referencia para entender, ampliar, depurar y rehacer la app. La presentación para usuarios es el `README.md` del repositorio.
 
 Cada página describe el código tal como está ahora, con rutas y símbolos reales, e intenta explicar **por qué** las cosas están hechas así. Lo que no se ha comprobado en el código va marcado como **Deducido:**.
 
@@ -11,6 +11,8 @@ Cada página describe el código tal como está ahora, con rutas y símbolos rea
 | Si quieres… | Lee |
 |---|---|
 | Usar la app | [Guía de usuario](Guía-de-usuario) |
+| Usarla en un móvil o una tableta | [Móvil](Móvil) |
+| Pasar decks a otro equipo | [Pasar decks](Pasar-decks) |
 | Compilarla y ejecutarla | [Preparación del entorno de desarrollo](Preparación-del-entorno-de-desarrollo) |
 | Entender todo el sistema en diez minutos | [Arquitectura](Arquitectura) |
 | Conocer las reglas que debe cumplir todo cambio | [Convenciones](Convenciones) |
@@ -22,13 +24,13 @@ Cada página describe el código tal como está ahora, con rutas y símbolos rea
 ### Proyecto y proceso
 - [Preparación del entorno de desarrollo](Preparación-del-entorno-de-desarrollo): requisitos, política de pnpm, comandos, bindings, hooks.
 - [Tests y CI](Tests-y-CI): vitest, tests de cargo, tests dorados, cada puerta `pnpm check*`, los workflows del CI.
-- [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas): el script de release, el modelo de firma, el actualizador de la app.
+- [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas): el script de release, el modelo de firma (con la clave de Android), el APK de Android, el actualizador de la app.
 - [Convenciones](Convenciones): reglas de arquitectura, diseño, i18n y código, con su razón.
 
 ### Arquitectura y aplicación Rust
 - [Arquitectura](Arquitectura): capas, límites de proceso, ubicación de los datos, diagramas.
 - [IPC y manejo de errores](IPC-y-manejo-de-errores): todos los comandos, `AppError`, bindings, trabajos largos y eventos.
-- [Capa de aplicación Rust](Capa-de-aplicación-Rust): arranque, `AppState`, el protocolo `pbimg://`, miniaturas, configuración de Tauri.
+- [Capa de aplicación Rust](Capa-de-aplicación-Rust): arranque, `AppState`, el protocolo `pbimg://`, miniaturas, configuración de Tauri y la capa de Android (`tls.rs`, `ciclo.rs`, el plugin de Kotlin).
 
 ### Datos
 - [Modelo del mazo](Modelo-del-mazo): `Deck`, `DeckCard`, orígenes, marcas, ajustes de impresión.
@@ -62,6 +64,10 @@ Cada página describe el código tal como está ahora, con rutas y símbolos rea
 - [Motor de la mesa](Motor-de-la-mesa): el motor puro de la mesa de juego (`crates/mesa`): modelo, acciones, azar, visibilidad, deshacer y repetición, equipos, orden de turnos, muertes, encuentros al mejor de y el resumen de una partida.
 - [Mesa de juego](Mesa-de-juego): la pestaña «Jugar»: la sesión alrededor del motor, la preparación de imágenes, guardar y seguir, el tapete, el tablero, varios jugadores (partida local, disposiciones, equipos, formatos, muertes), el arrastre, los menús, los atajos, el registro y el chat, el resumen del final, el historial y la repetición, los sonidos y los ajustes.
 - [Juego en línea](Juego-en-línea): las partidas en red: P2P con iroh con un host e invitados, el código directo, el servidor de salas (identidad sin cuentas, playgroups, salas, elección y migración del host), las imágenes por la red, ausentes y expulsiones, el relé propio y el despliegue.
+
+### Móvil y pasar decks
+- [Móvil](Móvil): los diseños de móvil y tableta, las reglas táctiles, el botón «atrás», el ciclo de vida, ficheros y compartir en Android, el TLS, los límites y lo que no se ha probado.
+- [Pasar decks](Pasar-decks): enviar y recibir decks entre equipos: equipos cerca, el código y el QR, la oferta, con o sin proxies, reemplazar un deck que ya existe.
 
 ### Frontend
 - [Arquitectura del frontend](Arquitectura-del-frontend): estructura, componentes compartidos, configuración de compilación.

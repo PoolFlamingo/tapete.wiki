@@ -31,6 +31,8 @@ Migrations are `include_str!` SQL files listed in order in `MIGRACIONES` (`store
 | 7 | `0007_icono_etiqueta.sql` | Column `tags.icon` (`TEXT`, `NULL` = no icon): the Iconify id of a library tag's icon (`game-icons:crown`), see [Deck Library](Deck-Library) and [Icons](Icons). |
 | 8 | `0008_partida_imagenes.sql` | Table `partida_imagenes (partida_id, sha)`, primary key `(partida_id, sha)`, `partida_id` referencing `partidas(id)` `ON DELETE CASCADE`, index `partida_imagenes_sha`: the own images (by SHA-256) a history replay paints, whose copies live in `app_data_dir/partidas/imagenes/` (see [Game Table](Game-Table)). |
 
+| 9 | `0009_linaje.sql` | Table `deck_linaje (deck_id, linaje, actualizado)`, `deck_id` the primary key and referencing `decks(id)` `ON DELETE CASCADE`, index `deck_linaje_linaje`; the migration also gives every existing deck its own id as lineage and its `updated_at` as time: which decks on different computers are «the same deck» ([Deck Sharing](Deck-Sharing)). |
+
 Test: `abrir_dos_veces_aplica_la_migracion_una_sola_vez` (`db.rs`) also runs `PRAGMA integrity_check`.
 
 ### Tables
@@ -41,6 +43,7 @@ erDiagram
     decks ||--o{ deck_tags : "ON DELETE CASCADE"
     tags ||--o{ deck_tags : "ON DELETE CASCADE"
     decks ||--o{ deck_listas : "ON DELETE CASCADE"
+    decks ||--o| deck_linaje : "ON DELETE CASCADE"
     decks }o--o{ blobs : "default_back_blob"
     deck_cards }o--o{ blobs : "front_blob / back_blob"
     blob_refs }o--|| blobs : "blob"
@@ -149,6 +152,11 @@ erDiagram
         text deck_id
         int puesto
     }
+    deck_linaje {
+        text deck_id PK
+        text linaje
+        int actualizado
+    }
     partida_imagenes {
         text partida_id FK
         text sha
@@ -162,6 +170,7 @@ Notes on the tables:
 - `presets.kind` is one of `frontOffsets`, `backOffsets`, `print` (`store/presets.rs`, saved by name: same kind and name replaces) or `collection` (`store/colecciones.rs`, saved **by id** so a rename does not create a second collection; a collection that no longer deserializes, for example from a future version, is skipped by `list`).
 - `scryfall_cards` is a metadata cache (TTL one week, `scryfall/cache.rs`; prices refresh after 24 h). Note that despite being a cache it lives inside `library.db` in `app_data_dir`, because statistics and the library work offline from it (`commands/stats.rs`, `biblioteca.rs`).
 - `deck_listas` (`store/listas.rs`) keeps the game lists of the game table: `comandantes` and `cartas` are JSON arrays of copy ids of the deck (`DeckCard.id`). They live apart from the deck, like tags, because `decks::save` rewrites the deck on every autosave and would overwrite them; ids no longer in the deck are only warned about when the list is checked. `guardar` upserts by `(deck_id, id)` (a new id when empty) with the name trimmed and capped at 60 characters.
+- `deck_linaje` (`store/linaje.rs`) says which decks are the same deck on different computers. `linaje` is an id shared by every copy: a new deck takes its own id (`decks::save` inserts the row), a duplicate gets another one, and one imported or received keeps the one it came with. `actualizado` is the time (ms) of the version's last save, on the computer where it was made: `decks::save` and `decks::rename` refresh it, and it travels in the `.pbdeck` (`Biblioteca.linaje` / `actualizado`). A deck with no row (from before the migration, or inserted by hand in a test) counts as having its own id as lineage (`linaje::de`, `linaje::decks_de`). It lives apart from the deck like tags and game lists, and writing it **does not change `updated_at`**.
 - `partidas` and `partida_decks` (`store/partidas.rs`) are the history of the game table. `registro` is the `PartidaGuardada` of the game (the same gzip JSON as the saved game, `mesa/guardada.rs`) or `NULL` when whoever saved it never had the whole game (a guest online). `partida_decks` has no foreign key to `decks` on purpose: deleting a deck keeps its games, with the deck name written inside the players' JSON. Saving a game with an id that exists replaces it (and its `partida_decks`); playing never touches `decks.updated_at`. Each player in the JSON also carries the play list used (`listaId`, `lista`, `cartasLista`), written from `deck_listas` when the game is saved; rows saved before that read without them.
 - `partida_imagenes` (`store/partidas.rs`) lists, per game with a replay, the hashes of the own images it paints (`NuevaPartida.imagenes`). It is not a `blob_refs` owner: these images are not blobs but table images (sanitised JPEGs, other players' included), copied out of the cache to `app_data_dir/partidas/imagenes/`. `partidas::borrar` deletes the game in one transaction and returns the hashes that no other row still uses, so the command can delete those copies; a hash shared by two games stays until the last one goes.
 - `tags.color` is one of `COLORES` (`gray red orange amber green teal sky blue violet pink`); an unknown colour falls back to gray; tag names are trimmed, capped at 40 characters, unique case-insensitively, and `create` returns the existing tag if the name already exists. `tags.icon` is set apart with `etiquetas::icono` (`tag_icon_set`), which only accepts a valid Iconify id (`iconos::id_valido`) or `NULL`; `update` keeps it.
@@ -298,6 +307,9 @@ Everything below is relative to the platform's `app_data_dir` or `app_cache_dir`
 | `mesa/r/<xx>/<sha256>.jpg` | In an online game, the bytes of other players' own images as received (the ones whose SHA-256 matches, to pass on); the sanitised copy shown on screen goes to `mesa/<xx>/` | `red/imagenes.rs` | Yes (asked for again when shown). |
 | `scryfall-card-names.json`, `scryfall-set-codes.json` | Catalogue of Scryfall card names and set codes for local OCR matching, renewed weekly | `scryfall/nombres.rs` | Yes (re-downloaded when needed; needs network). |
 | `cockatrice-tokens.xml` | Cockatrice token database (only the tokens Scryfall lacks are used), renewed weekly | `fuentes/cockatrice.rs` | Yes. |
+| `pasar/<uuid>/deck.pbdeck` | The package being sent or received while an exchange runs ([Deck Sharing](Deck-Sharing)); the folder is deleted when the exchange ends or is cancelled, and what is left is removed when «Recibir» opens or a send starts | `pasar/mod.rs` (`Temporal`) | Yes. |
+| `fichero/` | On Android, copies of the `content://` files the person picks (an import is read from a copy because a ZIP needs `Seek`) and the temporary files written before copying or sharing; a copy is deleted when released and anything older than 24 h is swept | `fichero.rs` | Yes. |
+| `actualizacion/` | On Android, the APK the updater downloaded before handing it to the system installer; removed when the app is up to date | `actualizar.rs` | Yes. |
 | `iconos/` (`colecciones.json`, `<prefix>.json`) | The Iconify catalogue for the icon picker (collection list and the names of each collection), renewed after 7 days | `iconos.rs` | Yes (re-downloaded when the picker opens). |
 | `mtgjson/nombres.sqlite` | Optional offline card names in other languages, built from MTGJSON | `fuentes/mtgjson.rs` | Yes (a Settings action also removes it). |
 | `perfiles/<name>/` (+ `webview/`) | The cache of a debug instance (`PB_PERFIL`), with its own WebView data directory so instances do not share `localStorage` | `red/perfil.rs`, `lib.rs` (`crear_ventana`) | Yes. |
@@ -307,6 +319,10 @@ Everything below is relative to the platform's `app_data_dir` or `app_cache_dir`
 - Log file `proxy-builder.log` in Tauri's `app_log_dir` (`registro.rs`): every network request is logged there so you can check that opening a saved deck downloads nothing.
 - Window geometry is kept by `tauri-plugin-window-state` (registered in `lib.rs`, with the visibility flag excluded). **Inferred:** it writes into the app config directory; not read in this repo.
 - The updater's downloaded package and signature handling are described in [Releases-and-Auto-Updates](Releases-and-Auto-Updates).
+
+## Passing decks
+
+Nothing about an exchange is stored apart from the decks it creates and their lineage (`deck_linaje`). The code, its secret and the nearby announcement live in memory for 5 minutes; the package in transit is in `app_cache_dir/pasar/`. The iroh key it uses is the installation's (`identidad/clave`), the same as online play.
 
 ## Online play
 
@@ -345,3 +361,5 @@ Error codes are defined in `src-tauri/src/error.rs`; see [IPC-and-Error-Handling
 - [Themes-and-Skins](Themes-and-Skins)
 - [Game-Table](Game-Table)
 - [Online Play](Online-Play)
+- [Deck Sharing](Deck-Sharing)
+- [Mobile](Mobile)

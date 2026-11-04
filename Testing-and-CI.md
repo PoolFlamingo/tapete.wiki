@@ -14,12 +14,14 @@ flowchart TD
     C --> V["test: vitest run"]
     C --> B["check:biome: biome check ."]
     C --> TI["check:title: sin-title-nativo.mjs"]
+    C --> TA["check:tactil: sin-hover-solo.mjs"]
     C --> I["idiomas: idiomas.mjs"]
     C --> IC["check:iconos: iconos.mjs --check"]
     C --> K["check:knip: knip"]
     R1["check:rust-fmt: cargo fmt --check"]
     R2["check:clippy: clippy -D warnings"]
     R3["test:rust: cargo test --workspace"]
+    RA["check:clippy-android: clippy for aarch64-linux-android (local only)"]
     O["no OpenSSL: cargo tree -i openssl is empty"]
     CI["CI job 'checks'"] --> C
     CI --> R1
@@ -34,15 +36,17 @@ flowchart TD
 | Unit tests | `pnpm test` (`vitest run`) | A test fails |
 | Lint + format | `pnpm check:biome` (`biome check .`) | Lint error or wrong formatting (tabs, quotes, line width 100; see `biome.json`) |
 | Native tooltips | `pnpm check:title` | A `.tsx` puts `title=` on an HTML element or a pass-through component |
+| Touch | `pnpm check:tactil` (`node scripts/sin-hover-solo.mjs`) | A `.ts`/`.tsx` listens to something that exists only with a mouse (`onPointerEnter`, `onMouseEnter`, `onPointerLeave`, `onMouseLeave`, `onMouseOver`, `onPointerOver`, `onContextMenu`, or `addEventListener` of `mouseenter`, `pointerenter`, `mouseover`, `pointerover`, `contextmenu`) without a `// táctil: ...` comment on its line or the three above saying how it is done with a finger (see below) |
 | Translations | `pnpm idiomas` | A language of `src/lib/idiomas.ts` has no dictionary, a string passed to `t()` is missing in one, one string is in two area files, placeholders or plural forms do not match (see below) |
 | Bundled icons | `pnpm check:iconos` (`node scripts/iconos.mjs --check`) | `src/lib/iconos/incluidos.ts` does not match the icon ids written in `src/` (run `pnpm iconos`), or an id names an icon that does not exist in its `@iconify/json` collection (see [Icons](Icons)) |
 | Dead code | `pnpm check:knip` (`knip`) | Unused files or dependencies |
 | Rust format | `pnpm check:rust-fmt` | `cargo fmt --check` reports differences |
 | Rust lints | `pnpm check:clippy` | Any clippy warning (`-D warnings`, all targets, whole workspace), including `unwrap`/`expect` outside tests |
+| Rust lints on Android | `pnpm check:clippy-android` | Any clippy warning in the `cfg(mobile)` / `cfg(target_os = "android")` branches, which the ordinary clippy never compiles (`cargo clippy --lib --target aarch64-linux-android -- -D warnings` after `. scripts/android-env.sh`). Not in CI: the workflow has no Android toolchain except in the release; run it before handing over a change that touches `android.rs`, `fichero.rs`, `ciclo.rs`, `tls.rs` or `plugins/android-extra/` |
 | Rust tests | `pnpm test:rust` | Any test fails (this also runs the ts-rs export tests, see [Development Setup](Development-Setup)) |
 | No OpenSSL | CI step only | `cargo tree -i openssl` finds the crate |
 
-`pnpm check` runs its parts in the order tipos, test, biome, title, idiomas, iconos, knip (`package.json` `scripts.check`); `title`, `idiomas` and `iconos` run with `--silent` so only their own messages show.
+`pnpm check` runs its parts in the order tipos, test, biome, title, tactil, idiomas, iconos, knip (`package.json` `scripts.check`); `title`, `tactil`, `idiomas` and `iconos` run with `--silent` so only their own messages show.
 
 ## Frontend tests (Vitest)
 
@@ -81,9 +85,22 @@ Rules visible in the code:
 - **Tests may unwrap.** `#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]` only applies outside tests; integration test files add `#![allow(clippy::unwrap_used, clippy::expect_used)]`.
 - **Where the volume is.** Most tests sit in `proxy-core`: the designer (`diseno/render.rs`, `componer.rs`, `cuerpos.rs`, `texto.rs`, `pack.rs`, `pintar.rs`, `estructura.rs`), layout (`layout/plan.rs`, `grid.rs`), decklist parsing and export (`decklist/`), imaging (`imaging/frame.rs`, `corners.rs`, `adjust.rs`) and `stats`. In the app crate: `scryfall/resolve.rs`, `commands/cards.rs`, `commands/stats.rs`, `render.rs`, `store/decks.rs`, `package.rs`, `commands/export.rs`, `commands/identify.rs`.
 
+### Android-specific guards
+
+- `src-tauri/src/tls.rs`: `nadie_crea_un_cliente_ni_un_verificador_fuera_de_tls_rs` walks every `.rs` under `src-tauri/src` and fails on any line outside `tls.rs` that contains `Client::builder()` not wrapped in `tls::reqwest(`, `with_platform_verifier` or `CaTlsConfig::`. Reason: a client built by hand would use the system verifier, which panics on Android and nobody would notice on desktop ([Rust App Layer](Rust-App-Layer)).
+- `src-tauri/src/fichero.rs`: path and `content://` logic against a fake `Acceso` (reading copies into the cache, writing goes through a temporary file, names from Android or from the URI, ZIPs, sharing) so none of it needs a phone.
+- `src-tauri/src/abrir.rs`: only `content://` URIs of sane length count; a pending file is delivered once. `commands/sistema.rs`: full screen without Android is not a failure. `commands/export.rs`: memory estimate and the ZIP of split PDFs.
+- `src-tauri/src/actualizar.rs`: the Android target key (`android-aarch64`), where the downloaded APK goes, and `la_feature_de_pruebas_no_se_activa_nunca_sola` (below).
+- `scripts/__tests__/release-notas.test.mjs` also covers `conAndroid` and `nombreApk`.
+- Screen: `src/lib/__tests__/` for `formato`, `atras`, `pulsacion-larga`, `teclado`, `seccion-movil` and the mobile filters of `dialogos`; `features/shell/__tests__/atras-shell.test.ts`; the logic of the touch gestures of the table and of Diseñar lives in plain modules (`features/mesa/gestos.ts`, `features/disenar/gestos.ts`) so it is tested without a DOM.
+
+What has **no** automated test: the Kotlin plugin, the system installer, the share sheet and the Android WebView. Those were tried by hand in an Android emulator ([Development Setup](Development-Setup#android)) and are listed as not tried on a real phone in [Mobile](Mobile).
+
 ### Updater configuration guard
 
 `src-tauri/src/actualizar.rs` has a test, `la_configuracion_del_actualizador_es_valida`, that reads `tauri.conf.json` and asserts `createUpdaterArtifacts` is true, `requireSignedVersion` is true, the endpoint is a GitHub `releases/latest/download/latest.json` URL, and the public key decodes to a minisign key with the expected key id. Reason: breaking any of these silently leaves every installed copy without updates. See [Releases and Auto-Updates](Releases-and-Auto-Updates).
+
+A second guard, `la_feature_de_pruebas_no_se_activa_nunca_sola`, reads `Cargo.toml`, `ci.yml`, `release.yml`, `package.json` and `tauri.conf.json` (`include_str!`) and fails if the `actualizar-local` feature (an updater pointed at a local `latest.json`, for emulators) is enabled by default or mentioned in any of them. Reason: a release built with it would not look for updates on GitHub.
 
 ## Golden tests (designer rendering)
 
@@ -231,6 +248,14 @@ Its pure parts (`leerPedidas`, `leerTabla`, `leerDiccionarios`, `comprobar`) are
 
 Gotchas: only double-quoted literals directly inside `t(...)` are seen; a `t(` with a template literal or a variable is not checked. `paraTraducir("...")` (identity function, `src/components/language-provider.tsx`) exists to mark texts that live in data tables and are translated elsewhere (for example `TEXTOS` in `src/lib/errores.ts`). See [Internationalization](Internationalization).
 
+### `scripts/sin-hover-solo.mjs` (`pnpm check:tactil`)
+
+Fails if a `.ts`/`.tsx` under `src/` listens to something that exists only with a mouse (the props and `addEventListener` events listed in the gate table) without saying how a finger does it. Every use carries a comment `// táctil: ...` (or `{/* táctil: ... */}`) on its own line or the three before it, e.g. long press, one tap, a "..." button. `components/ui/` and `components/tooltips-nativos.tsx` (read-only, inherited) and `__tests__`/`bindings` are skipped. Reason: on a touch screen there is no "mouse over" and no right click, and what could only be reached that way became unreachable. The comment forces the question when the handler is written. Spots still waiting for their touch path say so in the comment ("pendiente de ...") until someone resolves them. See [Mobile](Mobile).
+
+### `scripts/i18n-anadir.py`
+
+Not a gate but the way to add strings: `python3 scripts/i18n-anadir.py <area>` reads JSON from stdin (`{ "Spanish source": { "en": ..., "fr": ..., ... all 14 other languages } }`, a plural as `{ one, few, many, other }` per language) and appends each string to `src/i18n/<code>/<area>.json` in all 15 languages (Spanish repeats the key). It takes an `flock` on `src/i18n/.bloqueo`, so several people or sessions can add strings to the same area at the same time without overwriting each other; a key that already exists is left alone, and it refuses an entry that lacks a language. Then `pnpm idiomas` checks the result ([Internationalization](Internationalization)).
+
 ### `scripts/sin-title-nativo.mjs` (`pnpm check:title`)
 
 Fails if a `.tsx` under `src/` sets `title=` on a lowercase HTML tag (except `iframe`/`frame`, where it is the accessible name) or on a component that forwards its props to the DOM (`PASAN_AL_DOM`: `Table*`, `Badge`, `Label`, `Button`). Reason: on Linux the native `title` tooltip is drawn by GTK with system colours and looks like a foreign window; swept clean by hand it came back within a day. The right tool is `Tooltip` (`src/components/ui/tooltip.tsx`) or `WithTooltip`. A runtime backstop, `TooltipsNativos` (`src/components/tooltips-nativos.tsx`), converts any that slip through. Own components with a `title` or `titulo` prop (for example `SettingCard`) are not flagged because they do not render a native attribute.
@@ -272,6 +297,8 @@ Manual only (`workflow_dispatch`), deliberately not triggered by tags: publishin
 
 Each leg: checkout, Linux libs (Linux only), pnpm, Node 22, Rust stable (with both Apple targets on macOS), cache, `pnpm install --frozen-lockfile`, then `tauri-apps/tauri-action@v0` with `tagName: v__VERSION__`, `releaseDraft: true`, and the signing secrets. It does **not** run the test gates: `scripts/release.mjs` waits for the CI run of the release commit before launching it. Full detail in [Releases and Auto-Updates](Releases-and-Auto-Updates).
 
+After the matrix there is a fifth job, `android` (`ubuntu-24.04`, `needs: build`): Java 21, Android SDK platform 37, build-tools 36.0.0 and NDK 28.2 through `sdkmanager`, Rust with `aarch64-linux-android`, a signing key written from the secrets `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` and `ANDROID_KEY_BASE64` (the job fails first if any is missing and deletes the key at the end), `pnpm tauri android build --apk --target aarch64 --ci` (with symbols stripped to cut the library from about 100 MB to 72 MB), checks that the APK is signed (`apksigner verify`) and has the expected `versionCode`, signs it for the updater with `--app-version`, and uploads the APK and its `.sig` to the draft. It does not touch `latest.json`. `ci.yml` never builds Android: only this job does, and only in a release, so its first run in GitHub is the first test of its YAML.
+
 ## Where to add tests
 
 | Changing | Add a test in |
@@ -283,6 +310,8 @@ Each leg: checkout, Linux libs (Linux only), pnpm, Node 22, Rust stable (with bo
 | A game table action (`Accion`/`Cambio` variant) | Its case in `crates/mesa/tests/acciones.rs` (the exhaustive `match` will not compile without it), plus a `VERSION_CATALOGO` bump and its `tests/catalogo/v<N>.json` |
 | A room server message | The app's `ejemplos()` in `red/servidor/mensajes.rs` and `PB_FIXTURES=1` to rewrite `al-servidor.json`; on the server side, `test/ejemplos/` and its schema (`contrato.test.ts` checks there is one example of every type) |
 | Frontend store/lib logic | `__tests__/` next to the code, mocking `@/lib/ipc` |
+| Something only a phone does (a `cfg(mobile)` branch, a file as `content://`) | A Rust test against a fake (`Acceso` in `fichero.rs`), and `pnpm check:clippy-android` for the branch itself; the Kotlin side is tried in the emulator |
+| A mouse-only handler | A `// táctil: ...` comment (the gate) and a pure function for the gesture, tested with Vitest |
 | A new UI string | An entry in the matching `src/i18n/<code>/<area>.json` of every language (the gate will tell you) |
 
 ## See also
@@ -292,3 +321,5 @@ Each leg: checkout, Linux libs (Linux only), pnpm, Node 22, Rust stable (with bo
 - [Designer Engine](Designer-Engine), [Frame Packs](Frame-Packs), [Internationalization](Internationalization)
 - [IPC and Error Handling](IPC-and-Error-Handling)
 - [Online Play](Online-Play)
+- [Mobile](Mobile)
+- [Rust App Layer](Rust-App-Layer)

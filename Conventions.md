@@ -59,6 +59,19 @@ The theme system, skins (Hera, Zeus), materials, `src/themes.css` (tweakcn), `sr
 
 See [Themes and Skins](Themes-and-Skins) and [Frontend Architecture](Frontend-Architecture).
 
+## Mobile and touch
+
+One interface that changes layout by format; there are never separate "mobile screens", and the desktop does not change. The reference is [Mobile](Mobile); these are the rules a change has to follow:
+
+- **Format** comes from `useFormato()` (`src/lib/formato.ts`), and "is this Android or iOS?" from `src/lib/plataforma.ts`. Never guess from the user agent.
+- **Nothing works only with the mouse.** Anything on hover or right click needs a finger path (long press, a tap, or a "⋯" button) and says so in a `// táctil: …` comment; `pnpm check:tactil` fails otherwise. One gesture per element: an element is dragged **or** opens a menu on long press, never both.
+- **Touch targets** are at least 2.5 rem (about 43 px at the 108 % touch text size) and the layout respects the safe areas and the keyboard (`dvh`, `visualViewport`).
+- **Dialogs** are `DialogoAdaptable` (full screen on a phone), panels are `Hoja`, and a dialog with sections uses `ListaSecciones`. Android's back button closes the top Radix layer first; a dialog with sections goes back through `onEscapeKeyDown`.
+- **Tooltips** that carry real information use `ConAyuda` or `AyudaAlTocar`; an icon-only button always has an `aria-label`.
+- **Files** the person picks go through `src-tauri/src/fichero.rs` (on Android they are `content://` URIs); anything Android-only is reached from Rust through `src-tauri/src/android.rs`.
+- **TLS** is configured only in `src-tauri/src/tls.rs`.
+- Visual changes are checked in the emulator in both a phone and a tablet size ([Development Setup](Development-Setup)).
+
 ## Internationalization
 
 - **All UI text goes through `t()` with the Spanish source string as key**; each translation goes in `src/i18n/<code>/<area>.json` of every interface language (English is the reference; the terms follow `src/i18n/GLOSARIO.md`). `pnpm idiomas` fails if one is missing, if a key is duplicated across area files, or if placeholders or plural forms do not match. Counts passed to `t()` are numbers (no `toLocaleString`/`toFixed`): `t()` formats them and picks the plural form.
@@ -146,4 +159,5 @@ Worked example: the updater. `src-tauri/src/actualizar.rs` (logic and plugin wra
 - [Architecture](Architecture), [IPC and Error Handling](IPC-and-Error-Handling), [Rust App Layer](Rust-App-Layer)
 - [Frontend Architecture](Frontend-Architecture), [State Stores](State-Stores), [Internationalization](Internationalization), [Themes and Skins](Themes-and-Skins), [Icons](Icons)
 - [Testing and CI](Testing-and-CI), [Development Setup](Development-Setup)
+- [Mobile](Mobile), [Deck Sharing](Deck-Sharing)
 - [Glossary](Glossary)

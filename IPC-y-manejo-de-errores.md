@@ -29,11 +29,11 @@ Convenciones que dan problemas:
 .invoke_handler(tauri::generate_handler![
     commands::sistema::ping,
     commands::carpetas::carpeta_recordar,
-    // ... 177 entries
+    // ... 216 entries
 ])
 ```
 
-Cada área es un módulo en `src-tauri/src/commands/` (`mod.rs` los lista): `actualizar`, `cards`, `carpetas`, `decklist`, `diseno`, `export`, `fuentes`, `iconos`, `identify`, `imagen`, `layout`, `library`, `mesa`, `red`, `salas`, `sistema`, `stats`, `temas`. Los dos comandos de enlaces (`enlace_pendiente`, `enlace_invitacion`) viven fuera de esa carpeta, en `src-tauri/src/enlace.rs`. Los comandos reciben `State<'_, AppState>` (véase [Capa de aplicación Rust](Capa-de-aplicación-Rust)), a veces un `AppHandle` (para emitir eventos o usar plugins), y devuelven `AppResult<T>` (`Result<T, AppError>`). Algunos devuelven `T` directamente porque no pueden fallar: consultas baratas (`ping`, `parse_decklist`, `deck_list_text`, `arrange_cards`, `cache_stats`, `themes_installed`, `ocr_ready`, `names_index_info`, `design_structure`, `design_remove`, `update_status`, `red_estado`, `salas_estado`, `enlace_pendiente`, `enlace_invitacion`), los de cancelar (`job_cancel`, `export_cancel`), los datagramas del movimiento en vivo (`mesa_fantasma`, `mesa_senal`, resultado unitario) y los trabajos que solo devuelven un id y cuentan los fallos en su evento `done` (`resolve_decklist`, `export_pdf`, `identify_batch`, `mesa_empezar`, `mesa_retomar`). Los trabajos `red_unirse`, `red_empezar` y `salas_deck` devuelven `AppResult<u32>` porque pueden negarse antes de empezar (`Busy`, un código que no se entiende, sin sala); `design_complete_lang` también devuelve `AppResult<u32>`, pero nunca falla antes del id.
+Cada área es un módulo en `src-tauri/src/commands/` (`mod.rs` los lista): `actualizar`, `cards`, `carpetas`, `decklist`, `diseno`, `export`, `fichero`, `fuentes`, `iconos`, `identify`, `imagen`, `layout`, `library`, `mesa`, `pasar`, `red`, `salas`, `sistema`, `stats`, `temas`. Los dos comandos de enlaces (`enlace_pendiente`, `enlace_invitacion`) viven fuera de esa carpeta, en `src-tauri/src/enlace.rs`, igual que `pbdeck_pendiente` (`src-tauri/src/abrir.rs`). Los comandos reciben `State<'_, AppState>` (véase [Capa de aplicación Rust](Capa-de-aplicación-Rust)), a veces un `AppHandle` (para emitir eventos o usar plugins), y devuelven `AppResult<T>` (`Result<T, AppError>`). Algunos devuelven `T` directamente porque no pueden fallar: consultas baratas (`ping`, `parse_decklist`, `deck_list_text`, `arrange_cards`, `cache_stats`, `themes_installed`, `ocr_ready`, `names_index_info`, `design_structure`, `design_remove`, `update_status`, `red_estado`, `salas_estado`, `enlace_pendiente`, `enlace_invitacion`), los de cancelar (`job_cancel`, `export_cancel`), los datagramas del movimiento en vivo (`mesa_fantasma`, `mesa_senal`, resultado unitario) y los trabajos que solo devuelven un id y cuentan los fallos en su evento `done` (`resolve_decklist`, `export_pdf`, `identify_batch`, `mesa_empezar`, `mesa_retomar`). Los trabajos `red_unirse`, `red_empezar` y `salas_deck` devuelven `AppResult<u32>` porque pueden negarse antes de empezar (`Busy`, un código que no se entiende, sin sala); `design_complete_lang` también devuelve `AppResult<u32>`, pero nunca falla antes del id.
 
 ### Referencia de comandos
 
@@ -45,6 +45,10 @@ Los ficheros están bajo `src-tauri/src/commands/`. «Trabajo» significa que el
 |---|---|
 | `ping` | Devuelve `"pong"`; demuestra que el puente funciona. |
 | `ping_error` | Falla siempre con `InvalidInput`; demuestra que los errores cruzan el puente y se traducen. |
+| `app_plataforma` | `Plataforma` (`escritorio`, `android` o `ios`, de `cfg!(target_os)`): la pantalla lo pregunta una vez (`src/lib/plataforma.ts`) para decidir el comportamiento táctil y qué esconder en un móvil («Mostrar en carpeta», por ejemplo). Es el mismo enum que lleva el `Hola` del servidor de salas para que no se elija un móvil de anfitrión. |
+| `app_salir` | `app.exit(0)`: el botón «atrás» de Android en la biblioteca no tiene «cerrar», así que la pantalla pregunta dos veces («Pulsa otra vez para salir») y luego llama a esto, tras guardar lo suyo. |
+| `app_pantalla_completa(si)` | Esconde o enseña las barras del sistema de Android. La pantalla ya no la llama: la actividad tiene la app a pantalla completa todo el rato ([Móvil](Móvil)). En escritorio no hace nada (`sin_barras_es_ok` toma el `Unsupported` de `android.rs` como «nada que hacer»; cualquier otro error se devuelve). |
+| `app_compartir_texto(texto)` | Comparte un texto (un código de partida o un enlace de invitación) con otra app del móvil. El plugin solo comparte ficheros, así que el texto va en `invitacion.txt` de la caché y se comparte como `text/plain`. `Unsupported` fuera de Android: la pantalla solo lo ofrece allí. |
 
 **Carpetas para los diálogos** (`carpetas.rs`)
 
@@ -53,11 +57,19 @@ Los ficheros están bajo `src-tauri/src/commands/`. «Trabajo» significa que el
 | `carpeta_recordar` | Recuerda la carpeta de una ruta elegida bajo la clave de `app_settings` `carpeta_importar` o `carpeta_exportar` (`TipoCarpeta`). |
 | `carpeta_inicial` | Devuelve la ruta en la que abrir un diálogo: la última carpeta de ese tipo (si todavía existe), unida a un nombre de fichero sugerido. |
 
+**Ficheros en el móvil** (`fichero.rs`, y `pbdeck_pendiente` en `src-tauri/src/abrir.rs`; véase [Rutas y URI `content://`](#rutas-y-uri-content))
+
+| Comando | Función |
+|---|---|
+| `fichero_temporal(nombre)` | Una ruta nueva dentro de la caché (`app_cache_dir/fichero/<uuid>/<nombre>`, nombre saneado) donde se escribe una exportación antes de compartirla. La copia se conserva: `Copia::conservar`. |
+| `compartir_fichero(ruta)` | Comparte un fichero con otra app (`ACTION_SEND`). Solo un `content://` o un fichero **dentro de `app_cache_dir`** (canonicalizado, así que ni `..` ni un enlace sacan de ella); cualquier otra ruta es `InvalidInput`, `motivo: compartir_fuera`, para que la vista web no pueda dar a otra app la base de datos ni la clave del nodo (`fichero::para_compartir`). Corre en `spawn_blocking`. `Unsupported` fuera de Android. |
+| `pbdeck_pendiente` | El `content://` de un `.pbdeck` que otra app abrió con esta (o con el que arrancó la app), **una sola vez** (luego `null`). Los siguientes llegan como el evento `pbdeck://abierto`. Rust no importa nada en ese momento: la pantalla lo ofrece, con las opciones del importador, y la persona confirma. |
+
 **Actualizador** (`actualizar.rs`; la lógica está en `src-tauri/src/actualizar.rs`, véase [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas))
 
 | Comando | Función |
 |---|---|
-| `update_status` | Versión actual y cómo se instaló la app. |
+| `update_status` | Versión actual, si esta instalación puede actualizarse (`soportada`) e `instalaElSistema` (Android: el instalador del sistema pide confirmar y relanza la app; no hay «reiniciar»). |
 | `update_check` | Consulta `latest.json`; devuelve `ActualizacionInfo` o `null`. |
 | `update_download` | Descarga la versión encontrada; emite `update://progress`. |
 | `update_install` | Instala la versión descargada y reinicia. Se niega con `Busy` mientras `AppState::ocupado()`. |
@@ -95,7 +107,7 @@ Los ficheros están bajo `src-tauri/src/commands/`. «Trabajo» significa que el
 | `deck_notes_set` | Texto de las notas de un mazo. |
 | `deck_cover_set` | Carta de portada elegida (o `null`). |
 | `deck_lang_set` | Idioma del mazo fijado a mano (o `null` para calcularlo). |
-| `blob_import_files` | Copia al almacén de blobs los ficheros de imagen que elige el usuario; devuelve `FaceImage[]`. |
+| `blob_import_files` | Copia al almacén de blobs los ficheros de imagen que elige el usuario; devuelve `FaceImage[]`. Los nombres pueden ser URI `content://`. |
 | `blob_generic_back` | El reverso genérico de carta de la app como `FaceImage`. |
 | `blob_gc` | Borra los blobs sin referencias con más de 24 h; `Busy` mientras corre un trabajo. |
 | `app_setting_get` / `app_setting_set` | Ajustes clave/valor en SQLite (`app_settings`). |
@@ -123,11 +135,11 @@ Los ficheros están bajo `src-tauri/src/commands/`. «Trabajo» significa que el
 
 | Comando | Función |
 |---|---|
-| `export_pdf` | Trabajo. Exporta la instantánea de mazo dada a una ruta de PDF (varios ficheros si el mazo se divide). Eventos `export://progress`, `export://done`. |
-| `export_estimate` | Tamaño aproximado del PDF (`bytes`, `images`, `pages`). |
+| `export_pdf` | Trabajo. Exporta la instantánea de mazo dada a una ruta de PDF o a un `content://` (varios ficheros si el mazo se divide; en Android, un solo ZIP). Eventos `export://progress`, `export://done`. |
+| `export_estimate` | Tamaño aproximado del PDF (`bytes`, `images`, `pages`), cuántos PDF saldrán (`files`) y el aviso de memoria (`memory`, `lowMemory`); véase [Exportación](Exportación). |
 | `export_calibration` | Escribe la hoja de calibración a doble cara; los textos vienen de la pantalla. |
 | `export_cancel` | Cancela el trabajo de exportación. |
-| `export_open` / `export_reveal` | Abren el fichero con el visor del sistema / lo muestran en su carpeta. Solo se aceptan ficheros `.pdf` o `.pbdeck` que existan (`exportado()`); si no, `InvalidInput`. |
+| `export_open` / `export_reveal` | Abren el fichero con el visor del sistema / lo muestran en su carpeta. Solo se aceptan ficheros `.pdf` o `.pbdeck` que existan (`exportado()`); si no, `InvalidInput`. En Android `export_open` comparte el fichero en su lugar y `export_reveal` es `Unsupported`. |
 
 **Imagen de una carta suelta** (`imagen.rs`)
 
@@ -263,6 +275,19 @@ Todo comando que necesita el servidor falla con `Network` `sin_servidor` si no h
 | `salas_deck` | Trabajo. Prepara el deck con el que se juega en la sala y se lo dice al servidor. Eventos `mesa://progress`, `mesa://done`; `NotFound` `sin_sala` fuera de una sala. |
 | `salas_empezar` / `salas_terminar` | Dicen al servidor que la partida de la sala empieza / ha terminado. |
 
+**Pasar decks entre equipos** (`pasar.rs`; la lógica en `src-tauri/src/pasar/`, véase [Pasar decks](Pasar-decks))
+
+| Comando | Función |
+|---|---|
+| `pasar_recibir_abrir` / `pasar_recibir_estado` / `pasar_recibir_cerrar` / `pasar_recibir_cancelar` | «Recibir»: abrirlo (levanta el nodo de iroh compartido si hace falta; devuelve el `EstadoReceptor` con el código `PBD1-`, su QR y el código de seis cifras), leer su estado, cerrarlo o cancelar lo que se esté recibiendo. Los cambios llegan como el evento `pasar://receptor`. |
+| `pasar_peticion(aceptar)` / `pasar_responder(decisiones)` | Aceptar o rechazar a un equipo de la red local que quiere enviar; contestar, deck por deck, qué hacer con la oferta (`Decision`: cuánto coger y, si el mismo deck ya existe, `Resolucion`). |
+| `pasar_cerca_buscar` / `pasar_cerca_parar` | Buscar equipos cerca con «Recibir» abierto (mDNS; en Android toma el bloqueo de multicast de la Wi-Fi); la lista llega como `pasar://cerca`. |
+| `pasar_codigo_comprobar(texto)` | Comprueba un código `PBD1-` pegado o leído antes de enviar. Uno de partida (`PB1-`) pegado aquí da `InvalidInput` con `motivo: codigo_de_partida`; y uno de deck pegado donde va el de partida (`red_unirse`) da `codigo_de_deck`, que tiene frase propia. Véase [Modelo de errores](#modelo-de-errores). |
+| `pasar_enviar(destino, decks, conProxies)` / `pasar_enviar_cancelar` / `pasar_emisor_estado` / `pasar_emisor_olvidar` | Enviar decks a un `Destino` (equipo cercano o código); vuelve al momento y el avance llega como `pasar://emisor`. |
+| `pasar_completar(deckId)` | Trabajo (un id, con `pasar://imagenes-progress` y `pasar://imagenes-done`): baja las imágenes que le faltan a un deck recibido como «solo originales». |
+| `deck_paquete_info`, `deck_paquete_guardar`, `deck_paquete_compartir` | Tamaño del `.pbdeck` de un deck con y sin proxies; guardarlo (una ruta o un `content://`) o compartirlo con otra app, con o sin proxies. |
+| `paquete_leer`, `paquete_importar` | Leer un `.pbdeck` sin importarlo (qué trae y si ya hay el mismo deck aquí) / importarlo con lo que eligió la persona; `InvalidInput` `eleccion` si no eligió nada y `falta_resolucion` si el deck ya existe y no se dio resolución. |
+
 **Enlaces de invitación** (`src-tauri/src/enlace.rs`)
 
 | Comando | Para qué |
@@ -292,16 +317,16 @@ Deriva `Serialize` y `TS`, así que un `invoke` fallido se rechaza con el objeto
 
 | Código | Significado | Orígenes típicos |
 |---|---|---|
-| `Network` | Sin conexión o el servidor no responde; con el `motivo` de `error::red` / `error::estado_http`, una frase por causa | `error.rs` (`red`, `estado_http`), que usan `scryfall/client.rs`, `fuentes/mod.rs`, `commands/cards.rs` (Archidekt), `ocr.rs`, `diseno/{letras_libres,letras_cjk,original}.rs`; actualizador (`Reqwest`, `Network`) |
+| `Network` | Sin conexión o el servidor no responde; con el `motivo` de `error::red` / `error::estado_http` (HTTP) o `error::red_sin_http` (iroh, mDNS), una frase por causa | `error.rs` (`red`, `estado_http`, `red_sin_http`; esta última la usa `pasar/`), que usan `scryfall/client.rs`, `fuentes/mod.rs`, `commands/cards.rs` (Archidekt), `ocr.rs`, `diseno/{letras_libres,letras_cjk,original}.rs`; actualizador (`Reqwest`, `Network`) |
 | `RateLimited` | HTTP 429 tras los reintentos | `scryfall/client.rs` |
 | `NotFound` | Falta una carta, mazo, blob, tema o versión de actualización | `render.rs` `leer_blob` (parámetro `blob`), `card_link`, `actualizar.rs` |
-| `Io` | Lectura o escritura de disco | `From<std::io::Error>`, fallos de `export_open` |
+| `Io` | Lectura o escritura de disco | `From<std::io::Error>`, fallos de `export_open`, un `content://` que no se puede abrir (`io_uri` de `fichero.rs`) |
 | `Db` | Error de SQLite | `From<rusqlite::Error>`, un lock envenenado es `Internal` |
-| `InvalidInput` | Disparates enviados desde la pantalla | `From<LayoutError>`, `deck_list_save`, `exportado()`, `card_export_image` (`motivo: formato`), listas para jugar (`falta_lista`, `lista`, `lista_sin_nombre`), en red (`codigo`, `deck`, `identidad`) |
+| `InvalidInput` | Disparates enviados desde la pantalla | `From<LayoutError>`, `deck_list_save`, `exportado()`, `card_export_image` (`motivo: formato`), listas para jugar (`falta_lista`, `lista`, `lista_sin_nombre`), en red (`codigo`, `deck`, `identidad`), un código de la clase equivocada (`codigo_de_deck`, `codigo_de_partida`, `red/codigo.rs`), pasar decks (`eleccion`, `falta_resolucion`, `oferta_grande`, `paquete_grande`, `envio_grande`, `sin_oferta`, `huella`, `importar`), `leer_bytes` de `fichero.rs` por encima de su tope (`fichero_grande`) y `compartir_fichero` con una ruta fuera de la caché (`compartir_fuera`) |
 | `Cancelled` | El usuario canceló | comprobaciones del flag de `jobs` en resolver, exportar, identificar, PNG, lote de diseño; `PdfError::Cancelled`; `AuthenticationFailed` del actualizador |
 | `Pdf` | No se pudo construir el PDF | `From<PdfError>`, errores de imagen de krilla en `exportar` |
 | `Image` | Imagen ilegible o demasiado grande | `From<ImagingError>`, `From<ProbeError>` |
-| `Unsupported` | Formato de fichero no aceptado | `ImagingError::Unsupported`, `ProbeError::Unsupported`; `mesa/guardada.rs` con `motivo: version` para una partida guardada o una repetición de un catálogo más nuevo |
+| `Unsupported` | Formato de fichero no aceptado, o algo que solo existe en otra plataforma | `ImagingError::Unsupported`, `ProbeError::Unsupported`; `mesa/guardada.rs` con `motivo: version` para una partida guardada o una repetición de un catálogo más nuevo; `android.rs` fuera de Android (`detalle: android`), `export_reveal` sobre un `content://` (`detalle: content`), `elegirCarpetaParaExportar` en un móvil (`detalle: carpeta`, lanzado en la pantalla) y, en Android, `motivo: instalar_permiso` cuando el sistema aún no deja a esta app instalar paquetes (véase [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)) |
 | `Busy` | Un trabajo, o una partida abierta en la mesa, impide esto ahora (`motivo: partida` cuando es la partida o una sala en red) | `blob_gc`, `update_install`, `red_crear`, `red_unirse`, `red_volver`, `red_identidad_importar`, `salas_usar`, `salas_sala_crear`, `salas_sala_unirse` y las guardas del lado de JS |
 | `Internal` | Inesperado (error de programación, pool de hilos fallido, lock envenenado) | varios `map_err` |
 | `Rejected` | La mesa de juego no acepta esa acción. `params.motivo` es el `Rechazo` del motor (`NoExiste`, `SinPermiso`, `ZonaVacia`, `FueraDeTurno`, `Limite`, `NoSePuede`, escrito con `{:?}`) o un motivo de la capa de la app en snake_case: la sesión (`repeticion`, `como`, `red`, `no_existe`, `no_anfitrion`), el encuentro al mejor de (`invitado`, `sin_encuentro`, `sin_terminar`, `encuentro_terminado`, `cambio`), la repetición (`partida_abierta`, `sin_registro`, `sin_terminar`, `no_es_repeticion`), un espectador que actúa (`espectador`), un anfitrión de código directo sin la mayoría (`sin_mayoria`) y el rechazo del anfitrión a un invitado (`codigo`, `version`, `llena`, `empezada`, `sin_deck`, `ritmo`, `sin_partida`, `expulsado`, `no_activo`…) | `mesa/sesion.rs` (`impl From<Rechazo> for AppError`), `mesa/encuentro.rs`, `mesa/repeticion.rs`, `commands/mesa.rs` (`mesa_accion`, `repeticion_abrir`, `repeticion_actual`, `mesa_info_carta`), `red/invitado.rs`, `salas_sala_expulsar_jugador` |
@@ -333,7 +358,7 @@ Ambos crates prohíben `unwrap()`/`expect()` fuera de los tests (`#![cfg_attr(no
 
 - `TEXTOS: Record<ErrorCode, string>` tiene una frase fuente en español por código, envuelta en `paraTraducir(...)` para que las herramientas de i18n (`pnpm idiomas`) la vean; el inglés sale de `src/i18n/en/`. El tipo `Record<ErrorCode, …>` hace que el compilador falle si Rust añade un código que la pantalla no cubre (tras `pnpm bindings`).
 - `esAppError(e)`: objeto cuyo `code` es una clave de `TEXTOS`. Los rechazos de `invoke` son `unknown`, y un objeto JS plano como `{ code: "Busy", params: {} }` cumple, que es como el frontend lanza `Busy` por su cuenta.
-- `MOTIVOS: Partial<Record<ErrorCode, Record<string, string>>>`: una frase propia para los motivos conocidos de un código, buscada por `params.motivo` o, si no hay, por `params.code`. Hoy `Rejected` tiene una por variante de `Rechazo`, además de los rechazos del anfitrión (véase más abajo) y de `partida_abierta`, `sin_registro`, `sin_terminar` y `repeticion` (historial y repetición de partidas); `InvalidInput` tiene los motivos de las listas para jugar (`falta_lista`, `lista`, `lista_sin_nombre`) y `codigo`, `deck`, `identidad`; `Unsupported` tiene `version`; `Busy` tiene `partida` («Hay una partida abierta: termínala o sal de la mesa para actualizar.», escrita para la actualización pero que sale también cuando se rechaza un comando de red por lo mismo); y `Server` tiene una por código del protocolo. Los motivos sin entrada (`como`, `red`, `no_existe`, `no_es_repeticion`, `invitado`, `sin_encuentro`, `encuentro_terminado`, `cambio`) enseñan la frase general del código. Un motivo desconocido cae en la frase general del código, así un motor más nuevo nunca enseña un motivo en crudo.
+- `MOTIVOS: Partial<Record<ErrorCode, Record<string, string>>>`: una frase propia para los motivos conocidos de un código, buscada por `params.motivo` o, si no hay, por `params.code`. Hoy `Rejected` tiene una por variante de `Rechazo`, además de los rechazos del anfitrión (véase más abajo) y de `partida_abierta`, `sin_registro`, `sin_terminar` y `repeticion` (historial y repetición de partidas); `InvalidInput` tiene los motivos de las listas para jugar (`falta_lista`, `lista`, `lista_sin_nombre`) y `codigo`, `deck`, `identidad`; `Unsupported` tiene `version` e `instalar_permiso` (Android: «Android necesita tu permiso para instalar la actualización: se ha abierto su ajuste…»); `InvalidInput` tiene además `codigo_de_deck` (el código de «Recibir un deck», `PBD1-`, pegado donde va el de una partida); `Busy` tiene `partida` («Hay una partida abierta: termínala o sal de la mesa para actualizar.», escrita para la actualización pero que sale también cuando se rechaza un comando de red por lo mismo); y `Server` tiene una por código del protocolo. Los motivos sin entrada (`como`, `red`, `no_existe`, `no_es_repeticion`, `invitado`, `sin_encuentro`, `encuentro_terminado`, `cambio`) enseñan la frase general del código. Un motivo desconocido cae en la frase general del código, así un motor más nuevo nunca enseña un motivo en crudo.
 - `mensajeDeError(e, t)`: `AppError` → `t(MOTIVOS[code][motivo] ?? TEXTOS[code], params)`; `Error` → su mensaje; cualquier otra cosa → `String(e)`.
 - `useLang().mensaje(e)` (`src/components/language-provider.tsx`) es `mensajeDeError` ligada al `t` activo. Las pantallas llaman a `mensaje(e)` en los bloques `catch` y lo muestran en un toast o en línea.
 
@@ -347,7 +372,7 @@ Un comando de trabajo nunca se rechaza por fallos del trabajo; su evento `done` 
 
 Los textos de `src/lib/errores.ts::MOTIVOS` cubren también el juego en red: `Network` con `motivo` `sin_servidor`, `sin_respuesta` o `desconectado`; `NotFound` `sin_sala`; `InvalidInput` `codigo` (un código directo que no se entiende), `deck` e `identidad` (un fichero importado que no es una identidad); `Rejected` del host (`codigo`, `version`, `llena`, `empezada`, `sin_deck`, `ritmo`, `espectador`, `sin_partida`, `expulsado`, `no_anfitrion`, además de los motivos del motor; el rechazo de una acción mandada después le llega a un invitado como `MensajeMesa::Rechazo`, no como el error de `mesa_accion`); y todos los códigos de `Server`, `expulsado` incluido. `red` y `como` (mirar o actuar como otro jugador en red) no tienen frase propia. Los avisos de la red van como eventos (`red://aviso`, `salas://…`), no como errores. Ver [Juego en línea](Juego-en-línea).
 
-Los fallos de HTTP corriente (Scryfall, Archidekt, fuentes externas, descargas) montan su error `Network` con `crate::error::red(reqwest::Error)` o `crate::error::estado_http(StatusCode)`, nunca a mano, para que la pantalla los distinga: `conexion` (no se pudo conectar: revisar la conexión, el cortafuegos o el antivirus), `tiempo` (se pasó el plazo), `respuesta` (una respuesta que la app no entiende), `rechazo` (401/403, con `{estado}`: suele ser una VPN, un proxy o la red bloqueada) y `estado` (cualquier otro estado de error, con `{estado}`). Las dos funciones escriben además una línea `warn` en `proxy-builder.log` con el host y la cadena entera de causas, que es lo que hay que pedir cuando alguien cuenta un problema de red. El código sigue siendo `Network`, así que los reintentos y los `matches!(e.code, ErrorCode::Network | …)` siguen funcionando. Ver [Integración con Scryfall](Integración-con-Scryfall).
+Los fallos de HTTP corriente (Scryfall, Archidekt, fuentes externas, descargas) montan su error `Network` con `crate::error::red(reqwest::Error)` o `crate::error::estado_http(StatusCode)`, nunca a mano, para que la pantalla los distinga: `conexion` (no se pudo conectar: revisar la conexión, el cortafuegos o el antivirus), `tiempo` (se pasó el plazo), `respuesta` (una respuesta que la app no entiende), `rechazo` (401/403, con `{estado}`: suele ser una VPN, un proxy o la red bloqueada) y `estado` (cualquier otro estado de error, con `{estado}`). Las dos funciones escriben además una línea `warn` en `proxy-builder.log` con el host y la cadena entera de causas, que es lo que hay que pedir cuando alguien cuenta un problema de red. Los fallos de red que no son de HTTP (las conexiones de iroh y el mDNS de [Pasar decks](Pasar-decks)) usan en cambio `crate::error::red_sin_http(motivo, Option<&dyn Error>)`: el mismo `Network` con `motivo` y, con un error de fondo, la misma cadena de causas en el registro y en `detalle`; sin él (un plazo, un rechazo del otro lado) solo se apunta el motivo. El código sigue siendo `Network`, así que los reintentos y los `matches!(e.code, ErrorCode::Network | …)` siguen funcionando. Ver [Integración con Scryfall](Integración-con-Scryfall).
 
 ## Bindings de ts-rs
 
@@ -399,6 +424,10 @@ La cancelación es cooperativa: no se mata nada; el trabajador comprueba el flag
 | `packs://progress` | `{ id, done, total }` | `pack_downloadable_download` | `features/disenar/packs-descargables.ts` |
 | `names://progress` | `{ fase, hecho, total }` | `names_index_download` | `features/settings/nombres-idiomas.tsx` |
 | `update://progress` | `{ hecho, total }` | `update_download` | `stores/actualizacion-store.ts` |
+| `ciclo://pausa` / `ciclo://vuelta` | ninguno | `ciclo.rs` (solo Android): la app pasó a segundo plano / volvió | `lib/ciclo-de-vida.ts` (guarda el deck y la carta que se diseña) / `features/mesa/red/conexion-red.ts` (la partida en red reconecta) |
+| `pbdeck://abierto` | `string` (un `content://`) | `abrir.rs`, cuando otra app abre un `.pbdeck` con esta | `features/library/abrir-pbdeck.ts` |
+| `pasar://receptor`, `pasar://emisor`, `pasar://cerca` | `EstadoReceptor`, `EstadoEmisor`, `EquipoCerca[]` | `pasar/` | `features/pasar/estado.ts` |
+| `pasar://imagenes-progress` / `pasar://imagenes-done` | `ImagenesProgreso` / `ImagenesFin` | `pasar_completar` | `features/pasar/imagenes.ts` |
 | `salas://enlace` | `string` (el código) | `enlace.rs`, cuando un enlace `proxybuilder://unirse/…` llega a la app ya abierta | `features/salas/enlaces-entrantes.ts` |
 
 `original://`, `packs://`, `names://` y `update://progress` no tienen id de trabajo: pertenecen a un único comando que se espera (el propio `invoke` se resuelve cuando termina la descarga), no se pueden cancelar y se escuchan directamente con `on()`.
@@ -444,12 +473,35 @@ Los diálogos vienen de `@tauri-apps/plugin-dialog` (capability `dialog:default`
 |---|---|
 | `abrirParaImportar(opciones)` | `open()` empezando en la última carpeta de importar; recuerda la carpeta de la primera ruta elegida. Devuelve `string[] \| null`. |
 | `guardarParaExportar(opciones, nombre)` | `save()` empezando en la última carpeta de exportar con el nombre sugerido; recuerda la elección. |
-| `elegirCarpetaParaExportar()` | Selector de carpeta para exportar imágenes sueltas. |
+| `elegirCarpetaParaExportar()` | Selector de carpeta para exportar imágenes sueltas. No en un móvil (`Unsupported`, lanzado en la pantalla): Android no tiene selector de carpetas. |
+| `elegirDestinoDeImagenes({ titulo, nombre })` | Dónde poner imágenes que van en carpetas por idioma: una carpeta en escritorio, un ZIP en un móvil. |
 | `recordar(tipo, ruta)` | `carpeta_recordar` sin esperar respuesta; también se usa cuando se arrastran ficheros sobre la app. |
+
+En Android los selectores del sistema devuelven una URI `content://` en vez de una ruta, así que nada de esto se aplica allí: no se recuerda nada, `defaultPath` es solo el nombre propuesto, los filtros pasan a tipos MIME (`filtrosParaAbrirEnMovil`, `filtrosParaGuardarEnMovil`: Android no conoce `.pbdeck` ni `.ttf`, así que un filtro de abrir con una extensión desconocida se descarta y se puede elegir cualquier fichero, y un filtro de guardar sin tipo conocido cae en `application/octet-stream`, con el que Android respeta el nombre tal cual) y la pregunta es `esMovil()` de `src/lib/plataforma.ts`. Los caminos del móvil están en [Rutas y URI `content://`](#rutas-y-uri-content).
 
 Rust recuerda por separado las carpetas de importar y de exportar (`commands/carpetas.rs`, claves de `app_settings` `carpeta_importar` y `carpeta_exportar`) para que, por ejemplo, exportar un PDF no cambie dónde se abre «importar imágenes». `carpeta_inicial` devuelve solo el nombre sugerido si no hay nada guardado o la carpeta guardada ha desaparecido; si la consulta falla, `inicial()` recurre al nombre a secas. CLAUDE.md exige que todos los diálogos de ficheros pasen por este módulo; lo cubre `src/lib/__tests__/dialogos.test.ts`.
 
-Las rutas vuelven a la pantalla como cadenas simples y van a los comandos de Rust (`export_pdf`, `deck_export_package`, `font_import`…). Rust vuelve a validar lo que abre (`exportado()` en `export.rs`, comprobación de `.txt` en `deck_list_save`), porque no se confía en que el WebView nombre ficheros arbitrarios. El fichero de capabilities no concede ningún permiso de `fs`.
+Las rutas vuelven a la pantalla como cadenas simples (en Android, URI) y van a los comandos de Rust (`export_pdf`, `deck_export_package`, `font_import`…). Rust vuelve a validar lo que abre (`exportado()` en `export.rs`, comprobación de `.txt` en `deck_list_save`), porque no se confía en que el WebView nombre ficheros arbitrarios. El fichero de capabilities no concede ningún permiso de `fs`.
+
+## Rutas y URI `content://`
+
+En escritorio la pantalla le da a Rust una ruta y Rust la usa. En Android un diálogo devuelve en cambio una URI `content://`: un permiso que el sistema da a ese único fichero, sin carpeta, a menudo sin extensión en la URI y a veces con un proveedor que solo se puede leer como tubería. La regla es que **todo comando que lee o escribe un fichero que elige la persona pasa por `src-tauri/src/fichero.rs`**, nunca `std::fs` sobre una ruta de diálogo, y que en escritorio el resultado es exactamente el de antes (una ruta es una ruta). El formato y el nombre llegan como parámetro o del nombre que da Android (`DISPLAY_NAME`), nunca de la URI.
+
+| Función | Qué hace |
+|---|---|
+| `es_uri(ruta)` | `true` para una cadena que empieza por `content://`. |
+| `leer(app, ruta, nombre?)` | Pone el fichero al alcance de `std::fs`: una ruta tal cual; una URI **copiada a la caché** (`app_cache_dir/fichero/<uuid>/`), porque el `.pbdeck` es un ZIP y necesita `Seek`, que la tubería de un proveedor en la nube no da. La `Copia` devuelta borra la carpeta al soltarse. |
+| `leer_bytes(app, ruta, tope)` | El contenido entero; una URI por encima de `tope` bytes es `InvalidInput` con `motivo: fichero_grande`. |
+| `escribir(app, ruta, nombre?, f)` | Da a `f` una ruta local donde escribir: la real, o un fichero temporal de la caché que luego se copia a la URI. Una URI no se puede renombrar, así que `escribir_atomico` (el `.part` y renombrar) no existe allí. |
+| `escribir_bytes`, `copiar_a` | Escribir bytes / copiar un fichero local a una ruta (a trozos, a un nombre provisional, y luego renombrado) o a una URI. |
+| `temporal(app, nombre)` | Una ruta vacía nueva en la caché, que se borra al soltarse (`Copia::conservar` la mantiene). Sirve para exportar y para compartir. |
+| `para_compartir(app, ruta)` | Deja el fichero donde el `FileProvider` del proyecto de Android lo ve (la caché) y devuelve la ruta y el tipo MIME (`mime_de`); la copia se queda hasta el siguiente barrido. Solo acepta una URI o un fichero que ya esté dentro de la caché (si no, `compartir_fuera`). |
+| `zip_de_carpeta`, `zip_de_lista` | Empaquetan ficheros en un ZIP (imágenes, PDF y ZIP se guardan tal cual; el resto, con deflate). |
+| `nombre_seguro`, `nombre_destino` | Un nombre que se puede crear en cualquier carpeta (sin separadores ni caracteres de control, no vacío, 120 caracteres) / el nombre que tendrá lo que se escriba, el de Android para una URI. |
+
+Por qué una copia a la caché y no leer en flujo: los importadores (`.pbdeck`, packs ZIP, letras) quieren un fichero con `Seek`, y una copia reduce los tres tipos de origen (ruta, URI local, URI en la nube) a uno. Por qué `Acceso`: la lógica corre contra el trait `Acceso { abrir, nombre }`, implementado sobre `tauri-plugin-fs` en la app (`DeLaApp`, que abre una URI con `app.fs().open(..)` y obtiene un `std::fs::File` de verdad del descriptor que da el sistema) y sobre ficheros locales en los tests. `tauri-plugin-fs` se usa **solo desde Rust**: al WebView no se le concede ningún permiso `fs:`. La carpeta de la caché se barre al usarla (lo que lleve más de 24 horas en `fichero/` se borra).
+
+Abrir un fichero desde fuera (otra app, `ACTION_VIEW`) es `src-tauri/src/abrir.rs`: el plugin de Android entrega una URI, que se guarda (`PENDIENTE`) y se anuncia con `pbdeck://abierto`; la pantalla pide `pbdeck_pendiente` una vez si aún no escuchaba. Solo valen cadenas `content://` de 2048 caracteres como máximo (`valida`). Rust no importa nada en ese momento.
 
 ## Añadir un comando
 
@@ -473,3 +525,6 @@ Las rutas vuelven a la pantalla como cadenas simples y van a los comandos de Rus
 - [Tests y CI](Tests-y-CI)
 - [Mesa de juego](Mesa-de-juego)
 - [Juego en línea](Juego-en-línea)
+- [Móvil](Móvil)
+- [Pasar decks](Pasar-decks)
+- [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)

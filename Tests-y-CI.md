@@ -14,12 +14,14 @@ flowchart TD
     C --> V["test: vitest run"]
     C --> B["check:biome: biome check ."]
     C --> TI["check:title: sin-title-nativo.mjs"]
+    C --> TA["check:tactil: sin-hover-solo.mjs"]
     C --> I["idiomas: idiomas.mjs"]
     C --> IC["check:iconos: iconos.mjs --check"]
     C --> K["check:knip: knip"]
     R1["check:rust-fmt: cargo fmt --check"]
     R2["check:clippy: clippy -D warnings"]
     R3["test:rust: cargo test --workspace"]
+    RA["check:clippy-android: clippy para aarch64-linux-android (solo en local)"]
     O["sin OpenSSL: cargo tree -i openssl está vacío"]
     CI["job de CI 'checks'"] --> C
     CI --> R1
@@ -34,15 +36,17 @@ flowchart TD
 | Tests unitarios | `pnpm test` (`vitest run`) | Falla un test |
 | Lint + formato | `pnpm check:biome` (`biome check .`) | Error de lint o formato incorrecto (tabuladores, comillas, ancho de línea 100; véase `biome.json`) |
 | Tooltips nativos | `pnpm check:title` | Un `.tsx` pone `title=` en un elemento HTML o en un componente que lo pasa al DOM |
+| Táctil | `pnpm check:tactil` (`node scripts/sin-hover-solo.mjs`) | Un `.ts`/`.tsx` escucha algo que solo existe con ratón (`onPointerEnter`, `onMouseEnter`, `onPointerLeave`, `onMouseLeave`, `onMouseOver`, `onPointerOver`, `onContextMenu`, o `addEventListener` de `mouseenter`, `pointerenter`, `mouseover`, `pointerover`, `contextmenu`) sin un comentario `// táctil: ...` en su línea o en las tres anteriores que diga cómo se hace con el dedo (véase abajo) |
 | Traducciones | `pnpm idiomas` | Un idioma de `src/lib/idiomas.ts` no tiene diccionario, a uno le falta una cadena pasada a `t()`, una cadena está en dos ficheros de área, o no cuadran los marcadores o las formas de plural (véase abajo) |
 | Iconos incluidos | `pnpm check:iconos` (`node scripts/iconos.mjs --check`) | `src/lib/iconos/incluidos.ts` no cuadra con los ids de icono escritos en `src/` (`pnpm iconos`), o un id nombra un icono que no existe en su colección de `@iconify/json` (véase [Iconos](Iconos)) |
 | Código muerto | `pnpm check:knip` (`knip`) | Ficheros o dependencias sin usar |
 | Formato de Rust | `pnpm check:rust-fmt` | `cargo fmt --check` informa de diferencias |
 | Lints de Rust | `pnpm check:clippy` | Cualquier aviso de clippy (`-D warnings`, todos los targets, todo el workspace), incluidos `unwrap`/`expect` fuera de tests |
+| Lints de Rust en Android | `pnpm check:clippy-android` | Cualquier aviso de clippy en las ramas `cfg(mobile)` / `cfg(target_os = "android")`, que el clippy normal nunca compila (`cargo clippy --lib --target aarch64-linux-android -- -D warnings` tras `. scripts/android-env.sh`). No está en el CI: el workflow no tiene la cadena de herramientas de Android salvo en la release; ejecútalo antes de entregar un cambio que toque `android.rs`, `fichero.rs`, `ciclo.rs`, `tls.rs` o `plugins/android-extra/` |
 | Tests de Rust | `pnpm test:rust` | Falla cualquier test (esto también ejecuta los tests de exportación de ts-rs, véase [Preparación del entorno de desarrollo](Preparación-del-entorno-de-desarrollo)) |
 | Sin OpenSSL | Solo un paso de CI | `cargo tree -i openssl` encuentra el crate |
 
-`pnpm check` ejecuta sus partes en el orden tipos, test, biome, title, idiomas, iconos, knip (`scripts.check` de `package.json`); `title`, `idiomas` e `iconos` se ejecutan con `--silent` para que solo se vean sus propios mensajes.
+`pnpm check` ejecuta sus partes en el orden tipos, test, biome, title, tactil, idiomas, iconos, knip (`scripts.check` de `package.json`); `title`, `tactil`, `idiomas` e `iconos` se ejecutan con `--silent` para que solo se vean sus propios mensajes.
 
 ## Tests del frontend (Vitest)
 
@@ -81,9 +85,22 @@ Reglas visibles en el código:
 - **Los tests pueden usar unwrap.** `#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]` solo se aplica fuera de los tests; los ficheros de tests de integración añaden `#![allow(clippy::unwrap_used, clippy::expect_used)]`.
 - **Dónde está el volumen.** La mayoría de los tests están en `proxy-core`: el diseñador (`diseno/render.rs`, `componer.rs`, `cuerpos.rs`, `texto.rs`, `pack.rs`, `pintar.rs`, `estructura.rs`), layout (`layout/plan.rs`, `grid.rs`), análisis y exportación de la lista del mazo (`decklist/`), tratamiento de imagen (`imaging/frame.rs`, `corners.rs`, `adjust.rs`) y `stats`. En el crate de la app: `scryfall/resolve.rs`, `commands/cards.rs`, `commands/stats.rs`, `render.rs`, `store/decks.rs`, `package.rs`, `commands/export.rs`, `commands/identify.rs`.
 
+### Guardas específicas de Android
+
+- `src-tauri/src/tls.rs`: `nadie_crea_un_cliente_ni_un_verificador_fuera_de_tls_rs` recorre todos los `.rs` de `src-tauri/src` y falla con cualquier línea fuera de `tls.rs` que contenga `Client::builder()` sin envolver en `tls::reqwest(`, `with_platform_verifier` o `CaTlsConfig::`. Motivo: un cliente construido a mano usaría el verificador del sistema, que entra en pánico en Android y en escritorio nadie lo notaría ([Capa de aplicación Rust](Capa-de-aplicación-Rust)).
+- `src-tauri/src/fichero.rs`: la lógica de rutas y `content://` contra un `Acceso` simulado (leer copia a la caché, escribir pasa por un temporal, nombres de Android o de la URI, ZIP, compartir) para que nada de eso necesite un móvil.
+- `src-tauri/src/abrir.rs`: solo cuentan las URI `content://` de largo razonable; un fichero pendiente se entrega una vez. `commands/sistema.rs`: la pantalla completa sin Android no es un fallo. `commands/export.rs`: la estimación de memoria y el ZIP de los PDF partidos.
+- `src-tauri/src/actualizar.rs`: la clave del objetivo de Android (`android-aarch64`), dónde va el APK bajado y `la_feature_de_pruebas_no_se_activa_nunca_sola` (abajo).
+- `scripts/__tests__/release-notas.test.mjs` cubre también `conAndroid` y `nombreApk`.
+- Pantalla: `src/lib/__tests__/` para `formato`, `atras`, `pulsacion-larga`, `teclado`, `seccion-movil` y los filtros móviles de `dialogos`; `features/shell/__tests__/atras-shell.test.ts`; la lógica de los gestos táctiles de la mesa y de Diseñar vive en módulos simples (`features/mesa/gestos.ts`, `features/disenar/gestos.ts`) para probarla sin DOM.
+
+Lo que **no** tiene test automático: el plugin de Kotlin, el instalador del sistema, la hoja de compartir y el WebView de Android. Eso se probó a mano en un emulador de Android ([Preparación del entorno de desarrollo](Preparación-del-entorno-de-desarrollo)) y figura como no probado en un móvil real en [Móvil](Móvil).
+
 ### Guarda de la configuración del actualizador
 
 `src-tauri/src/actualizar.rs` tiene un test, `la_configuracion_del_actualizador_es_valida`, que lee `tauri.conf.json` y comprueba que `createUpdaterArtifacts` es true, que `requireSignedVersion` es true, que el endpoint es una URL `releases/latest/download/latest.json` de GitHub y que la clave pública se decodifica como una clave minisign con el id de clave esperado. Motivo: romper cualquiera de estas cosas deja en silencio a todas las copias instaladas sin actualizaciones. Véase [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas).
+
+Una segunda guarda, `la_feature_de_pruebas_no_se_activa_nunca_sola`, lee `Cargo.toml`, `ci.yml`, `release.yml`, `package.json` y `tauri.conf.json` (`include_str!`) y falla si la feature `actualizar-local` (un actualizador apuntado a un `latest.json` local, para emuladores) está activa por defecto o aparece mencionada en cualquiera de ellos. Motivo: una release compilada con ella no buscaría actualizaciones en GitHub.
 
 ## Tests dorados (renderizado del diseñador)
 
@@ -231,6 +248,14 @@ Sus partes puras (`leerPedidas`, `leerTabla`, `leerDiccionarios`, `comprobar`) s
 
 Trampas: solo se ven los literales entre comillas dobles directamente dentro de `t(...)`; un `t(` con una plantilla literal o una variable no se comprueba. `paraTraducir("...")` (función identidad, `src/components/language-provider.tsx`) existe para marcar textos que viven en tablas de datos y se traducen en otro sitio (por ejemplo `TEXTOS` en `src/lib/errores.ts`). Véase [Internacionalización](Internacionalización).
 
+### `scripts/sin-hover-solo.mjs` (`pnpm check:tactil`)
+
+Falla si un `.ts`/`.tsx` de `src/` escucha algo que solo existe con ratón (las props y los eventos de `addEventListener` de la tabla de puertas) sin decir cómo se hace con el dedo. Cada uso lleva un comentario `// táctil: ...` (o `{/* táctil: ... */}`) en su línea o en las tres anteriores, p. ej. pulsación larga, un toque, un botón «...». Se saltan `components/ui/` y `components/tooltips-nativos.tsx` (de solo lectura, heredados) y `__tests__`/`bindings`. Motivo: en una pantalla táctil no hay «ratón encima» ni clic derecho, y lo que solo se alcanzaba así se volvía inalcanzable. El comentario obliga a plantearlo al escribir el manejador. Los sitios que aún esperan su camino táctil lo dicen en el comentario («pendiente de ...») hasta que alguien lo resuelve. Véase [Móvil](Móvil).
+
+### `scripts/i18n-anadir.py`
+
+No es una puerta sino la forma de añadir cadenas: `python3 scripts/i18n-anadir.py <área>` lee JSON por stdin (`{ "Cadena en español": { "en": ..., "fr": ..., ... los otros 14 idiomas } }`, un plural como `{ one, few, many, other }` por idioma) y añade cada cadena a `src/i18n/<código>/<área>.json` en los 15 idiomas (el español repite la clave). Toma un `flock` sobre `src/i18n/.bloqueo`, de modo que varias personas o sesiones pueden añadir cadenas a la misma área a la vez sin pisarse; una clave que ya existe se deja como está, y rechaza una entrada a la que le falte un idioma. Después `pnpm idiomas` comprueba el resultado ([Internacionalización](Internacionalización)).
+
 ### `scripts/sin-title-nativo.mjs` (`pnpm check:title`)
 
 Falla si un `.tsx` bajo `src/` pone `title=` en una etiqueta HTML en minúsculas (salvo `iframe`/`frame`, donde es el nombre accesible) o en un componente que reenvía sus props al DOM (`PASAN_AL_DOM`: `Table*`, `Badge`, `Label`, `Button`). Motivo: en Linux el tooltip nativo de `title` lo dibuja GTK con los colores del sistema y parece una ventana ajena; barridos a mano, volvieron en un día. La herramienta correcta es `Tooltip` (`src/components/ui/tooltip.tsx`) o `WithTooltip`. Una red de seguridad en ejecución, `TooltipsNativos` (`src/components/tooltips-nativos.tsx`), convierte los que se cuelen. Los componentes propios con una prop `title` o `titulo` (por ejemplo `SettingCard`) no se señalan porque no renderizan un atributo nativo.
@@ -272,6 +297,8 @@ Solo manual (`workflow_dispatch`), a propósito sin disparar por etiquetas: publ
 
 Cada entrada de la matriz: checkout, bibliotecas de Linux (solo en Linux), pnpm, Node 22, Rust stable (con los dos targets de Apple en macOS), caché, `pnpm install --frozen-lockfile`, y después `tauri-apps/tauri-action@v0` con `tagName: v__VERSION__`, `releaseDraft: true` y los secretos de firma. **No** ejecuta las puertas de tests: `scripts/release.mjs` espera a la ejecución de CI del commit de la versión antes de lanzarlo. Todo el detalle en [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas).
 
+Tras la matriz hay un quinto trabajo, `android` (`ubuntu-24.04`, `needs: build`): Java 21, plataforma 37 del SDK de Android, build-tools 36.0.0 y NDK 28.2 con `sdkmanager`, Rust con `aarch64-linux-android`, una clave de firma escrita desde los secretos `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` y `ANDROID_KEY_BASE64` (el trabajo falla antes si falta alguno y borra la clave al final), `pnpm tauri android build --apk --target aarch64 --ci` (con los símbolos recortados para bajar la librería de unos 100 MB a 72 MB), comprueba que el APK está firmado (`apksigner verify`) y lleva el `versionCode` esperado, lo firma para el actualizador con `--app-version` y sube el APK y su `.sig` al borrador. No toca `latest.json`. `ci.yml` nunca compila Android: solo lo hace este trabajo, y solo en una release, así que su primera ejecución en GitHub es la primera prueba de su YAML.
+
 ## Dónde añadir tests
 
 | Si cambias | Añade un test en |
@@ -283,6 +310,8 @@ Cada entrada de la matriz: checkout, bibliotecas de Linux (solo en Linux), pnpm,
 | Una acción de la mesa de juego (variante de `Accion`/`Cambio`) | Su caso en `crates/mesa/tests/acciones.rs` (sin él el `match` exhaustivo no compila), más subir `VERSION_CATALOGO` y su `tests/catalogo/v<N>.json` |
 | Un mensaje del servidor de salas | Los `ejemplos()` de la app en `red/servidor/mensajes.rs` y `PB_FIXTURES=1` para reescribir `al-servidor.json`; en el servidor, `test/ejemplos/` y su esquema (`contrato.test.ts` comprueba que hay un ejemplo de cada tipo) |
 | Lógica de stores/lib del frontend | `__tests__/` junto al código, simulando `@/lib/ipc` |
+| Algo que solo hace un móvil (una rama `cfg(mobile)`, un fichero como `content://`) | Un test de Rust contra un simulado (`Acceso` en `fichero.rs`) y `pnpm check:clippy-android` para la rama en sí; la parte de Kotlin se prueba en el emulador |
+| Un manejador solo de ratón | Un comentario `// táctil: ...` (la puerta) y una función pura para el gesto, probada con Vitest |
 | Una cadena nueva de la interfaz | Una entrada en el `src/i18n/<código>/<área>.json` correspondiente de cada idioma (la puerta te lo dirá) |
 
 ## Véase también
@@ -292,3 +321,5 @@ Cada entrada de la matriz: checkout, bibliotecas de Linux (solo en Linux), pnpm,
 - [Motor del diseñador](Motor-del-diseñador), [Packs de marcos](Packs-de-marcos), [Internacionalización](Internacionalización)
 - [IPC y manejo de errores](IPC-y-manejo-de-errores)
 - [Juego en línea](Juego-en-línea)
+- [Móvil](Móvil)
+- [Capa de aplicación Rust](Capa-de-aplicación-Rust)

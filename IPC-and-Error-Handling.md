@@ -29,11 +29,11 @@ Conventions that bite:
 .invoke_handler(tauri::generate_handler![
     commands::sistema::ping,
     commands::carpetas::carpeta_recordar,
-    // ... 177 entries
+    // ... 216 entries
 ])
 ```
 
-Each area is a module in `src-tauri/src/commands/` (`mod.rs` lists them): `actualizar`, `cards`, `carpetas`, `decklist`, `diseno`, `export`, `fuentes`, `iconos`, `identify`, `imagen`, `layout`, `library`, `mesa`, `red`, `salas`, `sistema`, `stats`, `temas`. The two link commands (`enlace_pendiente`, `enlace_invitacion`) live outside that folder, in `src-tauri/src/enlace.rs`. Commands take `State<'_, AppState>` (see [Rust App Layer](Rust-App-Layer)), sometimes an `AppHandle` (to emit events or use plugins), and return `AppResult<T>` (`Result<T, AppError>`). Some return `T` directly because they cannot fail: cheap lookups (`ping`, `parse_decklist`, `deck_list_text`, `arrange_cards`, `cache_stats`, `themes_installed`, `ocr_ready`, `names_index_info`, `design_structure`, `design_remove`, `update_status`, `red_estado`, `salas_estado`, `enlace_pendiente`, `enlace_invitacion`), the cancel commands (`job_cancel`, `export_cancel`), the live-movement datagrams (`mesa_fantasma`, `mesa_senal`, unit result), and the jobs that only hand back an id and report failures in their `done` event (`resolve_decklist`, `export_pdf`, `identify_batch`, `mesa_empezar`, `mesa_retomar`). The jobs `red_unirse`, `red_empezar` and `salas_deck` return `AppResult<u32>` because they can refuse before starting (`Busy`, a code that does not parse, no room); `design_complete_lang` also returns `AppResult<u32>` but never fails before the id.
+Each area is a module in `src-tauri/src/commands/` (`mod.rs` lists them): `actualizar`, `cards`, `carpetas`, `decklist`, `diseno`, `export`, `fichero`, `fuentes`, `iconos`, `identify`, `imagen`, `layout`, `library`, `mesa`, `pasar`, `red`, `salas`, `sistema`, `stats`, `temas`. The two link commands (`enlace_pendiente`, `enlace_invitacion`) live outside that folder, in `src-tauri/src/enlace.rs`, and so does `pbdeck_pendiente` (`src-tauri/src/abrir.rs`). Commands take `State<'_, AppState>` (see [Rust App Layer](Rust-App-Layer)), sometimes an `AppHandle` (to emit events or use plugins), and return `AppResult<T>` (`Result<T, AppError>`). Some return `T` directly because they cannot fail: cheap lookups (`ping`, `parse_decklist`, `deck_list_text`, `arrange_cards`, `cache_stats`, `themes_installed`, `ocr_ready`, `names_index_info`, `design_structure`, `design_remove`, `update_status`, `red_estado`, `salas_estado`, `enlace_pendiente`, `enlace_invitacion`), the cancel commands (`job_cancel`, `export_cancel`), the live-movement datagrams (`mesa_fantasma`, `mesa_senal`, unit result), and the jobs that only hand back an id and report failures in their `done` event (`resolve_decklist`, `export_pdf`, `identify_batch`, `mesa_empezar`, `mesa_retomar`). The jobs `red_unirse`, `red_empezar` and `salas_deck` return `AppResult<u32>` because they can refuse before starting (`Busy`, a code that does not parse, no room); `design_complete_lang` also returns `AppResult<u32>` but never fails before the id.
 
 ### Command reference
 
@@ -45,6 +45,10 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 |---|---|
 | `ping` | Returns `"pong"`; proves the bridge works. |
 | `ping_error` | Always fails with `InvalidInput`; proves errors cross the bridge and translate. |
+| `app_plataforma` | `Plataforma` (`escritorio`, `android` or `ios`, from `cfg!(target_os)`): the screen asks it once (`src/lib/plataforma.ts`) to decide touch behaviour and what to hide on a phone ("Show in folder", for instance). It is the same enum the room server's `Hola` carries so that a phone is not chosen as host. |
+| `app_salir` | `app.exit(0)`: the Android Back button on the library has no "close", so the screen asks twice ("Press again to exit") and then calls this, after saving its own state. |
+| `app_pantalla_completa(si)` | Hides or shows Android's system bars. The screen no longer calls it: the activity keeps the app full screen all the time ([Mobile](Mobile)). On desktop it does nothing (`Unsupported` from `android.rs` is taken as "nothing to do" by `sin_barras_es_ok`; any other error is returned). |
+| `app_compartir_texto(texto)` | Shares a text (a game code or invitation link) with another phone app. The plugin only shares files, so the text goes into `invitacion.txt` in the cache and is shared as `text/plain`. `Unsupported` outside Android: the screen only offers it there. |
 
 **Folders for dialogs** (`carpetas.rs`)
 
@@ -53,11 +57,19 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 | `carpeta_recordar` | Remembers the folder of a chosen path under `app_settings` key `carpeta_importar` or `carpeta_exportar` (`TipoCarpeta`). |
 | `carpeta_inicial` | Returns the path to open a dialog at: last folder of that kind (if it still exists), joined with a suggested file name. |
 
+**Files on a phone** (`fichero.rs`, and `pbdeck_pendiente` in `src-tauri/src/abrir.rs`; see [Paths and content URIs](#paths-and-content-uris))
+
+| Command | Purpose |
+|---|---|
+| `fichero_temporal(nombre)` | A fresh path inside the cache (`app_cache_dir/fichero/<uuid>/<name>`, name sanitised) where an export is written before sharing it. The copy is kept: `Copia::conservar`. |
+| `compartir_fichero(ruta)` | Shares a file with another app (`ACTION_SEND`). Only a `content://` or a file **inside `app_cache_dir`** (canonicalised, so `..` or a link cannot leave it); any other path is `InvalidInput`, `motivo: compartir_fuera`, so the webview cannot hand the database or the node key to another app (`fichero::para_compartir`). Runs in `spawn_blocking`. `Unsupported` outside Android. |
+| `pbdeck_pendiente` | The `content://` of a `.pbdeck` that another app opened with this one (or that started the app), **once** (then `null`). Later ones arrive as the `pbdeck://abierto` event. Nothing is imported by Rust at that moment: the screen offers it, with the importer's options, and the person confirms. |
+
 **Updater** (`actualizar.rs`; logic in `src-tauri/src/actualizar.rs`, see [Releases and Auto Updates](Releases-and-Auto-Updates))
 
 | Command | Purpose |
 |---|---|
-| `update_status` | Current version and how the app was installed. |
+| `update_status` | Current version, whether this install can update (`soportada`) and `instalaElSistema` (Android: the system installer asks to confirm and relaunches the app; there is no "restart"). |
 | `update_check` | Looks up `latest.json`; returns `ActualizacionInfo` or `null`. |
 | `update_download` | Downloads the found version; emits `update://progress`. |
 | `update_install` | Installs the downloaded version and restarts. Refuses with `Busy` while `AppState::ocupado()`. |
@@ -95,7 +107,7 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 | `deck_notes_set` | Notes text of a deck. |
 | `deck_cover_set` | Chosen cover card (or `null`). |
 | `deck_lang_set` | Manual deck language override (or `null` to compute it). |
-| `blob_import_files` | Copies user-chosen image files into the blob store; returns `FaceImage[]`. |
+| `blob_import_files` | Copies user-chosen image files into the blob store; returns `FaceImage[]`. The names may be `content://` URIs. |
 | `blob_generic_back` | The app's generic card back as a `FaceImage`. |
 | `blob_gc` | Deletes unreferenced blobs older than 24 h; `Busy` while a job runs. |
 | `app_setting_get` / `app_setting_set` | Key/value settings in SQLite (`app_settings`). |
@@ -123,11 +135,11 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 
 | Command | Purpose |
 |---|---|
-| `export_pdf` | Job. Exports the given deck snapshot to a PDF path (several files if the deck splits). Events `export://progress`, `export://done`. |
-| `export_estimate` | Approximate PDF size (`bytes`, `images`, `pages`). |
+| `export_pdf` | Job. Exports the given deck snapshot to a PDF path or `content://` (several files if the deck splits; on Android, one ZIP). Events `export://progress`, `export://done`. |
+| `export_estimate` | Approximate PDF size (`bytes`, `images`, `pages`), how many PDFs (`files`) and the memory warning (`memory`, `lowMemory`); see [Export](Export). |
 | `export_calibration` | Writes the duplex calibration sheet; texts come from the screen. |
 | `export_cancel` | Cancels the export job. |
-| `export_open` / `export_reveal` | Open the file with the system viewer / show it in its folder. Only existing `.pdf` or `.pbdeck` files are accepted (`exportado()`), else `InvalidInput`. |
+| `export_open` / `export_reveal` | Open the file with the system viewer / show it in its folder. Only existing `.pdf` or `.pbdeck` files are accepted (`exportado()`), else `InvalidInput`. On Android `export_open` shares the file instead and `export_reveal` is `Unsupported`. |
 
 **Single card image** (`imagen.rs`)
 
@@ -263,6 +275,19 @@ Every command that needs the server fails with `Network` `sin_servidor` when the
 | `salas_deck` | Job. Prepares the deck to play in the room and tells the server. Events `mesa://progress`, `mesa://done`; `NotFound` `sin_sala` outside a room. |
 | `salas_empezar` / `salas_terminar` | Tell the server the room's game starts / has ended. |
 
+**Moving decks between devices** (`pasar.rs`; the logic in `src-tauri/src/pasar/`, see [Deck Sharing](Deck-Sharing))
+
+| Command | Purpose |
+|---|---|
+| `pasar_recibir_abrir` / `pasar_recibir_estado` / `pasar_recibir_cerrar` / `pasar_recibir_cancelar` | "Receive": open it (starts the shared iroh node if needed; returns the `EstadoReceptor` with the `PBD1-` code, its QR and the six-digit code), read its state, close it, or cancel what is being received. Changes arrive as the `pasar://receptor` event. |
+| `pasar_peticion(aceptar)` / `pasar_responder(decisiones)` | Accept or refuse a device on the local network that wants to send; answer, deck by deck, what to do with the offer (`Decision`: how much to take and, if the same deck already exists, `Resolucion`). |
+| `pasar_cerca_buscar` / `pasar_cerca_parar` | Look for devices nearby that have "Receive" open (mDNS; takes the Wi-Fi multicast lock on Android); the list arrives as `pasar://cerca`. |
+| `pasar_codigo_comprobar(texto)` | Checks a pasted or scanned `PBD1-` code before sending. A game code (`PB1-`) pasted here is `InvalidInput` with `motivo: codigo_de_partida`; and a deck code pasted where a game code goes (`red_unirse`) is `codigo_de_deck`, which has its own sentence. See [Error model](#error-model). |
+| `pasar_enviar(destino, decks, conProxies)` / `pasar_enviar_cancelar` / `pasar_emisor_estado` / `pasar_emisor_olvidar` | Send decks to a `Destino` (nearby device or code); returns at once, progress arrives as `pasar://emisor`. |
+| `pasar_completar(deckId)` | Job (an id, with `pasar://imagenes-progress` and `pasar://imagenes-done`): download the images a deck received as "originals only" is missing. |
+| `deck_paquete_info`, `deck_paquete_guardar`, `deck_paquete_compartir` | Size of a deck's `.pbdeck` with and without proxies; save it (a path or `content://`) or share it with another app, with or without proxies. |
+| `paquete_leer`, `paquete_importar` | Read a `.pbdeck` without importing it (what it holds and whether the same deck is already here) / import it with what the person chose; `InvalidInput` `eleccion` if nothing was chosen and `falta_resolucion` if the deck already exists and no resolution was given. |
+
 **Invitation links** (`src-tauri/src/enlace.rs`)
 
 | Command | Purpose |
@@ -292,16 +317,16 @@ It derives `Serialize` and `TS`, so a failed `invoke` rejects with the JSON obje
 
 | Code | Meaning | Typical sources |
 |---|---|---|
-| `Network` | No connection or server not answering; with `motivo` from `error::red` / `error::estado_http`, a sentence per cause | `error.rs` (`red`, `estado_http`), used by `scryfall/client.rs`, `fuentes/mod.rs`, `commands/cards.rs` (Archidekt), `ocr.rs`, `diseno/{letras_libres,letras_cjk,original}.rs`; updater (`Reqwest`, `Network`) |
+| `Network` | No connection or server not answering; with `motivo` from `error::red` / `error::estado_http` (HTTP) or `error::red_sin_http` (iroh, mDNS), a sentence per cause | `error.rs` (`red`, `estado_http`, `red_sin_http`; the last one used by `pasar/`), used by `scryfall/client.rs`, `fuentes/mod.rs`, `commands/cards.rs` (Archidekt), `ocr.rs`, `diseno/{letras_libres,letras_cjk,original}.rs`; updater (`Reqwest`, `Network`) |
 | `RateLimited` | HTTP 429 after retries | `scryfall/client.rs` |
 | `NotFound` | Card, deck, blob, theme, update version missing | `render.rs` `leer_blob` (`blob` param), `card_link`, `actualizar.rs` |
-| `Io` | Disk read or write | `From<std::io::Error>`, `export_open` failures |
+| `Io` | Disk read or write | `From<std::io::Error>`, `export_open` failures, a `content://` that cannot be opened (`fichero.rs` `io_uri`) |
 | `Db` | SQLite error | `From<rusqlite::Error>`, lock poisoning is `Internal` |
-| `InvalidInput` | Nonsense from the screen | `From<LayoutError>`, `deck_list_save`, `exportado()`, `card_export_image` (`motivo: formato`), game lists (`falta_lista`, `lista`, `lista_sin_nombre`), online (`codigo`, `deck`, `identidad`) |
+| `InvalidInput` | Nonsense from the screen | `From<LayoutError>`, `deck_list_save`, `exportado()`, `card_export_image` (`motivo: formato`), game lists (`falta_lista`, `lista`, `lista_sin_nombre`), online (`codigo`, `deck`, `identidad`), a code of the wrong kind (`codigo_de_deck`, `codigo_de_partida`, `red/codigo.rs`), moving decks (`eleccion`, `falta_resolucion`, `oferta_grande`, `paquete_grande`, `envio_grande`, `sin_oferta`, `huella`, `importar`), `fichero.rs` `leer_bytes` over its limit (`fichero_grande`) and `compartir_fichero` with a path outside the cache (`compartir_fuera`) |
 | `Cancelled` | The user cancelled | `jobs` flag checks in resolve, export, identify, PNG, design batch; `PdfError::Cancelled`; updater `AuthenticationFailed` |
 | `Pdf` | PDF could not be built | `From<PdfError>`, krilla image errors in `exportar` |
 | `Image` | Image unreadable or too large | `From<ImagingError>`, `From<ProbeError>` |
-| `Unsupported` | File format not accepted | `ImagingError::Unsupported`, `ProbeError::Unsupported`; `mesa/guardada.rs` with `motivo: version` for a saved game or replay from a newer catalogue |
+| `Unsupported` | File format not accepted, or something that exists only on another platform | `ImagingError::Unsupported`, `ProbeError::Unsupported`; `mesa/guardada.rs` with `motivo: version` for a saved game or replay from a newer catalogue; `android.rs` outside Android (`detalle: android`), `export_reveal` on a `content://` (`detalle: content`), `elegirCarpetaParaExportar` on a phone (`detalle: carpeta`, thrown on the screen) and, on Android, `motivo: instalar_permiso` when the system does not yet allow this app to install packages (see [Releases and Auto Updates](Releases-and-Auto-Updates)) |
 | `Busy` | A job, or a game open on the table, prevents this now (`motivo: partida` when it is the game or an online room) | `blob_gc`, `update_install`, `red_crear`, `red_unirse`, `red_volver`, `red_identidad_importar`, `salas_usar`, `salas_sala_crear`, `salas_sala_unirse`, and JS-side guards |
 | `Internal` | Unexpected (programming error, failed thread pool, poisoned lock) | various `map_err` |
 | `Rejected` | The game table refuses that action. `params.motivo` is either the engine's `Rechazo` (`NoExiste`, `SinPermiso`, `ZonaVacia`, `FueraDeTurno`, `Limite`, `NoSePuede`, written with `{:?}`) or a reason of the app layer in snake_case: the session (`repeticion`, `como`, `red`, `no_existe`, `no_anfitrion`), the best-of match (`invitado`, `sin_encuentro`, `sin_terminar`, `encuentro_terminado`, `cambio`), the replay (`partida_abierta`, `sin_registro`, `sin_terminar`, `no_es_repeticion`), a spectator acting (`espectador`), a direct-code host without the majority (`sin_mayoria`), and the host's refusal to a guest (`codigo`, `version`, `llena`, `empezada`, `sin_deck`, `ritmo`, `sin_partida`, `expulsado`, `no_activo`…) | `mesa/sesion.rs` (`impl From<Rechazo> for AppError`), `mesa/encuentro.rs`, `mesa/repeticion.rs`, `commands/mesa.rs` (`mesa_accion`, `repeticion_abrir`, `repeticion_actual`, `mesa_info_carta`), `red/invitado.rs`, `salas_sala_expulsar_jugador` |
@@ -333,7 +358,7 @@ Both crates deny `unwrap()`/`expect()` outside tests (`#![cfg_attr(not(test), de
 
 - `TEXTOS: Record<ErrorCode, string>` has one Spanish source sentence per code, wrapped in `paraTraducir(...)` so the i18n tooling (`pnpm idiomas`) sees it; English comes from `src/i18n/en/`. The `Record<ErrorCode, …>` type makes the compiler fail if Rust adds a code the screen does not cover (after `pnpm bindings`).
 - `esAppError(e)`: object whose `code` is a key of `TEXTOS`. Rejections from `invoke` are `unknown`, and a plain JS object such as `{ code: "Busy", params: {} }` qualifies, which is how the front end raises `Busy` itself.
-- `MOTIVOS: Partial<Record<ErrorCode, Record<string, string>>>`: a sentence of its own for known reasons of a code, looked up by `params.motivo` or, failing that, `params.code`. Today `Rejected` has one per `Rechazo` variant plus the host's refusals (see below) and `partida_abierta`, `sin_registro`, `sin_terminar` and `repeticion` (game history and replay); `InvalidInput` has the game list reasons (`falta_lista`, `lista`, `lista_sin_nombre`) and `codigo`, `deck`, `identidad`; `Unsupported` has `version`; `Busy` has `partida` («Hay una partida abierta: termínala o sal de la mesa para actualizar.», written for the update but also shown when an online command is refused for the same reason); and `Server` has one per protocol code. Reasons with no entry (`como`, `red`, `no_existe`, `no_es_repeticion`, `invitado`, `sin_encuentro`, `encuentro_terminado`, `cambio`) show the code's general sentence. An unknown reason falls back to the code's general sentence, so a newer engine never shows a raw reason.
+- `MOTIVOS: Partial<Record<ErrorCode, Record<string, string>>>`: a sentence of its own for known reasons of a code, looked up by `params.motivo` or, failing that, `params.code`. Today `Rejected` has one per `Rechazo` variant plus the host's refusals (see below) and `partida_abierta`, `sin_registro`, `sin_terminar` and `repeticion` (game history and replay); `InvalidInput` has the game list reasons (`falta_lista`, `lista`, `lista_sin_nombre`) and `codigo`, `deck`, `identidad`; `Unsupported` has `version` and `instalar_permiso` (Android: «Android needs your permission to install the update: its setting has been opened…»); `InvalidInput` also has `codigo_de_deck` (the code of "Receive a deck", `PBD1-`, pasted where a game code goes); `Busy` has `partida` («Hay una partida abierta: termínala o sal de la mesa para actualizar.», written for the update but also shown when an online command is refused for the same reason); and `Server` has one per protocol code. Reasons with no entry (`como`, `red`, `no_existe`, `no_es_repeticion`, `invitado`, `sin_encuentro`, `encuentro_terminado`, `cambio`) show the code's general sentence. An unknown reason falls back to the code's general sentence, so a newer engine never shows a raw reason.
 - `mensajeDeError(e, t)`: `AppError` → `t(MOTIVOS[code][motivo] ?? TEXTOS[code], params)`; `Error` → its message; anything else → `String(e)`.
 - `useLang().mensaje(e)` (`src/components/language-provider.tsx`) is `mensajeDeError` bound to the active `t`. Screens call `mensaje(e)` in `catch` blocks and show it in a toast or inline.
 
@@ -347,7 +372,7 @@ A job command never rejects for work failures; its `done` event carries `error: 
 
 The texts of `src/lib/errores.ts::MOTIVOS` also cover online play: `Network` with `motivo` `sin_servidor`, `sin_respuesta` or `desconectado`; `NotFound` `sin_sala`; `InvalidInput` `codigo` (a direct code that does not parse), `deck` and `identidad` (an imported file that is not an identity); `Rejected` from the host (`codigo`, `version`, `llena`, `empezada`, `sin_deck`, `ritmo`, `espectador`, `sin_partida`, `expulsado`, `no_anfitrion`, besides the engine's reasons; a refusal of an action sent later reaches a guest as `MensajeMesa::Rechazo`, not as the error of `mesa_accion`); and every `Server` code, `expulsado` included. `red` and `como` (looking or acting as another player online) have no sentence of their own. Network notices go as events (`red://aviso`, `salas://…`), not errors. See [Online Play](Online-Play).
 
-Plain HTTP failures (Scryfall, Archidekt, external sources, downloads) build their `Network` error with `crate::error::red(reqwest::Error)` or `crate::error::estado_http(StatusCode)`, never by hand, so the screen can tell them apart: `conexion` (could not connect: check the connection, firewall or antivirus), `tiempo` (timed out), `respuesta` (an answer the app does not understand), `rechazo` (401/403, shown with `{estado}`: usually a VPN, a proxy or a blocked network) and `estado` (any other error status, with `{estado}`). Both functions also write a `warn` line to `proxy-builder.log` with the host and the full chain of causes, which is what to ask for when someone reports a network problem. The code stays `Network`, so retries and `matches!(e.code, ErrorCode::Network | …)` keep working. See [Scryfall Integration](Scryfall-Integration).
+Plain HTTP failures (Scryfall, Archidekt, external sources, downloads) build their `Network` error with `crate::error::red(reqwest::Error)` or `crate::error::estado_http(StatusCode)`, never by hand, so the screen can tell them apart: `conexion` (could not connect: check the connection, firewall or antivirus), `tiempo` (timed out), `respuesta` (an answer the app does not understand), `rechazo` (401/403, shown with `{estado}`: usually a VPN, a proxy or a blocked network) and `estado` (any other error status, with `{estado}`). Both functions also write a `warn` line to `proxy-builder.log` with the host and the full chain of causes, which is what to ask for when someone reports a network problem. Network failures that are not HTTP (the iroh connections and mDNS of [Deck Sharing](Deck-Sharing)) use `crate::error::red_sin_http(motivo, Option<&dyn Error>)` instead: the same `Network` with `motivo`, and with an underlying error the same chain of causes in the log and in `detalle`; without one (a timeout, a rejection from the other side) only the motivo is logged. The code stays `Network`, so retries and `matches!(e.code, ErrorCode::Network | …)` keep working. See [Scryfall Integration](Scryfall-Integration).
 
 ## ts-rs bindings
 
@@ -399,6 +424,10 @@ Cancellation is cooperative: nothing is killed; the worker checks the flag. Both
 | `packs://progress` | `{ id, done, total }` | `pack_downloadable_download` | `features/disenar/packs-descargables.ts` |
 | `names://progress` | `{ fase, hecho, total }` | `names_index_download` | `features/settings/nombres-idiomas.tsx` |
 | `update://progress` | `{ hecho, total }` | `update_download` | `stores/actualizacion-store.ts` |
+| `ciclo://pausa` / `ciclo://vuelta` | none | `ciclo.rs` (Android only): the app went to the background / came back | `lib/ciclo-de-vida.ts` (saves the deck and the card being designed) / `features/mesa/red/conexion-red.ts` (the online game reconnects) |
+| `pbdeck://abierto` | `string` (a `content://`) | `abrir.rs`, when another app opens a `.pbdeck` with this one | `features/library/abrir-pbdeck.ts` |
+| `pasar://receptor`, `pasar://emisor`, `pasar://cerca` | `EstadoReceptor`, `EstadoEmisor`, `EquipoCerca[]` | `pasar/` | `features/pasar/estado.ts` |
+| `pasar://imagenes-progress` / `pasar://imagenes-done` | `ImagenesProgreso` / `ImagenesFin` | `pasar_completar` | `features/pasar/imagenes.ts` |
 | `salas://enlace` | `string` (the code) | `enlace.rs`, when a `proxybuilder://unirse/…` link reaches the running app | `features/salas/enlaces-entrantes.ts` |
 
 `original://`, `packs://`, `names://` and `update://progress` have no job id: they belong to a single awaited command (the `invoke` itself resolves when the download ends), are not cancelable, and are listened to directly with `on()`.
@@ -444,12 +473,35 @@ Dialogs come from `@tauri-apps/plugin-dialog` (capability `dialog:default`), wra
 |---|---|
 | `abrirParaImportar(opciones)` | `open()` starting in the last import folder; remembers the folder of the first chosen path. Returns `string[] \| null`. |
 | `guardarParaExportar(opciones, nombre)` | `save()` starting in the last export folder with the suggested name; remembers the choice. |
-| `elegirCarpetaParaExportar()` | Folder picker for exporting loose images. |
+| `elegirCarpetaParaExportar()` | Folder picker for exporting loose images. Not on a phone (`Unsupported`, thrown on the screen): Android has no folder picker. |
+| `elegirDestinoDeImagenes({ titulo, nombre })` | Where to put images that go into per-language folders: a folder on desktop, a ZIP on a phone. |
 | `recordar(tipo, ruta)` | Fire-and-forget `carpeta_recordar`; also used when files are dragged onto the app. |
+
+On Android the system pickers return a `content://` URI instead of a path, so none of this applies there: nothing is remembered, `defaultPath` is only the proposed name, the filters become MIME types (`filtrosParaAbrirEnMovil`, `filtrosParaGuardarEnMovil`: Android does not know `.pbdeck` or `.ttf`, so an open filter containing an unknown extension is dropped and the person may pick anything, and a save filter with no known type falls back to `application/octet-stream`, with which Android keeps the name as typed) and the asking is `esMovil()` from `src/lib/plataforma.ts`. The mobile paths are in [Paths and content URIs](#paths-and-content-uris).
 
 Import and export folders are remembered separately by Rust (`commands/carpetas.rs`, `app_settings` keys `carpeta_importar` and `carpeta_exportar`) so, for example, exporting a PDF does not move where "import images" opens. `carpeta_inicial` returns the suggested name alone if nothing is stored or the stored folder disappeared; a failing lookup falls back to the plain name in `inicial()`. CLAUDE.md requires all file dialogs to go through this module; `src/lib/__tests__/dialogos.test.ts` covers it.
 
-Paths come back to the screen as plain strings and go to Rust commands (`export_pdf`, `deck_export_package`, `font_import`…). Rust re-validates what it opens (`exportado()` in `export.rs`, `.txt` check in `deck_list_save`), because the WebView is not trusted to name arbitrary files. The capability file grants no `fs` permission at all.
+Paths come back to the screen as plain strings (on Android, URIs) and go to Rust commands (`export_pdf`, `deck_export_package`, `font_import`…). Rust re-validates what it opens (`exportado()` in `export.rs`, `.txt` check in `deck_list_save`), because the WebView is not trusted to name arbitrary files. The capability file grants no `fs` permission at all.
+
+## Paths and content URIs
+
+On desktop the screen hands Rust a path and Rust uses it. On Android a dialog returns a `content://` URI instead: a permission the system gives to that one file, with no folder, often no extension in the URI and sometimes a provider that can only be read as a pipe. The rule is that **every command that reads or writes a file the person chose goes through `src-tauri/src/fichero.rs`**, never `std::fs` on a dialog path, and that on desktop the result is exactly what it was (a path is a path). Format and name come as parameters or from the name Android reports (`DISPLAY_NAME`), never from the URI.
+
+| Function | What it does |
+|---|---|
+| `es_uri(ruta)` | `true` for a string that starts with `content://`. |
+| `leer(app, ruta, nombre?)` | Puts the file within `std::fs`'s reach: a path as it is; a URI **copied into the cache** (`app_cache_dir/fichero/<uuid>/`), because the `.pbdeck` is a ZIP and needs `Seek`, which a cloud provider's pipe does not give. The returned `Copia` deletes the folder when dropped. |
+| `leer_bytes(app, ruta, tope)` | The whole content; a URI over `tope` bytes is `InvalidInput` with `motivo: fichero_grande`. |
+| `escribir(app, ruta, nombre?, f)` | Gives `f` a local path to write: the real one, or a temporary file in the cache that is then copied to the URI. A URI cannot be renamed, so `escribir_atomico` (the `.part` then rename) is not available there. |
+| `escribir_bytes`, `copiar_a` | Write bytes / copy a local file to a path (in pieces, to a provisional name, then renamed) or to a URI. |
+| `temporal(app, nombre)` | A new empty path in the cache, removed on drop (`Copia::conservar` keeps it). Used for exports and for sharing. |
+| `para_compartir(app, ruta)` | Leaves the file where the Android project's `FileProvider` can see it (the cache) and returns the path and the MIME type (`mime_de`); the copy stays until the next sweep. Accepts only a URI or a file already inside the cache (`compartir_fuera` otherwise). |
+| `zip_de_carpeta`, `zip_de_lista` | Pack files into a ZIP (images, PDFs and ZIPs are stored, the rest deflated). |
+| `nombre_seguro`, `nombre_destino` | A name that can be created in any folder (no separators or control characters, not empty, 120 characters) / the name a write will have, the Android one for a URI. |
+
+Why a copy to the cache and not a streamed read: the importers (`.pbdeck`, ZIP packs, fonts) want a seekable file, and a copy turns the three kinds of source (path, local URI, cloud URI) into one. Why `Acceso`: the logic runs against the trait `Acceso { abrir, nombre }`, implemented over `tauri-plugin-fs` in the app (`DeLaApp`, which opens a URI with `app.fs().open(..)` and gets a real `std::fs::File` from the descriptor the system hands over) and over local files in the tests. `tauri-plugin-fs` is used **only from Rust**: no `fs:` permission is granted to the WebView. The cache folder is swept on use (anything older than 24 hours in `fichero/` goes).
+
+Opening a file from outside (another app, `ACTION_VIEW`) is `src-tauri/src/abrir.rs`: the Android plugin hands over a URI, which is kept (`PENDIENTE`) and announced with `pbdeck://abierto`; the screen asks `pbdeck_pendiente` once if it was not listening yet. Only `content://` strings of at most 2048 characters count (`valida`). Rust does not import anything at that point.
 
 ## Adding a command
 
@@ -473,3 +525,6 @@ Paths come back to the screen as plain strings and go to Rust commands (`export_
 - [Testing and CI](Testing-and-CI)
 - [Game Table](Game-Table)
 - [Online Play](Online-Play)
+- [Mobile](Mobile)
+- [Deck Sharing](Deck-Sharing)
+- [Releases and Auto Updates](Releases-and-Auto-Updates)

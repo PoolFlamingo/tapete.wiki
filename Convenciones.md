@@ -59,6 +59,19 @@ El sistema de temas, las skins (Hera, Zeus), los materiales, `src/themes.css` (t
 
 Véanse [Temas y skins](Temas-y-skins) y [Arquitectura del frontend](Arquitectura-del-frontend).
 
+## Móvil y táctil
+
+Una sola interfaz que cambia de disposición por formato; nunca hay «pantallas de móvil» aparte y el escritorio no cambia. La referencia es [Móvil](Móvil); estas son las reglas que debe cumplir un cambio:
+
+- **El formato** sale de `useFormato()` (`src/lib/formato.ts`), y «¿es Android o iOS?» de `src/lib/plataforma.ts`. Nunca se adivina por el user agent.
+- **Nada funciona solo con el ratón.** Todo lo de pasar el ratón por encima o el clic derecho necesita su camino con el dedo (pulsación larga, un toque o un botón «⋯») y lo dice en un comentario `// táctil: …`; `pnpm check:tactil` falla si no. Un gesto por elemento: un elemento se arrastra **o** abre un menú con la pulsación larga, nunca las dos cosas.
+- **Los objetivos táctiles** miden al menos 2,5 rem (unos 43 px con el texto táctil al 108 %) y la disposición respeta las zonas seguras y el teclado (`dvh`, `visualViewport`).
+- **Los diálogos** son `DialogoAdaptable` (a pantalla completa en móvil), los paneles son `Hoja`, y un diálogo con secciones usa `ListaSecciones`. El botón «atrás» de Android cierra primero la capa de Radix de arriba; un diálogo con secciones vuelve con `onEscapeKeyDown`.
+- **Los tooltips** con información de verdad usan `ConAyuda` o `AyudaAlTocar`; un botón con solo un icono lleva siempre `aria-label`.
+- **Los ficheros** que elige la persona pasan por `src-tauri/src/fichero.rs` (en Android son URIs `content://`); lo que solo hace Android se llama desde Rust por `src-tauri/src/android.rs`.
+- **El TLS** se configura solo en `src-tauri/src/tls.rs`.
+- Los cambios visuales se comprueban en el emulador, en tamaño de móvil y de tableta ([Preparación del entorno de desarrollo](Preparación-del-entorno-de-desarrollo)).
+
 ## Internacionalización
 
 - **Todo el texto de la interfaz pasa por `t()` con la cadena fuente en español como clave**; cada traducción va en `src/i18n/<código>/<área>.json` de cada idioma de la interfaz (el inglés es la referencia; los términos siguen `src/i18n/GLOSARIO.md`). `pnpm idiomas` falla si falta alguna, si una clave está duplicada entre ficheros de área o si no cuadran los marcadores o las formas de plural. Las cuentas que se pasan a `t()` son números (sin `toLocaleString`/`toFixed`): `t()` las formatea y elige la forma del plural.
@@ -146,4 +159,5 @@ Ejemplo trabajado: el actualizador. `src-tauri/src/actualizar.rs` (lógica y env
 - [Arquitectura](Arquitectura), [IPC y manejo de errores](IPC-y-manejo-de-errores), [Capa de aplicación Rust](Capa-de-aplicación-Rust)
 - [Arquitectura del frontend](Arquitectura-del-frontend), [Stores de estado](Stores-de-estado), [Internacionalización](Internacionalización), [Temas y skins](Temas-y-skins), [Iconos](Iconos)
 - [Tests y CI](Tests-y-CI), [Preparación del entorno de desarrollo](Preparación-del-entorno-de-desarrollo)
+- [Móvil](Móvil), [Pasar decks](Pasar-decks)
 - [Glosario](Glosario)

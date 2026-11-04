@@ -31,6 +31,8 @@ Las migraciones son ficheros SQL con `include_str!` listados en orden en `MIGRAC
 | 7 | `0007_icono_etiqueta.sql` | Columna `tags.icon` (`TEXT`, `NULL` = sin icono): el id de Iconify del icono de una etiqueta de la biblioteca (`game-icons:crown`); véanse [Biblioteca de mazos](Biblioteca-de-mazos) e [Iconos](Iconos). |
 | 8 | `0008_partida_imagenes.sql` | Tabla `partida_imagenes (partida_id, sha)`, clave primaria `(partida_id, sha)`, `partida_id` con referencia a `partidas(id)` `ON DELETE CASCADE`, índice `partida_imagenes_sha`: las imágenes propias (por SHA-256) que pinta la repetición de una partida del historial, cuyas copias viven en `app_data_dir/partidas/imagenes/` (véase [Mesa de juego](Mesa-de-juego)). |
 
+| 9 | `0009_linaje.sql` | Tabla `deck_linaje (deck_id, linaje, actualizado)`, con `deck_id` como clave primaria que referencia `decks(id)` `ON DELETE CASCADE`, índice `deck_linaje_linaje`; la migración da además a cada deck que ya existe su propio id como linaje y su `updated_at` como hora: qué decks de equipos distintos son «el mismo deck» ([Pasar decks](Pasar-decks)). |
+
 Test: `abrir_dos_veces_aplica_la_migracion_una_sola_vez` (`db.rs`) también ejecuta `PRAGMA integrity_check`.
 
 ### Tablas
@@ -41,6 +43,7 @@ erDiagram
     decks ||--o{ deck_tags : "ON DELETE CASCADE"
     tags ||--o{ deck_tags : "ON DELETE CASCADE"
     decks ||--o{ deck_listas : "ON DELETE CASCADE"
+    decks ||--o| deck_linaje : "ON DELETE CASCADE"
     decks }o--o{ blobs : "default_back_blob"
     deck_cards }o--o{ blobs : "front_blob / back_blob"
     blob_refs }o--|| blobs : "blob"
@@ -149,6 +152,11 @@ erDiagram
         text deck_id
         int puesto
     }
+    deck_linaje {
+        text deck_id PK
+        text linaje
+        int actualizado
+    }
     partida_imagenes {
         text partida_id FK
         text sha
@@ -162,6 +170,7 @@ Notas sobre las tablas:
 - `presets.kind` es uno de `frontOffsets`, `backOffsets`, `print` (`store/presets.rs`, se guardan por nombre: mismo tipo y nombre sustituye) o `collection` (`store/colecciones.rs`, se guarda **por id** para que renombrar no cree una segunda colección; una colección que ya no se deserializa, por ejemplo de una versión futura, la omite `list`).
 - `scryfall_cards` es una caché de metadatos (TTL de una semana, `scryfall/cache.rs`; los precios se refrescan a las 24 h). Ten en cuenta que, aunque es una caché, vive dentro de `library.db` en `app_data_dir`, porque las estadísticas y la biblioteca funcionan sin conexión a partir de ella (`commands/stats.rs`, `biblioteca.rs`).
 - `deck_listas` (`store/listas.rs`) guarda las listas para jugar de la mesa de juego: `comandantes` y `cartas` son arrays JSON de ids de copias del deck (`DeckCard.id`). Viven aparte del deck, como las etiquetas, porque `decks::save` reescribe el deck en cada autoguardado y las pisaría; los ids que ya no están en el deck solo se avisan al comprobar la lista. `guardar` inserta o sustituye por `(deck_id, id)` (un id nuevo si viene vacío) con el nombre limpio y cortado a 60 caracteres.
+- `deck_linaje` (`store/linaje.rs`) dice qué decks son el mismo deck en equipos distintos. `linaje` es un id compartido por todas las copias: un deck nuevo toma su propio id (`decks::save` inserta la fila), un duplicado recibe otro, y uno importado o recibido conserva el que traía. `actualizado` es la hora (ms) del último guardado de esa versión, en el equipo donde se hizo: la renuevan `decks::save` y `decks::rename`, y viaja en el `.pbdeck` (`Biblioteca.linaje` / `actualizado`). Un deck sin fila (de antes de la migración, o metido a mano en un test) cuenta con su id como linaje (`linaje::de`, `linaje::decks_de`). Vive aparte del deck como las etiquetas y las listas para jugar, y escribirla **no cambia `updated_at`**.
 - `partidas` y `partida_decks` (`store/partidas.rs`) son el historial de la mesa de juego. `registro` es la `PartidaGuardada` de la partida (el mismo JSON comprimido que la partida guardada, `mesa/guardada.rs`) o `NULL` cuando quien la guardó nunca tuvo la partida entera (un invitado en red). `partida_decks` no tiene clave foránea a `decks` a propósito: borrar un deck deja sus partidas, con el nombre del deck escrito dentro del JSON de los jugadores. Guardar una partida con un id que ya existe la reemplaza (y a sus `partida_decks`); jugar nunca toca `decks.updated_at`. Cada jugador del JSON lleva también la lista para jugar usada (`listaId`, `lista`, `cartasLista`), escrita desde `deck_listas` al guardar la partida; las filas guardadas antes se leen sin ellos.
 - `partida_imagenes` (`store/partidas.rs`) apunta, por cada partida con repetición, las huellas de las imágenes propias que pinta (`NuevaPartida.imagenes`). No es un dueño de `blob_refs`: esas imágenes no son blobs sino imágenes de la mesa (JPEG saneados, también las de los demás jugadores), copiadas fuera de la caché a `app_data_dir/partidas/imagenes/`. `partidas::borrar` borra la partida en una transacción y devuelve las huellas que ya no usa ninguna otra fila, para que el comando borre esas copias; una huella que comparten dos partidas se queda hasta que se va la última.
 - `tags.color` es uno de `COLORES` (`gray red orange amber green teal sky blue violet pink`); un color desconocido se queda en gris; los nombres de etiqueta se recortan, se limitan a 40 caracteres, son únicos sin distinguir mayúsculas y `create` devuelve la etiqueta existente si el nombre ya existe. `tags.icon` se pone aparte con `etiquetas::icono` (`tag_icon_set`), que solo acepta un id de Iconify válido (`iconos::id_valido`) o `NULL`; `update` lo conserva.
@@ -298,6 +307,9 @@ Todo lo que sigue es relativo al `app_data_dir` o `app_cache_dir` de la platafor
 | `mesa/r/<xx>/<sha256>.jpg` | En una partida en red, los bytes de las imágenes propias de los demás tal como llegaron (los que dan la SHA-256, para pasárselos a otro); la copia saneada que se ve va a `mesa/<xx>/` | `red/imagenes.rs` | Sí (se vuelven a pedir al enseñarlas). |
 | `scryfall-card-names.json`, `scryfall-set-codes.json` | Catálogo de nombres de cartas y códigos de sets de Scryfall para el reconocimiento local del OCR, renovado cada semana | `scryfall/nombres.rs` | Sí (se vuelve a descargar cuando hace falta; requiere red). |
 | `cockatrice-tokens.xml` | Base de datos de fichas de Cockatrice (solo se usan las fichas que Scryfall no tiene), renovada cada semana | `fuentes/cockatrice.rs` | Sí. |
+| `pasar/<uuid>/deck.pbdeck` | El paquete que se envía o se recibe mientras dura un intercambio ([Pasar decks](Pasar-decks)); la carpeta se borra al acabar o cancelar, y lo que quede se limpia al abrir «Recibir» o al empezar un envío | `pasar/mod.rs` (`Temporal`) | Sí. |
+| `fichero/` | En Android, copias de los ficheros `content://` que elige la persona (una importación se lee de una copia porque un ZIP necesita `Seek`) y los temporales que se escriben antes de copiar o compartir; una copia se borra al soltarla y lo que tenga más de 24 h se barre | `fichero.rs` | Sí. |
+| `actualizacion/` | En Android, el APK que bajó el actualizador antes de entregarlo al instalador del sistema; se borra cuando la app está al día | `actualizar.rs` | Sí. |
 | `iconos/` (`colecciones.json`, `<prefijo>.json`) | El catálogo de Iconify del selector de iconos (la lista de colecciones y los nombres de cada una), renovado a los 7 días | `iconos.rs` | Sí (se vuelve a bajar al abrir el selector). |
 | `mtgjson/nombres.sqlite` | Nombres de cartas sin conexión en otros idiomas (opcional), construidos a partir de MTGJSON | `fuentes/mtgjson.rs` | Sí (una acción de Ajustes también lo elimina). |
 | `perfiles/<nombre>/` (+ `webview/`) | La caché de una instancia de debug (`PB_PERFIL`), con su propia carpeta de datos de la vista web para que las instancias no compartan `localStorage` | `red/perfil.rs`, `lib.rs` (`crear_ventana`) | Sí. |
@@ -307,6 +319,10 @@ Todo lo que sigue es relativo al `app_data_dir` o `app_cache_dir` de la platafor
 - Fichero de registro `proxy-builder.log` en el `app_log_dir` de Tauri (`registro.rs`): ahí se registra cada petición de red, para poder comprobar que abrir un mazo guardado no descarga nada.
 - La geometría de la ventana la guarda `tauri-plugin-window-state` (registrado en `lib.rs`, con el indicador de visibilidad excluido). **Deducido:** escribe en el directorio de configuración de la app; no se lee en este repo.
 - La gestión del paquete descargado por el actualizador y de su firma se describe en [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas).
+
+## Pasar decks
+
+De un intercambio no se guarda nada aparte de los decks que crea y su linaje (`deck_linaje`). El código, su secreto y el anuncio en la red local viven en memoria 5 minutos; el paquete en tránsito está en `app_cache_dir/pasar/`. La clave de iroh que usa es la de la instalación (`identidad/clave`), la misma que en el juego en línea.
 
 ## Juego en línea
 
@@ -345,3 +361,5 @@ Los códigos de error se definen en `src-tauri/src/error.rs`; véase [IPC y mane
 - [Temas y skins](Temas-y-skins)
 - [Mesa de juego](Mesa-de-juego)
 - [Juego en línea](Juego-en-línea)
+- [Pasar decks](Pasar-decks)
+- [Móvil](Móvil)

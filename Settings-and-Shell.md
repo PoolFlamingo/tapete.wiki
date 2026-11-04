@@ -14,8 +14,11 @@ Code: `src/features/shell/` and `src/features/settings/`.
 | `scroll-por-vista.ts` | `useScrollPorVista(vista, raiz)`: remembers the scroll of each view and puts it back when returning (below). |
 | `confirmar-cierre.tsx` | `ConfirmarCierre`: the guard that asks before the window closes when something would be lost (below). |
 | `use-deck-inicial.ts` | `useDeckInicial()`: boot of deck, autosave, plan, undo/redo keys. |
-| `save-indicator.tsx` | `SaveIndicator`: "Saved / Saving... / Unsaved / Couldn't save" (the last one is a button that retries). |
+| `save-indicator.tsx` | `SaveIndicator`: "Saved / Saving... / Unsaved / Couldn't save" (the last one is a button that retries). `compacto` (phone): only the icon; the text stays for the screen reader. |
 | `actualizacion-automatica.tsx` | Auto-update loop, update toasts, `BotonActualizar`, `PuntoActualizacion`, `useAvisoAjustes`. |
+| `barra-movil.tsx` | `BarraInferiorMovil` (the phone's bottom tab bar) and `HojaMas` (the "More" sheet, a `HojaMenu` of `FilaMenu`s; the update dot is the Settings row's mark): see "The shell by format". |
+| `atras-shell.ts` | The shell's Android back actions: `destinoDeAtras` (from Design back goes to Deck), `atrasPorDefecto` and `crearSalidaConDobleToque` ("Press again to leave"). |
+| `mesa-completa.ts` | `useMesaAPantallaCompleta()` (a game open on a phone hides the shell bars) and `salirDeLaMesa()` (back to the screen the user came from; the game stays open). |
 
 ### Top bar (`AppShell` header, 48 px high)
 
@@ -35,6 +38,28 @@ Several of these elements carry a `data-tutorial` attribute (`pestanas`, `nombre
 `vista === "deck"`: `ResizablePanelGroup` horizontal with `izquierda` (decklist, default 22 %, min 260 px), `centro` (preview, min 360 px), `derecha` (export, default 22 %, min 260 px) and two handles with grips. Sizes persist in `localStorage["proxybuilder.paneles"]` through `useDefaultLayout`. The other views are a plain switch on `vista`: `disenar`, `mesa` and, for anything else, `biblioteca` render the screen `App` passes in. `mesa` is `MesaScreen` (`src/features/mesa/mesa-screen.tsx`, [Game Table](Game-Table)): it asks Rust `mesa_estado` once and, until then, renders nothing; with no game open it shows the entrance `EntradaMesa`, otherwise the table. Leaving the tab keeps the game open in Rust and saves it (`guardar()` on unmount); coming back picks it up as it was.
 
 The entrance (`src/features/mesa/entrada.tsx`) has the deck list of the library (search box, «Historial» of finished games, the most recently opened deck preselected), the «Partida a medias» card when a saved game exists («Seguir la partida» / «Descartar»), the player name, format, list to play (required in Commander when the deck has more than 100 cards), lives, mulligan, the turn helps, the sparring intensity and «Tapete de este deck…», and four ways to start: «Solitario» (asks first if it would replace the saved game, as does starting a local game), «Con amigos…» (rooms server), «Partida local…» and «En red…» («Con amigos…» turns into «Volver a la sala de amigos» and «En red…» into «Volver a la partida en red» while one of their rooms is open). The options scroll on their own and the start buttons stay fixed below; a disabled start button says why in its tooltip. The window minimum is 960 x 640 and the default 1440 x 900 (`src-tauri/tauri.conf.json`).
+
+### The shell by format
+
+`AppShell` reads `useFormato()` ([Mobile](Mobile)) and renders one of three arrangements of the same screens. Desktop is exactly the layout described above.
+
+| Format | Arrangement |
+|---|---|
+| Desktop | Header with the four-screen toggle and three resizable panels in Deck. |
+| Tablet **with touch** (`tamano === "tableta" && tactil`) | Compact header (the title and button texts shrink), two panes in Deck (list and sheets; their widths persist under `proxybuilder.paneles-tableta`) and **Export in a side sheet** (`Hoja`) opened by an "Export" button in the header. A narrow desktop window with a mouse stays on the desktop layout, because the tablet arrangement is for the finger, not for room. |
+| Phone | A 3 rem header with the shape of `BarraSuperior` (the deck name as an editable field and the save indicator as an icon, `SaveIndicator compacto`; only in Deck), the screen, and a **bottom tab bar** (`BarraInferiorMovil`): Deck, Design, Library, Play and "More". On its side, the bar is a **rail on the left** (`lado`) and Deck's tabs go inside the header. Deck is split into three tabs (List, Sheets, Export). "More" opens a sheet with Settings, the tutorial of the current screen and the update button, plus the update notice if there is one. |
+
+Details that explain the choices:
+
+- The root height in touch is `min(100%, var(--alto-visible, 100dvh) - env(safe-area-inset-top))`: `#root` already pads the safe areas (0 on Android, where the app is always full screen and the activity leaves out the notch; see [Mobile](Mobile)), and with the keyboard open `--alto-visible` (from `lib/teclado.ts`) shrinks it to what is visible. The tab bar hides itself with the keyboard (`data-teclado`).
+- The phone root is `w-full overflow-clip` and its `main` is `min-w-0`: nothing inside can widen the document and scroll the whole screen sideways (`clip`, not `hidden`, so it is not a scroll container the browser moves when something takes focus).
+- The deck name in the header goes through `useNombreDeck()` (`lib/use-nombre-deck.ts`): the factory name "Untitled deck" is shown in the current language until the deck is renamed; if the field is not touched, what is saved does not change.
+- Toasts (sonner) are lifted above the tab bar on a phone (`index.css`), otherwise they would sit under it.
+- A game open on a phone hides the header and the tab bar (`useMesaAPantallaCompleta`): the table takes the whole screen, and the table bar carries its own exit button that calls `salirDeLaMesa()`.
+- Android's back: `AppShell` registers (touch only) a handler that, from Design, returns to Deck, and sets "Press again to leave" as the default, which saves the deck and the open card before `app_salir`. Open layers (dialogs, sheets, menus) are closed first by `lib/atras.ts`; see [Mobile](Mobile).
+- On a phone, leaving Design with an unsaved card does not ask: the card is saved first and then the screen changes (the "Discard the changes?" prompt below is for desktop and tablet).
+- The deck-name field commits its text when the app goes to the background (a capture-phase `visibilitychange` listener), so the name typed is not lost before `lib/ciclo-de-vida.ts` saves the deck.
+- The help button of the header becomes "Tutorial of this screen" inside the "More" sheet on a phone.
 
 ### Scroll per view (`scroll-por-vista.ts`)
 
@@ -127,6 +152,8 @@ Body, top to bottom:
 | Game table («Mesa de juego», closed at first) | `AjustesMesa` (`mesa.tsx`) | Six groups, below. | `useUi().mesa` in `proxybuilder.preferencias`, except the dice look (Rust) and the online identity (Rust); see [Game Table](Game-Table). |
 | Storage («Almacenamiento») | `Almacenamiento` (`almacenamiento.tsx`) | Thumbnail cache size and «Limpiar caché de miniaturas»; «Liberar espacio» (images no deck uses). See below. | Nothing (actions only). |
 
+On a phone the dialog is full screen (`DialogoAdaptable`) and the sections above are not stacked: `ListaSecciones` shows one big row per section (Language, Updates, Names in other languages, Appearance, Game table, Storage) and tapping one enters it, with `BarraSeccion` to go back. Android's back inside a section returns to the list instead of closing the dialog (`volverConEscape`, [Mobile](Mobile)). Inside a section, `Seccion` takes `fija` (always open, no fold button, since the section already has its own screen) and `Fila` takes its `ayuda` through `ConAyuda`, so the explanation of a setting is reachable with a tap on touch.
+
 ### Updates section (`Actualizaciones`)
 
 - Calls `useActualizacion.iniciar()` on mount. If `soportada === false` it shows "Only in the installed app: this copy does not come from an installer (for example, in development)." and nothing else.
@@ -136,6 +163,8 @@ Body, top to bottom:
 - The status line says that on `.deb`/`.rpm` installs the system will ask for the password on restart (`ActualizacionInfo.pidePermiso`).
 
 State machine details are in [State Stores](State-Stores); the Rust updater, signature checks and release format are in [Releases and Auto Updates](Releases-and-Auto-Updates). Installing is refused with `Busy` while a long job runs (the deck is saved first, the step goes back to `lista`). With a game open on the table the screen does not ask: the install is queued (`alSalirDeLaMesa`, toast «Se instalará al salir de la mesa.») and runs when the player leaves the table; Rust still refuses it with `Busy` `motivo: partida` as a safety net. Checking and downloading are not blocked.
+
+**On Android** the updater works differently, with the same screen. The "Updates" section says "Android will ask you to confirm each installation"; the button reads "Install" instead of "Restart and update" (`instalaElSistema` in the updater store, from the `instala_el_sistema` field of the Rust update info), because nothing restarts: the app downloads the APK, checks its signature again and hands it to the system installer, which asks for confirmation and relaunches the app itself. If the system does not yet allow this app to install packages, Rust opens that Android setting and answers `Unsupported` with `motivo: instalar_permiso`; the screen does not show that as an error and the user simply taps "Install" again afterwards. Any other failure offers "Download from GitHub" (`update_open_release`). See [Releases and Auto Updates](Releases-and-Auto-Updates) for the packaging and signature.
 
 The same `SelectorIdioma` picks the **design language** in the export panel and in the Diseñar preview (`src/features/export/export-panel.tsx`, `src/features/disenar/vista-previa.tsx`): interface, design and deck languages share the Scryfall codes of `src/lib/idiomas.ts`, so one component serves all three. The flags are Noto Color Emoji images (`Bandera` in `src/components/emoji.tsx`), not the system emoji font, because Windows' Segoe UI Emoji has no flags; see [Frontend Architecture](Frontend-Architecture).
 
@@ -200,7 +229,7 @@ The toast strings read the current language through a ref (`textos.current = lan
 | Window size, position, maximised | automatic | `tauri-plugin-window-state` (visibility excluded) |
 | Print settings (page size, card size, margins, bleed, cut guides, etc.) and export presets | Export panel | Inside the deck (`Deck.settings`, saved with the deck); presets in Rust (`preset_*` commands). See [Export](Export). |
 
-Factory values worth knowing (they are product decisions, not accidents): interface language English; theme Amber Minimal in dark mode with matte material; preview zoom 80 %; preview quality 488 px; "ask before replacing cards" on; auto-update on. Print defaults (2 mm gap, bleed 0, cut guides off, "Fill corners" off) live in the layout/export code, see [Layout Engine](Layout-Engine).
+Factory values worth knowing (they are product decisions, not accidents): interface language English; theme Amber Minimal in dark mode with matte material; preview zoom 80 % (on a phone, the first time sheets appear the zoom fits the sheet to the screen width); preview quality 488 px (244 px with touch on a phone or tablet; a touch laptop counts as desktop and keeps 488); on a touch device the game table starts with shadows off and CSS 3D dice (`mesaDeFabricaPara` in `ui-store.ts`; whatever the person saved wins); "ask before replacing cards" on; auto-update on. Print defaults (2 mm gap, bleed 0, cut guides off, "Fill corners" off) live in the layout/export code, see [Layout Engine](Layout-Engine).
 
 ## Remembered folders (file dialogs)
 
@@ -248,4 +277,4 @@ Rationale: deck images live in the blob store (they are data), the cache only ho
 - [Frontend Architecture](Frontend-Architecture), [State Stores](State-Stores), [Themes and Skins](Themes-and-Skins), [Internationalization](Internationalization), [Tutorials](Tutorials)
 - [Releases and Auto Updates](Releases-and-Auto-Updates), [Storage and Blobs](Storage-and-Blobs), [External Sources](External-Sources)
 - [Designer UI](Designer-UI), [Game Table](Game-Table), [Online Play](Online-Play), [Rust App Layer](Rust-App-Layer), [Testing and CI](Testing-and-CI)
-- [User Guide](User-Guide), [Export](Export)
+- [User Guide](User-Guide), [Export](Export), [Mobile](Mobile)

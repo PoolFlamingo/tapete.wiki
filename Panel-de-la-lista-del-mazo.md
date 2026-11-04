@@ -32,6 +32,8 @@ Decisión: la lógica de los botones vive en `acciones.ts`, fuera de los compone
 
 Botones de la cabecera: «Sets» (abre el [Explorador de sets](Explorador-de-sets) con `useUi.getState().abrir({ tipo: "sets" })`), «Ejemplo» (`setSinHistorial({ decklistText: EJEMPLO })`), «Limpiar» (vacía solo el cuadro de texto; las cartas del mazo no se tocan).
 
+**En el móvil** (Deck → Lista) el panel es otra disposición de las mismas piezas (`editor`, `bloqueCargar`, `secciones` y `dialogos` se montan una vez y cada disposición las coloca). Arriba, la `BarraSuperior` de siempre del móvil, «Lista de cartas», con el explorador de sets como botón de icono y un «⋯» (`BotonMenu`) cuyas filas son «Poner una lista de ejemplo» y «Vaciar el cuadro (las cartas del deck no se tocan)». Debajo, **una sola columna que se desplaza** dentro de un `ScrollArea`: el cuadro de texto a `38dvh` fijos (10 rem como mínimo), la franja de cargar y las tres secciones, y el `PiePanel` abajo. No hay asa para redimensionar: con el dedo no se reparte el alto, y dos zonas de scroll una dentro de otra se pelearían por el mismo gesto. Véase [Móvil](Móvil).
+
 El pie `PiePanel` muestra o bien el trabajo en curso (`useTrabajo` -> `trabajo.fase`, `hechas/total`, una barra `Progress` y un botón Cancelar, deshabilitado hasta que se conoce `trabajo.jobId`) o bien «N cartas · P hojas» (recuento de cartas de `useDeck` y `plan.sheets` de `usePlan`), además de un recuento «N marcadas» de las cartas con `DeckCard.marca` y el último mensaje de acción (`useUi.ultimaAccion`, que se borra solo a los 8 s).
 
 ## El cuadro de texto y el parseo en vivo

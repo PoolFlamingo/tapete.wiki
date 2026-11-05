@@ -158,6 +158,7 @@ The exit protocol only covers closing **one dialog**. Closing the **whole app** 
 | `imagen-viva.ts` | Real-time preview helpers: `CargaUltima` (load one image at a time, only the last requested survives), `useImagenViva`, `useRafaga` (is a value changing faster than every 250 ms?), `useAlRitmo` (throttle with trailing value). See [Live Preview](Live-Preview). |
 | `formato.ts` | `useFormato()` / `formatoActual()` → `{ tamano: "escritorio" \| "tableta" \| "movil", tactil, horizontal }` and the `data-formato` / `data-tactil` attributes on `<html>`. See "Format, touch and mobile" below and [Mobile](Mobile). |
 | `plataforma.ts` | `plataforma()`, `esMovil()`, `useEsMovil()`: whether this really is Android or iOS (from the `app_plataforma` command), as opposed to a narrow window. |
+| `ventana.ts` | `useVentana()` (`completa`), `alternarPantallaCompleta()` (queued), `minimizarVentana()`, `cerrarVentana()` and `iniciarVentana()` (reads the window, follows its resizes and hooks F11; desktop only): see [Settings and Shell](Settings-and-Shell). |
 | `pulsacion-larga.ts` | The touch equivalent of the right click: `crearDetector` (pure) and `usePulsacionLarga` (500 ms, 8 px). |
 | `atras.ts` | Android's back button: `registrarAtras`, `fijarAtrasPorDefecto`, `atras()`, `enlazarAtras()`. |
 | `seccion-movil.ts` | `volverConEscape`: back inside a section of a phone dialog returns to its list. |

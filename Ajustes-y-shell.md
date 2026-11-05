@@ -19,6 +19,7 @@ Código: `src/features/shell/` y `src/features/settings/`.
 | `barra-movil.tsx` | `BarraInferiorMovil` (la barra de pestañas de abajo del móvil) y `HojaMas` (la hoja «Más», una `HojaMenu` de `FilaMenu`; el puntito de la actualización es la marca de la fila de Ajustes): véase «El shell según el formato». |
 | `atras-shell.ts` | Las acciones de «atrás» de Android del shell: `destinoDeAtras` (desde Diseñar, «atrás» va a Deck), `atrasPorDefecto` y `crearSalidaConDobleToque` («Pulsa otra vez para salir»). |
 | `mesa-completa.ts` | `useMesaAPantallaCompleta()` (una partida abierta en el móvil esconde las barras del shell) y `salirDeLaMesa()` (vuelve a la pantalla de la que se vino; la partida sigue abierta). |
+| `controles-ventana.tsx` | `ControlesVentana`: minimizar, salir de pantalla completa y cerrar, al final de la barra de arriba, solo mientras la ventana está a pantalla completa (más abajo). |
 
 ### Barra superior (cabecera de `AppShell`, 48 px de alto)
 
@@ -28,6 +29,7 @@ De izquierda a derecha:
 2. Un `ToggleGroup` de selección única ligado a `useUi().vista`: **Deck**, **Diseñar**, **Biblioteca**, **Jugar** (icono `lucide:swords`, la mesa de juego; lleva una pequeña etiqueta «Beta», `t("Beta")` en `shell.json`, mientras la mesa siga en beta). `onValueChange` solo acepta estos cuatro valores (pulsar el elemento activo devuelve un valor vacío que se ignora, así que siempre hay uno seleccionado).
 3. `NombreDeck` (oculto en las vistas Biblioteca y Jugar): un `Input` que edita `deck.name`. Confirma al perder el foco o con Enter, Escape revierte; un valor vacío revierte; los cambios pasan por `useDeck.setSinHistorial({ name })` (se guarda, no se puede deshacer). Mide 16 rem pero puede encogerse hasta 6 rem (`min-w-24 shrink`) en una ventana estrecha.
 4. A la derecha: `SaveIndicator`, `BotonActualizar`, el botón de **ayuda** (botón de icono `lucide:circle-help`, con tooltip y `aria-label` «Tutorial de esta pantalla»; llama a `useUi().abrirTutorial(vista)` con la pantalla actual, véase [Tutoriales](Tutoriales)) y el botón de **Ajustes** (por debajo de `lg`, solo su icono; el tooltip dice entonces «Ajustes», salvo que lleve el aviso de actualización).
+5. Al final, solo mientras la ventana está a pantalla completa: `ControlesVentana` (minimizar, salir de pantalla completa, cerrar). Véase «Pantalla completa (F11) y controles de la ventana».
 
 Varios de estos elementos llevan un atributo `data-tutorial` (`pestanas`, `nombre-deck`, `ayuda`, `ajustes`): son las anclas que rodea el recorrido del deck.
 
@@ -73,6 +75,28 @@ Cambiar de pestaña desmonta la vista anterior, así que antes se perdía su pos
 ### Salir de «Diseñar» con la carta sin guardar
 
 `AppShell` pasa el cambio de pestaña por `cambiarVista(v)`. Si la vista actual es `disenar` y `useEdicion.getState().pendiente` está puesto (la carta que se diseña tiene cambios sin guardar), el movimiento se aparca en `salirDeDisenar` y un segundo `Confirmar` («¿Descartar los cambios?» / «Hay cambios sin guardar en esta carta.») pregunta con tres salidas: Cancelar, **Descartar** (destructiva, ejecuta el movimiento aparcado) y **Guardar y continuar** (guarda con `pendiente.guardar()` y solo se mueve si devolvió `true`). Por qué existe: `DisenarScreen` se desmonta al mostrar otra vista, así que antes de esta guarda el borrador se perdía en silencio. Por qué el shell no sabe cómo se guarda una carta: `DisenarScreen` registra un callback `guardar` en `useEdicion` mientras tiene cambios ([Stores de estado](Stores-de-estado), [Interfaz del diseñador](Interfaz-del-diseñador)) y el shell solo lo llama.
+
+### Pantalla completa (F11) y controles de la ventana (`lib/ventana.ts`, `controles-ventana.tsx`)
+
+**F11 entra y sale de pantalla completa desde cualquier pantalla** de la app de escritorio (Deck, Diseñar, Biblioteca, Jugar, con un diálogo abierto o un campo con el foco). No es un atajo de la mesa: `iniciarVentana()` (la llama `main.tsx` cuando `app_plataforma` dice `escritorio`; nunca en Android ni iOS) engancha un solo `keydown` en `window`, en la fase de captura y antes de montar nada, para que ningún diálogo, campo ni capa de la mesa lo frene. Solo F11 a secas (con Ctrl, Alt, Meta o Mayús es otra cosa), `preventDefault()` siempre, y mantenerla pulsada (`e.repeat`) no repite el cambio. El botón «Pantalla completa (F11)» de la barra de la mesa y su entrada de menú llaman a la misma `alternarPantallaCompleta()`.
+
+```mermaid
+flowchart LR
+    K["F11 / botón"] --> Q["alternarPantallaCompleta(): en cola"]
+    Q --> W["isFullscreen() y luego setFullscreen(!)"]
+    W --> L["leer(): isFullscreen() otra vez"]
+    R["resize de la ventana (rAF, una vez por fotograma)"] --> L
+    L --> S["useVentana.completa"]
+    S --> C["ControlesVentana se pinta o se quita"]
+```
+
+Decisiones e invariantes:
+
+- **El estado se lee, no se supone.** La ventana puede salir de pantalla completa sin la app (un atajo del gestor de ventanas, un doble clic) y `window-state` la restaura al arrancar, así que `useVentana.completa` se refresca tras cada cambio y en cada `resize`, como mucho una vez por fotograma. Por eso los controles salen cuando la ventana ya es la grande, nunca antes, y nada parpadea sobre una ventana que aún es pequeña.
+- **Los cambios van en cola.** Dos pulsaciones de F11 seguidas leerían las dos «no está a pantalla completa» y pedirían entrar dos veces; la segunda parte de lo que dejó la primera.
+- **Los controles solo existen a pantalla completa.** El sistema esconde entonces los suyos y, sin cerrar ni minimizar, el ratón se quedaría sin salida. `ControlesVentana` no pinta nada el resto del tiempo (la barra no pierde sitio) y entra con un fundido corto (`animate-in`, apagado con `prefers-reduced-motion`) para que pulsar F11 no haga saltar la barra. Minimizar usa `minimize()`; el botón del medio sale de pantalla completa; **Cerrar usa `close()`, nunca `destroy()`**, así que lo atiende `ConfirmarCierre` igual que la X del sistema (guarda y pregunta si se perdería algo).
+- **No en macOS** (`esMac()`): su pantalla completa ya baja los botones del sistema al llegar el ratón al borde.
+- **Permisos.** `capabilities/default.json` lleva `core:window:allow-set-fullscreen`, `core:window:allow-minimize` y `core:window:allow-close`; `isFullscreen` está en `core:default`. Véase [Capa de aplicación Rust](Capa-de-aplicación-Rust).
 
 ### Cerrar la app (`confirmar-cierre.tsx`)
 

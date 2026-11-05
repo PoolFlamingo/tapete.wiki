@@ -158,6 +158,7 @@ El protocolo de salida solo cubre cerrar **un diálogo**. Cerrar **toda la app**
 | `imagen-viva.ts` | Helpers de vista previa en tiempo real: `CargaUltima` (carga una imagen cada vez, solo sobrevive la última pedida), `useImagenViva`, `useRafaga` (¿un valor cambia más rápido que cada 250 ms?), `useAlRitmo` (throttle con valor final). Véase [Vista previa en vivo](Vista-previa-en-vivo). |
 | `formato.ts` | `useFormato()` / `formatoActual()` → `{ tamano: "escritorio" \| "tableta" \| "movil", tactil, horizontal }` y los atributos `data-formato` / `data-tactil` de `<html>`. Véase «Formato, táctil y móvil» más abajo y [Móvil](Móvil). |
 | `plataforma.ts` | `plataforma()`, `esMovil()`, `useEsMovil()`: si de verdad es Android o iOS (con el comando `app_plataforma`), a diferencia de una ventana estrecha. |
+| `ventana.ts` | `useVentana()` (`completa`), `alternarPantallaCompleta()` (en cola), `minimizarVentana()`, `cerrarVentana()` e `iniciarVentana()` (lee la ventana, sigue sus cambios de tamaño y engancha F11; solo escritorio): véase [Ajustes y shell](Ajustes-y-shell). |
 | `pulsacion-larga.ts` | El equivalente táctil del clic derecho: `crearDetector` (puro) y `usePulsacionLarga` (500 ms, 8 px). |
 | `atras.ts` | El botón «atrás» de Android: `registrarAtras`, `fijarAtrasPorDefecto`, `atras()`, `enlazarAtras()`. |
 | `seccion-movil.ts` | `volverConEscape`: «atrás» dentro de una sección de un diálogo del móvil vuelve a su lista. |

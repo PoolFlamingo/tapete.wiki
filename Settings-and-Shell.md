@@ -19,6 +19,7 @@ Code: `src/features/shell/` and `src/features/settings/`.
 | `barra-movil.tsx` | `BarraInferiorMovil` (the phone's bottom tab bar) and `HojaMas` (the "More" sheet, a `HojaMenu` of `FilaMenu`s; the update dot is the Settings row's mark): see "The shell by format". |
 | `atras-shell.ts` | The shell's Android back actions: `destinoDeAtras` (from Design back goes to Deck), `atrasPorDefecto` and `crearSalidaConDobleToque` ("Press again to leave"). |
 | `mesa-completa.ts` | `useMesaAPantallaCompleta()` (a game open on a phone hides the shell bars) and `salirDeLaMesa()` (back to the screen the user came from; the game stays open). |
+| `controles-ventana.tsx` | `ControlesVentana`: minimize, exit full screen and close, at the end of the top bar, only while the window is full screen (below). |
 
 ### Top bar (`AppShell` header, 48 px high)
 
@@ -28,6 +29,7 @@ Left to right:
 2. A single-select `ToggleGroup` bound to `useUi().vista`: **Deck**, **Design** ("Diseñar"), **Library** ("Biblioteca"), **Play** ("Jugar", `lucide:swords` icon, the game table; it carries a small "Beta" pill, `t("Beta")` in `shell.json`, while the game table is still in beta). Only these four values are accepted by `onValueChange` (clicking the active item returns an empty value that is ignored, so one is always selected).
 3. `NombreDeck` (hidden in the Library and Play views): an `Input` that edits `deck.name`. Commit on blur or Enter, Escape reverts; an empty value reverts; changes go through `useDeck.setSinHistorial({ name })` (saved, not undoable). It is 16 rem wide but may shrink down to 6 rem (`min-w-24 shrink`) in a narrow window.
 4. Right side: `SaveIndicator`, `BotonActualizar`, the **help** button (ghost icon button with `lucide:circle-help`, tooltip and `aria-label` "Tutorial for this screen"; it calls `useUi().abrirTutorial(vista)` for the current screen, see [Tutorials](Tutorials)) and the **Settings** button (below `lg` only its icon; the tooltip then says «Ajustes» unless it carries the update notice).
+5. At the far end, only while the window is full screen: `ControlesVentana` (minimize, exit full screen, close). See "Full screen (F11) and window controls".
 
 Several of these elements carry a `data-tutorial` attribute (`pestanas`, `nombre-deck`, `ayuda`, `ajustes`): they are the anchors the deck tour outlines.
 
@@ -73,6 +75,28 @@ Switching tabs unmounts the previous view, so its scroll positions used to be lo
 ### Leaving "Design" with an unsaved card
 
 `AppShell` routes the tab switch through `cambiarVista(v)`. If the current view is `disenar` and `useEdicion.getState().pendiente` is set (the card being designed has unsaved changes), the move is parked in `salirDeDisenar` and a second `Confirmar` ("Discard the changes?" / "This card has unsaved changes.") asks with three outcomes: Cancel, **Discard** (destructive, runs the parked move) and **Save and continue** (saves through `pendiente.guardar()` and moves only if it returned `true`). Why it exists: `DisenarScreen` unmounts when another view is shown, so before this guard the draft was dropped silently. Why the shell does not know how a card is saved: `DisenarScreen` registers a `guardar` callback in `useEdicion` while it has changes ([State Stores](State-Stores), [Designer UI](Designer-UI)), and the shell only calls it.
+
+### Full screen (F11) and window controls (`lib/ventana.ts`, `controles-ventana.tsx`)
+
+**F11 toggles full screen from any screen** of the desktop app (Deck, Design, Library, Play, with a dialog open or a field focused). It is not a table shortcut: `iniciarVentana()` (called from `main.tsx` once `app_plataforma` says `escritorio`; never on Android or iOS) hooks one `keydown` on `window`, in the capture phase and before anything mounts, so no dialog, field or table layer can swallow it. Bare F11 only (Ctrl, Alt, Meta or Shift make it something else), `preventDefault()` always, and a held key (`e.repeat`) does not repeat the toggle. The table bar's «Pantalla completa (F11)» button and its menu entry call the same `alternarPantallaCompleta()`.
+
+```mermaid
+flowchart LR
+    K["F11 / button"] --> Q["alternarPantallaCompleta(): queued"]
+    Q --> W["isFullscreen() then setFullscreen(!)"]
+    W --> L["leer(): isFullscreen() again"]
+    R["window resize (rAF, once per frame)"] --> L
+    L --> S["useVentana.completa"]
+    S --> C["ControlesVentana shown or removed"]
+```
+
+Decisions and invariants:
+
+- **The state is read, not assumed.** The window can leave full screen without the app (a window-manager shortcut, a double click) and `window-state` restores it on start, so `useVentana.completa` is refreshed after each toggle and on every `resize`, at most once per frame. The controls therefore appear when the window is already the big one, never before, and nothing flickers on a window that is still small.
+- **Toggles are queued.** Two F11 presses in a row would both read «not full screen» and ask to enter twice; the second one starts from what the first left.
+- **The controls only exist in full screen.** The system hides its own buttons then, and with no close or minimize the mouse would be stuck. `ControlesVentana` renders nothing otherwise, so the bar loses no space the rest of the time, and it comes in with a short fade (`animate-in`, off with `prefers-reduced-motion`) so pressing F11 does not make the bar jump. Minimize uses `minimize()`; the middle button leaves full screen; **Close uses `close()`, never `destroy()`**, so `ConfirmarCierre` handles it exactly like the system X (save, ask if something would be lost).
+- **Not on macOS** (`esMac()`): its own full screen lowers the system buttons when the pointer reaches the edge.
+- **Permissions.** `capabilities/default.json` has `core:window:allow-set-fullscreen`, `core:window:allow-minimize` and `core:window:allow-close`; `isFullscreen` is in `core:default`. See [Rust App Layer](Rust-App-Layer).
 
 ### Closing the app (`confirmar-cierre.tsx`)
 

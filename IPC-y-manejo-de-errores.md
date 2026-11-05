@@ -126,6 +126,8 @@ Los ficheros están bajo `src-tauri/src/commands/`. «Trabajo» significa que el
 | `card_autocomplete` | Nombres del autocompletado de Scryfall. |
 | `card_search` | Búsqueda con la sintaxis de Scryfall, como máximo 50 resultados (`CardSummary[]`); idioma y solo alta resolución opcionales. |
 | `card_prints` | Todas las impresiones del nombre de una carta (selector de variantes). |
+| `cartas_buscar` | Una página de la pantalla Buscar (`FiltrosCartas`, página desde 1) → `PaginaCartas` (`cartas`, `total`, `hayMas`). Sin consulta o sin resultados es una página vacía, no un error. Véase [Búsqueda de cartas](Búsqueda-de-cartas). |
+| `carta_ficha` / `carta_aclaraciones` | Los detalles de una impresión (`FichaCarta`); sus aclaraciones (`AclaracionCarta[]`). |
 | `card_fetch` | Descarga una impresión y la devuelve como `DeckCard`. |
 | `card_fetch_externa` | Lo mismo para una carta de una fuente que no es Scryfall (`FuenteCarta`, hoy las fichas de Cockatrice). |
 | `deck_tokens_detect` | Propone las fichas que faltan en un mazo (`FichaPropuesta[]`); no añade nada. |

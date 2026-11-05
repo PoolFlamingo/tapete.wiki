@@ -25,7 +25,7 @@ Dónde vive cada área del repositorio y qué página de la wiki la documenta. L
 | `src-tauri/src/main.rs`, `src-tauri/src/lib.rs`, `src-tauri/src/state.rs` | Arranque, registro de comandos, `AppState` | [Capa de aplicación Rust](Capa-de-aplicación-Rust) |
 | `src-tauri/src/error.rs`, `src-tauri/src/jobs.rs`, `src-tauri/src/registro.rs` | `AppError`, trabajos largos, registro | [IPC y manejo de errores](IPC-y-manejo-de-errores), [Capa de aplicación Rust](Capa-de-aplicación-Rust) |
 | `src-tauri/src/protocol.rs`, `src-tauri/src/render.rs` | Protocolo `pbimg://`, miniaturas y caché de renderizado | [Capa de aplicación Rust](Capa-de-aplicación-Rust), [Vista previa en vivo](Vista-previa-en-vivo) |
-| `src-tauri/src/commands/` (`cards`, `carpetas`, `decklist`, `diseno`, `export`, `fichero`, `fuentes`, `iconos`, `identify`, `layout`, `library`, `mesa`, `pasar`, `sistema`, `stats`, `temas`, `actualizar`) | Comandos de Tauri por área | [IPC y manejo de errores](IPC-y-manejo-de-errores) |
+| `src-tauri/src/commands/` (`buscar`, `cards`, `carpetas`, `decklist`, `diseno`, `export`, `fichero`, `fuentes`, `iconos`, `identify`, `layout`, `library`, `mesa`, `pasar`, `sistema`, `stats`, `temas`, `actualizar`) | Comandos de Tauri por área | [IPC y manejo de errores](IPC-y-manejo-de-errores) |
 | `src-tauri/src/store/` (`db`, `decks`, `blobs`, `colecciones`, `etiquetas`, `listas`, `partidas`, `linaje`, `presets`, `settings`, `migrations/0001…0009`) | Persistencia SQLite y almacén de blobs | [Almacenamiento y blobs](Almacenamiento-y-blobs) |
 | `src-tauri/src/package.rs` | Importación/exportación de `.pbdeck` (con las listas para jugar) | [Formato del paquete de mazo](Formato-del-paquete-de-mazo) |
 | `src-tauri/src/optimizar.rs` | Optimizar las imágenes de los decks en el propio equipo (y el diálogo `src/features/library/liberar-dialog.tsx`) | [Almacenamiento y blobs](Almacenamiento-y-blobs) |
@@ -99,6 +99,7 @@ Dónde vive cada área del repositorio y qué página de la wiki la documenta. L
 | `i18n/` (`<código>/` por idioma, `plurales-es.json`, `cargar.ts`, `traducir.ts`, `tipos.ts`, `GLOSARIO.md`) | Diccionarios de la interfaz por idioma y área, las formas de plural del español, carga perezosa, traducción con plurales, glosario de los traductores | [Internacionalización](Internacionalización) |
 | `themes.css`, `index.css`, `fonts.css` | Tokens de tema, reglas globales, letras | [Temas y skins](Temas-y-skins) |
 | `features/decklist/` | Panel izquierdo | [Panel de la lista del mazo](Panel-de-la-lista-del-mazo) |
+| `features/buscar/`, `stores/busqueda-store.ts` | La pantalla Buscar y la ficha de una carta | [Búsqueda de cartas](Búsqueda-de-cartas) |
 | `features/variants/` | Añadir carta, impresiones, vinculación | [Añadir carta y variantes](Añadir-carta-y-variantes), [Identificación de cartas y OCR](Identificación-de-cartas-y-OCR) |
 | `features/set-browser/` | Explorador de sets | [Explorador de sets](Explorador-de-sets) |
 | `features/preview/` | Hojas, casillas, menú, arrastre | [Vista previa en vivo](Vista-previa-en-vivo) |

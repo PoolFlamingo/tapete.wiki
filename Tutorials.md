@@ -2,7 +2,7 @@
 
 **English** · [Español](Tutoriales)
 
-Each of the four screens (Deck, Design, Library, Play) has a short guided tour: it darkens the window except one area, outlines that area and explains it in a card beside it, step by step. It opens by itself the first time the user enters a screen and the help button in the top bar replays it. It is pure frontend (`src/features/tutorial/`): no Rust command, no network, nothing stored in the deck.
+Each of the five screens (Deck, Design, Library, Search, Play) has a short guided tour: it darkens the window except one area, outlines that area and explains it in a card beside it, step by step. It opens by itself the first time the user enters a screen and the help button in the top bar replays it. It is pure frontend (`src/features/tutorial/`): no Rust command, no network, nothing stored in the deck.
 
 ## Files
 
@@ -23,7 +23,7 @@ A step points at an area through an **anchor**: the value of a `data-tutorial` a
 | Screen (`Vista`) | Anchor | Title (English UI) | Element (file) |
 |---|---|---|---|
 | `deck` | none | Welcome to Proxy Builder | |
-| | `pestanas` | Four screens | the view `ToggleGroup` (`shell/app-shell.tsx`) |
+| | `pestanas` | Five screens | the view `ToggleGroup` (`shell/app-shell.tsx`) |
 | | `nombre-deck` | The deck's name | `NombreDeck` input (`shell/app-shell.tsx`) |
 | | `lista-cuadro` | The card list | list editor panel (`decklist/decklist-panel.tsx`) |
 | | `lista-opciones` | Import and options | options panel (`decklist/decklist-panel.tsx`) |
@@ -45,6 +45,10 @@ A step points at an area through an **anchor**: the value of a `data-tutorial` a
 | | `biblioteca-acciones` | New, import and space | its actions slot (`library/barra-herramientas.tsx`) |
 | | `biblioteca-lateral` | Tags and favourites | `BarraLateral` (`library/barra-lateral.tsx`) |
 | | `biblioteca-decks` | Your decks | deck area (`library/library-screen.tsx`) |
+| `buscar` | none | Search cards | |
+| | `buscar-campo` | What to search for | the search field (`buscar/buscar-screen.tsx`) |
+| | `buscar-filtros` | Filters | the side panel, or the Filters button when there is no room (`buscar/buscar-screen.tsx`) |
+| | `buscar-resultados` | The results | the results area (`buscar/buscar-screen.tsx`) |
 | `mesa` | none | The game table | |
 | | `mesa-entrada` | Choose deck and format | the entrance (`mesa/entrada.tsx`) |
 | | `mesa-solitario` | Solitaire | the «Solitario» button (`mesa/entrada.tsx`) |

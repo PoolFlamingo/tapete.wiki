@@ -61,6 +61,7 @@
 - [Tutorials](Tutorials) · [Tutoriales](Tutoriales)
 - [Decklist-Panel](Decklist-Panel) · [Panel de la lista del mazo](Panel-de-la-lista-del-mazo)
 - [Add-Card-and-Variants](Add-Card-and-Variants) · [Añadir carta y variantes](Añadir-carta-y-variantes)
+- [Card-Search](Card-Search) · [Búsqueda de cartas](Búsqueda-de-cartas)
 - [Set-Browser](Set-Browser) · [Explorador de sets](Explorador-de-sets)
 
 **Reference** · *Referencia*

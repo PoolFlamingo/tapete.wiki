@@ -78,6 +78,7 @@ Every page describes the code as it is now, with real file paths and symbols, an
 - [Settings-and-Shell](Settings-and-Shell): the app shell and the settings dialog.
 - [Tutorials](Tutorials): the guided tour of each screen and the help button.
 - [Decklist-Panel](Decklist-Panel), [Add-Card-and-Variants](Add-Card-and-Variants), [Set-Browser](Set-Browser): the card-getting dialogs and panels.
+- [Card-Search](Card-Search): the Search screen, looking up any card without a deck.
 
 ## Languages
 

@@ -62,7 +62,7 @@ Opened from any empty cell of the last sheet (`CeldaVacia` in `src/features/prev
 
 Behavior (`add-card-dialog.tsx`):
 
-- Search box: 200 ms after typing (when at least 2 characters) it requests `card_autocomplete` and shows up to 8 suggestions. Enter runs `card_search` with the raw query (so `t:dragon c:r` works); clicking a suggestion runs `card_prints` with the exact name, so the grid lists printings, not different cards.
+- Search box: 200 ms after typing (when at least 2 characters) it requests `card_autocomplete` and shows up to 8 suggestions. Enter runs `card_search` with the raw query (so `t:dragon c:r` works); clicking a suggestion runs `card_prints` with the exact name, so the grid lists printings, not different cards. `useSugerencias` (`variants/sugerencias.ts`) is also used by [Card-Search](Card-Search), as is `RejillaCartas`.
 - Filters (`FiltrosBusqueda`): language (default: the deck language `useUi.lang`, but `any` when the deck language is English, so the first search is not restricted) and "Only high resolution". `idiomaParaRust` converts `"any"` to `null`.
 - Results: `RejillaCartas`; single click selects, double click selects and adds. If exactly one result comes back it is auto-selected. A `NotFound` error is shown as "No results", every other error as a toast.
 - Footer: the selected printing, a "Copies" number (1-99) and "Add". `anadir` calls `traerCarta(c)` once; copies after the first are clones with a fresh `nuevoId()` (same images, no extra download). They are inserted with `useDeck.getState().setCartas((cs) => insertar(hueco ? quitar(cs, [hueco]) : cs, copias, en))` (one undo step) and announce "N x card added".

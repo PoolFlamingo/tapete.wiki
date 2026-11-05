@@ -26,7 +26,7 @@ Code: `src/features/shell/` and `src/features/settings/`.
 Left to right:
 
 1. Logo and title ("Proxy Builder", subtitle "Scryfall . print-ready"; the subtitle is hidden below the `lg` breakpoint so a narrow window keeps room for the deck name).
-2. A single-select `ToggleGroup` bound to `useUi().vista`: **Deck**, **Design** ("Diseñar"), **Library** ("Biblioteca"), **Play** ("Jugar", `lucide:swords` icon, the game table; it carries a small "Beta" pill, `t("Beta")` in `shell.json`, while the game table is still in beta). Only these four values are accepted by `onValueChange` (clicking the active item returns an empty value that is ignored, so one is always selected).
+2. A single-select `ToggleGroup` bound to `useUi().vista`: **Deck**, **Design** ("Diseñar"), **Library** ("Biblioteca"), **Search** ("Buscar", see [Card-Search](Card-Search)), **Play** ("Jugar", `lucide:swords` icon, the game table). Only these five values are accepted by `onValueChange` (clicking the active item returns an empty value that is ignored, so one is always selected).
 3. `NombreDeck` (hidden in the Library and Play views): an `Input` that edits `deck.name`. Commit on blur or Enter, Escape reverts; an empty value reverts; changes go through `useDeck.setSinHistorial({ name })` (saved, not undoable). It is 16 rem wide but may shrink down to 6 rem (`min-w-24 shrink`) in a narrow window.
 4. Right side: `SaveIndicator`, `BotonActualizar`, the **help** button (ghost icon button with `lucide:circle-help`, tooltip and `aria-label` "Tutorial for this screen"; it calls `useUi().abrirTutorial(vista)` for the current screen, see [Tutorials](Tutorials)) and the **Settings** button (below `lg` only its icon; the tooltip then says «Ajustes» unless it carries the update notice).
 5. At the far end, only while the window is full screen: `ControlesVentana` (minimize, exit full screen, close). See "Full screen (F11) and window controls".
@@ -47,9 +47,9 @@ The entrance (`src/features/mesa/entrada.tsx`) has the deck list of the library 
 
 | Format | Arrangement |
 |---|---|
-| Desktop | Header with the four-screen toggle and three resizable panels in Deck. |
+| Desktop | Header with the five-screen toggle and three resizable panels in Deck. |
 | Tablet **with touch** (`tamano === "tableta" && tactil`) | Compact header (the title and button texts shrink), two panes in Deck (list and sheets; their widths persist under `proxybuilder.paneles-tableta`) and **Export in a side sheet** (`Hoja`) opened by an "Export" button in the header. A narrow desktop window with a mouse stays on the desktop layout, because the tablet arrangement is for the finger, not for room. |
-| Phone | A 3 rem header with the shape of `BarraSuperior` (the deck name as an editable field and the save indicator as an icon, `SaveIndicator compacto`; only in Deck), the screen, and a **bottom tab bar** (`BarraInferiorMovil`): Deck, Design, Library, Play and "More". On its side, the bar is a **rail on the left** (`lado`) and Deck's tabs go inside the header. Deck is split into three tabs (List, Sheets, Export). "More" opens a sheet with Settings, the tutorial of the current screen and the update button, plus the update notice if there is one. |
+| Phone | A 3 rem header with the shape of `BarraSuperior` (the deck name as an editable field and the save indicator as an icon, `SaveIndicator compacto`; only in Deck), the screen, and a **bottom tab bar** (`BarraInferiorMovil`): Deck, Design, Library, Search, Play and "More". On its side, the bar is a **rail on the left** (`lado`) and Deck's tabs go inside the header. Deck is split into three tabs (List, Sheets, Export). "More" opens a sheet with Settings, the tutorial of the current screen and the update button, plus the update notice if there is one. |
 
 Details that explain the choices:
 
@@ -78,7 +78,7 @@ Switching tabs unmounts the previous view, so its scroll positions used to be lo
 
 ### Full screen (F11) and window controls (`lib/ventana.ts`, `controles-ventana.tsx`)
 
-**F11 toggles full screen from any screen** of the desktop app (Deck, Design, Library, Play, with a dialog open or a field focused). It is not a table shortcut: `iniciarVentana()` (called from `main.tsx` once `app_plataforma` says `escritorio`; never on Android or iOS) hooks one `keydown` on `window`, in the capture phase and before anything mounts, so no dialog, field or table layer can swallow it. Bare F11 only (Ctrl, Alt, Meta or Shift make it something else), `preventDefault()` always, and a held key (`e.repeat`) does not repeat the toggle. The table bar's «Pantalla completa (F11)» button and its menu entry call the same `alternarPantallaCompleta()`.
+**F11 toggles full screen from any screen** of the desktop app (Deck, Design, Library, Search, Play, with a dialog open or a field focused). It is not a table shortcut: `iniciarVentana()` (called from `main.tsx` once `app_plataforma` says `escritorio`; never on Android or iOS) hooks one `keydown` on `window`, in the capture phase and before anything mounts, so no dialog, field or table layer can swallow it. Bare F11 only (Ctrl, Alt, Meta or Shift make it something else), `preventDefault()` always, and a held key (`e.repeat`) does not repeat the toggle. The table bar's «Pantalla completa (F11)» button and its menu entry call the same `alternarPantallaCompleta()`.
 
 ```mermaid
 flowchart LR

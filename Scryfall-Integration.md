@@ -134,6 +134,7 @@ The front end uses `lanzarTrabajo` (`src/lib/trabajos.ts`), which **listens befo
 - `card_fetch(scryfall_id)` -> `DeckCard` (`traer_carta`): fetch one printing, store it in the cache, download its PNG (and back face), and return a card with source `Token` if its `layout` is `token`/`double_faced_token`, else `Scryfall`. The caller inserts it or uses it to replace another card's image.
 - `CardSummary` is the light row for grids: ids, names, set, number, a thumbnail *fingerprint* (not a URL), `highres`, `image_status`, `is_dfc`, `type_line`, and `fuente` for non-Scryfall cards. Thumbnails: `resumir()` registers each image URL under a SHA-256 of the URL in `AppState.miniaturas` (cleared when it passes 5 000 entries), and the web view requests `pbimg://.../t/<fingerprint>`; the protocol handler (`src-tauri/src/protocol.rs`) resolves the fingerprint, downloads (Scryfall client for `https://cards.scryfall.io/`, otherwise the allow-listed `Externo`) and caches the derivative. See [Live-Preview](Live-Preview).
 - `sets_list` and `set_cards(code, type_filter)` feed [Set-Browser](Set-Browser).
+- `commands/buscar.rs` (`cartas_buscar`, `carta_ficha`, `carta_aclaraciones`) feeds [Card-Search](Card-Search). It uses `Scryfall::buscar_pagina` (one page of `/cards/search`, not remembered in `busquedas` because the screen keeps the pages it has) and `Scryfall::aclaraciones` (`/cards/{id}/rulings`).
 
 ## Token detection (`fichas_auto.rs`)
 

@@ -21,6 +21,7 @@ Everything heavy (Scryfall lookups, downloads, image processing, PDF, statistics
 - [Exporting a PDF](#exporting-a-pdf)
 - [Statistics](#statistics)
 - [The deck library](#the-deck-library)
+- [Searching for cards (Search tab)](#searching-for-cards-search-tab)
 - [The card editor (Design tab)](#the-card-editor-design-tab)
 - [Playing a deck (Play tab)](#playing-a-deck-play-tab)
 - [Settings](#settings)
@@ -51,13 +52,14 @@ Building from source is covered in [Development Setup](Development-Setup).
 
 ## The main window
 
-The top bar has four tabs and a few buttons:
+The top bar has five tabs and a few buttons:
 
 | Part | What it is |
 |---|---|
 | **Deck** tab | The working view: three resizable panels (widths are remembered). Left: the card list (`features/decklist`). Centre: the sheets preview (`features/preview`). Right: export settings (`features/export`). |
 | **Design** tab | The card editor's "Design" view for creating your own version of a card (`features/disenar`). |
 | **Library** tab | All your saved decks (`features/library`). |
+| **Search** tab | Look up any card without touching the deck (`features/buscar`). See [Searching for cards](#searching-for-cards-search-tab). |
 | **Play** tab | The game table: play a deck of the library in solitaire (`features/mesa`). See [Playing a deck](#playing-a-deck-play-tab). |
 | Deck name | Editable in place (Enter confirms, Escape cancels). |
 | Save indicator | Decks **save automatically** while you work (`features/shell/save-indicator.tsx`). |
@@ -71,7 +73,7 @@ The layout is defined in `src/features/shell/app-shell.tsx` (`AppShell`). See [S
 
 ## Tutorials
 
-Each screen (Deck, Design, Library, Play) has a short guided tour. It opens by itself the first time you enter that screen (unless a dialog is open) and the **help button** (question mark, "Tutorial for this screen") next to Settings replays it at any time. Each step darkens everything except one area, outlines it, and explains it in a card beside it: the deck tour covers the tabs, the deck name, the list box and its options, the preview toolbar and sheets, export and its settings, Settings and the help button; the Design tour, the card list, the toolbar, the preview, the warnings, the editing tabs and the save footer; the Library tour, search and sort, the new/import/space actions, tags and favourites, and the decks; the Play tour, choosing deck and format, the Solitaire button, the table bar, the battlefield, the hand, the library, your life and the shortcuts.
+Each screen (Deck, Design, Library, Search, Play) has a short guided tour. It opens by itself the first time you enter that screen (unless a dialog is open) and the **help button** (question mark, "Tutorial for this screen") next to Settings replays it at any time. Each step darkens everything except one area, outlines it, and explains it in a card beside it: the deck tour covers the tabs, the deck name, the list box and its options, the preview toolbar and sheets, export and its settings, Settings and the help button; the Design tour, the card list, the toolbar, the preview, the warnings, the editing tabs and the save footer; the Library tour, search and sort, the new/import/space actions, tags and favourites, and the decks; the Search tour, the search field, the filters and the results; the Play tour, choosing deck and format, the Solitaire button, the table bar, the battlefield, the hand, the library, your life and the shortcuts.
 
 Move with **Next** / **Back** or the Left/Right arrow keys (Enter also presses Next); **Finish**, the X or Escape closes it. Which screens you have already seen is remembered. See [Tutorials](Tutorials).
 
@@ -245,6 +247,15 @@ All saved decks with their cover. You can duplicate, rename, and **export as `.p
 
 See [Deck Library](Deck-Library).
 
+## Searching for cards (Search tab)
+
+The **Search** tab looks up any Magic card, with no deck involved. See [Card-Search](Card-Search).
+
+- **What to type.** A name in any language (with suggestions as you type), or Scryfall syntax such as `t:dragon c:r`. Press Enter or **Search**.
+- **Filters.** Colours (including them, exactly them, or a colour identity within them), type, rarity, the format it is legal in, mana value, set code, language, and whether to see one result per card, per artwork or every printing. Changing a filter updates the results by itself. On a computer they are in a side panel; on a phone or tablet, behind the **Filters** button.
+- **Results.** Sort them by name, release date, mana value, rarity, power or price, up or down. More load as you scroll.
+- **The card.** Opening a result shows its image (with a button for the other face on a double-faced card), its text, its printing, its price in euros and dollars (foil too), its legality in the main formats, its rulings (Scryfall only has them in English) and its other printings in the same language. **Add to the deck** puts the copies you choose at the end of the open deck.
+
 ## The card editor (Design tab)
 
 The **Design** tab (and "Diseñar proxy" in each card's menu) creates your own version of a card with a new frame and translated text. The result prints from its design at export resolution.
@@ -279,6 +290,8 @@ The **Play** tab is a kitchen table for trying a deck in solitaire. There are no
 3. **Play.** Drag cards anywhere on the battlefield or to another zone; double click taps a card on the battlefield or plays one from the hand. Right click on a card shows everything you can do to it (counters, power/toughness, labels, attach, arrows, transform, face down, piles…); on the empty battlefield, untap all, organise, create tokens or a marker. Drag on the empty battlefield to select several; dragging them moves them together, and one undo puts them all back. Hover any card to see it large with its status. A click on the library draws; its right-click menu mills, scries, surveils, searches, reveals and casts (discover, cascade…) and shuffles. Next to your life (− and +, or the wheel) are the pass-turn button and the counters you choose; above it, what you carry: poison, damage from each commander, monarch, initiative and the city's blessing (in red when it reaches the limit). Online, when you look at another player's board, the life on it is theirs (with their name): what you add or take there goes to them. Right-clicking a player's thumbnail also deals damage, gains life or adds poison to that player, and the other players' pointers show with their name on any board, large or thumbnail. The bar shows a sun or a moon when the game has day and night. The phantom at the top right is the imagined opponent's life and works like a player: its right-click menu deals damage, gains life, adds poison and commander damage, an arrow can target it, and it turns red when it would be out. Cards show small markers for what lasts on them (doesn't untap, phased out, notes).
 4. The bar at the top has the turn and its clock, pause, undo/redo, dice and coins, tokens, the game log, the mat, the shortcut list, full screen (F11), restart (same list, new game), end the game, edit this deck and leave.
 5. **Sparring.** The «Sparring» button on the bar turns on a phantom opponent that answers some of your plays the way a Commander table would: it counters what you cast, removes threats that land and wipes the board when you pass with many creatures. Choose how hard (Off, Light, Realistic, Cutthroat; also when starting and in Settings). When it reacts you see its card, why now and why, and you choose: «Resolverla» (Enter) applies it, «Tengo respuesta» (A) lets it fizzle, «No aplica» (Esc) clears it. It never looks at your hand, of your lands only touches the very strong ones (like Gaea's Cradle) and cannot cast what it could not pay for in that round. Its panel lists the reactions of the game.
+
+   **More ghosts.** To simulate a multiplayer table, choose how many at the entrance («Rivales fantasma», up to 9) or use «Añadir otro fantasma» in a ghost's right-click menu (hold it on a phone). Each one has its own life, poison and commander damage and can be attacked with an arrow. They do not bring more reactions: Sparring answers the same.
 
 **Playing with several people.** «Local game…» seats from 2 to 10 players on the same computer, each with a deck of the library: you choose the format, whether teams play (with or without friendly fire and shared life, Two-Headed Giant, or an archenemy against everyone), best of 1, 3 or 5 with a sideboard, who starts and the seat order (drag the players or shuffle). The player chips in the corner pass the screen from one player to the next, hand included; Settings can do it for you when the turn changes. With several boards a selector arranges them: one board, split in two, a large board with the others as thumbnails, or a grid (with the teammates together when there are teams); the choice is remembered for that number of players. In a game with teams the teammates see each other's hand without asking (the option «Los compañeros ven su mano» turns it off); everyone else's hand is always visible as card backs — in the large board and in the thumbnails, with the back of that player's deck even for double-faced cards. Commander games add a commander damage table and tax; Planechase shows the active plane and the planar die; Archenemy gives the archenemy their schemes. Online, the same table is played through «With friends…» and a room, or through «Online…» with a code: paste it as you received it (an invitation link also works) and press Enter.
 
@@ -331,7 +344,7 @@ The app is not on Google Play. Only the official `.apk` installs over an existin
 
 ### How the screens change
 
-- **Phone.** The four screens are tabs at the bottom (Deck, Design, Library, Play) with **More** for Settings, the tutorial and updates. In Deck, three tabs: **List**, **Sheets** and **Export**. Dialogs fill the screen. The app always runs full screen on Android (the system bars are hidden; swipe from the edge to see them for a moment), every screen has the same top bar with its main action and a **...** button for the rest, and menus open from the bottom as sheets with a close button at the top right.
+- **Phone.** The five screens are tabs at the bottom (Deck, Design, Library, Search, Play) with **More** for Settings, the tutorial and updates. In Deck, three tabs: **List**, **Sheets** and **Export**. Dialogs fill the screen. The app always runs full screen on Android (the system bars are hidden; swipe from the edge to see them for a moment), every screen has the same top bar with its main action and a **...** button for the rest, and menus open from the bottom as sheets with a close button at the top right.
 - **Tablet.** Deck shows the list and the sheets side by side, and **Export** opens from a button in the top bar. The Design card list opens from a button.
 - **Design on a phone** has the same six tabs and options as on a computer. Upright, the card is on top and the form below; on its side, the card fills the height and the form is on its right. Renumbering, designing the whole deck, exporting images, collections and fonts and packs are in the card's "..." menu.
 - **Play on a phone** shows one board at a time, with a bar to switch between players, a full-screen **Hand** and a life screen. Turn the phone sideways to play; the game stays open if you go to another app. In **Play**, the decks take the screen and a panel with the name, the format and the list to play sits at the bottom (on the right when the phone is on its side); life, mulligan and the other options are in the **Options** button. Tapping a card on the table shows it whole and large, with the close button next to it.

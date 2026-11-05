@@ -126,6 +126,8 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 | `card_autocomplete` | Scryfall autocomplete names. |
 | `card_search` | Scryfall syntax search, at most 50 results (`CardSummary[]`); optional language and highres-only. |
 | `card_prints` | All printings of a card name (variant picker). |
+| `cartas_buscar` | One page of the Search screen (`FiltrosCartas`, page from 1) → `PaginaCartas` (`cartas`, `total`, `hayMas`). No query or no results is an empty page, not an error. See [Card-Search](Card-Search). |
+| `carta_ficha` / `carta_aclaraciones` | The details of a printing (`FichaCarta`); its rulings (`AclaracionCarta[]`). |
 | `card_fetch` | Downloads one printing and returns it as a `DeckCard`. |
 | `card_fetch_externa` | Same for a card from a non-Scryfall source (`FuenteCarta`, today Cockatrice tokens). |
 | `deck_tokens_detect` | Proposes missing tokens for a deck (`FichaPropuesta[]`); adds nothing. |

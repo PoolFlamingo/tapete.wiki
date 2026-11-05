@@ -26,7 +26,7 @@ Código: `src/features/shell/` y `src/features/settings/`.
 De izquierda a derecha:
 
 1. Logo y título («Proxy Builder», subtítulo «Scryfall · listo para imprimir»; el subtítulo se oculta por debajo del punto `lg` para que una ventana estrecha deje sitio al nombre del deck).
-2. Un `ToggleGroup` de selección única ligado a `useUi().vista`: **Deck**, **Diseñar**, **Biblioteca**, **Jugar** (icono `lucide:swords`, la mesa de juego; lleva una pequeña etiqueta «Beta», `t("Beta")` en `shell.json`, mientras la mesa siga en beta). `onValueChange` solo acepta estos cuatro valores (pulsar el elemento activo devuelve un valor vacío que se ignora, así que siempre hay uno seleccionado).
+2. Un `ToggleGroup` de selección única ligado a `useUi().vista`: **Deck**, **Diseñar**, **Biblioteca**, **Buscar** (véase [Búsqueda de cartas](Búsqueda-de-cartas)), **Jugar** (icono `lucide:swords`, la mesa de juego). `onValueChange` solo acepta estos cinco valores (pulsar el elemento activo devuelve un valor vacío que se ignora, así que siempre hay uno seleccionado).
 3. `NombreDeck` (oculto en las vistas Biblioteca y Jugar): un `Input` que edita `deck.name`. Confirma al perder el foco o con Enter, Escape revierte; un valor vacío revierte; los cambios pasan por `useDeck.setSinHistorial({ name })` (se guarda, no se puede deshacer). Mide 16 rem pero puede encogerse hasta 6 rem (`min-w-24 shrink`) en una ventana estrecha.
 4. A la derecha: `SaveIndicator`, `BotonActualizar`, el botón de **ayuda** (botón de icono `lucide:circle-help`, con tooltip y `aria-label` «Tutorial de esta pantalla»; llama a `useUi().abrirTutorial(vista)` con la pantalla actual, véase [Tutoriales](Tutoriales)) y el botón de **Ajustes** (por debajo de `lg`, solo su icono; el tooltip dice entonces «Ajustes», salvo que lleve el aviso de actualización).
 5. Al final, solo mientras la ventana está a pantalla completa: `ControlesVentana` (minimizar, salir de pantalla completa, cerrar). Véase «Pantalla completa (F11) y controles de la ventana».
@@ -47,9 +47,9 @@ La entrada (`src/features/mesa/entrada.tsx`) tiene la lista de decks de la bibli
 
 | Formato | Disposición |
 |---|---|
-| Escritorio | Cabecera con el selector de cuatro pantallas y tres paneles redimensionables en Deck. |
+| Escritorio | Cabecera con el selector de cinco pantallas y tres paneles redimensionables en Deck. |
 | Tableta **con dedo** (`tamano === "tableta" && tactil`) | Cabecera compacta (el título y los textos de los botones se encogen), dos paneles en Deck (lista y hojas; sus anchos se guardan en `proxybuilder.paneles-tableta`) y **Exportar en una hoja lateral** (`Hoja`) que abre un botón «Exportar» de la cabecera. Una ventana de escritorio estrecha con ratón se queda con la disposición de escritorio, porque la de tableta es para el dedo, no para el sitio. |
-| Móvil | Una cabecera de 3 rem con la forma de `BarraSuperior` (el nombre del deck como campo editable y el indicador de guardado como icono, `SaveIndicator compacto`; solo en Deck), la pantalla, y una **barra de pestañas de abajo** (`BarraInferiorMovil`): Deck, Diseñar, Biblioteca, Jugar y «Más». De lado, la barra es un **carril a la izquierda** (`lado`) y las pestañas de Deck van dentro de la cabecera. Deck se parte en tres pestañas (Lista, Hojas, Exportar). «Más» abre una hoja con Ajustes, el tutorial de la pantalla en que se está y el botón de actualizar, más el aviso de actualización si lo hay. |
+| Móvil | Una cabecera de 3 rem con la forma de `BarraSuperior` (el nombre del deck como campo editable y el indicador de guardado como icono, `SaveIndicator compacto`; solo en Deck), la pantalla, y una **barra de pestañas de abajo** (`BarraInferiorMovil`): Deck, Diseñar, Biblioteca, Buscar, Jugar y «Más». De lado, la barra es un **carril a la izquierda** (`lado`) y las pestañas de Deck van dentro de la cabecera. Deck se parte en tres pestañas (Lista, Hojas, Exportar). «Más» abre una hoja con Ajustes, el tutorial de la pantalla en que se está y el botón de actualizar, más el aviso de actualización si lo hay. |
 
 Detalles que explican las decisiones:
 
@@ -78,7 +78,7 @@ Cambiar de pestaña desmonta la vista anterior, así que antes se perdía su pos
 
 ### Pantalla completa (F11) y controles de la ventana (`lib/ventana.ts`, `controles-ventana.tsx`)
 
-**F11 entra y sale de pantalla completa desde cualquier pantalla** de la app de escritorio (Deck, Diseñar, Biblioteca, Jugar, con un diálogo abierto o un campo con el foco). No es un atajo de la mesa: `iniciarVentana()` (la llama `main.tsx` cuando `app_plataforma` dice `escritorio`; nunca en Android ni iOS) engancha un solo `keydown` en `window`, en la fase de captura y antes de montar nada, para que ningún diálogo, campo ni capa de la mesa lo frene. Solo F11 a secas (con Ctrl, Alt, Meta o Mayús es otra cosa), `preventDefault()` siempre, y mantenerla pulsada (`e.repeat`) no repite el cambio. El botón «Pantalla completa (F11)» de la barra de la mesa y su entrada de menú llaman a la misma `alternarPantallaCompleta()`.
+**F11 entra y sale de pantalla completa desde cualquier pantalla** de la app de escritorio (Deck, Diseñar, Biblioteca, Buscar, Jugar, con un diálogo abierto o un campo con el foco). No es un atajo de la mesa: `iniciarVentana()` (la llama `main.tsx` cuando `app_plataforma` dice `escritorio`; nunca en Android ni iOS) engancha un solo `keydown` en `window`, en la fase de captura y antes de montar nada, para que ningún diálogo, campo ni capa de la mesa lo frene. Solo F11 a secas (con Ctrl, Alt, Meta o Mayús es otra cosa), `preventDefault()` siempre, y mantenerla pulsada (`e.repeat`) no repite el cambio. El botón «Pantalla completa (F11)» de la barra de la mesa y su entrada de menú llaman a la misma `alternarPantallaCompleta()`.
 
 ```mermaid
 flowchart LR

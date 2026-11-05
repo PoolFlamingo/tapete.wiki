@@ -25,7 +25,7 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `src-tauri/src/main.rs`, `src-tauri/src/lib.rs`, `src-tauri/src/state.rs` | Startup, command registration, `AppState` | [Rust-App-Layer](Rust-App-Layer) |
 | `src-tauri/src/error.rs`, `src-tauri/src/jobs.rs`, `src-tauri/src/registro.rs` | `AppError`, long jobs, logging | [IPC-and-Error-Handling](IPC-and-Error-Handling), [Rust-App-Layer](Rust-App-Layer) |
 | `src-tauri/src/protocol.rs`, `src-tauri/src/render.rs` | `pbimg://` protocol, thumbnails and render cache | [Rust-App-Layer](Rust-App-Layer), [Live-Preview](Live-Preview) |
-| `src-tauri/src/commands/` (`cards`, `carpetas`, `decklist`, `diseno`, `export`, `fichero`, `fuentes`, `iconos`, `identify`, `layout`, `library`, `mesa`, `pasar`, `sistema`, `stats`, `temas`, `actualizar`) | Tauri commands by area | [IPC-and-Error-Handling](IPC-and-Error-Handling) |
+| `src-tauri/src/commands/` (`buscar`, `cards`, `carpetas`, `decklist`, `diseno`, `export`, `fichero`, `fuentes`, `iconos`, `identify`, `layout`, `library`, `mesa`, `pasar`, `sistema`, `stats`, `temas`, `actualizar`) | Tauri commands by area | [IPC-and-Error-Handling](IPC-and-Error-Handling) |
 | `src-tauri/src/store/` (`db`, `decks`, `blobs`, `colecciones`, `etiquetas`, `listas`, `partidas`, `linaje`, `presets`, `settings`, `migrations/0001…0009`) | SQLite persistence and blob store | [Storage-and-Blobs](Storage-and-Blobs) |
 | `src-tauri/src/package.rs` | `.pbdeck` import/export (with game lists) | [Deck-Package-Format](Deck-Package-Format) |
 | `src-tauri/src/optimizar.rs` | Optimizing deck images in place (and the dialog `src/features/library/liberar-dialog.tsx`) | [Storage-and-Blobs](Storage-and-Blobs) |
@@ -99,6 +99,7 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `i18n/` (`<code>/` per language, `plurales-es.json`, `cargar.ts`, `traducir.ts`, `tipos.ts`, `GLOSARIO.md`) | Interface dictionaries by language and area, the Spanish plural forms, lazy loading, translation with plurals, translators' glossary | [Internationalization](Internationalization) |
 | `themes.css`, `index.css`, `fonts.css` | Theme tokens, global rules, fonts | [Themes-and-Skins](Themes-and-Skins) |
 | `features/decklist/` | Left panel | [Decklist-Panel](Decklist-Panel) |
+| `features/buscar/`, `stores/busqueda-store.ts` | The Search screen and the card details | [Card-Search](Card-Search) |
 | `features/variants/` | Add card, printings, linking | [Add-Card-and-Variants](Add-Card-and-Variants), [Card-Identification-and-OCR](Card-Identification-and-OCR) |
 | `features/set-browser/` | Set browser | [Set-Browser](Set-Browser) |
 | `features/preview/` | Sheets, slots, menu, drag | [Live-Preview](Live-Preview) |

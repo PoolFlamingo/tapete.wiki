@@ -134,6 +134,7 @@ El frontend usa `lanzarTrabajo` (`src/lib/trabajos.ts`), que **escucha antes de 
 - `card_fetch(scryfall_id)` -> `DeckCard` (`traer_carta`): obtiene una impresión, la guarda en la caché, descarga su PNG (y la cara trasera) y devuelve una carta con origen `Token` si su `layout` es `token`/`double_faced_token`, y `Scryfall` en otro caso. Quien llama la inserta o la usa para sustituir la imagen de otra carta.
 - `CardSummary` es la fila ligera para las rejillas: ids, nombres, set, número, una *huella* de miniatura (no una URL), `highres`, `image_status`, `is_dfc`, `type_line` y `fuente` para las cartas que no son de Scryfall. Miniaturas: `resumir()` registra cada URL de imagen bajo un SHA-256 de la URL en `AppState.miniaturas` (se vacía al pasar de 5 000 entradas) y la vista web pide `pbimg://.../t/<huella>`; el manejador del protocolo (`src-tauri/src/protocol.rs`) resuelve la huella, descarga (con el cliente de Scryfall para `https://cards.scryfall.io/`, y en otro caso con `Externo`, que tiene lista de permitidos) y guarda en caché el derivado. Véase [Vista previa en vivo](Vista-previa-en-vivo).
 - `sets_list` y `set_cards(code, type_filter)` alimentan el [Explorador de sets](Explorador-de-sets).
+- `commands/buscar.rs` (`cartas_buscar`, `carta_ficha`, `carta_aclaraciones`) alimenta [Búsqueda de cartas](Búsqueda-de-cartas). Usa `Scryfall::buscar_pagina` (una página de `/cards/search`, sin recordarla en `busquedas` porque la pantalla ya guarda las que tiene) y `Scryfall::aclaraciones` (`/cards/{id}/rulings`).
 
 ## Detección de fichas (`fichas_auto.rs`)
 

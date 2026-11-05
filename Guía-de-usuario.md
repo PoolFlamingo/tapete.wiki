@@ -21,6 +21,7 @@ Todo lo pesado (consultas a Scryfall, descargas, procesado de imagen, PDF, estad
 - [Exportar un PDF](#exportar-un-pdf)
 - [Estadísticas](#estadísticas)
 - [La biblioteca de mazos](#la-biblioteca-de-mazos)
+- [Buscar cartas (pestaña Buscar)](#buscar-cartas-pestaña-buscar)
 - [El editor de cartas (pestaña Diseñar)](#el-editor-de-cartas-pestaña-diseñar)
 - [Jugar con un deck (pestaña Jugar)](#jugar-con-un-deck-pestaña-jugar)
 - [Ajustes](#ajustes)
@@ -51,13 +52,14 @@ Compilar desde el código fuente se explica en [Preparación del entorno de desa
 
 ## La ventana principal
 
-La barra superior tiene cuatro pestañas y unos cuantos botones:
+La barra superior tiene cinco pestañas y unos cuantos botones:
 
 | Parte | Qué es |
 |---|---|
 | Pestaña **Deck** | La vista de trabajo: tres paneles redimensionables (los anchos se recuerdan). Izquierda: la lista de cartas (`features/decklist`). Centro: la vista previa de las hojas (`features/preview`). Derecha: los ajustes de exportación (`features/export`). |
 | Pestaña **Diseñar** | La vista «Diseñar» del editor de cartas, para crear tu propia versión de una carta (`features/disenar`). |
 | Pestaña **Biblioteca** | Todos tus mazos guardados (`features/library`). |
+| Pestaña **Buscar** | Consultar cualquier carta sin tocar el mazo (`features/buscar`). Véase [Buscar cartas](#buscar-cartas-pestaña-buscar). |
 | Pestaña **Jugar** | La mesa de juego: jugar en solitario un deck de la biblioteca (`features/mesa`). Véase [Jugar con un deck](#jugar-con-un-deck-pestaña-jugar). |
 | Nombre del mazo | Editable en el sitio (Intro confirma, Escape cancela). |
 | Indicador de guardado | Los mazos **se guardan solos** mientras trabajas (`features/shell/save-indicator.tsx`). |
@@ -71,7 +73,7 @@ La estructura está definida en `src/features/shell/app-shell.tsx` (`AppShell`).
 
 ## Tutoriales
 
-Cada pantalla (Deck, Diseñar, Biblioteca, Jugar) tiene un recorrido guiado corto. Se abre solo la primera vez que entras en esa pantalla (salvo que haya un diálogo abierto) y el **botón de ayuda** (signo de interrogación, «Tutorial de esta pantalla») al lado de Ajustes lo repite cuando quieras. Cada paso oscurece todo menos una zona, la rodea y la explica en una tarjeta a su lado: el recorrido del deck cuenta las pestañas, el nombre del deck, el cuadro de la lista y sus opciones, la barra y las hojas de la vista previa, exportar y sus ajustes, Ajustes y el botón de ayuda; el de Diseñar, la lista de cartas, la barra de herramientas, la vista previa, los avisos, las pestañas para editar y el pie para guardar; el de la Biblioteca, buscar y ordenar, las acciones de nuevo/importar/espacio, las etiquetas y favoritos, y los decks; el de Jugar, elegir deck y formato, el botón Solitario, la barra de la mesa, el campo, la mano, la biblioteca, tu vida y los atajos.
+Cada pantalla (Deck, Diseñar, Biblioteca, Buscar, Jugar) tiene un recorrido guiado corto. Se abre solo la primera vez que entras en esa pantalla (salvo que haya un diálogo abierto) y el **botón de ayuda** (signo de interrogación, «Tutorial de esta pantalla») al lado de Ajustes lo repite cuando quieras. Cada paso oscurece todo menos una zona, la rodea y la explica en una tarjeta a su lado: el recorrido del deck cuenta las pestañas, el nombre del deck, el cuadro de la lista y sus opciones, la barra y las hojas de la vista previa, exportar y sus ajustes, Ajustes y el botón de ayuda; el de Diseñar, la lista de cartas, la barra de herramientas, la vista previa, los avisos, las pestañas para editar y el pie para guardar; el de la Biblioteca, buscar y ordenar, las acciones de nuevo/importar/espacio, las etiquetas y favoritos, y los decks; el de Jugar, elegir deck y formato, el botón Solitario, la barra de la mesa, el campo, la mano, la biblioteca, tu vida y los atajos.
 
 Se avanza con **Siguiente** / **Anterior** o con las flechas izquierda/derecha (Intro también pulsa Siguiente); **Terminar**, la X o Escape lo cierran. Se recuerda qué pantallas ya has visto. Véase [Tutoriales](Tutoriales).
 
@@ -245,6 +247,15 @@ Todos los mazos guardados con su portada. Puedes duplicar, renombrar y **exporta
 
 Véase [Biblioteca de mazos](Biblioteca-de-mazos).
 
+## Buscar cartas (pestaña Buscar)
+
+La pestaña **Buscar** consulta cualquier carta de Magic, sin deck de por medio. Véase [Búsqueda de cartas](Búsqueda-de-cartas).
+
+- **Qué escribir.** Un nombre en cualquier idioma (con sugerencias mientras escribes) o la sintaxis de Scryfall, como `t:dragon c:r`. Pulsa Enter o **Buscar**.
+- **Filtros.** Colores (que los incluya, exactamente esos o una identidad de color dentro de ellos), tipo, rareza, el formato en el que es legal, coste de maná, código del set, idioma y si quieres un resultado por carta, por ilustración o todas las impresiones. Al cambiar un filtro los resultados se actualizan solos. En el ordenador están en un panel lateral; en el móvil o la tableta, tras el botón **Filtros**.
+- **Resultados.** Se ordenan por nombre, fecha de salida, coste de maná, rareza, fuerza o precio, hacia arriba o hacia abajo. Al bajar se cargan más.
+- **La carta.** Al abrir un resultado se ve su imagen (con un botón para la otra cara en una de doble cara), su texto, su impresión, su precio en euros y dólares (también foil), su legalidad en los formatos principales, sus aclaraciones de reglas (Scryfall solo las tiene en inglés) y sus otras impresiones en el mismo idioma. **Añadir al deck** pone las copias que elijas al final del deck abierto.
+
 ## El editor de cartas (pestaña Diseñar)
 
 La pestaña **Diseñar** (y «Diseñar proxy» en el menú de cada carta) crea tu propia versión de una carta con un marco nuevo y el texto traducido. El resultado se imprime desde su diseño a la resolución de exportación.
@@ -279,6 +290,8 @@ La pestaña **Jugar** es una mesa de cocina para probar un deck en solitario. No
 3. **Juega.** Arrastra las cartas a cualquier sitio del campo o a otra zona; doble clic gira una carta del campo o juega una de la mano. Con clic derecho en una carta, todo lo que se le puede hacer (contadores, fuerza y resistencia, etiquetas, adjuntar, flechas, transformar, boca abajo, montones…); en el campo vacío, enderezar todo, organizar, crear fichas o una bolita. Arrastra en el campo vacío para elegir varias; al arrastrarlas se mueven juntas, y un solo deshacer las devuelve todas. Pasa el ratón por cualquier carta para verla en grande con su estado. Un clic en la biblioteca roba; su menú del clic derecho muele, escruta, vigila, busca, revela y lanza (descubrir, cascada…) y baraja. Junto a tu vida (− y +, o la rueda) están el botón de pasar el turno y los contadores que elijas; encima, lo que llevas: veneno, el daño de cada comandante, monarca, iniciativa y la bendición de la ciudad (en rojo cuando llega al límite). En red, cuando miras el tablero de otro jugador, la vida que sale en él es la suya (con su nombre): lo que sumes o restes ahí es para él. Con clic derecho en la miniatura de un jugador también le haces daño, le das vida o le pones veneno, y los punteros de los demás se ven con su nombre en cualquier tablero, grande o miniatura. La barra enseña un sol o una luna cuando la partida tiene día y noche. El fantasma de arriba a la derecha es la vida del rival imaginado y funciona como un jugador: su menú del clic derecho hace daño, gana vidas, pone veneno y daño de comandante, una flecha puede apuntarle y se pone en rojo cuando estaría fuera. Las cartas llevan unas marcas pequeñas de lo que dura sobre ellas (no se endereza, fuera de fase, notas).
 4. La barra de arriba tiene el turno y su reloj, pausa, deshacer/rehacer, dados y monedas, fichas, el registro de la partida, el tapete, la lista de atajos, pantalla completa (F11), reiniciar (misma lista, nueva partida), terminar la partida, editar este deck y salir.
 5. **Sparring.** El botón «Sparring» de la barra enciende un rival fantasma que responde a algunas de tus jugadas como lo haría una mesa de Commander: contrarresta lo que lanzas, elimina las amenazas que llegan al campo y barre la mesa cuando pasas con muchas criaturas. Eliges cuánto (Desactivado, Ligero, Realista, Despiadado; también al empezar y en Ajustes). Cuando reacciona ves su carta, por qué ahora y el porqué, y eliges: «Resolverla» (Intro) la aplica, «Tengo respuesta» (A) la deja sin efecto y «No aplica» (Esc) la quita. Nunca mira tu mano, de tus tierras solo toca las muy fuertes (como Gaea's Cradle) y no lanza lo que no podría pagar en esa ronda. Su panel enseña las reacciones de la partida.
+
+   **Más fantasmas.** Para simular una mesa de varios, elige cuántos en la entrada («Rivales fantasma», hasta 9) o usa «Añadir otro fantasma» en el menú de un fantasma con clic derecho (mantenlo pulsado en el móvil). Cada uno tiene su propia vida, veneno y daño de comandante y se le puede atacar con una flecha. No traen más reacciones: el Sparring responde igual.
 
 **Jugar con varias personas.** «Partida local…» sienta de 2 a 10 jugadores en el mismo equipo, cada uno con un deck de la biblioteca: eliges el formato, si se juega por equipos (con o sin fuego amigo y vida compartida, Two-Headed Giant, o un archienemigo contra todos), al mejor de 1, 3 o 5 con banquillo, quién empieza y el orden de los asientos (arrastra a los jugadores o barájalos). Los jugadores de la esquina pasan la pantalla de uno a otro, con su mano incluida; en Ajustes se puede hacer solo al cambiar el turno. Con varios tableros, un selector los reparte: un tablero, dividido en dos, uno grande con los demás en miniatura o una rejilla (con los compañeros juntos cuando hay equipos); la elección se recuerda para ese número de jugadores. En una partida con equipos, los compañeros se ven la mano sin pedirla (la opción «Los compañeros ven su mano» lo apaga); la mano de los demás se ve siempre como reversos, en el tablero grande y en las miniaturas, con el reverso del deck de ese jugador incluso en las cartas de doble cara. Las partidas de Commander añaden una tabla de daño de comandante y su impuesto; Planechase enseña el plano activo y el dado planar; Archenemy da al archienemigo sus planes. En red, la misma mesa se juega con «Con amigos…» y una sala, o con «En red…» y un código: pégalo tal como te lo pasaron (también vale un enlace de invitación) y pulsa Enter.
 
@@ -331,7 +344,7 @@ La app no está en Google Play. Solo el `.apk` oficial se instala encima de una 
 
 ### Cómo cambian las pantallas
 
-- **Móvil.** Las cuatro pantallas son pestañas abajo (Deck, Diseñar, Biblioteca, Jugar) con **Más** para Ajustes, el tutorial y las actualizaciones. En Deck, tres pestañas: **Lista**, **Hojas** y **Exportar**. Los diálogos ocupan toda la pantalla. En Android la app va siempre a pantalla completa (las barras del sistema están escondidas; desliza desde el borde para verlas un momento), todas las pantallas tienen la misma barra de arriba con su acción principal y un botón **...** para lo demás, y los menús suben desde abajo como hojas con un botón de cerrar arriba a la derecha.
+- **Móvil.** Las cinco pantallas son pestañas abajo (Deck, Diseñar, Biblioteca, Buscar, Jugar) con **Más** para Ajustes, el tutorial y las actualizaciones. En Deck, tres pestañas: **Lista**, **Hojas** y **Exportar**. Los diálogos ocupan toda la pantalla. En Android la app va siempre a pantalla completa (las barras del sistema están escondidas; desliza desde el borde para verlas un momento), todas las pantallas tienen la misma barra de arriba con su acción principal y un botón **...** para lo demás, y los menús suben desde abajo como hojas con un botón de cerrar arriba a la derecha.
 - **Tableta.** Deck enseña la lista y las hojas una al lado de la otra, y **Exportar** se abre con un botón de la barra de arriba. La lista de cartas de Diseñar se abre con un botón.
 - **Diseñar en el móvil** tiene las mismas seis pestañas y opciones que en el ordenador. De pie, la carta va arriba y el formulario debajo; de lado, la carta ocupa todo el alto y el formulario queda a su derecha. Renumerar, diseñar todo el deck, exportar imágenes, las colecciones y las letras y packs están en el menú «⋯» de la carta.
 - **Jugar en el móvil** enseña un tablero a la vez, con una barra para cambiar de jugador, una **Mano** a pantalla completa y una pantalla de vida. Gira el teléfono para jugar; la partida sigue abierta si te vas a otra app. En **Jugar**, los decks ocupan la pantalla y un panel con el nombre, el formato y la lista para jugar queda abajo (a la derecha si el teléfono está de lado); la vida, el mulligan y las demás opciones están en el botón **Opciones**. Tocar una carta de la mesa la enseña entera y en grande, con el botón de cerrar a su lado.

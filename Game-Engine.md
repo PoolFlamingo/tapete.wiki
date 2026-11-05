@@ -78,6 +78,8 @@ Serialisation: `Accion` is tagged with `"que"` (not `"tipo"`, because several va
 
 🛑 Compatibility: a serde-tagged enum rejects a tag it does not know, so a newer app would break an older one. `VERSION_CATALOGO` goes up with every new or changed variant; variants are never changed or removed. The network handshake (phase E) and saved replays (phase H) carry it. `tests/catalogo/v<N>.json` holds events written with each catalogue version and `tests/catalogo.rs` checks they still parse; it is written once (`PB_CATALOGO_ESCRIBIR=1 cargo test -p mesa --test catalogo`) and never touched again.
 
+Catalogue v6 adds the extra imagined opponents of solitaire: `AnadirFantasma`, `QuitarFantasma`, `VidaOtroFantasma`, `DanoComandanteOtroFantasma`, `VenenoOtroFantasma` and `Extremo::OtroFantasma`, over `Partida.fantasmas_extra` (`Config.fantasmas_extra` at the start, at most `MAX_FANTASMAS` = 9 with the first). They are new variants rather than an index on the old ones so the old variants stay untouched, and the list is skipped when empty so existing games keep their fingerprint. Life-to-everyone and drain also reach them. Removing one takes its arrows and renumbers the ones behind it. `sparring::reaccionar` never reads them, which `tests/sparring.rs::mas_fantasmas_no_cambian_las_reacciones` guards (same reactions apart from their `id`, which is the event `seq`).
+
 The current catalogue is **version 4**. What each version added:
 - v2: the actions marked «v2» in the module table of `accion.rs` (acting for another player with `PorJugador`, `MirarMano`, control with `CopiaFicha`/`DarControl`/`TomarControl`, `DejarDeMostrar`…).
 - v3: notes (`PonerNota`, `EditarNota`, `QuitarNota`, `Partida.notas`) and 16 label colours.

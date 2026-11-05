@@ -2,7 +2,7 @@
 
 [English](Tutorials) · **Español**
 
-Cada una de las cuatro pantallas (Deck, Diseñar, Biblioteca, Jugar) tiene un recorrido guiado corto: oscurece la ventana menos una zona, la rodea y la explica en una tarjeta a su lado, paso a paso. Se abre solo la primera vez que el usuario entra en una pantalla y el botón de ayuda de la barra superior lo repite. Es solo de la pantalla (`src/features/tutorial/`): ni comandos de Rust, ni red, ni nada guardado en el deck.
+Cada una de las cinco pantallas (Deck, Diseñar, Biblioteca, Buscar, Jugar) tiene un recorrido guiado corto: oscurece la ventana menos una zona, la rodea y la explica en una tarjeta a su lado, paso a paso. Se abre solo la primera vez que el usuario entra en una pantalla y el botón de ayuda de la barra superior lo repite. Es solo de la pantalla (`src/features/tutorial/`): ni comandos de Rust, ni red, ni nada guardado en el deck.
 
 ## Ficheros
 
@@ -23,7 +23,7 @@ Un paso señala una zona con un **ancla**: el valor de un atributo `data-tutoria
 | Pantalla (`Vista`) | Ancla | Título | Elemento (fichero) |
 |---|---|---|---|
 | `deck` | ninguna | Te damos la bienvenida a Proxy Builder | |
-| | `pestanas` | Cuatro pantallas | el `ToggleGroup` de vistas (`shell/app-shell.tsx`) |
+| | `pestanas` | Cinco pantallas | el `ToggleGroup` de vistas (`shell/app-shell.tsx`) |
 | | `nombre-deck` | El nombre del deck | el campo `NombreDeck` (`shell/app-shell.tsx`) |
 | | `lista-cuadro` | La lista de cartas | el panel del editor de la lista (`decklist/decklist-panel.tsx`) |
 | | `lista-opciones` | Importar y opciones | el panel de opciones (`decklist/decklist-panel.tsx`) |
@@ -45,6 +45,10 @@ Un paso señala una zona con un **ancla**: el valor de un atributo `data-tutoria
 | | `biblioteca-acciones` | Nuevo, importar y espacio | su hueco de acciones (`library/barra-herramientas.tsx`) |
 | | `biblioteca-lateral` | Etiquetas y favoritos | `BarraLateral` (`library/barra-lateral.tsx`) |
 | | `biblioteca-decks` | Tus decks | la zona de los decks (`library/library-screen.tsx`) |
+| `buscar` | ninguna | Buscar cartas | |
+| | `buscar-campo` | Qué buscar | el campo de búsqueda (`buscar/buscar-screen.tsx`) |
+| | `buscar-filtros` | Filtros | el panel lateral, o el botón Filtros si no hay sitio (`buscar/buscar-screen.tsx`) |
+| | `buscar-resultados` | Los resultados | la zona de resultados (`buscar/buscar-screen.tsx`) |
 | `mesa` | ninguna | La mesa de juego | |
 | | `mesa-entrada` | Elige deck y formato | la entrada (`mesa/entrada.tsx`) |
 | | `mesa-solitario` | Solitario | el botón «Solitario» (`mesa/entrada.tsx`) |

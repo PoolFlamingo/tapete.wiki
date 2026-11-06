@@ -175,6 +175,7 @@ Lo que solo hace Android está escrito en Kotlin en un único plugin propio y pe
 | Función (`android.rs`) | Qué hace |
 |---|---|
 | `compartir(ruta, tipo)` | `ACTION_SEND` de un fichero ya escrito en la caché, por el `FileProvider` de la app |
+| `cofreSellar` / `cofreAbrir` | AES-GCM con una clave que nunca sale del Android Keystore (alias `proxy-builder-identidad`); sella la clave de la identidad |
 | `compartirTexto(texto)` | `ACTION_SEND` de un texto (el código de «Recibir») con el selector del sistema |
 | `pantalla_encendida(si)` | mantiene la pantalla encendida mientras hay una partida de la mesa abierta o se pasan decks (`UsoPantalla`: Rust cuenta los usos, así que acabar uno no se la apaga al otro) |
 | `pantalla_completa(si)` | esconde o enseña las barras del sistema. Se conserva, pero la pantalla ya no la llama: `MainActivity.kt` tiene la app a pantalla completa todo el rato |
@@ -185,6 +186,10 @@ Lo que solo hace Android está escrito en Kotlin en un único plugin propio y pe
 | (`escucharAbiertos`, `onNewIntent`) | recogen la URI de un fichero abierto desde otra app |
 
 En escritorio cada una no hace nada (`Ok`) cuando no hay nada que hacer (pantalla, barras, multicast) o devuelve `Unsupported` cuando no tiene sentido sin Android; un comando que las usa trata `Unsupported` como «nada que hacer» cuando es el caso. Por qué un plugin propio y no `tauri-plugin-sharekit` ni `tauri-plugin-android-installer`: estaban en versión previa o eran muy nuevos, y esto son tres intents cortos; el propio no depende de terceros y es el sitio donde viviría el equivalente de iOS (una carpeta `ios/` en Swift).
+
+## Copias de seguridad
+
+La copia automática de Android está encendida, pero `identidad/` y `logs/` quedan fuera (`res/xml/backup_rules.xml` hasta Android 11 y `res/xml/data_extraction_rules.xml` desde el 12, este también para pasar datos a un móvil nuevo). La clave sellada tampoco se podría abrir en otro móvil. **La copia no sirve para conservar una biblioteca:** la cuota de Google es de 25 MB por app y, si se pasa, Android no copia nada (`bmgr backupnow` contesta «Size quota exceeded» con una biblioteca de 69 MB). Un deck se conserva con un `.pbdeck` o con Pasar decks.
 
 ## TLS
 

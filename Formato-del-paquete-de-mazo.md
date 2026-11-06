@@ -172,6 +172,8 @@ El plugin `android-extra` recoge la URI del intent y `abrir.rs` la guarda y emit
 | Imagen manipulada o cambiada | El hash debe coincidir con el nombre (test `una_imagen_alterada_se_rechaza`). También protege contra ficheros mal etiquetados. |
 | Bomba zip en una sola entrada | `MAX_ENTRADA = 512 MiB` por imagen y `MAX_MANIFIESTO = 128 MiB` comprobados contra el tamaño declarado, y una lectura nunca pasa de ese tamaño declarado; error `tamano`. |
 | Bomba zip en muchas entradas, o un paquete que no cabe | Se suman los tamaños declarados de las imágenes nuevas y se comparan con el disco libre antes de guardar nada (`BlobStore::cabe`, dejando 200 MB libres); error `sin_espacio`. La memoria se queda en una imagen. |
+| Un manifiesto que pide demasiado | `validar_manifiesto`, antes de hacer nada con él: como mucho 100.000 cartas, un nombre de 500 caracteres, 1 MiB de notas y 1.000 listas para jugar, etiquetas y colecciones; si no, `manifiesto`. Al nombre del mazo se le quitan los caracteres de control. |
+| Un id de carta que intenta ser otra ruta | `Scryfall::card` solo pide ids con forma de id de Scryfall: un mazo no puede hacer que la app llame a otra ruta de la API. |
 | Contenido que no es imagen bajo `blobs/` | `probe` en `put_bytes` lo rechaza. |
 | Imágenes demasiado grandes | Tope de 12000 px por lado en `put_bytes`. |
 | Tipo de fichero equivocado | Comprobación de `format`; test `sin_manifiesto_o_de_otro_formato_no_entra`. |
@@ -200,6 +202,7 @@ Lagunas conocidas que conviene tener presentes (leídas del código; **Deducido*
 | `solo_originales_no_guarda_las_imagenes_propias_y_pesa_menos` | Importar sin proxies. |
 | un paquete de la 3.2.3 sin linaje | Se sigue importando, como mazo nuevo. |
 | `una_imagen_alterada_se_rechaza` | Validación del hash. |
+| `un_paquete_estropeado_al_azar_…`, `un_manifiesto_estropeado_al_azar_…`, `una_imagen_estropeada_al_azar_…` | Pruebas de mutación con semilla fija: un paquete dañado nunca revienta, un error no deja ningún mazo y lo que entra está entero. 300 vueltas en el CI, y `PB_ITERACIONES` para más. |
 | `una_ruta_con_puntos_se_rechaza` | Zip-slip. |
 | `sin_manifiesto_o_de_otro_formato_no_entra` | Comprobaciones del manifiesto y del formato. |
 

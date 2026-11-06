@@ -299,6 +299,12 @@ Each leg: checkout, Linux libs (Linux only), pnpm, Node 22, Rust stable (with bo
 
 After the matrix there is a fifth job, `android` (`ubuntu-24.04`, `needs: build`): Java 21, Android SDK platform 37, build-tools 36.0.0 and NDK 28.2 through `sdkmanager`, Rust with `aarch64-linux-android`, a signing key written from the secrets `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` and `ANDROID_KEY_BASE64` (the job fails first if any is missing and deletes the key at the end), `pnpm tauri android build --apk --target aarch64 --ci` (with symbols stripped to cut the library from about 100 MB to 72 MB), checks that the APK is signed (`apksigner verify`) and has the expected `versionCode`, signs it for the updater with `--app-version`, and uploads the APK and its `.sig` to the draft. It does not touch `latest.json`. `ci.yml` never builds Android: only this job does, and only in a release, so its first run in GitHub is the first test of its YAML.
 
+## Dependency audit
+
+`.github/workflows/auditoria.yml` runs `cargo audit` and `pnpm audit --prod` on Mondays and on demand, **apart from CI**: a new advisory about a dependency does not turn a push red that touched nothing, nor stop a release. Exceptions live in `src-tauri/.cargo/audit.toml`, each with its reason: today the four of `zip` 4, which only `tauri-plugin-updater` pulls in and which only opens packages after checking their minisign signature. They go when the plugin moves on.
+
+All actions are pinned by SHA with the version in a comment (a tag can be moved; a workflow that holds the signing keys should not follow it). `dtolnay/rust-toolchain` then needs `toolchain: stable` written out, because it reads the version from the ref otherwise. `.github/dependabot.yml` proposes the actions monthly, and for cargo and npm only security fixes (which must also be turned on in the repository's settings).
+
 ## Where to add tests
 
 | Changing | Add a test in |

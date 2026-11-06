@@ -299,6 +299,12 @@ Cada entrada de la matriz: checkout, bibliotecas de Linux (solo en Linux), pnpm,
 
 Tras la matriz hay un quinto trabajo, `android` (`ubuntu-24.04`, `needs: build`): Java 21, plataforma 37 del SDK de Android, build-tools 36.0.0 y NDK 28.2 con `sdkmanager`, Rust con `aarch64-linux-android`, una clave de firma escrita desde los secretos `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` y `ANDROID_KEY_BASE64` (el trabajo falla antes si falta alguno y borra la clave al final), `pnpm tauri android build --apk --target aarch64 --ci` (con los símbolos recortados para bajar la librería de unos 100 MB a 72 MB), comprueba que el APK está firmado (`apksigner verify`) y lleva el `versionCode` esperado, lo firma para el actualizador con `--app-version` y sube el APK y su `.sig` al borrador. No toca `latest.json`. `ci.yml` nunca compila Android: solo lo hace este trabajo, y solo en una release, así que su primera ejecución en GitHub es la primera prueba de su YAML.
 
+## Auditoría de dependencias
+
+`.github/workflows/auditoria.yml` pasa `cargo audit` y `pnpm audit --prod` los lunes y a petición, **aparte del CI**: un aviso nuevo de una dependencia no pone en rojo un push que no ha tocado nada ni frena una release. Las excepciones están en `src-tauri/.cargo/audit.toml`, cada una con su motivo: hoy, las cuatro de `zip` 4, que solo trae `tauri-plugin-updater` y que solo abre paquetes tras comprobar su firma minisign. Se quitan cuando el plugin cambie de versión.
+
+Todas las acciones van fijadas por SHA con la versión en un comentario (una etiqueta se puede mover, y un workflow con las claves de firma no debería seguirla). `dtolnay/rust-toolchain` necesita entonces `toolchain: stable` escrito, porque si no saca la versión de la referencia. `.github/dependabot.yml` propone las acciones cada mes y, de cargo y npm, solo arreglos de seguridad (que además hay que activar en los ajustes del repositorio).
+
 ## Dónde añadir tests
 
 | Si cambias | Añade un test en |

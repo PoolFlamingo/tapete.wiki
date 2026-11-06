@@ -175,6 +175,7 @@ What only Android does is written in Kotlin in one small plugin of our own, `src
 | Function (`android.rs`) | What it does |
 |---|---|
 | `compartir(ruta, tipo)` | `ACTION_SEND` of a file already written in the cache, through the app's `FileProvider` |
+| `cofreSellar` / `cofreAbrir` | AES-GCM with a key that never leaves the Android Keystore (alias `proxy-builder-identidad`); seals the identity key |
 | `compartirTexto(texto)` | `ACTION_SEND` of a text (the «Recibir» code) with the system's share sheet |
 | `pantalla_encendida(si)` | keeps the screen on while a table game is open or decks are being passed (`UsoPantalla`: Rust counts the uses, so finishing one does not switch it off for the other) |
 | `pantalla_completa(si)` | hides or shows the system bars. Kept, but the screen no longer calls it: `MainActivity.kt` keeps the app full screen all the time |
@@ -185,6 +186,10 @@ What only Android does is written in Kotlin in one small plugin of our own, `src
 | (`escucharAbiertos`, `onNewIntent`) | pick up the URI of a file opened from another app |
 
 On desktop each one is a no-op (`Ok`) when there is nothing to do (screen, bars, multicast) or returns `Unsupported` when it makes no sense without Android; a command that uses them treats `Unsupported` as "nothing to do" when that is the case. Why our own plugin and not `tauri-plugin-sharekit` or `tauri-plugin-android-installer`: they were pre-release or very new, and these are three short intents; our own depends on no third party and is the place where an iOS equivalent would live (an `ios/` folder in Swift).
+
+## Backups
+
+Android's automatic backup is on, but `identidad/` and `logs/` are excluded (`res/xml/backup_rules.xml` up to Android 11, `res/xml/data_extraction_rules.xml` from 12, the latter also for device-to-device transfer). The sealed key could not be opened on another phone anyway. **The backup is not a way to keep a library:** Google's quota is 25 MB per app, and above it Android backs up nothing (`bmgr backupnow` answers «Size quota exceeded» with a 69 MB library). A deck is kept safe with `.pbdeck` or Deck Sharing.
 
 ## TLS
 

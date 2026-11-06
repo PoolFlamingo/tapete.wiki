@@ -119,7 +119,7 @@ flowchart LR
 | `src-tauri/gen/android/` | El proyecto de Android (Gradle), versionado; el `keystore.properties` de dentro lo ignora git |
 | `scripts/` | `idiomas.mjs`, `sin-title-nativo.mjs`, `release.mjs`, `release-notas.mjs`, `tipos-impresos.mjs` (regenera `crates/proxy-core/assets/tipos-impresos.json` desde Scryfall, las líneas de tipo impresas por idioma; se ejecuta a mano cuando un set añade tipos, necesita red y tarda unos diez minutos por idioma por el límite de ritmo de Scryfall), `iconos.mjs` (`pnpm iconos`: los iconos de Iconify incluidos, véase [Iconos](Iconos)), `emoji-noto.mjs` (copia a `src/assets/emoji/` las imágenes de Noto Color Emoji que usa la interfaz; se ejecuta a mano, con red o con `--desde <clon>`, y pide `inkscape` en el `PATH` solo cuando un SVG pasa de 64 KB y hay que pasarlo a PNG), `android-env.sh` (el entorno de Android), `i18n-anadir.py` (añade cadenas a los 15 diccionarios sin pisarse), `sin-hover-solo.mjs` (`pnpm check:tactil`), `__tests__/`, `icono.py` y `reverso.py` (generan el icono de la app y el reverso genérico de carta con Pillow; se ejecutan a mano) |
 | `docs/` | `packs-de-marcos.md` (formato de los packs de marcos) y `presentacion/` (capturas del README; `en/` para las inglesas) |
-| `.github/workflows/` | `ci.yml`, `release.yml` |
+| `.github/workflows/` | `ci.yml`, `release.yml`, `auditoria.yml` |
 
 `src-tauri/Cargo.toml` define el workspace (`members = [".", "crates/proxy-core", "crates/mesa", "plugins/android-extra"]`) y los perfiles. La biblioteca de la app se llama `proxy_builder_lib` (el sufijo `_lib` evita un choque de nombres con el binario en Windows).
 

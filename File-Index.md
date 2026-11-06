@@ -11,7 +11,7 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `package.json`, `pnpm-workspace.yaml` | Scripts, dependencies, pnpm policy | [Development-Setup](Development-Setup) |
 | `biome.json`, `knip.json`, `lint-staged.config.mjs`, `.husky/` | Lint, dead-code and commit hooks | [Development-Setup](Development-Setup), [Testing-and-CI](Testing-and-CI) |
 | `vite.config.ts`, `vitest.config.ts`, `tsconfig*.json` | Build and test configuration | [Frontend-Architecture](Frontend-Architecture) |
-| `.github/workflows/ci.yml`, `release.yml` | CI gates and release pipeline | [Testing-and-CI](Testing-and-CI), [Releases-and-Auto-Updates](Releases-and-Auto-Updates) |
+| `.github/workflows/ci.yml`, `release.yml`, `auditoria.yml` | CI gates, release pipeline and weekly dependency audit | [Testing-and-CI](Testing-and-CI), [Releases-and-Auto-Updates](Releases-and-Auto-Updates) |
 | `scripts/` | `idiomas.mjs`, `sin-title-nativo.mjs`, `release.mjs`, `release-notas.mjs`, `emoji-noto.mjs`, `iconos.mjs` (writes `src/lib/iconos/incluidos.ts`, `pnpm iconos`), icon/back-image helpers, `android-env.sh` (the Android environment, to be sourced), `i18n-anadir.py` (adds strings to the 15 dictionaries without clashes), `sin-hover-solo.mjs` (`pnpm check:tactil`), `__tests__/` (`idiomas.test.mjs`, `release-notas.test.mjs`) | [Testing-and-CI](Testing-and-CI), [Releases-and-Auto-Updates](Releases-and-Auto-Updates), [Frontend-Architecture](Frontend-Architecture) |
 | `README.md`, `README.es.md`, `docs/presentacion/` | User-facing presentation and screenshots | [User-Guide](User-Guide) |
 | `docs/packs-de-marcos.md` | Original pack-format document | [Frame-Packs](Frame-Packs) |

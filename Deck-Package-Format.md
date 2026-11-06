@@ -172,6 +172,8 @@ The `android-extra` plugin collects the URI of the intent and `abrir.rs` stores 
 | Tampered or swapped image | Hash must match the name (test `una_imagen_alterada_se_rechaza`). Also protects against mislabelled files. |
 | Zip bomb on a single entry | `MAX_ENTRADA = 512 MiB` per image and `MAX_MANIFIESTO = 128 MiB` checked against the declared size, and a read never goes past that declared size; `tamano` error. |
 | Zip bomb across many entries, or a package that does not fit | The declared sizes of the new images are added up and compared with the free disk before storing anything (`BlobStore::cabe`, leaving 200 MB free); `sin_espacio` error. Memory stays at one image. |
+| A manifest asking for too much | `validar_manifiesto`, before anything is done with it: at most 100,000 cards, a 500-character name, 1 MiB of notes, 1,000 play lists, tags and collections; otherwise `manifiesto`. Control characters are removed from the deck's name. |
+| A card id that tries to be another path | `Scryfall::card` only asks for ids shaped like a Scryfall id: a deck cannot make the app call another API route. |
 | Non-image payload under `blobs/` | `probe` in `put_bytes` rejects it. |
 | Oversized images | 12000 px side cap in `put_bytes`. |
 | Wrong file type | `format` check; test `sin_manifiesto_o_de_otro_formato_no_entra`. |
@@ -200,6 +202,7 @@ Known gaps to be aware of (read from the code; **Inferred** where noted as risk)
 | `solo_originales_no_guarda_las_imagenes_propias_y_pesa_menos` | Import without proxies. |
 | a package from 3.2.3 without lineage | Still imports, as a new deck. |
 | `una_imagen_alterada_se_rechaza` | Hash validation. |
+| `un_paquete_estropeado_al_azar_…`, `un_manifiesto_estropeado_al_azar_…`, `una_imagen_estropeada_al_azar_…` | Mutation tests with a fixed seed: a damaged package never panics, an error leaves no deck, and what does get in is whole. 300 rounds in CI, `PB_ITERACIONES` for more. |
 | `una_ruta_con_puntos_se_rechaza` | Zip-slip. |
 | `sin_manifiesto_o_de_otro_formato_no_entra` | Manifest and format checks. |
 

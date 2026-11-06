@@ -175,7 +175,8 @@ Lo que solo hace Android está escrito en Kotlin en un único plugin propio y pe
 | Función (`android.rs`) | Qué hace |
 |---|---|
 | `compartir(ruta, tipo)` | `ACTION_SEND` de un fichero ya escrito en la caché, por el `FileProvider` de la app |
-| `pantalla_encendida(si)` | mantiene la pantalla encendida mientras hay una partida de la mesa abierta |
+| `compartirTexto(texto)` | `ACTION_SEND` de un texto (el código de «Recibir») con el selector del sistema |
+| `pantalla_encendida(si)` | mantiene la pantalla encendida mientras hay una partida de la mesa abierta o se pasan decks (`UsoPantalla`: Rust cuenta los usos, así que acabar uno no se la apaga al otro) |
 | `pantalla_completa(si)` | esconde o enseña las barras del sistema. Se conserva, pero la pantalla ya no la llama: `MainActivity.kt` tiene la app a pantalla completa todo el rato |
 | `multicast(uso, si)` | mantiene un `MulticastLock` de Wi-Fi (sin él Android filtra los paquetes multicast que necesita el descubrimiento de «equipos cerca») mientras la búsqueda de equipos cerca o «Recibir» están abiertos. El Kotlin tiene un solo lock sin contador, así que Rust cuenta quién lo usa (`UsoMulticast::Buscar` / `Recibir`, un conjunto: pedirlo dos veces para el mismo uso no cuenta doble) y solo lo coge con el primer uso y lo suelta con el último, así cerrar «Recibir» no deja sin él a la búsqueda |
 | `instalar_apk(ruta)` | entrega al instalador del sistema el APK descargado; si la app no tiene permiso para instalar paquetes abre ese ajuste y falla con `Unsupported`, `motivo: instalar_permiso` |

@@ -175,7 +175,8 @@ What only Android does is written in Kotlin in one small plugin of our own, `src
 | Function (`android.rs`) | What it does |
 |---|---|
 | `compartir(ruta, tipo)` | `ACTION_SEND` of a file already written in the cache, through the app's `FileProvider` |
-| `pantalla_encendida(si)` | keeps the screen on while a table game is open |
+| `compartirTexto(texto)` | `ACTION_SEND` of a text (the «Recibir» code) with the system's share sheet |
+| `pantalla_encendida(si)` | keeps the screen on while a table game is open or decks are being passed (`UsoPantalla`: Rust counts the uses, so finishing one does not switch it off for the other) |
 | `pantalla_completa(si)` | hides or shows the system bars. Kept, but the screen no longer calls it: `MainActivity.kt` keeps the app full screen all the time |
 | `multicast(uso, si)` | holds a Wi-Fi `MulticastLock` (without it Android filters the multicast packets that "devices nearby" discovery needs) while the nearby search or «Recibir» is open. The Kotlin side has a single lock with no counter, so Rust counts who uses it (`UsoMulticast::Buscar` / `Recibir`, a set: asking twice for the same use does not count twice) and only takes it with the first use and releases it with the last, so closing «Recibir» does not leave the search without it |
 | `instalar_apk(ruta)` | hands the downloaded APK to the system installer; if the app may not install packages it opens that setting instead and fails with `Unsupported`, `motivo: instalar_permiso` |

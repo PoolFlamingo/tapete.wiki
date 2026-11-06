@@ -80,8 +80,8 @@ flowchart TD
     D --> E["package::export"]
     E --> F["escribir: manifiesto + colecciones + etiquetas/notas/idioma"]
     F --> G["por cada hash en blobs_del_deck + emblemas: BlobStore::locate, leer fichero"]
-    G --> H["ZIP construido en memoria (Cursor)"]
-    H --> I["escribir_atomico: .part y luego renombrar"]
+    G --> H["ZIP escrito en un fichero temporal junto al destino, unas pocas imágenes cada vez"]
+    H --> I["sincronizar y renombrar sobre el destino"]
     I --> J["devuelve el tamaño en bytes a la interfaz"]
 ```
 
@@ -89,7 +89,7 @@ Detalles:
 
 - La pantalla primero vuelca las ediciones pendientes (`guardarAhora()`), luego pide un destino mediante el ayudante de diálogo compartido `guardarParaExportar` (`src/lib/dialogos.ts`, que recuerda la última carpeta de exportación) y por último llama al comando. Dos puntos de entrada: el menú «...» junto a «Exportar PDF» (`src/features/export/menu-exportar.tsx`) para el mazo abierto, y la acción por mazo de la pantalla de la biblioteca (`src/features/library/library-screen.tsx`).
 - La exportación lee el mazo **de la base de datos** (`decks::open`), no de la pantalla, y por eso el volcado va primero.
-- El ZIP se construye por completo en memoria y se escribe de forma atómica; un fallo nunca deja un `.pbdeck` parcial. Un fichero de blob que falta es `NotFound` (`params.blob`).
+- **Un paquete no tiene límite de tamaño, así que nunca se tiene entero en memoria.** El ZIP se escribe en un fichero temporal junto al destino, unas pocas imágenes cada vez, y luego se sincroniza y se renombra; un fallo nunca deja un `.pbdeck` parcial. Al pasar de 4 GiB pasa solo a ZIP64 (`un_paquete_de_mas_de_4_gb_va_y_vuelve`). Un fichero de blob que falta es `NotFound` (`params.blob`).
 - Salida determinista: las entradas usan una marca de tiempo fija (`zip::DateTime::default()`) y los blobs llegan ordenados, de modo que exportar dos veces el mismo mazo da ficheros idénticos byte a byte (test `el_mismo_deck_da_el_mismo_fichero`).
 - Las imágenes van `Stored` y el manifiesto `Deflated`: las imágenes ya están comprimidas.
 
@@ -117,8 +117,8 @@ flowchart TD
 
 Comportamiento paso a paso:
 
-- **Entradas.** Cada entrada se lee entera en memoria con `leer_entrada`. Los nombres pasan por `ZipFile::enclosed_name`, que rechaza `..` y las rutas absolutas (zip-slip), y después se normalizan las barras invertidas. Los nombres inseguros fallan con `InvalidInput` (`motivo = ruta`). Las entradas distintas de `manifest.json` y `blobs/...` se ignoran sin avisar.
-- **Entradas de blob.** El nombre debe ser `blobs/<hash>.<ext>` con un `<hash>` válido de 64 caracteres hex y sin barras de más (`es_huella`); si no, `ruta`. Se calcula el hash de los bytes y **debe ser igual al hash del nombre**, o falla toda la importación (`motivo = huella`, `params.blob`). No se fía de la extensión del nombre del fichero: `BlobStore::put_bytes` detecta el formato real a partir de los bytes.
+- **Entradas.** `leer_paquete` recorre primero el índice del ZIP sin descomprimir nada y solo lee el manifiesto (como mucho 128 MiB, `MAX_MANIFIESTO`). Las imágenes se leen después, **de una en una**, y solo las que el mazo usa y este equipo no tiene: lo que hay en memoria es la imagen más grande, no el mazo. Los nombres pasan por `ZipFile::enclosed_name`, que rechaza `..` y las rutas absolutas (zip-slip), y después se normalizan las barras invertidas. Los nombres inseguros fallan con `InvalidInput` (`motivo = ruta`). Las entradas distintas de `manifest.json` y `blobs/...` se ignoran sin avisar.
+- **Entradas de blob.** El nombre debe ser `blobs/<hash>.<ext>` con un `<hash>` válido de 64 caracteres hex y sin barras de más (`es_huella`); si no, `ruta`. Se calcula el hash de los bytes y **debe ser igual al hash del nombre**, o falla toda la importación (`motivo = huella`, `params.blob`). Las imágenes se guardan a medida que pasan, así que si una falla a medias las anteriores quedan en el almacén sin que nada las use; el mazo no existe, y `BlobStore::gc` las recoge. No se fía de la extensión del nombre del fichero: `BlobStore::put_bytes` detecta el formato real a partir de los bytes.
 - **Completitud.** Todo hash de `blobs_del_deck(&deck)` debe estar en el ZIP o existir ya en local (`blobs.locate`); si no, `InvalidInput` (`motivo = falta_imagen`). Esta comprobación no cubre los emblemas de las colecciones; esos los verifica después `colecciones::save` (`blob_missing`).
 - **Imágenes.** `put_bytes` guarda cada imagen (rechaza lo que no sea imagen con `Unsupported`/`Image` y los lados de más de 12000 px). El origen se busca en el mazo (`deck_origen`), de modo que una imagen de Scryfall conserva `ScryfallPng`/`ScryfallLarge` (y por tanto el comportamiento del oscurecimiento de bordes); las desconocidas pasan a `Upload`. Los blobs existentes se deduplican sin coste.
 - **Colecciones.** Una colección cuyo `id` ya existe en local **no** se sustituye: gana la versión de este ordenador. Las demás se guardan con `colecciones::save`, que además escribe el emblema en `blob_refs`.
@@ -170,7 +170,8 @@ El plugin `android-extra` recoge la URI del intent y `abrir.rs` la guarda y emit
 |---|---|
 | Zip-slip (`../x`, `/etc/passwd`) | `enclosed_name`; se rechaza con `ruta` (test `una_ruta_con_puntos_se_rechaza`). |
 | Imagen manipulada o cambiada | El hash debe coincidir con el nombre (test `una_imagen_alterada_se_rechaza`). También protege contra ficheros mal etiquetados. |
-| Bomba zip en una sola entrada | `MAX_ENTRADA = 512 MiB` comprobado contra el tamaño declarado **y** aplicado durante la lectura (`take(MAX_ENTRADA + 1)`); error `tamano`. |
+| Bomba zip en una sola entrada | `MAX_ENTRADA = 512 MiB` por imagen y `MAX_MANIFIESTO = 128 MiB` comprobados contra el tamaño declarado, y una lectura nunca pasa de ese tamaño declarado; error `tamano`. |
+| Bomba zip en muchas entradas, o un paquete que no cabe | Se suman los tamaños declarados de las imágenes nuevas y se comparan con el disco libre antes de guardar nada (`BlobStore::cabe`, dejando 200 MB libres); error `sin_espacio`. La memoria se queda en una imagen. |
 | Contenido que no es imagen bajo `blobs/` | `probe` en `put_bytes` lo rechaza. |
 | Imágenes demasiado grandes | Tope de 12000 px por lado en `put_bytes`. |
 | Tipo de fichero equivocado | Comprobación de `format`; test `sin_manifiesto_o_de_otro_formato_no_entra`. |
@@ -179,7 +180,7 @@ El plugin `android-extra` recoge la URI del intent y `abrir.rs` la guarda y emit
 
 Lagunas conocidas que conviene tener presentes (leídas del código; **Deducido** donde se indica como riesgo):
 
-- No hay tope al número de entradas ni al tamaño total descomprimido, y cada entrada se almacena en memoria, así que un paquete manipulado con muchísimas entradas grandes puede consumir mucha memoria. El tope de 512 MiB por entrada es el único límite.
+- No hay tope fijo al número de entradas. Un paquete manipulado puede hacer trabajar mucho a la importación (descomprime hasta el disco libre), pero ya no puede agotar la memoria. **Deducido:** la importación no se puede cancelar mientras tanto.
 - La importación no es transaccional entre pasos. Las imágenes y las colecciones se escriben antes de guardar el mazo, y las etiquetas se aplican después. Si falla un paso posterior, las imágenes anteriores quedan en el almacén de blobs como huérfanas (la recolección de basura las elimina tras el periodo de gracia de 24 h, véase [Almacenamiento y blobs](Almacenamiento-y-blobs)) y una colección recién guardada permanece.
 - El usuario ve un texto de error genérico, porque la pantalla traduce solo por código de error (`src/lib/errores.ts`, por ejemplo `InvalidInput` pasa a «Los datos no son válidos.»); el `motivo` concreto no se muestra. Véase [IPC y manejo de errores](IPC-y-manejo-de-errores).
 

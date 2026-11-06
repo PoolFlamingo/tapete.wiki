@@ -80,8 +80,8 @@ flowchart TD
     D --> E["package::export"]
     E --> F["escribir: manifest + collections + tags/notes/language"]
     F --> G["for each hash in blobs_del_deck + emblems: BlobStore::locate, read file"]
-    G --> H["ZIP built in memory (Cursor)"]
-    H --> I["escribir_atomico: .part then rename"]
+    G --> H["ZIP written to a temporary file next to the destination, a few images at a time"]
+    H --> I["sync, then rename over the destination"]
     I --> J["returns size in bytes to the UI"]
 ```
 
@@ -89,7 +89,7 @@ Details:
 
 - The screen first flushes pending edits (`guardarAhora()`), then asks for a destination through the shared dialog helper `guardarParaExportar` (`src/lib/dialogos.ts`, which remembers the last export folder), then calls the command. Two entry points: the "..." menu next to "Export PDF" (`src/features/export/menu-exportar.tsx`) for the open deck, and the library screen's per-deck action (`src/features/library/library-screen.tsx`).
 - The export reads the deck **from the database** (`decks::open`), not from the screen, which is why the flush comes first.
-- The ZIP is built fully in memory and written atomically; a crash never leaves a partial `.pbdeck`. A missing blob file is `NotFound` (`params.blob`).
+- **A package has no size limit, so it is never held whole in memory.** The ZIP is written to a temporary file beside the destination, a few images at a time, then synced and renamed; a crash never leaves a partial `.pbdeck`. Past 4 GiB it becomes ZIP64 by itself (`un_paquete_de_mas_de_4_gb_va_y_vuelve`). A missing blob file is `NotFound` (`params.blob`).
 - Deterministic output: entries use a fixed timestamp (`zip::DateTime::default()`), blobs come in sorted order, so exporting the same deck twice yields byte-identical files (test `el_mismo_deck_da_el_mismo_fichero`).
 - Images are `Stored`, the manifest is `Deflated`: images are already compressed.
 
@@ -117,8 +117,8 @@ flowchart TD
 
 Step-by-step behaviour:
 
-- **Entries.** Each entry is read fully into memory by `leer_entrada`. Names pass through `ZipFile::enclosed_name`, which rejects `..` and absolute paths (zip-slip), then backslashes are normalised. Unsafe names fail with `InvalidInput` (`motivo = ruta`). Entries other than `manifest.json` and `blobs/...` are silently ignored.
-- **Blob entries.** The name must be `blobs/<hash>.<ext>` with a valid 64-hex `<hash>` and no extra slash (`es_huella`); otherwise `ruta`. The bytes are hashed and **must equal the name's hash** or the whole import fails (`motivo = huella`, `params.blob`). The extension in the file name is not trusted: `BlobStore::put_bytes` probes the real format from the bytes.
+- **Entries.** `leer_paquete` first walks the ZIP's index without decompressing anything, and reads only the manifest (at most 128 MiB, `MAX_MANIFIESTO`). The images are read afterwards, **one at a time**, and only those the deck uses and this computer lacks: what is in memory is the largest image, not the deck. Names pass through `ZipFile::enclosed_name`, which rejects `..` and absolute paths (zip-slip), then backslashes are normalised. Unsafe names fail with `InvalidInput` (`motivo = ruta`). Entries other than `manifest.json` and `blobs/...` are silently ignored.
+- **Blob entries.** The name must be `blobs/<hash>.<ext>` with a valid 64-hex `<hash>` and no extra slash (`es_huella`); otherwise `ruta`. The bytes are hashed and **must equal the name's hash** or the whole import fails (`motivo = huella`, `params.blob`). Images are stored as they pass, so one failing halfway leaves earlier ones in the store with nothing using them; the deck does not exist, and `BlobStore::gc` collects them. The extension in the file name is not trusted: `BlobStore::put_bytes` probes the real format from the bytes.
 - **Completeness.** Every hash in `blobs_del_deck(&deck)` must either be in the ZIP or already exist locally (`blobs.locate`), else `InvalidInput` (`motivo = falta_imagen`). This check does not cover collection emblems; those are verified later by `colecciones::save` (`blob_missing`).
 - **Images.** `put_bytes` stores each image (rejecting non-images with `Unsupported`/`Image` and sides over 12000 px). The origin is looked up in the deck (`deck_origen`), so a Scryfall image keeps `ScryfallPng`/`ScryfallLarge` (and therefore edge-darkening behaviour); unknown ones become `Upload`. Existing blobs are deduplicated for free.
 - **Collections.** A collection whose `id` already exists locally is **not** replaced: this computer's version wins. Others are saved through `colecciones::save`, which also writes the emblem into `blob_refs`.
@@ -170,7 +170,8 @@ The `android-extra` plugin collects the URI of the intent and `abrir.rs` stores 
 |---|---|
 | Zip-slip (`../x`, `/etc/passwd`) | `enclosed_name`; rejected with `ruta` (test `una_ruta_con_puntos_se_rechaza`). |
 | Tampered or swapped image | Hash must match the name (test `una_imagen_alterada_se_rechaza`). Also protects against mislabelled files. |
-| Zip bomb on a single entry | `MAX_ENTRADA = 512 MiB` checked against the declared size **and** enforced while reading (`take(MAX_ENTRADA + 1)`); `tamano` error. |
+| Zip bomb on a single entry | `MAX_ENTRADA = 512 MiB` per image and `MAX_MANIFIESTO = 128 MiB` checked against the declared size, and a read never goes past that declared size; `tamano` error. |
+| Zip bomb across many entries, or a package that does not fit | The declared sizes of the new images are added up and compared with the free disk before storing anything (`BlobStore::cabe`, leaving 200 MB free); `sin_espacio` error. Memory stays at one image. |
 | Non-image payload under `blobs/` | `probe` in `put_bytes` rejects it. |
 | Oversized images | 12000 px side cap in `put_bytes`. |
 | Wrong file type | `format` check; test `sin_manifiesto_o_de_otro_formato_no_entra`. |
@@ -179,7 +180,7 @@ The `android-extra` plugin collects the URI of the intent and `abrir.rs` stores 
 
 Known gaps to be aware of (read from the code; **Inferred** where noted as risk):
 
-- There is no cap on the number of entries or the total uncompressed size, and every entry is buffered in memory, so a crafted package with very many large entries can use a lot of memory. The 512 MiB per-entry cap is the only limit.
+- There is no fixed cap on the number of entries. A crafted package can make the import work hard (it decompresses up to the free disk), but it can no longer exhaust memory. **Inferred:** the import cannot be cancelled while this runs.
 - Import is not transactional across steps. Images and collections are written before the deck is saved, and tags are applied after. If a later step fails, earlier images stay in the blob store as orphans (garbage collection removes them after the 24 h grace period, see [Storage-and-Blobs](Storage-and-Blobs)) and a newly saved collection stays.
 - The user sees a generic error text, because the screen translates by error code only (`src/lib/errores.ts`, for example `InvalidInput` becomes "Los datos no son válidos."); the specific `motivo` is not shown. See [IPC-and-Error-Handling](IPC-and-Error-Handling).
 

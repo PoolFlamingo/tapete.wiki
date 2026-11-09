@@ -10,7 +10,7 @@ Code: `src/features/shell/` and `src/features/settings/`.
 
 | File | Responsibility |
 |---|---|
-| `app-shell.tsx` | `AppShell`: header + main area; `NombreDeck` (inline deck-name input); mounts `<Tutorial />` and calls `useTutorialInicial()` ([Tutorials](Tutorials)); mounts `<ConfirmarCierre />`; `cambiarVista` asks before leaving Design with an unsaved card (below); `useEnlacesEntrantes` (`src/features/salas/enlaces-entrantes.ts`) switches to Play when an invitation link `proxybuilder://unirse/<code>` arrives and is accepted (it is refused with a toast while a game is running; [Online Play](Online-Play)). |
+| `app-shell.tsx` | `AppShell`: header + main area; `NombreDeck` (inline deck-name input); mounts `<Tutorial />` and calls `useTutorialInicial()` ([Tutorials](Tutorials)); mounts `<ConfirmarCierre />`; `cambiarVista` asks before leaving Design with an unsaved card (below); `useEnlacesEntrantes` (`src/features/salas/enlaces-entrantes.ts`) switches to Play when an invitation link `proxybuilder://unirse/<code>` (or `tapete://unirse/<code>`) arrives and is accepted (it is refused with a toast while a game is running; [Online Play](Online-Play)). |
 | `scroll-por-vista.ts` | `useScrollPorVista(vista, raiz)`: remembers the scroll of each view and puts it back when returning (below). |
 | `confirmar-cierre.tsx` | `ConfirmarCierre`: the guard that asks before the window closes when something would be lost (below). |
 | `use-deck-inicial.ts` | `useDeckInicial()`: boot of deck, autosave, plan, undo/redo keys. |

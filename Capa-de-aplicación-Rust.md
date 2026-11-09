@@ -172,13 +172,13 @@ El escritor atómico genérico es `store/blobs.rs` → `escribir_atomico(destino
 | Clave | Valor / significado |
 |---|---|
 | `productName`, `identifier`, `version` | `Proxy Builder`, un identificador de paquete en DNS inverso (léelo en el fichero), `2.5.3` (se mantiene a la par con `Cargo.toml` y `package.json`; véase [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)) |
-| `build` | `beforeDevCommand: pnpm dev`, `devUrl: http://localhost:1420`, `beforeBuildCommand: pnpm build`, `frontendDist: ../dist` |
+| `build` | `beforeDevCommand: pnpm dev`, `devUrl: http://localhost:1520` (tiene que coincidir con el puerto de Vite de `vite.config.ts`), `beforeBuildCommand: pnpm build`, `frontendDist: ../dist` |
 | `app.windows[0]` | label `main`, 1440x900, mínimo 960x640, `visible: false`, `backgroundColor: #1d1b19`, `create: false` (la construye `crear_ventana`) |
 | `tauri.android.conf.json` | Un parche de fusión JSON que solo se aplica en las compilaciones de Android. Un parche de fusión reemplaza las listas enteras, así que repite `app.windows` completo (la misma ventana sin el tamaño mínimo de escritorio) y pone `bundle.android.minSdkVersion` a 26. |
-| `plugins.deep-link` | `desktop.schemes` y, para móviles, `mobile` con el esquema `proxybuilder` (`appLink: false`: un esquema propio, sin enlaces web verificados). En Android el `intent-filter` correspondiente está en el `AndroidManifest.xml`. |
+| `plugins.deep-link` | `desktop.schemes` y, para móviles, `mobile` con los esquemas `proxybuilder` y `tapete` (`appLink: false`: esquemas propios, sin enlaces web verificados; los dos tienen que coincidir con `enlace::ESQUEMAS`, lo comprueba un test). En Android el `intent-filter` correspondiente está en el `AndroidManifest.xml`. |
 | `app.security.csp` | `default-src 'self'`; `script-src 'self' 'wasm-unsafe-eval'`; `img-src 'self' pbimg: http://pbimg.localhost data: blob:`; `style-src 'self' 'unsafe-inline'`; `font-src 'self' data: pbimg: http://pbimg.localhost`; `connect-src ipc: http://ipc.localhost`; `object-src 'none'`; `base-uri 'self'`; `form-action 'none'`. `devCsp` es `null` (el HMR de Vite funciona en desarrollo). |
 | `bundle` | `targets: all`, `createUpdaterArtifacts: true`, categoría Utility; el paquete Debian tiene `depends: []` (aquí no se fuerza WebKitGTK como dependencia) |
-| `plugins.updater` | Clave pública de Minisign, endpoint `https://github.com/PoolFlamingo/proxy-builder/releases/latest/download/latest.json`, `requireSignedVersion: true`, `installMode: passive` en Windows |
+| `plugins.updater` | Clave pública de Minisign, dos endpoints en orden, `https://github.com/PoolFlamingo/tapete/releases/latest/download/latest.json` y después `https://github.com/PoolFlamingo/proxy-builder/releases/latest/download/latest.json` (véase [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)), `requireSignedVersion: true`, `installMode: passive` en Windows |
 
 Consecuencias de la CSP: el WebView no puede hacer `fetch` de nada fuera del IPC, no puede cargar scripts ni imágenes remotos y no puede enviar formularios. `'wasm-unsafe-eval'` deja al WebView compilar WebAssembly (la física de los dados 3D, véase [Mesa de juego](Mesa-de-juego)); no permite `eval` de JavaScript. `style-src 'unsafe-inline'` hace falta por los estilos en línea de React y el `<style>` inyectado para los temas instalados. Las letras de los temas instalados vienen de `pbimg://…/f/…`. El test `la_configuracion_del_actualizador_es_valida` de `src-tauri/src/actualizar.rs` lee `tauri.conf.json` y falla si cambian la firma del actualizador, la forma del endpoint o la cabecera de la clave pública.
 
@@ -196,7 +196,7 @@ Tres ficheros, todos para la ventana `main`. `default.json` (todas las plataform
 | `tauri-plugin-barcode-scanner` (móvil) | JS (`src/lib/escaner.ts`) | La cámara que lee un QR |
 | `tauri-plugin-opener` | Rust (`OpenerExt` en `commands/export.rs`, `commands/temas.rs`) | Abrir ficheros exportados, mostrarlos en su carpeta, abrir la página de la comunidad de tweakcn |
 | `tauri-plugin-updater` | Solo Rust (`actualizar.rs`) | Comprobar, descargar, verificar la firma, instalar |
-| `tauri-plugin-deep-link` | Solo Rust (`enlace.rs`, montado en `lib.rs`) | Enlaces de invitación `proxybuilder://`, también en Android (sección `mobile` de la configuración); sin entrada en las capacidades porque la pantalla nunca lo llama |
+| `tauri-plugin-deep-link` | Solo Rust (`enlace.rs`, montado en `lib.rs`) | Enlaces de invitación `proxybuilder://` y `tapete://`, también en Android (sección `mobile` de la configuración); sin entrada en las capacidades porque la pantalla nunca lo llama |
 | `tauri-plugin-single-instance` (escritorio, feature `deep-link`) | Solo Rust (`lib.rs`), no con `PB_PERFIL` | Un segundo arranque pasa sus argumentos (el enlace) a la app abierta |
 | `tauri-plugin-window-state` (escritorio) | Plugin + `save_window_state` de Rust | Recordar tamaño, posición, maximizada; nunca la visibilidad |
 
@@ -236,13 +236,13 @@ Otras dependencias de plataforma: `gtk` en Linux y `arboard` en el resto, ambas 
 | `android.rs` y `plugins/android-extra/` | El contrato con el plugin de Kotlin: compartir, instalar un APK, pantalla, multicast, nombres, ficheros abiertos desde fuera | esta página |
 | `fichero.rs`, `abrir.rs`, `commands/fichero.rs` | Ficheros elegidos como ruta o `content://`; abrir un `.pbdeck` desde otra app; compartir | [IPC y manejo de errores](IPC-y-manejo-de-errores), [Exportación](Exportación) |
 | `pasar/` (`encontrar`, `recibir`, `enviar`, `imagenes`, `protocolo`, `tipos`), `store/linaje.rs` y `commands/pasar.rs` | Pasar decks entre equipos por el nodo de iroh compartido; la tabla del linaje de los decks | [Pasar decks](Pasar-decks) |
-| `enlace.rs` | Enlaces de invitación `proxybuilder://unirse/<código>`: validación, `enlace_pendiente`, `enlace_invitacion` | [Juego en línea](Juego-en-línea) |
+| `enlace.rs` | Enlaces de invitación `proxybuilder://unirse/<código>` y `tapete://unirse/<código>` (genera el primero, acepta los dos): validación, `enlace_pendiente`, `enlace_invitacion` | [Juego en línea](Juego-en-línea) |
 | `mesa/` (`sesion`, `preparar`, `imagenes`, `guardada`, `tapete`, `ejemplo`) | La sesión de la mesa de juego alrededor del crate `mesa`, la preparación de decks e imágenes, la partida guardada y el tapete | [Mesa de juego](Mesa-de-juego) |
 | `red/` (`perfil`, `identidad`, `nodo`, `protocolo`, `codigo`, `anfitrion`, `invitado`, `mirada`, `imagenes`, `latencia`, `mesa`, `colores`, `servidor/`) y `commands/{red,salas}.rs` | El juego en red: perfiles de debug, identidad, nodo de iroh, protocolo de la partida, código directo, host e invitado, espectadores, imágenes por la red, el cliente del servidor de salas y la sala en la app | [Juego en línea](Juego-en-línea) |
 
 ## Android y la capa móvil
 
-El mismo crate compila para Android (`pnpm tauri android build`, proyecto en `src-tauri/gen/android/`, que está versionado: minSdk 26, paquete `com.estigio.proxybuilder`, `intent-filter` para `proxybuilder://` y para los ficheros `.pbdeck`, un `FileProvider` sobre la caché). Hay un solo crate de la app y un solo código Rust; lo que cambia va tras `cfg(mobile)` / `cfg(target_os = "android")` y en los ficheros de abajo. El comportamiento de escritorio no debe cambiar (el ciclo de vida, el TLS y los ganchos de Kotlin no hacen nada allí). Véase [Móvil](Móvil) para el conjunto, incluido el lado de la pantalla.
+El mismo crate compila para Android (`pnpm tauri android build`, proyecto en `src-tauri/gen/android/`, que está versionado: minSdk 26, paquete `com.estigio.proxybuilder`, `intent-filter` para `proxybuilder://`, `tapete://` y los ficheros `.pbdeck`, un `FileProvider` sobre la caché). Hay un solo crate de la app y un solo código Rust; lo que cambia va tras `cfg(mobile)` / `cfg(target_os = "android")` y en los ficheros de abajo. El comportamiento de escritorio no debe cambiar (el ciclo de vida, el TLS y los ganchos de Kotlin no hacen nada allí). Véase [Móvil](Móvil) para el conjunto, incluido el lado de la pantalla.
 
 ```mermaid
 flowchart LR
@@ -291,7 +291,7 @@ La regla: **solo Rust llama al plugin**, por `src-tauri/src/android.rs`, una fun
 | Qué | Escritorio | Android |
 |---|---|---|
 | Estado de la ventana | `tauri-plugin-window-state` (+ capability `escritorio`) | ninguno |
-| Instancia única, registro de `proxybuilder://` en ejecución | sí | lo hacen el sistema y el manifiesto |
+| Instancia única, registro de `proxybuilder://` y `tapete://` en ejecución | sí | lo hacen el sistema y el manifiesto |
 | Actualizador | el instalador de la plataforma | el APK (abajo, y [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)) |
 | Imagen del portapapeles | `gtk` / `arboard` | ninguna |
 | Diálogos | rutas | `content://` |

@@ -128,7 +128,7 @@ flowchart LR
 Hay un único proceso del sistema operativo (la app de Tauri) con tres contextos de ejecución:
 
 1. **Proceso principal de Rust.** Bucle de eventos de Tauri, manejadores de plugins, `AppState`. Las funciones `#[tauri::command]` síncronas se ejecutan en el lado de Tauri; los comandos `async` se ejecutan en el runtime asíncrono de Tauri (tokio). El trabajo largo se pasa a `tauri::async_runtime::spawn` (trabajos limitados por red: `resolve_decklist`, `identify_batch`) o a `spawn_blocking` (limitados por CPU: `export_pdf`). Dentro de un trabajo, los pools de hilos de rayon hacen el trabajo en paralelo por imagen (la exportación a PDF construye su propio pool de como mucho 8 hilos en `commands/export.rs` → `exportar`).
-2. **El WebView** (WebKitGTK en Linux, WebView2 en Windows, WKWebView en macOS). Carga `dist/` (o el servidor de desarrollo de Vite en el puerto 1420). Su CSP prohíbe cualquier red salvo IPC (`connect-src: ipc: http://ipc.localhost`). Las imágenes vienen del esquema propio `pbimg:`.
+2. **El WebView** (WebKitGTK en Linux, WebView2 en Windows, WKWebView en macOS). Carga `dist/` (o el servidor de desarrollo de Vite en el puerto 1520). Su CSP prohíbe cualquier red salvo IPC (`connect-src: ipc: http://ipc.localhost`). Las imágenes vienen del esquema propio `pbimg:`.
 3. **Hilos y pools de trabajo** dentro de Rust (rayon, `spawn_blocking`, el semáforo `renders` que limita los renders de miniaturas simultáneos al número de núcleos, `AppState.renders`).
 
 El WebView y Rust se comunican exactamente por tres canales:
@@ -245,7 +245,7 @@ Las versiones son los rangos declarados en los manifiestos; donde importa se ind
 | Edición de Rust / MSRV | 2021, `rust-version = "1.92"` | | |
 | Frontend | React, React DOM | `^19.1.0` | |
 | Estado | Zustand | `^5.0.15` | |
-| Kit de UI | Radix UI (`radix-ui ^1.5.0`), `lucide-react ^1.17.0` (solo en `components/ui/`), `@iconify/utils` + `@iconify/json` (véase [Iconos](Iconos)), `sonner ^2.0.7`, `react-resizable-panels ^4.11.2`, `@dnd-kit/core ^6.3.1` | | |
+| Kit de UI | Radix UI (`radix-ui ^1.5.0`), `lucide-react ^1.17.0` (solo en `components/ui/`), `@iconify/utils` + `@iconify/json` (véase [Iconos](Iconos)), `sonner ^2.0.7`, `react-resizable-panels ^4.11.2`, `@dnd-kit/core ^6.3.1`, `emoji-mart 5.6.0` + `@emoji-mart/data 1.2.1` (el selector de emojis del chat, véase [Mesa de juego](Mesa-de-juego)) | | |
 | Estilos | Tailwind CSS 4 (`@tailwindcss/vite`), `tw-animate-css` | `^4.3.0` | |
 | Compilación | Vite `^7.3.6`, TypeScript `~5.8.3` | | |
 | Tests / lint | Vitest `^5.0.1` (happy-dom), Biome `2.4.13`, knip `^6.34.0` | | |

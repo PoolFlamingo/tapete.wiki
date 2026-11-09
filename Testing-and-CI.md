@@ -60,11 +60,12 @@ Philosophy: React components are not rendered in tests. The tested code is the l
 | `src/lib/__tests__/` | `cartas`, `deck-ops`, `dialogos`, `errores`, `idiomas` (the language table), `image-url`, `imagen-viva`, `tema-inicial`, `temas-instalados`, `trabajos` (the listen-before-launch job helper), `cierre` (the close guard: `pendientes` / `hayPendientes` with each reason, adding and removing dialogs from the registry, several dialogs at once, a deck that failed to save) |
 | `src/i18n/__tests__/` | `traducir` (fallback language, English, Spanish; Russian plural forms by `n`; non-number `n` uses `other`; numbers formatted in the UI language; `cargarDiccionario`) |
 | `src/components/__tests__/` | `emoji` (every language's flag has an image; rendered to a string with `react-dom/server`, no DOM) |
+| `src/components/emoji/__tests__/` | `insertar` (`insertarEnCursor`: at the cursor, replacing a selection, at the end without a selection, out-of-range positions clamped, nothing when it would exceed the maximum; `idiomaDelSelector`: Chinese and Romanian) |
 | `src/features/decklist/__tests__/` | `acciones` |
 | `src/features/export/__tests__/` | `acciones` |
 | `src/features/library/__tests__/` | `organizar` (filter, sort, group, selection), `partidas-deck` (win percentage) |
 | `src/features/mesa/__tests__/`, `mesa/dados/__tests__/`, `mesa/listas/__tests__/` | The game table screen logic (drag, shortcuts, search, chat, counters, commander damage, teams, layout, sounds, dice physics and geometry, list choice...); see [Game Table](Game-Table) |
-| `src/features/salas/__tests__/` | `enlaces-entrantes` (an incoming invitation link is kept for "Play with friends", or refused during a game) |
+| `src/features/salas/__tests__/` | `enlaces-entrantes` (an incoming invitation link is kept for "Play with friends", or refused during a game), `codigo` (pasted codes and links, with either scheme), `formato-sala` |
 | `src/features/preview/__tests__/` | `acciones-carta`, `arrastrar-ficheros` |
 | `src/features/variants/__tests__/` | `vincular` |
 | `src/features/card-editor/__tests__/` | `propagar` (apply to card / copies / all) |
@@ -98,7 +99,7 @@ What has **no** automated test: the Kotlin plugin, the system installer, the sha
 
 ### Updater configuration guard
 
-`src-tauri/src/actualizar.rs` has a test, `la_configuracion_del_actualizador_es_valida`, that reads `tauri.conf.json` and asserts `createUpdaterArtifacts` is true, `requireSignedVersion` is true, the endpoint is a GitHub `releases/latest/download/latest.json` URL, and the public key decodes to a minisign key with the expected key id. Reason: breaking any of these silently leaves every installed copy without updates. See [Releases and Auto-Updates](Releases-and-Auto-Updates).
+`src-tauri/src/actualizar.rs` has a test, `la_configuracion_del_actualizador_es_valida`, that reads `tauri.conf.json` and asserts `createUpdaterArtifacts` is true, `requireSignedVersion` is true, the endpoints are exactly the `latest.json` of the `tapete` repository and then that of `proxy-builder`, in that order (the second is the fallback while the repository has not been renamed), and the public key decodes to a minisign key with the expected key id. Reason: breaking any of these silently leaves every installed copy without updates. See [Releases and Auto-Updates](Releases-and-Auto-Updates).
 
 A second guard, `la_feature_de_pruebas_no_se_activa_nunca_sola`, reads `Cargo.toml`, `ci.yml`, `release.yml`, `package.json` and `tauri.conf.json` (`include_str!`) and fails if the `actualizar-local` feature (an updater pointed at a local `latest.json`, for emulators) is enabled by default or mentioned in any of them. Reason: a release built with it would not look for updates on GitHub.
 

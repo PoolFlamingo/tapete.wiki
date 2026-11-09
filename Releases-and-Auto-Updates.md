@@ -112,11 +112,13 @@ From `src-tauri/tauri.conf.json`:
 | Key | Value |
 |---|---|
 | `bundle.createUpdaterArtifacts` | `true` |
-| `plugins.updater.endpoints` | `https://github.com/PoolFlamingo/proxy-builder/releases/latest/download/latest.json` |
+| `plugins.updater.endpoints` | 1. `https://github.com/PoolFlamingo/tapete/releases/latest/download/latest.json` 2. `https://github.com/PoolFlamingo/proxy-builder/releases/latest/download/latest.json` |
 | `plugins.updater.pubkey` | minisign public key (base64) |
 | `plugins.updater.requireSignedVersion` | `true` |
 | `plugins.updater.windows.installMode` | `passive` |
 | `bundle.android.minSdkVersion` (`tauri.android.conf.json`) | `26` |
+
+**Two endpoints, in this order.** The repository is going to be renamed for the app's new name (Tapete). The updater plugin tries the endpoints in order and moves to the next one when a URL answers with an error status, so: before the rename the new URL gives 404 and the old one answers; after the rename the new one answers directly (and the old one would still work, because GitHub redirects a renamed repository). Either way the copies installed today reach the versions published under the new name. The test `la_configuracion_del_actualizador_es_valida` pins both URLs in this order. `PAGINA_DE_RELEASES` (`actualizar.rs`, opened by `update_open_release`) keeps the old repository URL on purpose: it is a page in the browser, not a download, and GitHub's redirect covers it.
 
 The plugin is registered in `src-tauri/src/lib.rs` (`tauri_plugin_updater::Builder::new().build()`) and the `Actualizador` state is `.manage`d there. It is **not** exposed to the webview: `src-tauri/capabilities/default.json` has no updater permission, so the page cannot call the plugin, only the four app commands. This follows the rule that all network work is done by Rust ([Architecture](Architecture)).
 

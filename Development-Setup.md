@@ -36,7 +36,7 @@ pnpm install
 pnpm tauri dev
 ```
 
-`pnpm tauri dev` runs `beforeDevCommand` (`pnpm dev`, i.e. Vite on **port 1420**, `strictPort: true`: it fails instead of picking another port) and compiles the Rust app. The first Rust build takes several minutes. Vite is told not to watch `src-tauri/` (Cargo handles that); with `TAURI_DEV_HOST` set it listens on that host with HMR on port 1421 (for mobile/remote dev; see `vite.config.ts`). To see the phone or tablet layout on the desktop without an emulator, start the dev server with `VITE_PB_FORMATO=movil` or `VITE_PB_FORMATO=tableta` (honoured only in development, `import.meta.env.DEV`; `src/lib/formato.ts`): the layout is chosen by window width and touch, and the desktop window has a minimum width of 960 px, so without the variable the phone layout could never be seen there.
+`pnpm tauri dev` runs `beforeDevCommand` (`pnpm dev`, i.e. Vite on **port 1520**, `strictPort: true`: it fails instead of picking another port; `build.devUrl` in `tauri.conf.json` points to the same port) and compiles the Rust app. The first Rust build takes several minutes. Vite is told not to watch `src-tauri/` (Cargo handles that); with `TAURI_DEV_HOST` set it listens on that host with HMR on the next port, 1521 (for mobile/remote dev; see `vite.config.ts`). The port is 1520 and not Tauri's default 1420 because 1420 clashes with another project on the same machine. `PB_PUERTO=<port>` changes it (HMR goes to `<port>+1`); Tauri still loads the `devUrl` of `tauri.conf.json`, so pass it too: `PB_PUERTO=1530 pnpm tauri dev --config '{"build":{"devUrl":"http://localhost:1530"}}'`. To see the phone or tablet layout on the desktop without an emulator, start the dev server with `VITE_PB_FORMATO=movil` or `VITE_PB_FORMATO=tableta` (honoured only in development, `import.meta.env.DEV`; `src/lib/formato.ts`): the layout is chosen by window width and touch, and the desktop window has a minimum width of 960 px, so without the variable the phone layout could never be seen there.
 
 `pnpm tauri build` produces installers for the current platform (`bundle.targets: "all"` in `src-tauri/tauri.conf.json`); signing for the updater needs the private key in the environment, see [Releases and Auto-Updates](Releases-and-Auto-Updates).
 
@@ -109,7 +109,7 @@ flowchart LR
 | `src/bindings/` | **Generated** TypeScript types from Rust (do not edit; excluded from Biome and Knip) |
 | `src/lib/iconos/incluidos.ts` | **Generated** by `pnpm iconos`: the Iconify icons the code writes literally (do not edit; excluded from Biome) |
 | `src/themes.css`, `src/index.css`, `src/styles/`, `src/fonts.css` | Theme tokens and global CSS (excluded from Biome) |
-| `src-tauri/src/` | App crate: `lib.rs` (bootstrap + command registration only), `commands/<area>.rs`, `store/`, `scryfall/`, `fuentes/`, `diseno/`, `mesa/` (game table app layer), `red/` (online play: iroh node, protocol, identity, profiles, room server client), `enlace.rs` (`proxybuilder://` links), `pasar/` (moving decks between devices), `tls.rs`, `ciclo.rs`, `android.rs`, `fichero.rs`, `abrir.rs` (the mobile layer), `ocr.rs`, `actualizar.rs`, `temas.rs`, `error.rs`, `state.rs`, `jobs.rs`, `protocol.rs`, `registro.rs` (see [Rust App Layer](Rust-App-Layer)) |
+| `src-tauri/src/` | App crate: `lib.rs` (bootstrap + command registration only), `commands/<area>.rs`, `store/`, `scryfall/`, `fuentes/`, `diseno/`, `mesa/` (game table app layer), `red/` (online play: iroh node, protocol, identity, profiles, room server client), `enlace.rs` (`proxybuilder://` and `tapete://` links), `pasar/` (moving decks between devices), `tls.rs`, `ciclo.rs`, `android.rs`, `fichero.rs`, `abrir.rs` (the mobile layer), `ocr.rs`, `actualizar.rs`, `temas.rs`, `error.rs`, `state.rs`, `jobs.rs`, `protocol.rs`, `registro.rs` (see [Rust App Layer](Rust-App-Layer)) |
 | `src-tauri/crates/proxy-core/` | Pure core: `decklist`, `layout`, `imaging`, `pdf`, `stats`, `diseno`, `model.rs`, `paper.rs`, `units.rs`. No Tauri, no network, no database. Has the golden tests in `tests/` |
 | `src-tauri/crates/mesa/` | Pure game engine: the game, its actions, randomness and what each player sees. No Tauri, no network. Tests in `tests/` (see [Testing and CI](Testing-and-CI)) |
 | `server/` | The room server, a separate repository cloned here and ignored by the app's git (see below) |
@@ -264,7 +264,7 @@ Rust dev profile specifics (`src-tauri/Cargo.toml`): `debug = "line-tables-only"
 | Symptom | Check |
 |---|---|
 | `pnpm install` rejects the lockfile | Regenerate with the `packageManager` pnpm version; see policy above |
-| Port 1420 busy | `strictPort` makes Vite fail; free the port |
+| Port 1520 busy | `strictPort` makes Vite fail; free the port, or use another one with `PB_PUERTO` plus the matching `--config` `devUrl` (see «Quick start») |
 | Types in `src/bindings` stale or missing | `pnpm bindings`; confirm `.cargo/config.toml` is at the repo root |
 | `cargo` cannot find GTK/WebKit | Install the Linux packages above |
 | Dialogs invisible on a headless display | WebKit env variables above |

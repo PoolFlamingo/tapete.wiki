@@ -10,7 +10,7 @@ Código: `src/features/shell/` y `src/features/settings/`.
 
 | Fichero | Responsabilidad |
 |---|---|
-| `app-shell.tsx` | `AppShell`: cabecera + área principal; `NombreDeck` (input en línea del nombre del mazo); monta `<Tutorial />` y llama a `useTutorialInicial()` ([Tutoriales](Tutoriales)); monta `<ConfirmarCierre />`; `cambiarVista` pregunta antes de salir de Diseñar con la carta sin guardar (más abajo); `useEnlacesEntrantes` (`src/features/salas/enlaces-entrantes.ts`) pasa a Jugar cuando llega y se acepta un enlace de invitación `proxybuilder://unirse/<código>` (con una partida en marcha se rechaza con un toast; [Juego en línea](Juego-en-línea)). |
+| `app-shell.tsx` | `AppShell`: cabecera + área principal; `NombreDeck` (input en línea del nombre del mazo); monta `<Tutorial />` y llama a `useTutorialInicial()` ([Tutoriales](Tutoriales)); monta `<ConfirmarCierre />`; `cambiarVista` pregunta antes de salir de Diseñar con la carta sin guardar (más abajo); `useEnlacesEntrantes` (`src/features/salas/enlaces-entrantes.ts`) pasa a Jugar cuando llega y se acepta un enlace de invitación `proxybuilder://unirse/<código>` o `tapete://unirse/<código>` (con una partida en marcha se rechaza con un toast; [Juego en línea](Juego-en-línea)). |
 | `scroll-por-vista.ts` | `useScrollPorVista(vista, raiz)`: recuerda el scroll de cada vista y lo devuelve al volver a ella (más abajo). |
 | `confirmar-cierre.tsx` | `ConfirmarCierre`: la guarda que pregunta antes de cerrar la ventana cuando se perdería algo (más abajo). |
 | `use-deck-inicial.ts` | `useDeckInicial()`: arranque del mazo, el autoguardado, el plan y las teclas de deshacer/rehacer. |

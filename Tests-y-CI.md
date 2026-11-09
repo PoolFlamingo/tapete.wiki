@@ -60,11 +60,12 @@ Filosofía: los componentes de React no se renderizan en los tests. El código p
 | `src/lib/__tests__/` | `cartas`, `deck-ops`, `dialogos`, `errores`, `idiomas` (la tabla de idiomas), `image-url`, `imagen-viva`, `tema-inicial`, `temas-instalados`, `trabajos` (el ayudante de trabajos que escucha antes de lanzar), `cierre` (la guarda de cierre: `pendientes` / `hayPendientes` con cada razón, altas y bajas de diálogos en el registro, varios diálogos a la vez, un mazo que no se pudo guardar) |
 | `src/i18n/__tests__/` | `traducir` (respaldo idioma, inglés, español; formas del plural ruso por `n`; un `n` que no es número usa `other`; números con el formato del idioma de la interfaz; `cargarDiccionario`) |
 | `src/components/__tests__/` | `emoji` (la bandera de cada idioma tiene imagen; pintado a texto con `react-dom/server`, sin DOM) |
+| `src/components/emoji/__tests__/` | `insertar` (`insertarEnCursor`: en el cursor, sustituyendo lo seleccionado, al final sin selección, posiciones fuera de rango recortadas, nada si pasaría del máximo; `idiomaDelSelector`: el chino y el rumano) |
 | `src/features/decklist/__tests__/` | `acciones` |
 | `src/features/export/__tests__/` | `acciones` |
 | `src/features/library/__tests__/` | `organizar` (filtrar, ordenar, agrupar, selección), `partidas-deck` (porcentaje de victorias) |
 | `src/features/mesa/__tests__/`, `mesa/dados/__tests__/`, `mesa/listas/__tests__/` | La lógica de la pantalla de la mesa de juego (arrastre, atajos, búsqueda, chat, cuentas, daño de comandante, equipos, disposición, sonidos, física y geometría de los dados, elección de lista…); véase [Mesa de juego](Mesa-de-juego) |
-| `src/features/salas/__tests__/` | `enlaces-entrantes` (un enlace de invitación que llega se guarda para «Jugar con amigos», o se rechaza con una partida en marcha) |
+| `src/features/salas/__tests__/` | `enlaces-entrantes` (un enlace de invitación que llega se guarda para «Jugar con amigos», o se rechaza con una partida en marcha), `codigo` (códigos y enlaces pegados, con cualquiera de los dos esquemas), `formato-sala` |
 | `src/features/preview/__tests__/` | `acciones-carta`, `arrastrar-ficheros` |
 | `src/features/variants/__tests__/` | `vincular` |
 | `src/features/card-editor/__tests__/` | `propagar` (aplicar a la carta / copias / todas) |
@@ -98,7 +99,7 @@ Lo que **no** tiene test automático: el plugin de Kotlin, el instalador del sis
 
 ### Guarda de la configuración del actualizador
 
-`src-tauri/src/actualizar.rs` tiene un test, `la_configuracion_del_actualizador_es_valida`, que lee `tauri.conf.json` y comprueba que `createUpdaterArtifacts` es true, que `requireSignedVersion` es true, que el endpoint es una URL `releases/latest/download/latest.json` de GitHub y que la clave pública se decodifica como una clave minisign con el id de clave esperado. Motivo: romper cualquiera de estas cosas deja en silencio a todas las copias instaladas sin actualizaciones. Véase [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas).
+`src-tauri/src/actualizar.rs` tiene un test, `la_configuracion_del_actualizador_es_valida`, que lee `tauri.conf.json` y comprueba que `createUpdaterArtifacts` es true, que `requireSignedVersion` es true, que los endpoints son exactamente el `latest.json` del repositorio `tapete` y después el de `proxy-builder`, en ese orden (el segundo es el respaldo mientras el repositorio no se renombre), y que la clave pública se decodifica como una clave minisign con el id de clave esperado. Motivo: romper cualquiera de estas cosas deja en silencio a todas las copias instaladas sin actualizaciones. Véase [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas).
 
 Una segunda guarda, `la_feature_de_pruebas_no_se_activa_nunca_sola`, lee `Cargo.toml`, `ci.yml`, `release.yml`, `package.json` y `tauri.conf.json` (`include_str!`) y falla si la feature `actualizar-local` (un actualizador apuntado a un `latest.json` local, para emuladores) está activa por defecto o aparece mencionada en cualquiera de ellos. Motivo: una release compilada con ella no buscaría actualizaciones en GitHub.
 

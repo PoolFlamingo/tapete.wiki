@@ -297,7 +297,7 @@ Todo comando que necesita el servidor falla con `Network` `sin_servidor` si no h
 
 | Comando | Para qué |
 |---|---|
-| `enlace_pendiente` | El código del enlace `proxybuilder://unirse/<código>` con el que arrancó la app, una vez (después, `null`). Los enlaces que llegan más tarde vienen como el evento `salas://enlace`. |
+| `enlace_pendiente` | El código del enlace `proxybuilder://unirse/<código>` (o `tapete://unirse/<código>`) con el que arrancó la app, una vez (después, `null`). Los enlaces que llegan más tarde vienen como el evento `salas://enlace`. |
 | `enlace_invitacion` | El enlace de invitación de un código (el que se copia en el panel), o `null`. |
 
 ### Síncrono frente a asíncrono
@@ -433,7 +433,7 @@ La cancelación es cooperativa: no se mata nada; el trabajador comprueba el flag
 | `pbdeck://abierto` | `string` (un `content://`) | `abrir.rs`, cuando otra app abre un `.pbdeck` con esta | `features/library/abrir-pbdeck.ts` |
 | `pasar://receptor`, `pasar://emisor`, `pasar://cerca` | `EstadoReceptor`, `EstadoEmisor`, `EquipoCerca[]` | `pasar/` | `features/pasar/estado.ts` |
 | `pasar://imagenes-progress` / `pasar://imagenes-done` | `ImagenesProgreso` / `ImagenesFin` | `pasar_completar` | `features/pasar/imagenes.ts` |
-| `salas://enlace` | `string` (el código) | `enlace.rs`, cuando un enlace `proxybuilder://unirse/…` llega a la app ya abierta | `features/salas/enlaces-entrantes.ts` |
+| `salas://enlace` | `string` (el código) | `enlace.rs`, cuando un enlace `proxybuilder://unirse/…` o `tapete://unirse/…` llega a la app ya abierta | `features/salas/enlaces-entrantes.ts` |
 
 `original://`, `packs://`, `names://` y `update://progress` no tienen id de trabajo: pertenecen a un único comando que se espera (el propio `invoke` se resuelve cuando termina la descarga), no se pueden cancelar y se escuchan directamente con `on()`.
 

@@ -128,7 +128,7 @@ flowchart LR
 There is one OS process (the Tauri app) with three execution contexts:
 
 1. **Rust main process.** Tauri event loop, plugin handlers, `AppState`. Sync `#[tauri::command]` functions run on the Tauri side; `async` commands run on Tauri's async runtime (tokio). Long work is moved to `tauri::async_runtime::spawn` (network-bound jobs: `resolve_decklist`, `identify_batch`) or `spawn_blocking` (CPU-bound: `export_pdf`). Within a job, rayon thread pools do per-image parallel work (the PDF export builds its own pool of at most 8 threads in `commands/export.rs` → `exportar`).
-2. **The WebView** (WebKitGTK on Linux, WebView2 on Windows, WKWebView on macOS). Loads `dist/` (or the Vite dev server on port 1420). Its CSP forbids any network except IPC (`connect-src: ipc: http://ipc.localhost`). Images come from the custom `pbimg:` scheme.
+2. **The WebView** (WebKitGTK on Linux, WebView2 on Windows, WKWebView on macOS). Loads `dist/` (or the Vite dev server on port 1520). Its CSP forbids any network except IPC (`connect-src: ipc: http://ipc.localhost`). Images come from the custom `pbimg:` scheme.
 3. **Worker threads/pools** inside Rust (rayon, `spawn_blocking`, the `renders` semaphore that bounds concurrent thumbnail renders to the number of cores, `AppState.renders`).
 
 The WebView and Rust communicate through exactly three channels:
@@ -245,7 +245,7 @@ Versions are the declared ranges in the manifests; the resolved versions in `src
 | Rust edition / MSRV | 2021, `rust-version = "1.92"` | | |
 | Front end | React, React DOM | `^19.1.0` | |
 | State | Zustand | `^5.0.15` | |
-| UI kit | Radix UI (`radix-ui ^1.5.0`), `lucide-react ^1.17.0` (only in `components/ui/`), `@iconify/utils` + `@iconify/json` (see [Icons](Icons)), `sonner ^2.0.7`, `react-resizable-panels ^4.11.2`, `@dnd-kit/core ^6.3.1` | | |
+| UI kit | Radix UI (`radix-ui ^1.5.0`), `lucide-react ^1.17.0` (only in `components/ui/`), `@iconify/utils` + `@iconify/json` (see [Icons](Icons)), `sonner ^2.0.7`, `react-resizable-panels ^4.11.2`, `@dnd-kit/core ^6.3.1`, `emoji-mart 5.6.0` + `@emoji-mart/data 1.2.1` (the chat's emoji picker, see [Game Table](Game-Table)) | | |
 | Styling | Tailwind CSS 4 (`@tailwindcss/vite`), `tw-animate-css` | `^4.3.0` | |
 | Build | Vite `^7.3.6`, TypeScript `~5.8.3` | | |
 | Tests / lint | Vitest `^5.0.1` (happy-dom), Biome `2.4.13`, knip `^6.34.0` | | |

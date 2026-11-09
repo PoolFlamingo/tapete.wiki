@@ -297,7 +297,7 @@ Every command that needs the server fails with `Network` `sin_servidor` when the
 
 | Command | Purpose |
 |---|---|
-| `enlace_pendiente` | The code of the `proxybuilder://unirse/<code>` link that started the app, once (then `null`). Links that arrive later come as the `salas://enlace` event. |
+| `enlace_pendiente` | The code of the `proxybuilder://unirse/<code>` (or `tapete://unirse/<code>`) link that started the app, once (then `null`). Links that arrive later come as the `salas://enlace` event. |
 | `enlace_invitacion` | The invitation link of a code (the one copied in the panel), or `null`. |
 
 ### Sync versus async
@@ -433,7 +433,7 @@ Cancellation is cooperative: nothing is killed; the worker checks the flag. Both
 | `pbdeck://abierto` | `string` (a `content://`) | `abrir.rs`, when another app opens a `.pbdeck` with this one | `features/library/abrir-pbdeck.ts` |
 | `pasar://receptor`, `pasar://emisor`, `pasar://cerca` | `EstadoReceptor`, `EstadoEmisor`, `EquipoCerca[]` | `pasar/` | `features/pasar/estado.ts` |
 | `pasar://imagenes-progress` / `pasar://imagenes-done` | `ImagenesProgreso` / `ImagenesFin` | `pasar_completar` | `features/pasar/imagenes.ts` |
-| `salas://enlace` | `string` (the code) | `enlace.rs`, when a `proxybuilder://unirse/…` link reaches the running app | `features/salas/enlaces-entrantes.ts` |
+| `salas://enlace` | `string` (the code) | `enlace.rs`, when a `proxybuilder://unirse/…` or `tapete://unirse/…` link reaches the running app | `features/salas/enlaces-entrantes.ts` |
 
 `original://`, `packs://`, `names://` and `update://progress` have no job id: they belong to a single awaited command (the `invoke` itself resolves when the download ends), are not cancelable, and are listened to directly with `on()`.
 

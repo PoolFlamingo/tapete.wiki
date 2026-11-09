@@ -172,13 +172,13 @@ The generic atomic writer is `store/blobs.rs` → `escribir_atomico(destino, byt
 | Key | Value / meaning |
 |---|---|
 | `productName`, `identifier`, `version` | `Proxy Builder`, a reverse-DNS bundle identifier (read it in the file), `2.5.3` (kept in step with `Cargo.toml` and `package.json`; see [Releases and Auto Updates](Releases-and-Auto-Updates)) |
-| `build` | `beforeDevCommand: pnpm dev`, `devUrl: http://localhost:1420`, `beforeBuildCommand: pnpm build`, `frontendDist: ../dist` |
+| `build` | `beforeDevCommand: pnpm dev`, `devUrl: http://localhost:1520` (must match the Vite port in `vite.config.ts`), `beforeBuildCommand: pnpm build`, `frontendDist: ../dist` |
 | `app.windows[0]` | label `main`, 1440x900, minimum 960x640, `visible: false`, `backgroundColor: #1d1b19`, `create: false` (built by `crear_ventana`) |
 | `tauri.android.conf.json` | A JSON merge patch applied only for Android builds. A merge patch replaces arrays whole, so it restates `app.windows` entirely (the same window without the desktop minimum size) and sets `bundle.android.minSdkVersion` to 26. |
-| `plugins.deep-link` | `desktop.schemes` and, for phones, `mobile` with the scheme `proxybuilder` (`appLink: false`: a custom scheme, no verified web links). On Android the matching `intent-filter` is in the `AndroidManifest.xml`. |
+| `plugins.deep-link` | `desktop.schemes` and, for phones, `mobile` with the schemes `proxybuilder` and `tapete` (`appLink: false`: custom schemes, no verified web links; both must match `enlace::ESQUEMAS`, which a test checks). On Android the matching `intent-filter` is in the `AndroidManifest.xml`. |
 | `app.security.csp` | `default-src 'self'`; `script-src 'self' 'wasm-unsafe-eval'`; `img-src 'self' pbimg: http://pbimg.localhost data: blob:`; `style-src 'self' 'unsafe-inline'`; `font-src 'self' data: pbimg: http://pbimg.localhost`; `connect-src ipc: http://ipc.localhost`; `object-src 'none'`; `base-uri 'self'`; `form-action 'none'`. `devCsp` is `null` (Vite HMR works in dev). |
 | `bundle` | `targets: all`, `createUpdaterArtifacts: true`, category Utility; Debian package `depends: []` (WebKitGTK is not forced as a dependency here) |
-| `plugins.updater` | Minisign public key, endpoint `https://github.com/PoolFlamingo/proxy-builder/releases/latest/download/latest.json`, `requireSignedVersion: true`, Windows `installMode: passive` |
+| `plugins.updater` | Minisign public key, two endpoints in order, `https://github.com/PoolFlamingo/tapete/releases/latest/download/latest.json` and then `https://github.com/PoolFlamingo/proxy-builder/releases/latest/download/latest.json` (see [Releases and Auto-Updates](Releases-and-Auto-Updates)), `requireSignedVersion: true`, Windows `installMode: passive` |
 
 Consequences of the CSP: the WebView cannot `fetch` anything outside IPC, cannot load remote scripts or images, and cannot submit forms. `'wasm-unsafe-eval'` lets the WebView compile WebAssembly (the physics of the 3D dice, see [Game Table](Game-Table)); it does not allow `eval` of JavaScript. `style-src 'unsafe-inline'` is needed by React inline styles and the injected `<style>` for installed themes. Fonts for installed themes come from `pbimg://…/f/…`. The test `la_configuracion_del_actualizador_es_valida` in `src-tauri/src/actualizar.rs` reads `tauri.conf.json` and fails if updater signing, the endpoint shape or the public key header change.
 
@@ -196,7 +196,7 @@ Three files, all for window `main`. `default.json` (every platform) grants only:
 | `tauri-plugin-barcode-scanner` (mobile) | JS (`src/lib/escaner.ts`) | The camera that reads a QR |
 | `tauri-plugin-opener` | Rust (`OpenerExt` in `commands/export.rs`, `commands/temas.rs`) | Open exported files, reveal in folder, open the tweakcn community page |
 | `tauri-plugin-updater` | Rust only (`actualizar.rs`) | Check, download, verify signature, install |
-| `tauri-plugin-deep-link` | Rust only (`enlace.rs`, set up in `lib.rs`) | `proxybuilder://` invitation links, also on Android (`mobile` section of the configuration); no capability entry because the screen never calls it |
+| `tauri-plugin-deep-link` | Rust only (`enlace.rs`, set up in `lib.rs`) | `proxybuilder://` and `tapete://` invitation links, also on Android (`mobile` section of the configuration); no capability entry because the screen never calls it |
 | `tauri-plugin-single-instance` (desktop, feature `deep-link`) | Rust only (`lib.rs`), not with `PB_PERFIL` | A second launch hands its arguments (the link) to the open app |
 | `tauri-plugin-window-state` (desktop) | Plugin + Rust `save_window_state` | Remember size, position, maximised; never visibility |
 
@@ -236,13 +236,13 @@ Other platform dependencies: `gtk` on Linux and `arboard` elsewhere, both for re
 | `android.rs` and `plugins/android-extra/` | The contract with the Kotlin plugin: share, install an APK, screen, multicast, names, files opened from outside | this page |
 | `fichero.rs`, `abrir.rs`, `commands/fichero.rs` | Chosen files as paths or `content://`; opening a `.pbdeck` from another app; sharing | [IPC and Error Handling](IPC-and-Error-Handling#paths-and-content-uris), [Export](Export) |
 | `pasar/` (`encontrar`, `recibir`, `enviar`, `imagenes`, `protocolo`, `tipos`), `store/linaje.rs` and `commands/pasar.rs` | Moving decks between devices over the shared iroh node; the deck lineage table | [Deck Sharing](Deck-Sharing) |
-| `enlace.rs` | Invitation links `proxybuilder://unirse/<code>`: validation, `enlace_pendiente`, `enlace_invitacion` | [Online Play](Online-Play) |
+| `enlace.rs` | Invitation links `proxybuilder://unirse/<code>` and `tapete://unirse/<code>` (generates the first, accepts both): validation, `enlace_pendiente`, `enlace_invitacion` | [Online Play](Online-Play) |
 | `mesa/` (`sesion`, `preparar`, `imagenes`, `guardada`, `tapete`, `ejemplo`) | The game table session around the `mesa` crate, deck and image preparation, the saved game, the mat | [Game Table](Game-Table) |
 | `red/` (`perfil`, `identidad`, `nodo`, `protocolo`, `codigo`, `anfitrion`, `invitado`, `mirada`, `imagenes`, `latencia`, `mesa`, `colores`, `servidor/`) and `commands/{red,salas}.rs` | Online play: debug profiles, identity, iroh node, game protocol, direct code, host and guest, spectators, images over the network, the room-server client and the room in the app | [Online Play](Online-Play) |
 
 ## Android and the mobile layer
 
-The same crate builds for Android (`pnpm tauri android build`, project in `src-tauri/gen/android/`, which is versioned: minSdk 26, package `com.estigio.proxybuilder`, `intent-filter`s for `proxybuilder://` and for `.pbdeck` files, a `FileProvider` over the cache). There is one app crate and one Rust code base; what differs sits behind `cfg(mobile)` / `cfg(target_os = "android")` and in the files below. Desktop behaviour must not change (the lifecycle, TLS and Kotlin hooks are no-ops there). See [Mobile](Mobile) for the whole picture, including the screen side.
+The same crate builds for Android (`pnpm tauri android build`, project in `src-tauri/gen/android/`, which is versioned: minSdk 26, package `com.estigio.proxybuilder`, `intent-filter`s for `proxybuilder://`, `tapete://` and `.pbdeck` files, a `FileProvider` over the cache). There is one app crate and one Rust code base; what differs sits behind `cfg(mobile)` / `cfg(target_os = "android")` and in the files below. Desktop behaviour must not change (the lifecycle, TLS and Kotlin hooks are no-ops there). See [Mobile](Mobile) for the whole picture, including the screen side.
 
 ```mermaid
 flowchart LR
@@ -291,7 +291,7 @@ The rule: **only Rust calls the plugin**, through `src-tauri/src/android.rs`, on
 | What | Desktop | Android |
 |---|---|---|
 | Window state | `tauri-plugin-window-state` (+ capability `escritorio`) | none |
-| Single instance, `proxybuilder://` registration at run time | yes | the OS and the manifest do it |
+| Single instance, `proxybuilder://` and `tapete://` registration at run time | yes | the OS and the manifest do it |
 | Updater | installer of the platform | the APK (below, and [Releases and Auto Updates](Releases-and-Auto-Updates)) |
 | Clipboard image | `gtk` / `arboard` | none |
 | Dialogs | paths | `content://` |

@@ -152,7 +152,7 @@ Para cada `Page` del plan: inicia una página krilla de `widthMm x heightMm` (co
 
 `dibujar_lineas`: todos los segmentos de guía de una página como un único trazado con `LineCap::Butt`; el color sale de `color_hex` (`#rrggbb`; lo que no se pueda interpretar es negro); el grosor del trazo es `css_px_to_pt(widthPx)` con un mínimo de 0,05 pt.
 
-`documento(meta)`: sin metadatos XMP; el título sale del mazo; productor y creador «Proxy Builder»; `document_id` de `PdfMeta`. No hay fecha, así que el mismo mazo produce los mismos bytes (test `dos_veces_lo_mismo_dan_los_mismos_bytes`); la capa de exportación deriva `document_id` de un hash del plan y de las claves de las imágenes.
+`documento(meta)`: sin metadatos XMP; el título sale del mazo; productor y creador «Tapete» (el nombre visible de la app); `document_id` de `PdfMeta`. No hay fecha, así que el mismo mazo produce los mismos bytes (test `dos_veces_lo_mismo_dan_los_mismos_bytes`); la capa de exportación deriva `document_id` de un hash del plan y de las claves de las imágenes.
 
 Errores (`PdfError`): `Geometry`, `Image(msg)`, `Write(msg)`, `Cancelled`. La app los convierte en `commands/export.rs`: `Cancelled` -> `ErrorCode::Cancelled`, los demás -> `ErrorCode::Pdf` con `detalle`.
 

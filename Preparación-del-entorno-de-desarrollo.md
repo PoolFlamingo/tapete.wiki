@@ -117,11 +117,26 @@ flowchart LR
 | `src-tauri/capabilities/` | Permisos de Tauri de la ventana principal: `default.json` (incluido `core:window:allow-destroy`, que necesita la guarda de cierre; sin permiso `fs`, todo el acceso a disco pasa por comandos de Rust), `escritorio.json` (solo escritorio: estado de la ventana) y `movil.json` (móviles: la cámara del QR) |
 | `src-tauri/plugins/android-extra/` | El plugin de Tauri propio del proyecto para lo que solo hace Android, con su Kotlin; miembro del workspace |
 | `src-tauri/gen/android/` | El proyecto de Android (Gradle), versionado; el `keystore.properties` de dentro lo ignora git |
-| `scripts/` | `idiomas.mjs`, `sin-title-nativo.mjs`, `release.mjs`, `release-notas.mjs`, `tipos-impresos.mjs` (regenera `crates/proxy-core/assets/tipos-impresos.json` desde Scryfall, las líneas de tipo impresas por idioma; se ejecuta a mano cuando un set añade tipos, necesita red y tarda unos diez minutos por idioma por el límite de ritmo de Scryfall), `iconos.mjs` (`pnpm iconos`: los iconos de Iconify incluidos, véase [Iconos](Iconos)), `emoji-noto.mjs` (copia a `src/assets/emoji/` las imágenes de Noto Color Emoji que usa la interfaz; se ejecuta a mano, con red o con `--desde <clon>`, y pide `inkscape` en el `PATH` solo cuando un SVG pasa de 64 KB y hay que pasarlo a PNG), `android-env.sh` (el entorno de Android), `i18n-anadir.py` (añade cadenas a los 15 diccionarios sin pisarse), `sin-hover-solo.mjs` (`pnpm check:tactil`), `__tests__/`, `icono.py` y `reverso.py` (generan el icono de la app y el reverso genérico de carta con Pillow; se ejecutan a mano) |
+| `scripts/` | `idiomas.mjs`, `sin-title-nativo.mjs`, `release.mjs`, `release-notas.mjs`, `tipos-impresos.mjs` (regenera `crates/proxy-core/assets/tipos-impresos.json` desde Scryfall, las líneas de tipo impresas por idioma; se ejecuta a mano cuando un set añade tipos, necesita red y tarda unos diez minutos por idioma por el límite de ritmo de Scryfall), `iconos.mjs` (`pnpm iconos`: los iconos de Iconify incluidos, véase [Iconos](Iconos)), `emoji-noto.mjs` (copia a `src/assets/emoji/` las imágenes de Noto Color Emoji que usa la interfaz; se ejecuta a mano, con red o con `--desde <clon>`, y pide `inkscape` en el `PATH` solo cuando un SVG pasa de 64 KB y hay que pasarlo a PNG), `android-env.sh` (el entorno de Android), `i18n-anadir.py` (añade cadenas a los 15 diccionarios sin pisarse), `sin-hover-solo.mjs` (`pnpm check:tactil`), `__tests__/`, `icono.py` (termina el icono de la app después de `pnpm tauri icon`, véase «El icono de la app») y `reverso.py` (genera el reverso genérico de carta con Pillow; se ejecuta a mano) |
 | `docs/` | `packs-de-marcos.md` (formato de los packs de marcos) y `presentacion/` (capturas del README; `en/` para las inglesas) |
 | `.github/workflows/` | `ci.yml`, `release.yml`, `auditoria.yml` |
 
 `src-tauri/Cargo.toml` define el workspace (`members = [".", "crates/proxy-core", "crates/mesa", "plugins/android-extra"]`) y los perfiles. La biblioteca de la app se llama `proxy_builder_lib` (el sufijo `_lib` evita un choque de nombres con el binario en Windows).
+
+## El icono de la app
+
+El icono es el logo de la app, el mismo que el de la web: una mano que juega una carta (`game-icons:card-play` de Iconify, de game-icons.net con licencia CC BY 3.0, que pide atribución) sobre un cuadrado redondeado verde paño. Las fuentes son dos SVG en `src-tauri/icons/`: `icono.svg` (el icono entero) y `icono-frente.svg` (solo el dibujo, dentro de la zona segura de 66 dp, para el primer plano del icono adaptable de Android). Dentro de la app el mismo logo es `<Logo>` (`src/components/logo.tsx`), pintado con los colores de la marca, que no siguen el tema.
+
+Cuando cambie el diseño, se rehace a mano en tres pasos:
+
+```bash
+(cd src-tauri && cargo run -p proxy-core --example icono)   # icono-1024.png e icono-frente-1024.png
+pnpm tauri icon src-tauri/icons/icono-1024.png               # todos los tamaños de escritorio y Android
+python3 scripts/icono.py                                     # icono adaptable de Android, quita icons/ios/
+```
+
+- El ejemplo `icono` (`src-tauri/crates/proxy-core/examples/icono.rs`) pinta los SVG con `resvg`, que ya es dependencia de `proxy-core`, así que el icono no depende de un programa del sistema que pinte SVG y quizá trate los degradados de otra forma. Quita el premultiplicado del alfa antes de guardar el PNG.
+- `tauri icon` pone como primer plano adaptable de Android el icono entero (con su cuadrado redondeado) sobre fondo blanco; la máscara del lanzador recortaría entonces un cuadrado dentro de una forma blanca. `scripts/icono.py` cambia el PNG de primer plano de cada densidad por solo el dibujo y pone `ic_launcher_background` al verde del paño `#14532D`, así que la máscara recorta el verde. También borra `src-tauri/icons/ios/`, que la app no usa.
 
 ## El flujo de bindings (ts-rs)
 

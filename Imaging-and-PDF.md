@@ -152,7 +152,7 @@ For each `Page` in the plan: start a krilla page of `widthMm x heightMm` (conver
 
 `dibujar_lineas`: all guide segments of a page as a single path stroked with `LineCap::Butt`; colour from `color_hex` (`#rrggbb`; anything unparsable is black); stroke width `css_px_to_pt(widthPx)` with a floor of 0.05 pt.
 
-`documento(meta)`: no XMP metadata; title from the deck; producer and creator "Proxy Builder"; `document_id` from `PdfMeta`. There is no date, so the same deck produces the same bytes (test `dos_veces_lo_mismo_dan_los_mismos_bytes`); the export layer derives `document_id` from a hash of the plan and the image keys.
+`documento(meta)`: no XMP metadata; title from the deck; producer and creator "Tapete" (the visible name of the app); `document_id` from `PdfMeta`. There is no date, so the same deck produces the same bytes (test `dos_veces_lo_mismo_dan_los_mismos_bytes`); the export layer derives `document_id` from a hash of the plan and the image keys.
 
 Errors (`PdfError`): `Geometry`, `Image(msg)`, `Write(msg)`, `Cancelled`. The app maps them in `commands/export.rs`: `Cancelled` -> `ErrorCode::Cancelled`, others -> `ErrorCode::Pdf` with `detalle`.
 

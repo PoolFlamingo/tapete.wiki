@@ -117,7 +117,7 @@ Opened by `useUi.abrir({ tipo: "fichas" })` ("Detect tokens" button, disabled wh
 
 ## Importing from Archidekt
 
-The "Import from URL" section calls `import_archidekt { url, includeSideboard }` (`commands/cards.rs`). It extracts the deck id with `archidekt::id_de_url`, GETs `https://archidekt.com/api/decks/{id}/` with a `ProxyBuilder/<version>` user agent, maps 404/403 to `NotFound` and other non-success statuses to `Network`, then `archidekt::desde_json(text, include_sideboard)` returns `ArchidektImport { text, list }`. The panel puts `r.text` into the text box (`setSinHistorial`) and announces "List imported from Archidekt (N cards)"; it does **not** load the cards: the user still presses "Load list". A bad URL is `InvalidInput` with `motivo = "bad_url"`.
+The "Import from URL" section calls `import_archidekt { url, includeSideboard }` (`commands/cards.rs`). It extracts the deck id with `archidekt::id_de_url`, GETs `https://archidekt.com/api/decks/{id}/` with the shared `tls::AGENTE` user agent (`Tapete/<version> (+https://tapete.zodhub.app)`), maps 404/403 to `NotFound` and other non-success statuses to `Network`, then `archidekt::desde_json(text, include_sideboard)` returns `ArchidektImport { text, list }`. The panel puts `r.text` into the text box (`setSinHistorial`) and announces "List imported from Archidekt (N cards)"; it does **not** load the cards: the user still presses "Load list". A bad URL is `InvalidInput` with `motivo = "bad_url"`.
 
 Gotcha: this is the one place where Rust talks to a host directly with `reqwest::Client` instead of going through `fuentes::Externo` (see [External Sources](External-Sources)). The panel text states that Moxfield cannot be imported (copy and paste its list instead).
 

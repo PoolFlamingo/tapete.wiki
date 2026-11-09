@@ -22,7 +22,7 @@ Un paso señala una zona con un **ancla**: el valor de un atributo `data-tutoria
 
 | Pantalla (`Vista`) | Ancla | Título | Elemento (fichero) |
 |---|---|---|---|
-| `deck` | ninguna | Te damos la bienvenida a Proxy Builder | |
+| `deck` | ninguna | Te damos la bienvenida a Tapete | |
 | | `pestanas` | Cinco pantallas | el `ToggleGroup` de vistas (`shell/app-shell.tsx`) |
 | | `nombre-deck` | El nombre del deck | el campo `NombreDeck` (`shell/app-shell.tsx`) |
 | | `lista-cuadro` | La lista de cartas | el panel del editor de la lista (`decklist/decklist-panel.tsx`) |

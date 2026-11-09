@@ -66,7 +66,7 @@ For orientation, other outbound calls have their own guard:
 
 | Method | Behaviour |
 |---|---|
-| `Externo::nuevo()` | Builds the client: user agent `ProxyBuilder/<version>`, 20 s timeout, the redirect policy above. |
+| `Externo::nuevo()` | Builds the client: user agent `tls::AGENTE` (`Tapete/<version> (+https://tapete.zodhub.app)`, shared by every HTTP client of the app), 20 s timeout, the redirect policy above. |
 | `bajar(url, tope) -> Vec<u8>` | Allow-list check, GET, status check (`NotFound` for 404, `Network` otherwise), size cap, whole body in memory. |
 | `bajar_como_navegador(url, tope)` | Same but sends a desktop-browser user agent; Google Fonts only serves woff2 to browsers it knows. |
 | `bajar_a_fichero(url, ruta, tope, progreso) -> sha256 hex` | Streams to a file with a 600 s timeout, hashes while writing, reports `(bytes, total?)`, deletes the partial file if the cap is exceeded. Used for the 52 MB MTGJSON zip. |

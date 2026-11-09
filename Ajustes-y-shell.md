@@ -25,7 +25,7 @@ Código: `src/features/shell/` y `src/features/settings/`.
 
 De izquierda a derecha:
 
-1. Logo y título («Proxy Builder», subtítulo «Scryfall · listo para imprimir»; el subtítulo se oculta por debajo del punto `lg` para que una ventana estrecha deje sitio al nombre del deck).
+1. Logo y título: `<Logo>` (`src/components/logo.tsx`: la mano que juega una carta, `game-icons:card-play` de Iconify, sobre el cuadrado redondeado verde del paño, el mismo que el icono de la app y el de la web; sus colores son los de la marca y no siguen el tema, así que se ve igual con cualquier tema) y «Tapete» (el nombre visible desde la 4.0.0), subtítulo «Scryfall · listo para imprimir»; el subtítulo se oculta por debajo del punto `lg` para que una ventana estrecha deje sitio al nombre del deck).
 2. Un `ToggleGroup` de selección única ligado a `useUi().vista`: **Deck**, **Diseñar**, **Biblioteca**, **Buscar** (véase [Búsqueda de cartas](Búsqueda-de-cartas)), **Jugar** (icono `lucide:swords`, la mesa de juego). `onValueChange` solo acepta estos cinco valores (pulsar el elemento activo devuelve un valor vacío que se ignora, así que siempre hay uno seleccionado).
 3. `NombreDeck` (oculto en las vistas Biblioteca y Jugar): un `Input` que edita `deck.name`. Confirma al perder el foco o con Enter, Escape revierte; un valor vacío revierte; los cambios pasan por `useDeck.setSinHistorial({ name })` (se guarda, no se puede deshacer). Mide 16 rem pero puede encogerse hasta 6 rem (`min-w-24 shrink`) en una ventana estrecha.
 4. A la derecha: `SaveIndicator`, `BotonActualizar`, el botón de **ayuda** (botón de icono `lucide:circle-help`, con tooltip y `aria-label` «Tutorial de esta pantalla»; llama a `useUi().abrirTutorial(vista)` con la pantalla actual, véase [Tutoriales](Tutoriales)) y el botón de **Ajustes** (por debajo de `lg`, solo su icono; el tooltip dice entonces «Ajustes», salvo que lleve el aviso de actualización).
@@ -110,7 +110,7 @@ flowchart TD
     D --> E["pendientes(deckSinGuardar) en lib/cierre.ts"]
     E --> F{"¿hayPendientes?"}
     F -->|"no"| G["return sin preventDefault: el envoltorio de Tauri llama a destroy(), la ventana se cierra"]
-    F -->|"sí"| H["preventDefault + Confirmar: ¿Cerrar Proxy Builder?"]
+    F -->|"sí"| H["preventDefault + Confirmar: ¿Cerrar Tapete?"]
     H --> I["Cancelar: se queda, vuelve a preguntar en el siguiente intento"]
     H --> J["Cerrar igualmente: cancelarTrabajo si hay uno, guarda el mazo, destroy()"]
     H --> K["Guardar y cerrar (solo con la carta sin guardar): useEdicion.pendiente.guardar() y cierra; si guardar falla, el diálogo y la ventana se quedan"]
@@ -222,7 +222,7 @@ Cada control escribe un campo de `useUi().mesa` (`PreferenciasMesa` en `src/stor
 | Pieza | Comportamiento |
 |---|---|
 | `useActualizacionAutomatica()` | Solo cuando `useUi().actualizarSola` es verdadero (por defecto). Tras 8 s (`PRIMERA_MS`) y después cada 6 h (`CADA_MS`): `iniciar()`; si no está soportada, se detiene; `buscar()`; si existe una versión, `bajar()`. Los fallos de red o la ausencia de release son silenciosos. Los temporizadores se limpian al desactivar el interruptor. |
-| `useAvisosActualizacion()` | Un único `useActualizacion.subscribe`, montado una vez en `App`: un toast de carga «Descargando Proxy Builder {version}…» con el porcentaje como descripción mientras `bajando`; un toast de éxito persistente «Proxy Builder {version} está lista» con una acción **Reiniciar** cuando termina la descarga (una vez por versión); un toast de error «No se ha podido descargar la actualización.» con el error traducido si falla la descarga. Todos usan el id de toast `"actualizacion"` para sustituirse entre sí. |
+| `useAvisosActualizacion()` | Un único `useActualizacion.subscribe`, montado una vez en `App`: un toast de carga «Descargando Tapete {version}…» con el porcentaje como descripción mientras `bajando`; un toast de éxito persistente «Tapete {version} está lista» con una acción **Reiniciar** cuando termina la descarga (una vez por versión); un toast de error «No se ha podido descargar la actualización.» con el error traducido si falla la descarga. Todos usan el id de toast `"actualizacion"` para sustituirse entre sí. |
 | `BotonActualizar` | Botón outline de la barra superior «Actualizar a {version}», visible solo en `lista`/`instalando`; spinner mientras se instala; el tooltip dice si el sistema pedirá una contraseña. |
 | `PuntoActualizacion` | Puntito sobre el botón de Ajustes: ámbar y pulsante mientras `bajando`; del color primario del tema en `lista`/`instalando`. |
 | `useAvisoAjustes()` | Texto de tooltip/aria para el botón de Ajustes mientras hay una actualización en curso («Descargando la {version}…» / «La {version} está lista: reinicia desde Ajustes.»). |

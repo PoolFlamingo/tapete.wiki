@@ -22,7 +22,7 @@ A step points at an area through an **anchor**: the value of a `data-tutorial` a
 
 | Screen (`Vista`) | Anchor | Title (English UI) | Element (file) |
 |---|---|---|---|
-| `deck` | none | Welcome to Proxy Builder | |
+| `deck` | none | Welcome to Tapete | |
 | | `pestanas` | Five screens | the view `ToggleGroup` (`shell/app-shell.tsx`) |
 | | `nombre-deck` | The deck's name | `NombreDeck` input (`shell/app-shell.tsx`) |
 | | `lista-cuadro` | The card list | list editor panel (`decklist/decklist-panel.tsx`) |

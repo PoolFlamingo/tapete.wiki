@@ -25,7 +25,7 @@ Code: `src/features/shell/` and `src/features/settings/`.
 
 Left to right:
 
-1. Logo and title ("Proxy Builder", subtitle "Scryfall . print-ready"; the subtitle is hidden below the `lg` breakpoint so a narrow window keeps room for the deck name).
+1. Logo and title: `<Logo>` (`src/components/logo.tsx`: the hand playing a card, Iconify `game-icons:card-play`, on the felt-green rounded square, the same as the app icon and the website; its colours are the brand's and do not follow the theme, so it looks the same with any theme) and "Tapete" (the visible name since 4.0.0), subtitle "Scryfall . print-ready"; the subtitle is hidden below the `lg` breakpoint so a narrow window keeps room for the deck name).
 2. A single-select `ToggleGroup` bound to `useUi().vista`: **Deck**, **Design** ("Diseñar"), **Library** ("Biblioteca"), **Search** ("Buscar", see [Card-Search](Card-Search)), **Play** ("Jugar", `lucide:swords` icon, the game table). Only these five values are accepted by `onValueChange` (clicking the active item returns an empty value that is ignored, so one is always selected).
 3. `NombreDeck` (hidden in the Library and Play views): an `Input` that edits `deck.name`. Commit on blur or Enter, Escape reverts; an empty value reverts; changes go through `useDeck.setSinHistorial({ name })` (saved, not undoable). It is 16 rem wide but may shrink down to 6 rem (`min-w-24 shrink`) in a narrow window.
 4. Right side: `SaveIndicator`, `BotonActualizar`, the **help** button (ghost icon button with `lucide:circle-help`, tooltip and `aria-label` "Tutorial for this screen"; it calls `useUi().abrirTutorial(vista)` for the current screen, see [Tutorials](Tutorials)) and the **Settings** button (below `lg` only its icon; the tooltip then says «Ajustes» unless it carries the update notice).
@@ -110,7 +110,7 @@ flowchart TD
     D --> E["pendientes(deckSinGuardar) in lib/cierre.ts"]
     E --> F{"hayPendientes?"}
     F -->|"no"| G["return without preventDefault: Tauri's wrapper calls destroy(), window closes"]
-    F -->|"yes"| H["preventDefault + Confirmar: Close Proxy Builder?"]
+    F -->|"yes"| H["preventDefault + Confirmar: Close Tapete?"]
     H --> I["Cancel: stay, ask again at the next attempt"]
     H --> J["Close anyway: cancelarTrabajo if a job runs, save deck, destroy()"]
     H --> K["Save and close (only with an unsaved card): useEdicion.pendiente.guardar(), then close; if saving fails the dialog and the window stay"]
@@ -222,7 +222,7 @@ Each control writes one field of `useUi().mesa` (`PreferenciasMesa` in `src/stor
 | Piece | Behaviour |
 |---|---|
 | `useActualizacionAutomatica()` | Only when `useUi().actualizarSola` is true (default). After 8 s (`PRIMERA_MS`) and then every 6 h (`CADA_MS`): `iniciar()`; if unsupported stop; `buscar()`; if a version exists, `bajar()`. Network failures or no release are silent. Timers are cleared when the switch is turned off. |
-| `useAvisosActualizacion()` | One `useActualizacion.subscribe`, mounted once in `App`: a loading toast "Downloading Proxy Builder X..." with the percentage as description while `bajando`; a persistent success toast "Proxy Builder X is ready" with a **Restart** action when download completes (once per version); an error toast "Couldn't download the update" with the mapped error if the download fails. All use toast id `"actualizacion"` so they replace each other. |
+| `useAvisosActualizacion()` | One `useActualizacion.subscribe`, mounted once in `App`: a loading toast "Downloading Tapete X..." with the percentage as description while `bajando`; a persistent success toast "Tapete X is ready" with a **Restart** action when download completes (once per version); an error toast "Couldn't download the update" with the mapped error if the download fails. All use toast id `"actualizacion"` so they replace each other. |
 | `BotonActualizar` | Top-bar outline button "Update to X" visible only in `lista`/`instalando`; spinner while installing; tooltip says whether the system will ask for a password. |
 | `PuntoActualizacion` | Small dot on the Settings button: amber and pulsing while `bajando`; theme-primary when `lista`/`instalando`. |
 | `useAvisoAjustes()` | Tooltip/aria text for the Settings button while an update is in progress ("Downloading X..." / "X is ready: restart from Settings."). |

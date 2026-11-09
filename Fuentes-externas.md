@@ -66,7 +66,7 @@ A modo de orientación, otras llamadas salientes tienen su propia protección:
 
 | Método | Comportamiento |
 |---|---|
-| `Externo::nuevo()` | Construye el cliente: user agent `ProxyBuilder/<version>`, tiempo de espera de 20 s, la política de redirección de arriba. |
+| `Externo::nuevo()` | Construye el cliente: user agent `tls::AGENTE` (`Tapete/<version> (+https://tapete.zodhub.app)`, el mismo en todos los clientes HTTP de la app), tiempo de espera de 20 s, la política de redirección de arriba. |
 | `bajar(url, tope) -> Vec<u8>` | Comprobación de la lista de permitidos, GET, comprobación del estado (`NotFound` para 404, `Network` en otro caso), tope de tamaño, cuerpo completo en memoria. |
 | `bajar_como_navegador(url, tope)` | Igual, pero envía un user agent de navegador de escritorio; Google Fonts solo sirve woff2 a los navegadores que conoce. |
 | `bajar_a_fichero(url, ruta, tope, progreso) -> sha256 hex` | Escribe en flujo a un fichero con un tiempo de espera de 600 s, calcula el hash mientras escribe, notifica `(bytes, total?)` y borra el fichero parcial si se supera el tope. Se usa para el zip de 52 MB de MTGJSON. |

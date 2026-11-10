@@ -103,7 +103,7 @@ Why a cache directory at all: `renders/` holds only derived data, so it can be d
 
 ### Choosing the width
 
-`anchoPara(mmCarta, escala, tope)` in `preview-pane.tsx`: needed pixels = `cardWidthMm * escala * devicePixelRatio`; pick the smallest `ANCHOS` entry that covers it, capped by the user's "preview quality" preference (`ui-store.calidadVista`, default 488, changed in the decklist panel). A different width is a different cache key, so zooming re-renders at the new size lazily.
+`anchoPara(mmCarta, escala, tope)` in `preview-pane.tsx`: needed pixels = `mmCarta * escala * devicePixelRatio`; pick the smallest `ANCHOS` entry that covers it, capped by the user's "preview quality" preference (`ui-store.calidadVista`, default 488, changed in the decklist panel). A different width is a different cache key, so zooming re-renders at the new size lazily.
 
 ## Zoom
 

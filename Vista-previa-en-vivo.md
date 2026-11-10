@@ -103,7 +103,7 @@ Por qué existe un directorio de caché: `renders/` guarda solo datos derivados,
 
 ### Elegir el ancho
 
-`anchoPara(mmCarta, escala, tope)` en `preview-pane.tsx`: píxeles necesarios = `cardWidthMm * escala * devicePixelRatio`; se elige la entrada más pequeña de `ANCHOS` que los cubra, limitada por la preferencia del usuario «Calidad de la vista previa» (`ui-store.calidadVista`, 488 por defecto, se cambia en el panel de la lista). Un ancho distinto es una clave de caché distinta, así que al hacer zoom se vuelve a renderizar al nuevo tamaño de forma perezosa.
+`anchoPara(mmCarta, escala, tope)` en `preview-pane.tsx`: píxeles necesarios = `mmCarta * escala * devicePixelRatio`; se elige la entrada más pequeña de `ANCHOS` que los cubra, limitada por la preferencia del usuario «Calidad de la vista previa» (`ui-store.calidadVista`, 488 por defecto, se cambia en el panel de la lista). Un ancho distinto es una clave de caché distinta, así que al hacer zoom se vuelve a renderizar al nuevo tamaño de forma perezosa.
 
 ## Zoom
 

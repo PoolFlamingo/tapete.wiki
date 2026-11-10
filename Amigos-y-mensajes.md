@@ -8,7 +8,8 @@ Dónde está:
 
 | Parte | Ficheros |
 |---|---|
-| Lógica en Rust | `src-tauri/src/amigos/` (`mod.rs`, `firma.rs`, `cifrado.rs`, `cliente.rs`, `sincronizar.rs`, `avisar.rs`, `pruebas_servidor.rs`, `vectores/*.json`) |
+| Lógica en Rust | `src-tauri/src/amigos/` (`mod.rs`, `firma.rs`, `cifrado.rs`, `cliente.rs`, `sincronizar.rs`, `avisar.rs`, `fondo.rs`, `pruebas_servidor.rs`, `vectores/*.json`) |
+| Android, con la app cerrada | `src-tauri/plugins/android-extra/android/src/main/java/com/estigio/proxybuilder/extra/AvisosAmigos.kt` (el `Worker` de WorkManager y `Nativo`), `android::avisos_amigos`, `android::pedir_permiso_avisos` |
 | Almacén local | `src-tauri/src/store/amigos.rs`, migración `src-tauri/src/store/migrations/0010_amigos.sql` |
 | Comandos | `src-tauri/src/commands/amigos.rs` (`amigos_*`), y `enlace_invitacion`, `enlace_amigo` en `src-tauri/src/enlace.rs` |
 | Pantalla | `src/features/amigos/` (`amigos-dialog.tsx`, `consentimiento.tsx`, `lista.tsx`, `conversacion.tsx`, `seguridad.tsx`, `boton-amigos.tsx`, `enlaces.ts`, `visto.ts`), `src/stores/amigos-store.ts` |
@@ -139,7 +140,39 @@ Estados de un mensaje (`amigos_mensajes.estado`): los míos pasan de `pendiente`
 
 `avisar::mensajes_nuevos` saca un aviso del sistema solo si la ventana principal **no tiene el foco**, y su texto es solo «Mensaje de <apodo>» o «<apodo> te invita a una partida», **nunca el texto del mensaje**. Rust no escribe prosa: la pantalla le pasa las plantillas traducidas con `amigos_textos` al arrancar y al cambiar de idioma (`TextosAvisosAmigos` en `amigos-dialog.tsx`), y Rust solo cambia `{apodo}`. Sin esos textos no se enseña nada.
 
-Deducido: el comentario de `avisar.rs` habla de un `sync` periódico de Android con WorkManager para cuando la app está cerrada; ese trabajo no existe hoy en el código, así que en Android los mensajes solo llegan con la app abierta y en primer plano.
+En Android el bucle de `sync` se para con la app en segundo plano, así que ese camino solo salta en el escritorio (ventana abierta pero sin el foco).
+
+### Con la app cerrada (Android)
+
+```mermaid
+sequenceDiagram
+    participant W as WorkManager
+    participant K as AvisosAmigos.kt
+    participant R as amigos::fondo (Rust, JNI)
+    participant S as Servidor de Tapete
+    W->>K: cada ~15 min, con red
+    K->>K: ¿app delante? ¿sin permiso? → nada
+    K->>K: lee identidad/clave o abre clave.sellada (Cofre)
+    K->>R: Nativo.comprobar(datos, clave)
+    R->>S: GET /sync (sin cursor, sin ack)
+    S-->>R: mensajes pendientes + amigos
+    R->>R: descifra solo para distinguir texto e invitación; quita los ids de avisados.json
+    R-->>K: [{ amigo, titulo, cuerpo }]
+    K->>K: un aviso por amigo
+```
+
+- **Solo mira.** `fondo::comprobar` llama a `GET /sync` sin `since` y nunca manda `ack` ni toca la base de datos. Los mensajes se quedan en el servidor hasta que la app se abre y su bucle los recoge como siempre, así que un aviso de aquí nunca pierde ni duplica un mensaje en la conversación. Descifra solo para saber si lo último nuevo de cada amigo es un mensaje o una invitación; el texto del aviso es el mismo «Mensaje de <apodo>» / «<apodo> te invita a una partida», nunca el mensaje.
+- **Textos.** En Android, `amigos_textos` también escribe las plantillas en `app_data_dir/amigos/textos-avisos.json` (`fondo::guardar_textos`): el `Worker` no tiene pantalla. Sin ese fichero no se enseña nada.
+- **Sin repetir.** `app_data_dir/amigos/avisados.json` guarda los ids ya avisados que siguen en el servidor (`fondo::avisos_de` se queda solo con esos, así la lista nunca crece más que lo pendiente). Un mensaje que nadie recoge no avisa otra vez cada 15 minutos.
+- **La clave.** El `Worker` lee la identidad como la elige `red::identidad::cargar_o_crear`: la de `identidad/clave` si está en claro y, si no, `identidad/clave.sellada` abierta con la misma clave del Keystore (objeto `Cofre` de `AndroidExtraPlugin.kt`, alias `proxy-builder-identidad`, compartido con `cofreSellar`/`cofreAbrir`). 🛑 Nunca escribe, renombra ni borra los ficheros de la identidad: sellar lo que esté en claro lo hace la app al arrancar. Los 32 bytes van a Rust por JNI y se ponen a cero en los dos lados después.
+- **Programarlo.** `sincronizar::arrancar` (con amigos activo) llama a `android::avisos_amigos(Some(app_data_dir))`, que le da la carpeta de datos a Kotlin (`SharedPreferences`) y encola el trabajo periódico único `tapete-avisos-amigos` con `KEEP` (programarlo otra vez no lo duplica); `amigos_desactivar` lo cancela (`None`). Se pasa la carpeta en vez de adivinarla para que valgan también los perfiles de `PB_PERFIL`.
+- **Permiso.** Android 13+ pide `POST_NOTIFICATIONS`. `amigos_activar` lo pide (`android::pedir_permiso_avisos`, solo si aún está «por preguntar») cuando la persona acepta usar el servidor, no antes. Sin él, o con los avisos apagados, el `Worker` no hace nada.
+- **Con la app delante, nada.** Si el proceso de la app está en primer plano el `Worker` vuelve enseguida: la app abierta ya sincroniza cada 60 s.
+- Canal `default` (el mismo que `tauri-plugin-notification`, así los dos comparten los ajustes del sistema), icono pequeño de un color `res/drawable/aviso_tapete.xml` en el plugin, un aviso por amigo (id = hash de la clave: el siguiente sustituye al anterior), y tocarlo abre la app. `consumer-rules.pro` protege `Nativo` y `AvisosAmigos` de R8: Rust exporta `Java_com_estigio_proxybuilder_extra_Nativo_comprobar` (crate `jni`, dependencia solo de Android, la misma versión que ya usa tao).
+
+**Por qué WorkManager y no un servicio de push:** el push (FCM) necesitaría Google Play Services y un proyecto de Firebase, y daría a un tercero un token de cada dispositivo. Una comprobación cada 15 minutos es lo mínimo que Android permite a un trabajo periódico y basta para mensajes entre amigos; cuesta una petición firmada pequeña cuando hay red y nada si no.
+
+Deducido: Android puede retrasar más el trabajo con el ahorro de batería o en reposo (Doze), y en las versiones de algunos fabricantes quitar la app de «Recientes» cuenta como forzar su cierre (WorkManager lo vuelve a programar al siguiente arranque).
 
 ## Invitaciones a una partida
 
@@ -195,6 +228,8 @@ Los errores del servidor (`{ code, params }`) llegan a la pantalla como `ErrorCo
 
 - `firma.rs` y `cifrado.rs` comprueban los vectores compartidos `src-tauri/src/amigos/vectores/firma-v1.json` y `clave-cifrado-v1.json`. **Son copia exacta de los `tests/vectores/` del servidor**: si un lado los cambia, hay que cambiarlos en los dos, o la app y el servidor dejan de entenderse.
 - `pruebas_servidor.rs` (`#[ignore]`) lleva dos identidades nuevas contra un servidor de verdad: alta, amistad, un mensaje y una invitación cifrados, confirmación y acuse de entrega. Se lanza con `PB_TAPETE=http://127.0.0.1:1530 cargo test --lib amigos::pruebas_servidor -- --ignored`.
+- `pruebas_servidor.rs` comprueba también el camino en segundo plano contra el servidor de verdad: un aviso con el apodo, ninguno en la vuelta siguiente y el mensaje aún pendiente para la app.
+- `fondo.rs` comprueba un aviso por amigo sin el texto, que no se repite, que lo recogido por la app sale de la lista, que lo que no se descifra se ignora y que sin los textos de la pantalla no se avisa.
 - `avisar.rs` comprueba que un aviso lleva el apodo y nunca el texto; `src/features/amigos/__tests__/visto.test.ts` cubre el tiempo relativo.
 
 ## Véase también

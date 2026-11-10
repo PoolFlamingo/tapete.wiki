@@ -176,7 +176,8 @@ What only Android does is written in Kotlin in one small plugin of our own, `src
 | Function (`android.rs`) | What it does |
 |---|---|
 | `compartir(ruta, tipo)` | `ACTION_SEND` of a file already written in the cache, through the app's `FileProvider` |
-| `cofreSellar` / `cofreAbrir` | AES-GCM with a key that never leaves the Android Keystore (alias `proxy-builder-identidad`); seals the identity key |
+| `cofreSellar` / `cofreAbrir` | AES-GCM with a key that never leaves the Android Keystore (alias `proxy-builder-identidad`, in the `Cofre` object, also used by `AvisosAmigos`); seals the identity key |
+| `avisos_amigos(datos)` | schedules (with the data folder) or cancels (`None`) the WorkManager job `AvisosAmigos.kt` that notifies of messages with the app closed ([Friends and Messages](Friends-and-Messages)) |
 | `compartirTexto(texto)` | `ACTION_SEND` of a text (the «Recibir» code) with the system's share sheet |
 | `pantalla_encendida(si)` | keeps the screen on while a table game is open or decks are being passed (`UsoPantalla`: Rust counts the uses, so finishing one does not switch it off for the other) |
 | `pantalla_completa(si)` | hides or shows the system bars. Kept, but the screen no longer calls it: `MainActivity.kt` keeps the app full screen all the time |

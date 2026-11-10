@@ -176,7 +176,8 @@ Lo que solo hace Android está escrito en Kotlin en un único plugin propio y pe
 | Función (`android.rs`) | Qué hace |
 |---|---|
 | `compartir(ruta, tipo)` | `ACTION_SEND` de un fichero ya escrito en la caché, por el `FileProvider` de la app |
-| `cofreSellar` / `cofreAbrir` | AES-GCM con una clave que nunca sale del Android Keystore (alias `proxy-builder-identidad`); sella la clave de la identidad |
+| `cofreSellar` / `cofreAbrir` | AES-GCM con una clave que nunca sale del Android Keystore (alias `proxy-builder-identidad`, en el objeto `Cofre`, que también usa `AvisosAmigos`); sella la clave de la identidad |
+| `avisos_amigos(datos)` | programa (con la carpeta de datos) o cancela (`None`) el trabajo de WorkManager `AvisosAmigos.kt` que avisa de mensajes con la app cerrada ([Amigos y mensajes](Amigos-y-mensajes)) |
 | `compartirTexto(texto)` | `ACTION_SEND` de un texto (el código de «Recibir») con el selector del sistema |
 | `pantalla_encendida(si)` | mantiene la pantalla encendida mientras hay una partida de la mesa abierta o se pasan decks (`UsoPantalla`: Rust cuenta los usos, así que acabar uno no se la apaga al otro) |
 | `pantalla_completa(si)` | esconde o enseña las barras del sistema. Se conserva, pero la pantalla ya no la llama: `MainActivity.kt` tiene la app a pantalla completa todo el rato |

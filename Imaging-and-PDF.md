@@ -101,7 +101,7 @@ For old scans with greyish black borders. `EdgeDarkening { enabled, mode, amount
 
 - `autoDetect`: `tiene_borde_oscuro` samples a 1.5 % outer ring; mean luma > 0.55 (light border) or standard deviation > 0.12 (art to the edge) means "do not touch" (white-border, borderless and full-art cards).
 - The zone is found per row/column from each edge inward while pixels are "border-like" (luma < 0.40 and low saturation), within `widthPct` of the width.
-- Which images it applies to is decided by `pipeline::edge_for(settings, origin, is_back)`: never for `ImageOrigin::Designed` (those already carry their frame); otherwise per origin (`applyScryfall` for the two Scryfall origins, `applyUploads` for uploads, none for generated), and for backs only `applyBacks`.
+- Which images it applies to is decided by `pipeline::edge_for(settings, origin, es_dorso)`: never for `ImageOrigin::Designed` (those already carry their frame); otherwise per origin (`applyScryfall` for the two Scryfall origins, `applyUploads` for uploads, none for generated), and for backs only `applyBacks`.
 
 ### Bleed (`bleed.rs`)
 

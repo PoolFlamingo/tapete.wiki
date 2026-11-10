@@ -101,7 +101,7 @@ Para escaneos viejos con bordes negros agrisados. `EdgeDarkening { enabled, mode
 
 - `autoDetect`: `tiene_borde_oscuro` muestrea un anillo exterior del 1,5 %; una luma media > 0,55 (borde claro) o una desviación típica > 0,12 (arte hasta el borde) significa «no tocar» (cartas de borde blanco, sin borde y de arte completo).
 - La zona se busca por fila/columna desde cada borde hacia dentro mientras los píxeles «parecen de borde» (luma < 0,40 y poca saturación), dentro de `widthPct` del ancho.
-- A qué imágenes se aplica lo decide `pipeline::edge_for(settings, origin, is_back)`: nunca a `ImageOrigin::Designed` (esas ya llevan su marco); en los demás casos, según el origen (`applyScryfall` para los dos orígenes de Scryfall, `applyUploads` para las subidas, ninguno para las generadas), y para los reversos solo `applyBacks`.
+- A qué imágenes se aplica lo decide `pipeline::edge_for(settings, origin, es_dorso)`: nunca a `ImageOrigin::Designed` (esas ya llevan su marco); en los demás casos, según el origen (`applyScryfall` para los dos orígenes de Scryfall, `applyUploads` para las subidas, ninguno para las generadas), y para los reversos solo `applyBacks`.
 
 ### Sangrado (`bleed.rs`)
 

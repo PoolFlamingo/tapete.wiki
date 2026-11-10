@@ -8,7 +8,8 @@ Where it lives:
 
 | Part | Files |
 |---|---|
-| Rust logic | `src-tauri/src/amigos/` (`mod.rs`, `firma.rs`, `cifrado.rs`, `cliente.rs`, `sincronizar.rs`, `avisar.rs`, `pruebas_servidor.rs`, `vectores/*.json`) |
+| Rust logic | `src-tauri/src/amigos/` (`mod.rs`, `firma.rs`, `cifrado.rs`, `cliente.rs`, `sincronizar.rs`, `avisar.rs`, `fondo.rs`, `pruebas_servidor.rs`, `vectores/*.json`) |
+| Android, app closed | `src-tauri/plugins/android-extra/android/src/main/java/com/estigio/proxybuilder/extra/AvisosAmigos.kt` (WorkManager `Worker` and `Nativo`), `android::avisos_amigos`, `android::pedir_permiso_avisos` |
 | Local storage | `src-tauri/src/store/amigos.rs`, migration `src-tauri/src/store/migrations/0010_amigos.sql` |
 | Commands | `src-tauri/src/commands/amigos.rs` (`amigos_*`), plus `enlace_invitacion`, `enlace_amigo` in `src-tauri/src/enlace.rs` |
 | Screen | `src/features/amigos/` (`amigos-dialog.tsx`, `consentimiento.tsx`, `lista.tsx`, `conversacion.tsx`, `seguridad.tsx`, `boton-amigos.tsx`, `enlaces.ts`, `visto.ts`), `src/stores/amigos-store.ts` |
@@ -139,7 +140,39 @@ Message states (`amigos_mensajes.estado`): mine go `pendiente` → `enviado` →
 
 `avisar::mensajes_nuevos` shows a system notification only when the main window **does not have focus**, and its body is only «Message from <nickname>» or «<nickname> invites you to a game», **never the message text**. Rust writes no prose: the screen sends the translated templates with `amigos_textos` at startup and when the language changes (`TextosAvisosAmigos` in `amigos-dialog.tsx`), and Rust only replaces `{apodo}`. Without those texts nothing is shown.
 
-Inferred: the comment in `avisar.rs` mentions a periodic Android `sync` with WorkManager for when the app is closed; no such worker exists in the code today, so on Android messages arrive only while the app is open and in the foreground.
+On Android the sync loop stops while the app is in the background, so that path only fires on desktop (window open but not focused).
+
+### With the app closed (Android)
+
+```mermaid
+sequenceDiagram
+    participant W as WorkManager
+    participant K as AvisosAmigos.kt
+    participant R as amigos::fondo (Rust, JNI)
+    participant S as Tapete server
+    W->>K: every ~15 min, with network
+    K->>K: app in front? no permission? → stop
+    K->>K: read identidad/clave or unseal clave.sellada (Cofre)
+    K->>R: Nativo.comprobar(datos, clave)
+    R->>S: GET /sync (no cursor, no ack)
+    S-->>R: pending messages + friends
+    R->>R: decrypt only to tell text from invitation; drop ids already in avisados.json
+    R-->>K: [{ amigo, titulo, cuerpo }]
+    K->>K: one notification per friend
+```
+
+- **It only looks.** `fondo::comprobar` calls `GET /sync` without `since` and never sends `ack` nor touches the database. The messages stay on the server until the app opens and its own loop collects them as always, so a notification from here can never lose or duplicate a message in the conversation. It decrypts only to know whether the last new one from each friend is a message or an invitation; the body is the same «Message from <nickname>» / «<nickname> invites you to a game», never the text.
+- **Texts.** On Android `amigos_textos` also writes the templates to `app_data_dir/amigos/textos-avisos.json` (`fondo::guardar_textos`): the worker has no screen. Without that file nothing is shown.
+- **No repeats.** `app_data_dir/amigos/avisados.json` keeps the ids already notified that are still on the server (`fondo::avisos_de` keeps only those, so the list never grows beyond what is pending). A message nobody collected does not notify again every 15 minutes.
+- **The key.** The worker reads the identity like `red::identidad::cargar_o_crear` chooses it: the clear `identidad/clave` if present, otherwise `identidad/clave.sellada` opened with the same Keystore key (`Cofre` object in `AndroidExtraPlugin.kt`, alias `proxy-builder-identidad`, shared with `cofreSellar`/`cofreAbrir`). 🛑 It never writes, renames or deletes identity files: sealing what is in clear is the app's job at start-up. The 32 bytes go to Rust through JNI and are zeroed on both sides afterwards.
+- **Scheduling.** `sincronizar::arrancar` (when friends are on) calls `android::avisos_amigos(Some(app_data_dir))`, which hands the data folder to Kotlin (`SharedPreferences`) and enqueues the unique periodic work `tapete-avisos-amigos` with `KEEP` (scheduling it again does not duplicate it); `amigos_desactivar` cancels it (`None`). The folder is passed rather than guessed so that `PB_PERFIL` profiles work too.
+- **Permission.** Android 13+ needs `POST_NOTIFICATIONS`. `amigos_activar` asks for it (`android::pedir_permiso_avisos`, only while the state is still «prompt») at the moment the person accepts using the server, not before. Without it, or with notifications off, the worker does nothing.
+- **Skipped when in front.** If the app process is in the foreground the worker returns at once: the open app already syncs every 60 s.
+- Channel `default` (the same as `tauri-plugin-notification`, so both share the system settings), small monochrome icon `res/drawable/aviso_tapete.xml` in the plugin, one notification per friend (id = hash of the key, the next replaces the previous), tapping opens the app. `consumer-rules.pro` keeps `Nativo` and `AvisosAmigos` from R8: Rust exports `Java_com_estigio_proxybuilder_extra_Nativo_comprobar` (the `jni` crate, Android-only dependency, same version tao already uses).
+
+**Why WorkManager and not a push service:** push (FCM) would need Google Play Services and a Firebase project, and would give a third party a token for every device. A 15-minute check is the minimum Android allows for periodic work and is enough for messages between friends; it costs one small signed request with network available and nothing otherwise.
+
+Inferred: Android may delay the work further in battery saver or Doze, and on some manufacturers' builds a swiped-away app is treated as force-stopped (WorkManager then reschedules at the next start).
 
 ## Invitations to a game
 
@@ -195,6 +228,8 @@ Server errors (`{ code, params }`) reach the screen as `ErrorCode::Server` with 
 
 - `firma.rs` and `cifrado.rs` check the shared vectors `src-tauri/src/amigos/vectores/firma-v1.json` and `clave-cifrado-v1.json`. **They are an exact copy of the server's `tests/vectores/`**: if either side changes them, both must change, or the app and the server stop understanding each other.
 - `pruebas_servidor.rs` (`#[ignore]`) runs two fresh identities against a real server: register, befriend, exchange an encrypted message and an invitation, acknowledge, and see the delivery receipt. Run with `PB_TAPETE=http://127.0.0.1:1530 cargo test --lib amigos::pruebas_servidor -- --ignored`.
+- `pruebas_servidor.rs` also checks the background path against the real server: one notification with the nickname, none on the next round, and the message still pending for the app.
+- `fondo.rs` checks one notification per friend without the text, no repeats, ids collected by the app dropped, undecryptable messages ignored, and nothing without the screen's texts.
 - `avisar.rs` checks that a notification carries the nickname and never the text; `src/features/amigos/__tests__/visto.test.ts` covers the relative time.
 
 ## See also

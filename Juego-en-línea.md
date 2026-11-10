@@ -158,7 +158,7 @@ Un enlace abre la app (o la que ya está abierta) y solo **rellena un campo**: u
 
 No hay servidor de salas ni de playgroups: uno anterior (playgroups, salas, elección del host por latencia) se quitó antes de llegar a desplegarse. **Jugar con amigos es siempre el código directo.** Lo que antes necesitaba un servidor está en otro sitio:
 
-- **Encontrarse e invitar:** «Con amigos…» en la entrada de «Jugar» abre «Amigos» ([Amigos y mensajes](Amigos-y-mensajes)). Un anfitrión en la sala de espera puede mandar su código a un amigo dentro de un mensaje cifrado de extremo a extremo; el código viaja sin las IP del anfitrión (`red::codigo::solo_rele`). «Unirse», en el amigo, rellena «Unirse con un código».
+- **Encontrarse e invitar:** «Con amigos…» en la entrada de «Jugar» abre «Amigos» ([Amigos y mensajes](Amigos-y-mensajes)). El anfitrión invita a sus amigos desde la sala de espera («Invitar amigos») o desde una conversación, que crea la partida si aún no la hay; el código viaja dentro de un mensaje cifrado de extremo a extremo, sin las IP del anfitrión (`red::codigo::solo_rele`). «Unirse», en el amigo, se une al momento con el deck elegido en «Jugar».
 - **Elegir un anfitrión nuevo si se cae:** lo hacen los propios jugadores (ver «El traspaso del anfitrión sin servidor»), siempre.
 - **Expulsar a alguien:** el anfitrión, con `red_expulsar` (ver «Ausentes y expulsiones»).
 

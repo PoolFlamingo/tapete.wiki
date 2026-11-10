@@ -170,7 +170,7 @@ Mientras escribo en una conversación, `amigos_escribiendo(clave)` manda `POST /
 
 ## Avisos
 
-`avisar::mensajes_nuevos` saca un aviso del sistema solo si la ventana principal **no tiene el foco**, y su texto es solo «Mensaje de <apodo>» o «<apodo> te invita a una partida», **nunca el texto del mensaje**. Rust no escribe prosa: la pantalla le pasa las plantillas traducidas con `amigos_textos` al arrancar y al cambiar de idioma (`TextosAvisosAmigos` en `amigos-dialog.tsx`), y Rust solo cambia `{apodo}`. Sin esos textos no se enseña nada.
+`avisar::mensajes_nuevos` saca un aviso del sistema solo si la ventana principal **no tiene el foco** (en Android basta con bajar la cortina de notificaciones), y su texto es solo «Mensaje de <apodo>» o «<apodo> te invita a una partida», **nunca el texto del mensaje**. Rust no escribe prosa: la pantalla le pasa las plantillas traducidas con `amigos_textos` al arrancar y al cambiar de idioma (`TextosAvisosAmigos` en `amigos-dialog.tsx`), y Rust solo cambia `{apodo}`. Sin esos textos no se enseña nada.
 
 En Android el bucle de `sync` se para con la app en segundo plano, así que ese camino solo salta en el escritorio (ventana abierta pero sin el foco).
 
@@ -200,6 +200,7 @@ sequenceDiagram
 - **Programarlo.** `sincronizar::arrancar` (con amigos activo) llama a `android::avisos_amigos(Some(app_data_dir))`, que le da la carpeta de datos a Kotlin (`SharedPreferences`) y encola el trabajo periódico único `tapete-avisos-amigos` con `KEEP` (programarlo otra vez no lo duplica); `amigos_desactivar` lo cancela (`None`). Se pasa la carpeta en vez de adivinarla para que valgan también los perfiles de `PB_PERFIL`.
 - **Permiso.** Android 13+ pide `POST_NOTIFICATIONS`. `amigos_activar` lo pide (`android::pedir_permiso_avisos`, solo si aún está «por preguntar») cuando la persona acepta usar el servidor, no antes. Sin él, o con los avisos apagados, el `Worker` no hace nada.
 - **Con la app delante, nada.** Si el proceso de la app está en primer plano el `Worker` vuelve enseguida: la app abierta ya sincroniza cada 60 s.
+- **Todos los avisos de amigos de Android con el mismo aspecto.** `AvisosAmigos.avisar` (en el companion, al que Rust llega con `android::aviso_amigo` → `avisoAmigo` del plugin) lo usan el `Worker` y también `avisar.rs` con la app abierta: `tauri-plugin-notification` saldría con su icono genérico «ⓘ» y, en capas como MIUI que enseñan el aviso expandido, sin texto. El nuestro pone `BigTextStyle` para que el texto siga ahí expandido, `CATEGORY_MESSAGE` y el acento verde. En el escritorio se sigue usando el plugin.
 - Canal `default` (el mismo que `tauri-plugin-notification`, así los dos comparten los ajustes del sistema), icono pequeño de un color `res/drawable/aviso_tapete.xml` en el plugin, un aviso por amigo (id = hash de la clave: el siguiente sustituye al anterior), y tocarlo abre la app. `consumer-rules.pro` protege `Nativo` y `AvisosAmigos` de R8: Rust exporta `Java_com_estigio_proxybuilder_extra_Nativo_comprobar` (crate `jni`, dependencia solo de Android, la misma versión que ya usa tao).
 
 **Por qué WorkManager y no un servicio de push:** el push (FCM) necesitaría Google Play Services y un proyecto de Firebase, y daría a un tercero un token de cada dispositivo. Una comprobación cada 15 minutos es lo mínimo que Android permite a un trabajo periódico y basta para mensajes entre amigos; cuesta una petición firmada pequeña cuando hay red y nada si no.
@@ -208,7 +209,12 @@ Deducido: Android puede retrasar más el trabajo con el ahorro de batería o en 
 
 ## Invitaciones a una partida
 
-En una conversación, mientras esta app es anfitriona de una partida en red que aún no ha empezado (la sala de espera), «Invitar a tu partida» manda un mensaje de tipo `invitacion` con el código directo de la partida. `amigos_invitar` pasa el código por `red::codigo::solo_rele`, que deja solo la dirección del relé y quita las IP del anfitrión (y falla con `motivo: sin_rele` si no hay relé). **Por qué:** ni el servidor ni el equipo del amigo deben saber las direcciones de red del anfitrión; con el relé basta para conectar, e iroh pasa solo a un camino directo. «Unirse», en quien la recibe, pone el código en «Unirse con un código» (`useAmigos.pedirUnirse`); unirse sigue siendo otro toque.
+Invitar funciona como en Steam: sin código que copiar.
+
+- **Desde la sala de espera** (solo el anfitrión), «Invitar amigos» (`features/mesa/red/invitar-amigos.tsx`) enseña cada amigo con su clave válida, primero los conectados, cada uno con «Invitar» (y luego «Invitado»).
+- **Desde una conversación**, «Invitar a una partida» está siempre, salvo si esta app ya está en una partida empezada o es invitada en la de otro. Con una sala de espera mía abierta, manda la invitación al momento («Invitar a tu partida»). Sin ella, pone `useAmigos.invitarA`, cierra «Amigos» y va a «Jugar»: la entrada abre «Jugar en red», que **crea la partida sola** con el deck elegido allí en cuanto está listo, e `InvitarAmigos` manda la invitación en cuanto hay código (lee y vacía `invitarA` del store a la vez, así un efecto que corre dos veces no la manda dos veces). Sin deck elegido, un aviso pide uno.
+
+En los dos casos el mensaje es de tipo `invitacion` con el código directo de la partida. `amigos_invitar` pasa el código por `red::codigo::solo_rele`, que deja solo la dirección del relé y quita las IP del anfitrión (y falla con `motivo: sin_rele` si no hay relé). **Por qué:** ni el servidor ni el equipo del amigo deben saber las direcciones de red del anfitrión; con el relé basta para conectar, e iroh pasa solo a un camino directo. «Unirse», en quien la recibe (`useAmigos.pedirUnirse`), abre «Jugar en red» y **se une al momento como jugador** con el deck y la lista elegidos en «Jugar»: pulsar «Unirse» en la invitación ya es la decisión de la persona, así que no se pide otro toque. Sin deck elegido, el código se queda en «Unirse con un código» con un aviso para elegir uno.
 
 ## Enlaces y el QR
 

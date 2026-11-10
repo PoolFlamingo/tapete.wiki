@@ -158,7 +158,7 @@ A link opens the app (or the already open one) and only **fills a field**: joini
 
 There is no room or playgroup server: an earlier room server (playgroups, rooms, host election by latency) was removed before it was ever deployed. **Playing with friends is always the direct code.** What used to need a server is covered elsewhere:
 
-- **Finding each other and inviting:** «Con amigos…» in the «Jugar» entry opens «Amigos» ([Friends and Messages](Friends-and-Messages)). A host in the waiting room can send its code to a friend inside an end-to-end encrypted message; the code travels without the host's IP addresses (`red::codigo::solo_rele`). The friend's «Unirse» fills «Unirse con un código».
+- **Finding each other and inviting:** «Con amigos…» in the «Jugar» entry opens «Amigos» ([Friends and Messages](Friends-and-Messages)). The host invites friends from the waiting room («Invitar amigos») or from a conversation, which creates the game if there is none yet; the code travels inside an end-to-end encrypted message, without the host's IP addresses (`red::codigo::solo_rele`). The friend's «Unirse» joins straight away with the deck chosen in «Jugar».
 - **Choosing a new host when one drops:** the players do it themselves ([Host handover without a server](#host-handover-without-a-server-redsucesionrs)), always.
 - **Kicking someone:** the host, with `red_expulsar` (see [Absentees and expelling](#absentees-and-expelling-phase-g)).
 

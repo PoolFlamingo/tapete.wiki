@@ -170,7 +170,7 @@ While I write in a conversation, `amigos_escribiendo(clave)` sends `POST /typing
 
 ## Notifications
 
-`avisar::mensajes_nuevos` shows a system notification only when the main window **does not have focus**, and its body is only «Message from <nickname>» or «<nickname> invites you to a game», **never the message text**. Rust writes no prose: the screen sends the translated templates with `amigos_textos` at startup and when the language changes (`TextosAvisosAmigos` in `amigos-dialog.tsx`), and Rust only replaces `{apodo}`. Without those texts nothing is shown.
+`avisar::mensajes_nuevos` shows a system notification only when the main window **does not have focus** (on Android pulling down the notification shade is enough), and its body is only «Message from <nickname>» or «<nickname> invites you to a game», **never the message text**. Rust writes no prose: the screen sends the translated templates with `amigos_textos` at startup and when the language changes (`TextosAvisosAmigos` in `amigos-dialog.tsx`), and Rust only replaces `{apodo}`. Without those texts nothing is shown.
 
 On Android the sync loop stops while the app is in the background, so that path only fires on desktop (window open but not focused).
 
@@ -200,6 +200,7 @@ sequenceDiagram
 - **Scheduling.** `sincronizar::arrancar` (when friends are on) calls `android::avisos_amigos(Some(app_data_dir))`, which hands the data folder to Kotlin (`SharedPreferences`) and enqueues the unique periodic work `tapete-avisos-amigos` with `KEEP` (scheduling it again does not duplicate it); `amigos_desactivar` cancels it (`None`). The folder is passed rather than guessed so that `PB_PERFIL` profiles work too.
 - **Permission.** Android 13+ needs `POST_NOTIFICATIONS`. `amigos_activar` asks for it (`android::pedir_permiso_avisos`, only while the state is still «prompt») at the moment the person accepts using the server, not before. Without it, or with notifications off, the worker does nothing.
 - **Skipped when in front.** If the app process is in the foreground the worker returns at once: the open app already syncs every 60 s.
+- **One look for every friends notification on Android.** `AvisosAmigos.avisar` (companion, also reachable from Rust as `android::aviso_amigo` → `avisoAmigo` in the plugin) is used both by the worker and by `avisar.rs` with the app open: `tauri-plugin-notification` would show its generic «ⓘ» icon and, on layers such as MIUI that show the notification expanded, an empty body. Ours sets `BigTextStyle` so the text is there expanded too, `CATEGORY_MESSAGE` and the green accent. On desktop the plugin is still used.
 - Channel `default` (the same as `tauri-plugin-notification`, so both share the system settings), small monochrome icon `res/drawable/aviso_tapete.xml` in the plugin, one notification per friend (id = hash of the key, the next replaces the previous), tapping opens the app. `consumer-rules.pro` keeps `Nativo` and `AvisosAmigos` from R8: Rust exports `Java_com_estigio_proxybuilder_extra_Nativo_comprobar` (the `jni` crate, Android-only dependency, same version tao already uses).
 
 **Why WorkManager and not a push service:** push (FCM) would need Google Play Services and a Firebase project, and would give a third party a token for every device. A 15-minute check is the minimum Android allows for periodic work and is enough for messages between friends; it costs one small signed request with network available and nothing otherwise.
@@ -208,7 +209,12 @@ Inferred: Android may delay the work further in battery saver or Doze, and on so
 
 ## Invitations to a game
 
-In a conversation, while this app is hosting an online game that has not started yet (the waiting room), «Invitar a tu partida» sends a message of type `invitacion` with the game's direct code. `amigos_invitar` passes the code through `red::codigo::solo_rele`, which keeps only the relay address and drops the host's IP addresses (and fails with `motivo: sin_rele` if there is no relay). **Why:** the server and the friend's device should not learn the host's network addresses; the relay is enough to connect and iroh upgrades to a direct path on its own. The recipient's «Unirse» puts the code in «Unirse con un código» (`useAmigos.pedirUnirse`); joining is still a separate tap.
+Inviting works like on Steam: no code to copy.
+
+- **From the waiting room** (host only), «Invitar amigos» (`features/mesa/red/invitar-amigos.tsx`) lists every friend whose key is valid, online ones first, each with «Invitar» (then «Invitado»).
+- **From a conversation**, «Invitar a una partida» is always there unless this app is already in a started game or is a guest in someone else's. With a waiting room of mine open it sends the invitation right away («Invitar a tu partida»). Without one it sets `useAmigos.invitarA`, closes «Amigos» and goes to «Jugar»: the entry opens «Jugar en red», which **creates the game by itself** with the deck chosen there as soon as it is ready, and `InvitarAmigos` sends the invitation once the code exists (it reads and clears `invitarA` from the store in one step, so an effect that runs twice does not send it twice). With no deck chosen, a notice asks for one.
+
+Either way the message is of type `invitacion` with the game's direct code. `amigos_invitar` passes the code through `red::codigo::solo_rele`, which keeps only the relay address and drops the host's IP addresses (and fails with `motivo: sin_rele` if there is no relay). **Why:** the server and the friend's device should not learn the host's network addresses; the relay is enough to connect and iroh upgrades to a direct path on its own. The recipient's «Unirse» (`useAmigos.pedirUnirse`) opens «Jugar en red» and **joins at once as a player** with the deck and list chosen in «Jugar»: pressing «Unirse» on the invitation is already the person's own decision, so no second tap is asked for. Without a chosen deck the code stays in «Unirse con un código» with a notice to pick one.
 
 ## Links and the QR
 

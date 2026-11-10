@@ -77,6 +77,15 @@ Centred in the bottom strip, **below** the artist and copyright line: printed ca
 
 The lower places exist because the custom frames of the designer and of frame packs often put their footer lower than printed cards do; the stamp moves down rather than up so it never covers the artist line.
 
+### Own images and designed cards (`Origen`)
+
+The places above are for an **own image** (or a Scryfall one), whose footer is unknown: it keeps exactly that behaviour (`Origen::Propia`, what `colocar` does). A **designed card** (from the editor: its sheet slot, the PDF, the PNG export and «Save as image» of a designed face) is placed with `colocar_como(img, linea, Origen::Diseno)`, because its footer is known: the first line carries only the number and rarity on the left, the second the artist and the rights. It tries, in order, for each of these places first centred and then pressed to the right margin (`Sitio.derecha`, right edge at 87.5 % of the width):
+
+1. `PIE_ALTO` (scale 0.90, baseline 0.0505): on the **first footer line**, level with «0016  R», above the artist and copyright line and below the frame line.
+2. The four `SITIOS` at the bottom.
+
+The factory footer puts the artist at the centre-left of both lines and has the power/toughness box reach the first line on the right, so there the stamp ends up at the bottom right, clear of everything. A designed card also has a stricter plainness test: besides the standard deviation, no more than `TRAZOS_MAXIMOS` (0.04 %) of the pixels in the ink box may be far from the mean (`TRAZO`, 28 levels), which keeps the stamp away from the thin tails of letters that the deviation alone does not notice. The pill fallback is unchanged and stays at the bottom, centred.
+
 ### Choosing a place and a background (`colocar`)
 
 `colocar(img, linea)` looks at the card already cut to size (no bleed) and, for each `Sitio` in order, measures the luminance of the rectangle the ink will cover (`Caja.tinta`). Transparent pixels (rounded corners) are treated as white paper.

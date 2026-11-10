@@ -77,6 +77,15 @@ Centrado en la franja de abajo, **por debajo** de la línea del artista y del co
 
 Los sitios más bajos existen porque los marcos propios del diseñador y de los packs suelen llevar el pie más abajo que las cartas impresas; el sello baja en vez de subir para no tapar nunca la línea del artista.
 
+### Imágenes propias y cartas diseñadas (`Origen`)
+
+Los sitios de arriba son para una **imagen propia** (o de Scryfall), cuyo pie no se conoce: se queda exactamente así (`Origen::Propia`, lo que hace `colocar`). Una **carta diseñada** (la del editor: su casilla de la hoja, el PDF, la exportación a PNG y «Guardar como imagen» de una cara diseñada) se coloca con `colocar_como(img, linea, Origen::Diseno)`, porque su pie sí se conoce: la primera línea lleva solo el número y la rareza a la izquierda, y la segunda el artista y los derechos. Prueba, por orden, cada uno de estos sitios primero centrado y luego pegado al margen derecho (`Sitio.derecha`, borde derecho al 87,5 % del ancho):
+
+1. `PIE_ALTO` (escala 0,90, línea base 0,0505): en la **primera línea del pie**, a la altura de «0016  R», por encima de la línea del artista y del copyright y por debajo de la línea del marco.
+2. Los cuatro `SITIOS` de abajo.
+
+El pie de fábrica pone el artista en el centro-izquierda de las dos líneas y la caja de fuerza/resistencia llega a la primera línea por la derecha, así que ahí el sello acaba abajo a la derecha, sin rozar nada. Una carta diseñada también pasa una prueba de fondo liso más estricta: además de la desviación típica, como mucho `TRAZOS_MAXIMOS` (0,04 %) de los píxeles de la caja de tinta pueden alejarse de la media (`TRAZO`, 28 niveles), lo que aparta el sello de las colas finas de las letras que la desviación sola no nota. La pastilla de último recurso no cambia y va abajo, centrada.
+
 ### Elegir sitio y fondo (`colocar`)
 
 `colocar(img, linea)` mira la carta ya recortada a su medida (sin sangrado) y, para cada `Sitio` en orden, mide la luminancia del rectángulo que cubrirá la tinta (`Caja.tinta`). Lo transparente (las esquinas redondeadas) cuenta como papel blanco.

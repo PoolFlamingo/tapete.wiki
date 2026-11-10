@@ -4,7 +4,7 @@
 
 "Edit card" ("Editar carta") is the modal for touching up one card's existing image: rotation, zoom/pan framing and eleven colour/detail adjustments. It applies the result to that card, to its copies, or to all cards, and shows a live preview rendered by the same Rust code as the PDF. It is not the card *designer*; see [Relation to the designer](#relation-to-the-designer-view) below.
 
-![Edit card dialog](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/editar-carta.jpg)
+![Edit card dialog](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/editar-carta.jpg)
 
 ## Files
 

@@ -2,11 +2,11 @@
 
 [English](User-Guide) · **Español**
 
-Proxy Builder convierte una lista de mazo de Magic: The Gathering pegada en un PDF de cartas proxy listo para imprimir. Esta página recorre de principio a fin todas las funciones de cara al usuario, cómo instalar la app en cada sistema operativo y qué controla el diálogo de Ajustes. Las capturas están tomadas de la interfaz en español.
+Tapete (se llamó Proxy Builder hasta la 4.0.0) convierte una lista de mazo de Magic: The Gathering pegada en un deck que puedes estudiar, jugar y, si quieres, imprimir como PDF de cartas proxy. Esta página recorre de principio a fin todas las funciones de cara al usuario, cómo instalar la app en cada sistema operativo y qué controla el diálogo de Ajustes. Las capturas están tomadas de la interfaz en español.
 
 Todo lo pesado (consultas a Scryfall, descargas, procesado de imagen, PDF, estadísticas) se ejecuta en Rust en tu máquina; la interfaz solo pinta el estado (véase [Arquitectura](Arquitectura)). El único tráfico de red va a Scryfall y a una lista cerrada de otras fuentes (véanse [Integración con Scryfall](Integración-con-Scryfall) y [Fuentes externas](Fuentes-externas)).
 
-![Proxy Builder con un mazo cargado](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/vista-principal.jpg)
+![Tapete con un mazo cargado](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/vista-principal.jpg)
 
 ## Contenido
 
@@ -67,7 +67,7 @@ La barra superior tiene cinco pestañas y unos cuantos botones:
 | Ayuda (signo de interrogación) | Abre el [tutorial](#tutoriales) de la pantalla en la que estás. |
 | Ajustes (engranaje) | Abre el diálogo de [Ajustes](#ajustes). Un puntito en él indica una actualización descargándose (ámbar) o lista (color de acento). |
 
-**Cerrar la app.** Tu mazo se guarda en el momento de cerrar, así que un cambio hecho una fracción de segundo antes no se pierde. Si no hay nada en riesgo, la ventana simplemente se cierra. Si se perdería o se interrumpiría algo, sale un diálogo «¿Cerrar Proxy Builder?» que lo lista: un trabajo largo en marcha (con su fase), una actualización bajando o instalando, una ventana con un proceso en marcha o con cambios sin guardar (diseñar todo el deck, exportar imágenes, vincular en bloque, editar colecciones), cambios sin guardar en la carta que estás diseñando, un mazo que no se pudo guardar o una partida abierta en la mesa (se guarda igualmente y puedes seguirla luego). **Cancelar** se queda en la app; **Cerrar igualmente** cancela el trabajo en marcha y cierra; cuando la carta que diseñas está sin guardar hay además **Guardar y cerrar**, que la guarda primero (si guardar falla, la ventana se queda abierta). Lo mismo pasa si sales de la pestaña Diseñar a otra con la carta sin guardar: puedes descartar o «Guardar y continuar».
+**Cerrar la app.** Tu mazo se guarda en el momento de cerrar, así que un cambio hecho una fracción de segundo antes no se pierde. Si no hay nada en riesgo, la ventana simplemente se cierra. Si se perdería o se interrumpiría algo, sale un diálogo «¿Cerrar Tapete?» que lo lista: un trabajo largo en marcha (con su fase), una actualización bajando o instalando, una ventana con un proceso en marcha o con cambios sin guardar (diseñar todo el deck, exportar imágenes, vincular en bloque, editar colecciones), cambios sin guardar en la carta que estás diseñando, un mazo que no se pudo guardar o una partida abierta en la mesa (se guarda igualmente y puedes seguirla luego). **Cancelar** se queda en la app; **Cerrar igualmente** cancela el trabajo en marcha y cierra; cuando la carta que diseñas está sin guardar hay además **Guardar y cerrar**, que la guarda primero (si guardar falla, la ventana se queda abierta). Lo mismo pasa si sales de la pestaña Diseñar a otra con la carta sin guardar: puedes descartar o «Guardar y continuar».
 
 La estructura está definida en `src/features/shell/app-shell.tsx` (`AppShell`). Véanse [Ajustes y shell](Ajustes-y-shell) y [Arquitectura del frontend](Arquitectura-del-frontend).
 
@@ -84,7 +84,7 @@ Se avanza con **Siguiente** / **Anterior** o con las flechas izquierda/derecha (
 3. **Revisa las hojas.** La vista previa y el PDF salen del mismo cálculo de página (`PagePlan`, en milímetros), así que lo que ves es lo que se imprime. Véanse [Motor de maquetación](Motor-de-maquetación) y [Vista previa en vivo](Vista-previa-en-vivo).
 4. **Exporta el PDF**, imprime al 100 %, recorta y juega. Véase [Exportar un PDF](#exportar-un-pdf).
 
-![Las hojas del mazo, exactamente como saldrán en papel](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/hojas.jpg)
+![Las hojas del mazo, exactamente como saldrán en papel](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/hojas.jpg)
 
 Los avisos son honestos y van por casilla: carta no encontrada, imagen de baja resolución, carta aún no escaneada por Scryfall. Las secciones de la lista pegada (por ejemplo Sideboard) se conservan: las cartas de la sección Sideboard llegan ya marcadas como *banquillo*, y las de Maybeboard (si la incluyes) como *opcionales* (véase [Marcas de carta](#marcas-de-carta)).
 
@@ -100,15 +100,15 @@ Las fichas, emblemas y copias que crean tus cartas se añaden al final. **«Dete
 
 **Cambiar la impresión.** Cada carta tiene todas sus ediciones a un clic, en cualquier idioma, opcionalmente solo las de alta resolución. Puedes cambiar una copia o todas las copias a la vez (`features/variants`, véase [Añadir carta y variantes](Añadir-carta-y-variantes)).
 
-![Elegir la impresión de una carta](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/variantes.jpg)
+![Elegir la impresión de una carta](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/variantes.jpg)
 
 **Buscar y añadir cartas** por nombre (con autocompletado) o con la sintaxis de Scryfall: `t:dragon c:r r:m` encuentra dragones míticos rojos. Haz doble clic en un resultado para añadirlo.
 
-![Buscar con la sintaxis de Scryfall](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/anadir-carta.jpg)
+![Buscar con la sintaxis de Scryfall](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/anadir-carta.jpg)
 
 **Explorar sets completos** y cargar las cartas que elijas (o el set entero), sustituyendo la lista o añadiéndolas a ella (`features/set-browser`, véase [Explorador de sets](Explorador-de-sets)).
 
-![El explorador de sets](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/explorar-sets.jpg)
+![El explorador de sets](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/explorar-sets.jpg)
 
 Nombres en otros idiomas: también se encuentran las cartas escritas con un nombre en español (u otro idioma) que Scryfall no tiene impreso así. Sin el índice opcional de nombres (Ajustes) la app pregunta a un servicio en línea, más despacio; con él, la búsqueda es local.
 
@@ -121,7 +121,7 @@ Nombres en otros idiomas: también se encuentran las cartas escritas con un nomb
 
 Una imagen propia es solo una imagen: la app no sabe qué carta es. **Vincularla** con su carta de Scryfall deja la imagen intacta pero hace que la carta cuente en las estadísticas, los precios y la legalidad, y que la información de la carta muestre su nombre y edición reales. El vínculo se guarda como `CardSource::Custom { scryfallId?, externa? }` (véase [Modelo del mazo](Modelo-del-mazo)).
 
-![Proxies propios sin vincular](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/vincular-antes.jpg)
+![Proxies propios sin vincular](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/vincular-antes.jpg)
 
 Para reconocerlas, la app puede ejecutar **OCR** en local sobre la carta entera: el título, la línea de tipo y el texto del pie (donde muchos proxies llevan el nombre original). Compara lo que lee con el catálogo de Scryfall en cualquier idioma y propone una carta con un nivel de confianza: exacta, probable o sin propuesta. También lee el set, el número y el idioma impresos al pie, de modo que queda registrado el idioma de la imagen. Los modelos de OCR se descargan la primera vez que hacen falta y se guardan en la carpeta de datos de la app. Véase [Identificación de cartas y OCR](Identificación-de-cartas-y-OCR).
 
@@ -129,23 +129,23 @@ Tres formas de vincular:
 
 - **Una carta**: clic derecho, «Vincular con una carta…». La búsqueda parte del nombre del fichero; «Detectar con OCR» lee la carta.
 
-  ![Vincular una carta con OCR](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/vincular-una.jpg)
+  ![Vincular una carta con OCR](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/vincular-una.jpg)
 
 - **Cartas seleccionadas**: selecciona varias con Ctrl o Mayús, clic derecho, «Vincular las seleccionadas…». El diálogo permite elegir entre la selección y todo el mazo, y entre leer solo las que faltan o volver a leerlas todas.
 
-  ![Vincular las cartas seleccionadas desde el menú](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/vincular-menu-seleccion.jpg)
+  ![Vincular las cartas seleccionadas desde el menú](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/vincular-menu-seleccion.jpg)
 
 - **Todo el mazo**: el botón «Vincular con una carta» del panel izquierdo lee todas las imágenes propias de una vez, con barra de progreso y tiempo restante. Puedes parar a medias y revisar. Cada propuesta se puede cambiar en su desplegable o desmarcar antes de pulsar «Vincular».
 
-  ![Vincular todo el mazo de una vez](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/vincular-todo-el-deck.jpg)
+  ![Vincular todo el mazo de una vez](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/vincular-todo-el-deck.jpg)
 
 El resultado son las mismas imágenes con su carta real detrás:
 
-![Proxies vinculados](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/vincular-despues.jpg)
+![Proxies vinculados](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/vincular-despues.jpg)
 
 ## Trabajar con las hojas
 
-![El menú de cada carta](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/menu-de-carta.jpg)
+![El menú de cada carta](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/menu-de-carta.jpg)
 
 - **Reordenar**: arrastra las cartas, o usa «Mover antes / después / a la posición…». Selecciona varias con Ctrl o Mayús y actúa sobre todas.
 - **Fijar** una carta a su casilla para que nada la mueva.
@@ -154,7 +154,7 @@ El resultado son las mismas imágenes con su carta real detrás:
 - **Deshacer / rehacer**: Ctrl+Z y Ctrl+Mayús+Z (los últimos cien cambios), o los dos botones de flecha al principio de la barra de las hojas. Quitar cartas y «Auto ordenar» enseñan además un aviso con «Deshacer».
 - **Zoom**: Ctrl + rueda. Las hojas que quedan fuera de la vista desmontan sus imágenes, así que los mazos de cientos de cartas siguen yendo fluidos.
 
-![Nombre y edición de cada carta](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/info-de-carta.jpg)
+![Nombre y edición de cada carta](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/info-de-carta.jpg)
 
 ### Marcas de carta
 
@@ -164,7 +164,7 @@ El submenú **«Marca»** del menú de la carta etiqueta una carta como **varian
 
 «Editar carta» ofrece rotación, zoom, encuadre y **once ajustes**: brillo, exposición, contraste, saturación, calidez, intensidad, nitidez, claridad, reducción de ruido, viñeta y desvanecido. La vista se actualiza al instante, y la vista previa es el mismo renderizado que va al PDF.
 
-![Editar una carta](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/editar-carta.jpg)
+![Editar una carta](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/editar-carta.jpg)
 
 Después decides adónde va el cambio:
 
@@ -172,7 +172,7 @@ Después decides adónde va el cambio:
 - **Aplicar también a sus copias**: todas las cartas que usan la misma imagen, con rotación, encuadre y ajustes (útil para cuatro copias, o para todas las tierras básicas con el mismo arte).
 - **Aplicar a todas las cartas**: solo los ajustes de color, a todo el mazo (la rotación y el encuadre se quedan en la carta).
 
-![Las cuatro Islas retocadas a la vez](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/copias-retocadas.jpg)
+![Las cuatro Islas retocadas a la vez](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/copias-retocadas.jpg)
 
 Véanse [Diálogo Editar carta](Diálogo-Editar-carta) e [Imagen y PDF](Imagen-y-PDF).
 
@@ -180,7 +180,7 @@ Véanse [Diálogo Editar carta](Diálogo-Editar-carta) e [Imagen y PDF](Imagen-y
 
 El panel derecho reúne todos los ajustes de impresión. El botón «Exportar PDF» está partido (desactivado, con un tooltip que dice por qué, mientras el deck no tiene cartas): la parte principal exporta; el **menú de los tres puntos** que tiene al lado copia la lista del mazo para Moxfield, Arena, MTGO o texto plano, la guarda como `.txt` de MTGO, o guarda el mazo con sus imágenes como `.pbdeck`.
 
-![Una hoja del PDF exportado, con guías de corte](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/pdf-resultado.jpg)
+![Una hoja del PDF exportado, con guías de corte](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/pdf-resultado.jpg)
 
 | Ajuste | Opciones |
 |---|---|
@@ -203,9 +203,9 @@ Otros comportamientos:
 - Las **cartas de doble cara** se imprimen con su reverso real (dúplex) o, para impresoras de una sola cara, como **pares intercalados** (ambas caras en casillas consecutivas, para meterlas en la misma funda). Las **cartas grandes** (planos, planes, Vanguard) van en hojas propias al final, a su tamaño real.
 - El encuadre de la imagen **estira** el dibujo al hueco exacto de la carta (se admite una ligera deformación) y solo recorta cuando las proporciones difieren en más de un 15 %.
 
-![Exportando](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/exportando.jpg)
+![Exportando](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/exportando.jpg)
 
-![Pares intercalados de doble cara y guías de corte](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/pares-dfc-y-guias.jpg)
+![Pares intercalados de doble cara y guías de corte](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/pares-dfc-y-guias.jpg)
 
 Véanse [Exportación](Exportación), [Imagen y PDF](Imagen-y-PDF) y [Motor de maquetación](Motor-de-maquetación).
 
@@ -222,13 +222,13 @@ Un diálogo con pestañas, calculado por completo en Rust (`proxy-core::stats`) 
 
 Solo se incluyen las cartas que cuentan (véase [Marcas de carta](#marcas-de-carta)). Las cartas propias vinculadas participan a través de su vínculo. Véase [Estadísticas](Estadísticas).
 
-![Resumen de estadísticas](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/estadisticas-resumen.jpg)
+![Resumen de estadísticas](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/estadisticas-resumen.jpg)
 
-![Calculadora de probabilidades](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/estadisticas-probabilidades.jpg)
+![Calculadora de probabilidades](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/estadisticas-probabilidades.jpg)
 
-![Las funciones de cada carta](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/estadisticas-funciones.jpg)
+![Las funciones de cada carta](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/estadisticas-funciones.jpg)
 
-![Precios del mazo](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/estadisticas-precios.jpg)
+![Precios del mazo](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/estadisticas-precios.jpg)
 
 ## La biblioteca de mazos
 
@@ -241,9 +241,9 @@ Todos los mazos guardados con su portada. Puedes duplicar, renombrar y **exporta
 - Dos vistas: **cuadrícula** (tres tamaños) y **lista** (colores, clase y bracket, cartas y fichas, coste medio, precio, idioma, imágenes propias, fechas).
 - Selección múltiple (Ctrl+clic, Mayús+clic, Ctrl+A) para etiquetar, marcar como favorito o borrar a la vez.
 
-![La biblioteca](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/biblioteca.jpg)
+![La biblioteca](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/biblioteca.jpg)
 
-![La biblioteca como lista, agrupada por etiqueta](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/biblioteca-lista.jpg)
+![La biblioteca como lista, agrupada por etiqueta](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/biblioteca-lista.jpg)
 
 Véase [Biblioteca de mazos](Biblioteca-de-mazos).
 
@@ -274,9 +274,9 @@ La pestaña **Diseñar** (y «Diseñar proxy» en el menú de cada carta) crea t
 - Casi todas las maquetaciones de Magic: planeswalkers, sagas, clases, cases, niveles, aventuras, partidas, Secuelas, flip, doble cara, batallas, meld, mazmorras, cartas grandes. Las **mazmorras** se pintan como un plano, igual que las impresas (sin ilustración ni línea de tipo; salas pegadas con paredes y puertas). Su texto va en inglés, porque Scryfall no tiene mazmorras en otros idiomas, salvo que escribas tú las reglas. La mitad de abajo de una **Secuela** va girada como en las impresas (su título a lo largo del borde derecho de la carta) y lleva su propia ilustración: en la pestaña Arte, elige «Parte 2» arriba (el mismo selector que el de encima de la vista previa) y súbela, pégala o recórtala ahí; el arrastre y la rueda sobre la vista previa la mueven en directo como cualquier otra. En las partidas, Fusionar, Habitaciones y Secuelas, el arte de Scryfall («Arte de Scryfall», y «Diseñar el deck») da a cada mitad solo su ilustración, recortada de la única imagen de Scryfall que trae las dos.
 - **Diseñar todo el mazo** de una vez (un borrador por carta, para revisar) y **exportar PNG** a 300/600/900 PPP en los idiomas que marques (de fábrica, el idioma de diseño del deck), cada uno en su carpeta con su código (`es/`, `en/`, `fr/`…). Los idiomas que las cartas aún no tienen se bajan antes.
 
-![El editor de cartas](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/editor-de-cartas.jpg)
+![El editor de cartas](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/editor-de-cartas.jpg)
 
-![La misma carta en inglés](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/editor-en-ingles.jpg)
+![La misma carta en inglés](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/editor-en-ingles.jpg)
 
 Véanse [Visión general del diseñador](Visión-general-del-diseñador), [Interfaz del diseñador](Interfaz-del-diseñador) y [Motor del diseñador](Motor-del-diseñador).
 
@@ -293,13 +293,15 @@ La pestaña **Jugar** es una mesa de cocina para probar un deck en solitario. No
 
    **Más fantasmas.** Para simular una mesa de varios, elige cuántos en la entrada («Rivales fantasma», hasta 9) o usa «Añadir otro fantasma» en el menú de un fantasma con clic derecho (mantenlo pulsado en el móvil). Cada uno tiene su propia vida, veneno y daño de comandante y se le puede atacar con una flecha. No traen más reacciones: el Sparring responde igual.
 
-**Jugar con varias personas.** «Partida local…» sienta de 2 a 10 jugadores en el mismo equipo, cada uno con un deck de la biblioteca: eliges el formato, si se juega por equipos (con o sin fuego amigo y vida compartida, Two-Headed Giant, o un archienemigo contra todos), al mejor de 1, 3 o 5 con banquillo, quién empieza y el orden de los asientos (arrastra a los jugadores o barájalos). Los jugadores de la esquina pasan la pantalla de uno a otro, con su mano incluida; en Ajustes se puede hacer solo al cambiar el turno. Con varios tableros, un selector los reparte: un tablero, dividido en dos, uno grande con los demás en miniatura o una rejilla (con los compañeros juntos cuando hay equipos); la elección se recuerda para ese número de jugadores. En una partida con equipos, los compañeros se ven la mano sin pedirla (la opción «Los compañeros ven su mano» lo apaga); la mano de los demás se ve siempre como reversos, en el tablero grande y en las miniaturas, con el reverso del deck de ese jugador incluso en las cartas de doble cara. Las partidas de Commander añaden una tabla de daño de comandante y su impuesto; Planechase enseña el plano activo y el dado planar; Archenemy da al archienemigo sus planes. En red, la misma mesa se juega con «Con amigos…» y una sala, o con «En red…» y un código: pégalo tal como te lo pasaron (también vale un enlace de invitación) y pulsa Enter.
+**Jugar con varias personas.** «Partida local…» sienta de 2 a 10 jugadores en el mismo equipo, cada uno con un deck de la biblioteca: eliges el formato, si se juega por equipos (con o sin fuego amigo y vida compartida, Two-Headed Giant, o un archienemigo contra todos), al mejor de 1, 3 o 5 con banquillo, quién empieza y el orden de los asientos (arrastra a los jugadores o barájalos). Los jugadores de la esquina pasan la pantalla de uno a otro, con su mano incluida; en Ajustes se puede hacer solo al cambiar el turno. Con varios tableros, un selector los reparte: un tablero, dividido en dos, uno grande con los demás en miniatura o una rejilla (con los compañeros juntos cuando hay equipos); la elección se recuerda para ese número de jugadores. En una partida con equipos, los compañeros se ven la mano sin pedirla (la opción «Los compañeros ven su mano» lo apaga); la mano de los demás se ve siempre como reversos, en el tablero grande y en las miniaturas, con el reverso del deck de ese jugador incluso en las cartas de doble cara. Las partidas de Commander añaden una tabla de daño de comandante y su impuesto; Planechase enseña el plano activo y el dado planar; Archenemy da al archienemigo sus planes. En red, la misma mesa se juega con «En red…» y un código: el anfitrión crea la partida y pasa el código o su enlace («Copiar enlace», o «Compartir» en Android); los demás lo pegan tal como se lo pasaron (también vale un enlace) y pulsan Enter. Si el anfitrión se va o se cae, otro jugador sigue de anfitrión.
 
-![Cuatro jugadores en una mesa: cada tablero con el color de su jugador](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/mesa-rejilla.jpg)
+**Amigos y mensajes.** «Con amigos…» (y el botón de personas de la barra de arriba) abre «Amigos». La primera vez explica qué se manda al servidor de Tapete y pide que lo aceptes; antes no se manda nada, y todo lo demás de la app funciona sin ello. Después tienes tu código de amigo (`TAP-XXXX-XXXX`), su enlace y un QR que abre cualquier cámara de móvil; añade a alguien con su código o su enlace (en el móvil puedes leer su QR). Los mensajes van cifrados de extremo a extremo: el servidor solo guarda bytes que no puede leer y los borra al entregarlos. Mientras eres anfitrión de una partida en red que no ha empezado, «Invitar a tu partida» le manda el código a tu amigo; él pulsa «Unirse». Cada amigo tiene un número de seguridad: comparadlo en persona y márcalo como verificado; si su clave cambia, la app te avisa. Puedes quitar o bloquear a alguien, denunciarlo, pedir un código nuevo y dejar el servicio (y, si quieres, borrar tus datos del servidor y de este equipo). Ver [Amigos y mensajes](Amigos-y-mensajes).
+
+![Cuatro jugadores en una mesa: cada tablero con el color de su jugador](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/mesa-rejilla.jpg)
 
 **Quién empieza.** Si no lo eliges tú, mientras se prepara la mesa gira una ruleta con los nombres de todos y se para en el jugador que empieza. Si alguien perdió la partida anterior de un encuentro, empieza esa persona y no hay ruleta. Durante la partida, la barra dice de quién es el turno («Tu turno» en red), el tablero de ese jugador lleva un aro del color de la app, sale un aviso al cambiar de turno y una bandera marca toda la partida a quien empezó. La ruleta se apaga en Ajustes › «Mesa de juego».
 
-**Muertes y ausentes.** La mesa nunca decide que alguien está fuera: cuando un jugador llega a 0 vidas, a diez contadores de veneno o a 21 de daño de un comandante, le pregunta «¿Confirmas que estás fuera?» (se puede elegir quién lo causó) y avisa a los demás, que pasados 15 segundos pueden apuntarlo ellos. Cuando alguien pierde 5 o más vidas en el turno de otro jugador, al jugador activo se le pregunta con un clic de quién fue el daño. Si se corta la conexión de un jugador, todos lo ven; a los 30 segundos el siguiente jugador puede **saltar su turno** y, en el mulligan, al minuto el ausente se queda con su mano. Quien creó la sala puede **expulsar** a un jugador (desde el menú del jugador en la mesa o desde la sala de espera): queda eliminado y no puede volver a entrar en esa partida.
+**Muertes y ausentes.** La mesa nunca decide que alguien está fuera: cuando un jugador llega a 0 vidas, a diez contadores de veneno o a 21 de daño de un comandante, le pregunta «¿Confirmas que estás fuera?» (se puede elegir quién lo causó) y avisa a los demás, que pasados 15 segundos pueden apuntarlo ellos. Cuando alguien pierde 5 o más vidas en el turno de otro jugador, al jugador activo se le pregunta con un clic de quién fue el daño. Si se corta la conexión de un jugador, todos lo ven; a los 30 segundos el siguiente jugador puede **saltar su turno** y, en el mulligan, al minuto el ausente se queda con su mano. El anfitrión puede **expulsar** a un jugador (desde el menú del jugador en la mesa o desde la sala de espera): queda eliminado y no puede volver a entrar en esa partida.
 
 Casi todo tiene su tecla: T gira, G al cementerio, H a la mano, E al exilio, C contador; sobre la biblioteca D roba y del 1 al 9 roba esas cartas; Ctrl+Z deshace, Ctrl+Enter pasa el turno. Pulsa **?** para ver la lista entera.
 
@@ -326,21 +328,21 @@ El engranaje abre un diálogo (`src/features/settings/settings-dialog.tsx`, `Set
 
 **«Más temas…»** en Apariencia abre `settings/temas-tweakcn.tsx`: pega un enlace de la comunidad de tweakcn (`tweakcn.com/r/themes/<id>` o un id de tema) y Rust (`src-tauri/src/temas.rs`) lo descarga, lo convierte a CSS y descarga sus Google Fonts a la carpeta de datos de la app. Los temas instalados se añaden a la lista de temas al arrancar. Véase [Temas y skins](Temas-y-skins).
 
-![Ajustes](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/ajustes.jpg)
+![Ajustes](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/ajustes.jpg)
 
 Las mismas dos acciones están también en el panel de la lista (limpiar la caché) y en la biblioteca (liberar espacio): vaciar la caché nunca hace perder las imágenes de los mazos (véase [Almacenamiento y blobs](Almacenamiento-y-blobs)).
 
 ## En el móvil o la tableta
 
-Proxy Builder también funciona en móviles y tabletas Android. Es la misma app con los mismos mazos, reorganizada para una pantalla táctil; todo lo de esta guía vale, con los gestos de abajo en lugar del ratón. La referencia con los porqués es [Móvil](Móvil).
+Tapete también funciona en móviles y tabletas Android. Es la misma app con los mismos mazos, reorganizada para una pantalla táctil; todo lo de esta guía vale, con los gestos de abajo en lugar del ratón. La referencia con los porqués es [Móvil](Móvil).
 
-![Hojas en un móvil](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/movil/hojas.jpg)
+![Hojas en un móvil](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/movil/hojas.jpg)
 
 ### Instalar
 
 1. En el teléfono, abre la página de *Releases* del repositorio en el navegador y descarga el `.apk` de la última versión.
 2. Abre el fichero descargado. Android te pedirá permitir la instalación de apps desde esa fuente (tu navegador o el gestor de ficheros): permítela una vez. Si pregunta también por un análisis de seguridad, puedes continuar.
-3. Abre Proxy Builder. Las actualizaciones llegan después dentro de la app: **Ajustes > Actualizaciones** (o el botón de actualizar) baja la versión nueva e **Instalar** se la entrega a Android, que te pide confirmar y vuelve a abrir la app.
+3. Abre Tapete. Las actualizaciones llegan después dentro de la app: **Ajustes > Actualizaciones** (o el botón de actualizar) baja la versión nueva e **Instalar** se la entrega a Android, que te pide confirmar y vuelve a abrir la app.
 
 La app no está en Google Play. Solo el `.apk` oficial se instala encima de una copia existente, y desinstalar la app borra su biblioteca, así que exporta antes tus mazos como ficheros `.pbdeck` si quieres una copia.
 
@@ -407,10 +409,10 @@ En macOS la tecla Comando hace de Ctrl (el código comprueba `metaKey`). El text
 
 - **Una carta dice «no encontrada»**: comprueba el nombre; prueba la búsqueda de cartas («Añadir carta») o un ajuste de idioma distinto. La casilla conserva un aviso hasta que se arregla.
 - **Scryfall va en el navegador pero no en la app**: el error dice ahora el porqué. «No se ha podido conectar con el servidor…» es que la app no llegó (cortafuegos, antivirus o un proxy; se usa el proxy del sistema de Windows y macOS). «El servidor ha rechazado la petición (error 403)…» es que el Cloudflare de Scryfall rechazó esa red: suele ser una VPN, un proxy o una conexión bloqueada o marcada; prueba con otra red. Las líneas que empiezan por `red:` en `proxy-builder.log` (en Windows, `%LOCALAPPDATA%\com.estigio.proxybuilder\logs\`) llevan el detalle entero.
-- **En Android, «Instalar» abre una pantalla de ajustes**: Android necesita que permitas a Proxy Builder instalar apps; permítelo, vuelve y toca **Instalar** otra vez.
+- **En Android, «Instalar» abre una pantalla de ajustes**: Android necesita que permitas a Tapete instalar apps; permítelo, vuelve y toca **Instalar** otra vez.
 - **La actualización dice que no es compatible**: estás ejecutando una compilación que no viene de un instalador (compilación de desarrollo) o un binario suelto.
 - **La actualización pide contraseña en Linux**: es lo esperado con `.deb`/`.rpm` (se instalan con `pkexec`).
-- **Al cerrar sale «¿Cerrar Proxy Builder?»**: se perdería o interrumpiría algo (un trabajo en marcha, una actualización bajando, cambios sin guardar en la carta o en una ventana). Lee la lista: cancela para volver y terminar o guardar, o «Cerrar igualmente».
+- **Al cerrar sale «¿Cerrar Tapete?»**: se perdería o interrumpiría algo (un trabajo en marcha, una actualización bajando, cambios sin guardar en la carta o en una ventana). Lee la lista: cancela para volver y terminar o guardar, o «Cerrar igualmente».
 - **«Hay un trabajo en marcha»**: instalar una actualización o liberar espacio se rechaza mientras corre un trabajo largo (exportar, resolver, OCR) o, en el caso de liberar espacio, mientras hay una partida abierta; espera o cancélalo. Con una partida abierta en la mesa la actualización dice «Hay una partida abierta: termínala o sal de la mesa para actualizar.»: termina la partida o sal de la mesa (dejándola para luego) e instala.
 - **Animaciones de los diálogos invisibles en una VM o en una pantalla sin GPU**: ejecuta con `WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1` (véase [Preparación del entorno de desarrollo](Preparación-del-entorno-de-desarrollo)).
 - **Fichero de registro**: `proxy-builder.log` en la carpeta de registros de la app lista lo que hizo la app y cada petición que realizó.

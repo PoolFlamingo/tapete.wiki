@@ -43,7 +43,7 @@ All types derive `TS` and are exported to `src/bindings/` (see [IPC and Error Ha
 |---|---|---|
 | `RectMm` (`grid.rs`) | `x, y, w, h` | Rectangle in mm, origin top-left. |
 | `Grid` (`grid.rs`) | `cols, rows, originX, originY, marginMm` | Cards per page and the top-left corner of the first card. `marginMm` is the effective margin used to count cards. `capacity()` = cols x rows. |
-| `Slot` | `index, row, col, cardId, face, image, applyEdits, trim, bleed, bleedFullMm` | One occupied cell on one page. |
+| `Slot` | `index, row, col, cardId, face, image, applyEdits, trim, bleed, bleedFullMm, sello` | One occupied cell on one page. |
 | `SlotFace` | `front`, `dfcFace`, `back` | Which face of the card the cell shows: the front, the second face of a double-faced card placed as its own card, or the back on a back sheet. |
 | `Page` | `index, sheet, side, widthMm, heightMm, slots, guides, big` | One PDF page. `index` is the PDF page number, `sheet` the physical sheet (front and back of one sheet share it). `side` is `SheetSide::Front` or `Back`. |
 | `LineMm` | `x1, y1, x2, y2` | A cut-guide segment. |
@@ -55,6 +55,7 @@ Slot field details:
 - `index` is the position among the front cells of the page (row by row, left to right). `row` is always the FRONT row, also on back sheets, so row offsets and back thumbnails can be matched to the front.
 - `image` is `None` for a blank slot, a pending image, or a missing back.
 - `trim` is the cut rectangle. `bleed` is how far the image is actually painted (trim plus the clipped bleed). `bleedFullMm` is the full bleed the rendered image carries on each side (the image is always rendered with the full bleed on all four sides; the plan only says how much of it survives, see [Imaging and PDF](Imaging-and-PDF)).
+- `sello` is the language of the Tapete stamp of the cell (`DesignLang`), decided once in `items()` with `sello::idioma_de_carta(card, settings.designLang)` and copied to every face and back of the card. The sheet thumbnail and the PDF both read it, so the screen never decides the language ([The Card Stamp](The-Card-Stamp)).
 - `applyEdits` is true only for front faces. The "other face" of a double-faced card and backs never receive the card's retouches (`edits`).
 
 `PagePlan.cells` holds the un-offset trims of every front cell. The preview uses it to draw the empty cells of the last page. `bigGrid`/`bigCells` are the same for the large-card sheets.
@@ -170,3 +171,4 @@ Tests: `src/stores/__tests__/plan-store.test.ts` (immediate first request, singl
 - [Deck Model](Deck-Model)
 - [Architecture](Architecture)
 - [Designer Composition](Designer-Composition)
+- [The Card Stamp](The-Card-Stamp)

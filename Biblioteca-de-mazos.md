@@ -4,8 +4,8 @@
 
 La Biblioteca es la pantalla que lista todos los mazos guardados en esta máquina y permite organizarlos: etiquetas, favoritos, notas, una carta de portada elegida, un idioma del mazo manual, búsqueda, filtros, ordenación, agrupación, una vista en cuadrícula y otra en lista, y acciones en bloque. Los datos baratos (nombres, recuentos, etiquetas) se leen directamente de SQLite; los «detalles» costosos de cada mazo (colores, clase de mazo, precio, idiomas, formatos legales) se calculan sin conexión en Rust a partir de los datos de Scryfall en caché y se guardan en memoria.
 
-![Cuadrícula de la biblioteca](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/biblioteca.jpg)
-![Lista de la biblioteca](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/biblioteca-lista.jpg)
+![Cuadrícula de la biblioteca](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/biblioteca.jpg)
+![Lista de la biblioteca](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/biblioteca-lista.jpg)
 
 ## La arquitectura de un vistazo
 

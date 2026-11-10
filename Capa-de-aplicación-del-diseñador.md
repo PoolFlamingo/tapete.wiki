@@ -259,7 +259,7 @@ Las letras de la casa cubren el latín y el cirílico, pero no el CJK. Noto Sans
 `design_export_png(cards, folder, card_size, dpi, langs)` solo acepta 300, 600 o 900 ppp y un `langs` no vacío (`InvalidInput { motivo: "png" }`); luego se ejecuta en `spawn_blocking` como un trabajo que emite `designpng://progress` y `designpng://done` (`files`, `error?`).
 
 - `tareas` construye la lista de trabajo. Dos copias con el mismo diseño cuentan una vez: la clave es el JSON del diseño con `thumb_key`, `status` y `before` neutralizados. Hay una tarea por cada idioma y cada cara impresa (`caras_impresas`).
-- Tamaño: `componer::medida(&effective, card_size)` da milímetros; ancho en px = `mm / 25.4 * dpi`. Se pinta con `Salida::Impresion` exactamente a la medida de corte.
+- Tamaño: `componer::medida(&effective, card_size)` da milímetros; ancho en px = `mm / 25.4 * dpi`. Se pinta con `Salida::Impresion` exactamente a la medida de corte y luego `sello::pintar(&mut imagen, t.lang)` añade el sello de Tapete en el idioma de esa tarea antes de codificar ([El sello de las cartas](El-sello-de-las-cartas)). El sello se pinta sobre la imagen terminada, fuera del motor, así que no cambia la huella del diseño.
 - Disposición en disco: una carpeta por idioma, con su código (`<folder>/es/`, `<folder>/en/`, `<folder>/fr/`…, `carpeta`); nombre de fichero `"<number> - <name>.png"` (`nombre_de_fichero` sustituye `" // "` por `" - "` y los caracteres no válidos del sistema operativo por `-`); las cartas de varias caras añaden ` (1)`, ` (2)`; las colisiones reciben ` ~2`, ` ~3`.
 - El test `png_a_su_medida_y_siempre_iguales` fija 744×1039 px a 300 ppp para 63×88 mm, reexportaciones idénticas byte a byte y un tercer idioma en su carpeta.
 - Rust pinta los datos que tenga el diseño: un idioma que nunca se completó cae al inglés. Por eso el diálogo de PNG (`src/features/disenar/png-dialog.tsx`) lanza antes `completarIdioma` para cada idioma elegido que no sea el español ni el inglés, y solo después la exportación.
@@ -360,4 +360,4 @@ Se ejecutan con `pnpm test:rust` (véase [Tests y CI](Tests-y-CI)).
 - [Visión general del diseñador](Visión-general-del-diseñador), [Motor del diseñador](Motor-del-diseñador), [Composición del diseñador](Composición-del-diseñador), [Packs de marcos](Packs-de-marcos)
 - [Interfaz del diseñador](Interfaz-del-diseñador), [Diálogo Editar carta](Diálogo-Editar-carta)
 - [Almacenamiento y blobs](Almacenamiento-y-blobs), [Capa de aplicación Rust](Capa-de-aplicación-Rust), [IPC y manejo de errores](IPC-y-manejo-de-errores)
-- [Integración con Scryfall](Integración-con-Scryfall), [Imagen y PDF](Imagen-y-PDF), [Exportación](Exportación), [Vista previa en vivo](Vista-previa-en-vivo)
+- [Integración con Scryfall](Integración-con-Scryfall), [Imagen y PDF](Imagen-y-PDF), [Exportación](Exportación), [Vista previa en vivo](Vista-previa-en-vivo), [El sello de las cartas](El-sello-de-las-cartas)

@@ -4,7 +4,7 @@
 
 El lado de React del diseñador de cartas: la vista «Diseñar» (tercera pestaña de la app, junto a «Deck» y «Biblioteca») más sus diálogos (colecciones, letras/marcos/símbolos, «Diseñar el deck», «Exportar imágenes», recortar una ilustración). Solo pinta y guarda el estado de pantalla; cada renderizado, hash y operación con ficheros los hace Rust ([Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador)) y el motor puro ([Motor del diseñador](Motor-del-diseñador)).
 
-![La vista del diseñador](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/editor-de-cartas.jpg)
+![La vista del diseñador](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/editor-de-cartas.jpg)
 
 ## Disposición y puntos de entrada
 

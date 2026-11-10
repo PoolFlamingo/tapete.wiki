@@ -1,8 +1,8 @@
-# Wiki de Proxy Builder
+# Wiki de Tapete
 
 [English](Documentation) · **Español**
 
-Proxy Builder es una aplicación de escritorio y Android (Tauri 2 + Rust + React/TypeScript) para montar decks proxy de *Magic: The Gathering* y exportarlos a un PDF listo para imprimir. Este wiki es la referencia para entender, ampliar, depurar y rehacer la app. La presentación para usuarios es el `README.md` del repositorio.
+Tapete (se llamó Proxy Builder hasta la 4.0.0; véase [Cambio de nombre a Tapete](Cambio-de-nombre-a-Tapete)) es una aplicación de escritorio y Android (Tauri 2 + Rust + React/TypeScript) para preparar, probar y jugar decks de *Magic: The Gathering*: biblioteca, estadísticas, mesa de juego, amigos, editor de cartas y PDF listo para imprimir. Este wiki es la referencia para entender, ampliar, depurar y rehacer la app. La presentación para usuarios es el `README.md` del repositorio.
 
 Cada página describe el código tal como está ahora, con rutas y símbolos reales, e intenta explicar **por qué** las cosas están hechas así. Lo que no se ha comprobado en el código va marcado como **Deducido:**.
 
@@ -25,6 +25,7 @@ Cada página describe el código tal como está ahora, con rutas y símbolos rea
 - [Preparación del entorno de desarrollo](Preparación-del-entorno-de-desarrollo): requisitos, política de pnpm, comandos, bindings, hooks.
 - [Tests y CI](Tests-y-CI): vitest, tests de cargo, tests dorados, cada puerta `pnpm check*`, los workflows del CI.
 - [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas): el script de release, el modelo de firma (con la clave de Android), el APK de Android, el actualizador de la app.
+- [Cambio de nombre a Tapete](Cambio-de-nombre-a-Tapete): qué tocó el paso de Proxy Builder a Tapete, qué se queda como estaba y por qué.
 - [Convenciones](Convenciones): reglas de arquitectura, diseño, i18n y código, con su razón.
 
 ### Arquitectura y aplicación Rust
@@ -48,6 +49,7 @@ Cada página describe el código tal como está ahora, con rutas y símbolos rea
 - [Motor de maquetación](Motor-de-maquetación): `PagePlan`, la geometría única de pantalla y papel.
 - [Imagen y PDF](Imagen-y-PDF): encuadre, sangrado, esquinas, el escritor de PDF.
 - [Exportación](Exportación): el trabajo de exportación, presets, exportación de la lista.
+- [El sello de las cartas](El-sello-de-las-cartas): el sello «Tapete · No a la venta» en toda carta impresa o exportada, por qué no se puede apagar, dónde va, idiomas y letras.
 - [Vista previa en vivo](Vista-previa-en-vivo): las hojas, las casillas, arrastrar y soltar, desmontaje de imágenes.
 - [Estadísticas](Estadísticas): estadísticas del deck, precios, probabilidades.
 
@@ -63,7 +65,8 @@ Cada página describe el código tal como está ahora, con rutas y símbolos rea
 ### Mesa de juego
 - [Motor de la mesa](Motor-de-la-mesa): el motor puro de la mesa de juego (`crates/mesa`): modelo, acciones, azar, visibilidad, deshacer y repetición, equipos, orden de turnos, muertes, encuentros al mejor de y el resumen de una partida.
 - [Mesa de juego](Mesa-de-juego): la pestaña «Jugar»: la sesión alrededor del motor, la preparación de imágenes, guardar y seguir, el tapete, el tablero, varios jugadores (partida local, disposiciones, equipos, formatos, muertes), el arrastre, los menús, los atajos, el registro y el chat, el resumen del final, el historial y la repetición, los sonidos y los ajustes.
-- [Juego en línea](Juego-en-línea): las partidas en red: P2P con iroh con un host e invitados, el código directo, el servidor de salas (identidad sin cuentas, playgroups, salas, elección y migración del host), las imágenes por la red, ausentes y expulsiones, el relé propio y el despliegue.
+- [Juego en línea](Juego-en-línea): las partidas en red: P2P con iroh con un host e invitados, el código directo y sus enlaces, el traspaso del anfitrión sin servidor, las imágenes por la red, ausentes y expulsiones, los relés.
+- [Amigos y mensajes](Amigos-y-mensajes): amigos, mensajes cifrados de extremo a extremo e invitaciones a partidas por el servidor de Tapete: consentimiento, peticiones firmadas, la clave de cifrado, el número de seguridad, el bucle de sincronización, los enlaces y el QR.
 
 ### Móvil y pasar decks
 - [Móvil](Móvil): los diseños de móvil y tableta, las reglas táctiles, el botón «atrás», el ciclo de vida, ficheros y compartir en Android, el TLS, los límites y lo que no se ha probado.

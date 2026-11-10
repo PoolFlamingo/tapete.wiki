@@ -2,7 +2,7 @@
 
 [English](Architecture) · **Español**
 
-Proxy Builder es una aplicación Tauri 2, para escritorio y Android: un frontend React/TypeScript que solo pinta pantallas y guarda el estado de pantalla, un crate de la app (`proxy-builder`) que se encarga de la E/S (SQLite, disco, red, Tauri) y un crate puro (`proxy-core`) que se encarga de todo cálculo determinista (parseo, geometría de página, procesado de imagen, PDF, estadísticas, motor de diseño de cartas). Esta página es la vista de todo el sistema; cada caja enlaza a la página que profundiza en ella.
+Tapete es una aplicación Tauri 2, para escritorio y Android: un frontend React/TypeScript que solo pinta pantallas y guarda el estado de pantalla, un crate de la app (`proxy-builder`) que se encarga de la E/S (SQLite, disco, red, Tauri) y un crate puro (`proxy-core`) que se encarga de todo cálculo determinista (parseo, geometría de página, procesado de imagen, PDF, estadísticas, motor de diseño de cartas). Esta página es la vista de todo el sistema; cada caja enlaza a la página que profundiza en ella.
 
 ## Las tres capas
 
@@ -12,7 +12,7 @@ Proxy Builder es una aplicación Tauri 2, para escritorio y Android: un frontend
 | Crate de la app `proxy-builder` (lib `proxy_builder_lib`) | `src-tauri/src/` | Cableado de Tauri, comandos, biblioteca SQLite, almacén de blobs, Scryfall y otras fuentes, cachés, trabajos, protocolo `pbimg://`, actualizador | Contener lógica pura que podría probarse sin Tauri |
 | Crate core `proxy-core` | `src-tauri/crates/proxy-core/src/` | `model`, `decklist`, `layout`, `imaging`, `pdf`, `stats`, `diseno` (motor del diseñador de cartas), `paper`, `units` | Conocer Tauri, la red, la base de datos ni `AppError` |
 | Crate del motor de la mesa `mesa` | `src-tauri/crates/mesa/src/` | La mesa de juego: modelo, catálogo de acciones, azar determinista, visibilidad, deshacer y repetición (véase [Motor de la mesa](Motor-de-la-mesa)) | Lo mismo que `proxy-core`, y además reloj o azar de fuera |
-| Servidor de salas (repositorio aparte) | `server/` (ignorado por la app) | Identidad sin cuentas, playgroups, invitaciones, salas, señalización, elección y migración del host, el callout del relé (ver [Juego en línea](Juego-en-línea)) | Llevar la partida: las partidas son P2P entre las apps |
+| Servidor de amigos de Tapete (proyecto aparte) | No está en este repositorio; se le habla por HTTPS desde `src-tauri/src/amigos/` | Claves públicas, amistades, mensajes cifrados de extremo a extremo e invitaciones a partidas que no puede leer (ver [Amigos y mensajes](Amigos-y-mensajes)) | Llevar u organizar la partida: las partidas son P2P entre las apps con el código directo (ver [Juego en línea](Juego-en-línea)) |
 
 Los crates de Rust son miembros de un mismo workspace de Cargo declarado en `src-tauri/Cargo.toml` (`members = [".", "crates/proxy-core", "crates/mesa", "plugins/android-extra"]`). `proxy-core` tiene sus propios enums de error (`LayoutError`, `ImagingError`, `PdfError`, `ProbeError`, `DisenoError`, `PackError`, `LineError`) y la app los convierte a `AppError` con implementaciones de `From` (véase [IPC y manejo de errores](IPC-y-manejo-de-errores)).
 
@@ -293,5 +293,6 @@ Las versiones son los rangos declarados en los manifiestos; donde importa se ind
 - [Glosario](Glosario)
 - [Índice de ficheros](Índice-de-ficheros)
 - [Juego en línea](Juego-en-línea)
+- [Amigos y mensajes](Amigos-y-mensajes)
 - [Móvil](Móvil)
 - [Pasar decks](Pasar-decks)

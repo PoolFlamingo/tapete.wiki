@@ -155,7 +155,7 @@ Entry points: the decklist panel button "Link with a card" (whole deck, or the s
 
 The review step is the safety net: Rust only *proposes*; nothing is linked until the user confirms.
 
-Screenshots (English UI): ![Link a single card](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/vincular-una.jpg) ![Link the whole deck](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/vincular-todo-el-deck.jpg)
+Screenshots (English UI): ![Link a single card](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/vincular-una.jpg) ![Link the whole deck](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/vincular-todo-el-deck.jpg)
 
 ## Failure modes
 

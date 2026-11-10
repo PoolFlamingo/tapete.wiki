@@ -12,7 +12,7 @@ Everything the screen asks of Rust goes through one typed function, `call()` in 
 |---|---|
 | `interface Commands` | One entry per Rust command: `name: { args: {...}; result: T }`. The compiler checks every `call()` against it. |
 | `call<C extends keyof Commands>(cmd, args?)` | Thin wrapper over `invoke` from `@tauri-apps/api/core`. The only place `invoke` is imported (verified by grep: no other file in `src/` calls `invoke`). |
-| `interface Events` | Event name to payload type for the events the screen listens to with `on()` (19 entries). The online-play notices (`red://aviso`, `salas://…`) and `mesa://originales` are not in it: they are listened to with `listen` directly (see [Events](#events)). |
+| `interface Events` | Event name to payload type for the events the screen listens to with `on()` (31 entries). The online-play notices (`red://aviso`) and `mesa://originales` are not in it: they are listened to with `listen` directly (see [Events](#events)). |
 | `on(evento, f)` | Dynamic-imports `listen` from `@tauri-apps/api/event`; returns the unlisten function (as a promise). |
 
 Conventions that bite:
@@ -20,7 +20,7 @@ Conventions that bite:
 - **Argument names are camelCase on the JS side.** Rust parameters are snake_case; Tauri maps them: `job_id` is `jobId`, `scryfall_id` is `scryfallId`, `type_filter` is `typeFilter`, `highres_only` is `highresOnly`. Struct fields inside payloads follow each struct's `#[serde(rename_all = "camelCase")]`.
 - **Unit results become `null`** (`result: null` in `Commands`), and `Option<T>` becomes `T | null`.
 - **`Commands` is hand-maintained.** The argument and result types it references are generated (see [ts-rs bindings](#ts-rs-bindings)), but the list itself is not. Adding a Rust command without a `Commands` entry compiles fine and simply cannot be called from typed code. Today the 177 names in `generate_handler!` and the 177 keys of `Commands` match exactly (checked by diffing both lists).
-- **Direct Tauri imports outside `ipc.ts`** exist only for non-command APIs: `@tauri-apps/plugin-dialog` (`src/lib/dialogos.ts`), `getCurrentWindow().show()` (`src/main.tsx`), `getCurrentWebview()` for file drops (`src/features/preview/arrastrar-ficheros.ts`), `getVersion()` (`src/features/settings/settings-dialog.tsx`), `convertFileSrc` (`src/lib/image-url.ts`), `getCurrentWindow()` for the close guard (`src/features/shell/confirmar-cierre.tsx`) and full screen (`src/features/mesa/barra-mesa.tsx`), the `Channel` class of `@tauri-apps/api/core` (`src/features/mesa/conexion.ts`, see [Channels](#channels-the-game-table)), and `listen` from `@tauri-apps/api/event` for the events that are not in `Events` (`src/features/mesa/red/conexion-red.ts`, `src/features/salas/conexion-salas.ts`, `src/features/mesa/originales.ts`).
+- **Direct Tauri imports outside `ipc.ts`** exist only for non-command APIs: `@tauri-apps/plugin-dialog` (`src/lib/dialogos.ts`), `getCurrentWindow().show()` (`src/main.tsx`), `getCurrentWebview()` for file drops (`src/features/preview/arrastrar-ficheros.ts`), `getVersion()` (`src/features/settings/settings-dialog.tsx`), `convertFileSrc` (`src/lib/image-url.ts`), `getCurrentWindow()` for the close guard (`src/features/shell/confirmar-cierre.tsx`) and full screen (`src/features/mesa/barra-mesa.tsx`), the `Channel` class of `@tauri-apps/api/core` (`src/features/mesa/conexion.ts`, see [Channels](#channels-the-game-table)), and `listen` from `@tauri-apps/api/event` for the events that are not in `Events` (`src/features/mesa/red/conexion-red.ts`, `src/features/mesa/originales.ts`).
 
 ## Registration on the Rust side
 
@@ -33,7 +33,7 @@ Conventions that bite:
 ])
 ```
 
-Each area is a module in `src-tauri/src/commands/` (`mod.rs` lists them): `actualizar`, `cards`, `carpetas`, `decklist`, `diseno`, `export`, `fichero`, `fuentes`, `iconos`, `identify`, `imagen`, `layout`, `library`, `mesa`, `pasar`, `red`, `salas`, `sistema`, `stats`, `temas`. The two link commands (`enlace_pendiente`, `enlace_invitacion`) live outside that folder, in `src-tauri/src/enlace.rs`, and so does `pbdeck_pendiente` (`src-tauri/src/abrir.rs`). Commands take `State<'_, AppState>` (see [Rust App Layer](Rust-App-Layer)), sometimes an `AppHandle` (to emit events or use plugins), and return `AppResult<T>` (`Result<T, AppError>`). Some return `T` directly because they cannot fail: cheap lookups (`ping`, `parse_decklist`, `deck_list_text`, `arrange_cards`, `cache_stats`, `themes_installed`, `ocr_ready`, `names_index_info`, `design_structure`, `design_remove`, `update_status`, `red_estado`, `salas_estado`, `enlace_pendiente`, `enlace_invitacion`), the cancel commands (`job_cancel`, `export_cancel`), the live-movement datagrams (`mesa_fantasma`, `mesa_senal`, unit result), and the jobs that only hand back an id and report failures in their `done` event (`resolve_decklist`, `export_pdf`, `identify_batch`, `mesa_empezar`, `mesa_retomar`). The jobs `red_unirse`, `red_empezar` and `salas_deck` return `AppResult<u32>` because they can refuse before starting (`Busy`, a code that does not parse, no room); `design_complete_lang` also returns `AppResult<u32>` but never fails before the id.
+Each area is a module in `src-tauri/src/commands/` (`mod.rs` lists them): `actualizar`, `cards`, `carpetas`, `decklist`, `diseno`, `export`, `fichero`, `fuentes`, `iconos`, `identify`, `imagen`, `layout`, `library`, `mesa`, `pasar`, `red`, `sistema`, `stats`, `temas`, plus `amigos` and `buscar`. The three link commands (`enlace_pendiente`, `enlace_invitacion`, `enlace_amigo`) live outside that folder, in `src-tauri/src/enlace.rs`, and so does `pbdeck_pendiente` (`src-tauri/src/abrir.rs`). Commands take `State<'_, AppState>` (see [Rust App Layer](Rust-App-Layer)), sometimes an `AppHandle` (to emit events or use plugins), and return `AppResult<T>` (`Result<T, AppError>`). Some return `T` directly because they cannot fail: cheap lookups (`ping`, `parse_decklist`, `deck_list_text`, `arrange_cards`, `cache_stats`, `themes_installed`, `ocr_ready`, `names_index_info`, `design_structure`, `design_remove`, `update_status`, `red_estado`, `amigos_estado`, `enlace_pendiente`, `enlace_amigo`), the cancel commands (`job_cancel`, `export_cancel`), the live-movement datagrams (`mesa_fantasma`, `mesa_senal`, unit result), and the jobs that only hand back an id and report failures in their `done` event (`resolve_decklist`, `export_pdf`, `identify_batch`, `mesa_empezar`, `mesa_retomar`). The jobs `red_unirse`, `red_empezar` and `red_deck` return `AppResult<u32>` because they can refuse before starting (`Busy`, a code that does not parse, no room); `design_complete_lang` also returns `AppResult<u32>` but never fails before the id.
 
 ### Command reference
 
@@ -45,7 +45,7 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 |---|---|
 | `ping` | Returns `"pong"`; proves the bridge works. |
 | `ping_error` | Always fails with `InvalidInput`; proves errors cross the bridge and translate. |
-| `app_plataforma` | `Plataforma` (`escritorio`, `android` or `ios`, from `cfg!(target_os)`): the screen asks it once (`src/lib/plataforma.ts`) to decide touch behaviour and what to hide on a phone ("Show in folder", for instance). It is the same enum the room server's `Hola` carries so that a phone is not chosen as host. |
+| `app_plataforma` | `Plataforma` (`escritorio`, `android` or `ios`, from `cfg!(target_os)`): the screen asks it once (`src/lib/plataforma.ts`) to decide touch behaviour and what to hide on a phone ("Show in folder", for instance). |
 | `app_salir` | `app.exit(0)`: the Android Back button on the library has no "close", so the screen asks twice ("Press again to exit") and then calls this, after saving its own state. |
 | `app_pantalla_completa(si)` | Hides or shows Android's system bars. The screen no longer calls it: the activity keeps the app full screen all the time ([Mobile](Mobile)). On desktop it does nothing (`Unsupported` from `android.rs` is taken as "nothing to do" by `sin_barras_es_ok`; any other error is returned). |
 | `app_compartir_texto(texto)` | Shares a text (a game code or invitation link) with another phone app. The plugin only shares files, so the text goes into `invitacion.txt` in the cache and is shared as `text/plain`. `Unsupported` outside Android: the screen only offers it there. |
@@ -138,7 +138,7 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 
 | Command | Purpose |
 |---|---|
-| `export_pdf` | Job. Exports the given deck snapshot to a PDF path or `content://` (several files if the deck splits; on Android, one ZIP). Events `export://progress`, `export://done`. |
+| `export_pdf` | Job. Exports the given deck snapshot to a PDF path or `content://` (several files if the deck splits; on Android, one ZIP). Arguments `deck`, `path`, `zip?` and `lang?` (the interface language, for the «Made with Tapete · Not for sale» line in each sheet's margin; English if missing or unknown; see [The Card Stamp](The-Card-Stamp)). Events `export://progress`, `export://done`. |
 | `export_estimate` | Approximate PDF size (`bytes`, `images`, `pages`), how many PDFs (`files`) and the memory warning (`memory`, `lowMemory`); see [Export](Export). |
 | `export_calibration` | Writes the duplex calibration sheet; texts come from the screen. |
 | `export_cancel` | Cancels the export job. |
@@ -148,7 +148,7 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 
 | Command | Purpose |
 |---|---|
-| `card_export_image` | Saves one face of a card (front or back; `deckBack` is the deck's back) as an image, the same one the PDF would print (edits, darkening, designed card), at the PDF quality's DPI and without bleed. The format comes from the file extension (PNG if there is none; an unknown one is `InvalidInput` with `motivo: formato`). Returns the written path. Runs in `spawn_blocking`. |
+| `card_export_image` | Saves one face of a card (front or back; `deckBack` is the deck's back) as an image, the same one the PDF would print (edits, darkening, designed card), at the PDF quality's DPI and without bleed, always with the Tapete stamp painted in. The format comes from the file extension (PNG if there is none; an unknown one is `InvalidInput` with `motivo: formato`). Returns the written path. Runs in `spawn_blocking`. |
 
 **Statistics** (`stats.rs`; see [Statistics](Statistics))
 
@@ -206,7 +206,7 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 | `design_suggest_translation` | Experimental translation suggestion for a face. |
 | `design_drafts_for_deck` | Job. Drafts for all undesigned cards. Events `design://progress`, `design://done`. |
 | `design_complete_lang` | Job. Completes a design language on the deck's designed cards: downloads the CJK fonts for Japanese, Korean or Chinese and the printing each card is missing. Each finished card arrives in `designlang://progress`, the end in `designlang://done`; cancel with `job_cancel`. |
-| `design_export_png` | Job. Exports designed cards as PNG into a folder. Events `designpng://progress`, `designpng://done`. |
+| `design_export_png` | Job. Exports designed cards as PNG into a folder, each with the Tapete stamp in its language. Events `designpng://progress`, `designpng://done`. |
 | `design_save` / `design_remove` | Apply a design to a card (thumbnail into blob store) / revert the card. |
 | `design_rerender` / `design_renumber` | Refresh stale thumbnails / renumber designs by deck order; return the changed cards. |
 | `art_from_clipboard` / `art_from_blob` / `art_from_scryfall` / `art_from_card` | Obtain artwork: system clipboard, stored file, Scryfall `art_crop`, crop of an existing card (fractions 0–1). |
@@ -247,9 +247,9 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 | Command | Purpose |
 |---|---|
 | `red_identidad` / `red_identidad_set` | The `Identidad` used online (public key, nickname, avatar); change the nickname and the avatar (a blob hash or none). |
-| `red_identidad_exportar` / `red_identidad_importar` | Save the installation's identity to a file / replace it with one exported before. Importing is `Busy` (`motivo: partida`) with a game, a direct-code room or a server room open; a file that is not an identity is `InvalidInput` `identidad`. |
+| `red_identidad_exportar` / `red_identidad_importar` | Save the installation's identity to a file / replace it with one exported before. Importing is `Busy` (`motivo: partida`) with a game, a spectated game or a direct-code room open; it also resets the friends-server state of the old key (`amigos::sincronizar::otra_clave`); a file that is not an identity is `InvalidInput` `identidad`. |
 | `red_estado` | `EstadoRed { papel, codigo, sala, empezada, puedeCeder }`: whether this app hosts, plays or watches, the code to invite (host only), who is in the room (host only; a guest gets it through `red://aviso`; each row has an `id` for choosing seats and teams) and, for the host, whether leaving now hands the game over to another player (`puedeCeder`) instead of closing it. |
-| `red_crear` | Opens an online game as host: starts the node, serves whoever comes with the code and returns it (`PB1-…`). `Busy` `partida` if a game or room is already open. |
+| `red_crear` | Opens an online game as host: starts the node, serves whoever comes with the code and returns it (`PB1-…`). `Busy` `partida` if a game is already open. |
 | `red_unirse` | Job. Joins with a `PeticionUnion` (code, nickname, role, deck, list, format): prepares the deck (if playing) and connects. Events `mesa://progress`, `mesa://done`; a refusal from the host is `Rejected` with its `motivo`. |
 | `red_apodo` | Changes this app's name in the waiting room: the host tells everyone at once, a guest asks the host (`AlHost::Apodo`). `NotFound` `sin_sala` without a room. |
 | `red_anfitrion_deck` | The host changes the deck name it is seen with in the waiting room (`None`: none). `NotFound` `sin_sala` if there is no room or it has started. |
@@ -259,24 +259,26 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 | `red_volver` | Job. Joins that game again with its code, as a player without a deck (the host recognises the node and gives the seat back); also with the table open after losing the connection. `NotFound` `sin_vuelta` without one; a `Rejected` from the host forgets it. |
 | `red_empezar` | Job. The host starts the game with those in the room who brought a deck; `config` carries the host first (and their deck) and, after it, what the host chose for each guest (colour and team) in the order of `invitados`, the room ids (`EnSala.id`) by seat; if they are not exactly the players with a deck in the room, `Rejected` `sala_cambio`. There is no sparring online. Same events. `NotFound` `sin_sala` without an unstarted room. |
 | `red_salir` | Leaves the online game (in the room or started): the host hands it to another player if it can (`Anfitrion::irse`) and otherwise closes it for everyone; a guest says goodbye. The table itself is closed by `mesa_salir`. |
+| `red_expulsar(jugador)` | The host expels the player in that seat: closes their connection, refuses them from then on and, in a started game, eliminates the seat. `Rejected` `no_anfitrion` if this app is not the host, `NotFound` if the seat has no node. |
 | `mesa_fantasma`, `mesa_senal` | Live movement: send a ghost (card or cursor, coordinates 0–10,000) or a 2 s ring as datagrams; the host sets the sender and limits the rate. Without an online game, or as a spectator, they do nothing. |
 
-**Room server and playgroups** (`salas.rs`; client in `src-tauri/src/red/servidor/`, see [Online Play](Online-Play))
+**Friends and messages** (`amigos.rs`; the logic in `src-tauri/src/amigos/`, see [Friends and Messages](Friends-and-Messages))
 
-Every command that needs the server fails with `Network` `sin_servidor` when there is no client; the server's own refusals come back as `Server` (see [Error model](#error-model)).
+Every command that talks to the server fails with `InvalidInput` `amigos_apagado` until the person accepted (`amigos_activar`); the server's own refusals come back as `Server` with `params.code` (see [Error model](#error-model)).
 
 | Command | Purpose |
 |---|---|
-| `salas_conectar` | Starts the server client if it was not running (with the nickname) and returns `EstadoSalas`. |
-| `salas_estado` | `EstadoSalas`: whether a server is configured, whether it is connected, this installation's key (`yo`), the room and the role in it, and the deck prepared for the room. |
-| `salas_playgroups` / `salas_pg_crear` / `salas_pg_salir` / `salas_pg_expulsar` / `salas_pg_rol` | List, create, leave a playgroup, expel a member (by key), change a member's `RolPlaygroup`; each returns the new `Playgroup[]`. |
-| `salas_invitar` / `salas_revocar` | An `Invitacion { codigo, caduca }` to a playgroup (or, with `null`, to the room one is in) / revoke one. |
-| `salas_usar` | Uses an invitation code; returns `Usada` (`playgroups` or the room that was entered). |
-| `salas_sala_crear` / `salas_sala_unirse` | Create a room (`SalaNueva`, 2–10 players) / join one as player or spectator; returns `EstadoSala`. Both, and `salas_usar`, are `Busy` `partida` with a game or a direct-code room open. |
-| `salas_sala_salir` | Leaves the room (and its game, if any). |
-| `salas_sala_expulsar`, `salas_sala_expulsar_jugador` | Expel a member from the room (by key) or a player from the table (by seat): the creator through the room server, or the host with a direct code (`Rejected` `no_anfitrion` otherwise). |
-| `salas_deck` | Job. Prepares the deck to play in the room and tells the server. Events `mesa://progress`, `mesa://done`; `NotFound` `sin_sala` outside a room. |
-| `salas_empezar` / `salas_terminar` | Tell the server the room's game starts / has ended. |
+| `amigos_estado` | The last known `EstadoAmigos` (no server call). |
+| `amigos_activar` / `amigos_desactivar(borrarServidor, borrarLocal)` | Accept using the server (starts the sync loop and syncs once) / stop using it, optionally deleting the key on the server (`DELETE /me`) and the local conversations. |
+| `amigos_sincronizar` | Sync now; returns the new state. |
+| `amigos_pedir(codigo)` | Ask for friendship with a code (bare `TAP-…`, a web `/friend/` link or `tapete://amigo/`); `pending` or `accepted`. `InvalidInput` `codigo` if it is not one. |
+| `amigos_qr` | SVG QR of my friend link (`https://…/friend/<code>`), or `null` before registering. |
+| `amigos_responder`, `amigos_quitar`, `amigos_bloquear`, `amigos_denunciar`, `amigos_nuevo_codigo` | Accept or decline a request, remove a friend, block or unblock, report, get a new friend code. Removing or blocking also forgets the local conversation. |
+| `amigos_mandar(clave, texto)` / `amigos_invitar(clave, codigo)` / `amigos_reintentar(id)` | Send a text (≤ 2000 characters; `vacio`, `mensaje_largo`), an invitation (the direct code through `solo_rele`; `sin_rele`) or resend a failed one. They return `Envio { mensaje, error }`: the message as stored, plus the server's refusal if there was one. |
+| `amigos_conversacion`, `amigos_leido`, `amigos_verificar` | Page through a conversation, mark it read, mark the safety number as checked (also clears the key-change flag). |
+| `amigos_ritmo(chatAbierto)` | 10 s sync while a conversation is open, 60 s otherwise. |
+| `amigos_textos(textos)` | The translated notification templates (Rust writes no prose). |
+| `amigos_privacidad` | Opens the server's privacy policy in the system browser. |
 
 **Moving decks between devices** (`pasar.rs`; the logic in `src-tauri/src/pasar/`, see [Deck Sharing](Deck-Sharing))
 
@@ -297,8 +299,9 @@ Every command that needs the server fails with `Network` `sin_servidor` when the
 
 | Command | Purpose |
 |---|---|
-| `enlace_pendiente` | The code of the `proxybuilder://unirse/<code>` (or `tapete://unirse/<code>`) link that started the app, once (then `null`). Links that arrive later come as the `salas://enlace` event. |
-| `enlace_invitacion` | The invitation link of a code (the one copied in the panel), or `null`. |
+| `enlace_pendiente` | The `EnlaceEntrante` (`unirse` with a `PB1-` code, or `amigo` with a `TAP-` code) of the `tapete://` or `proxybuilder://` link that started the app, once (then `null`). Links that arrive later come as the `enlace://entrante` event. |
+| `enlace_invitacion` | The web invitation link of a direct code (`https://tapete.zodhub.app/join/<code>`, relay only, no IPs: `solo_rele`); what «Copiar enlace» and «Compartir» hand out. `InvalidInput` if the code does not parse or has no relay. |
+| `enlace_amigo` | The web friend link of a friend code (`…/friend/<code>`), or `null`. |
 
 ### Sync versus async
 
@@ -332,10 +335,10 @@ It derives `Serialize` and `TS`, so a failed `invoke` rejects with the JSON obje
 | `Pdf` | PDF could not be built | `From<PdfError>`, krilla image errors in `exportar` |
 | `Image` | Image unreadable or too large | `From<ImagingError>`, `From<ProbeError>` |
 | `Unsupported` | File format not accepted, or something that exists only on another platform | `ImagingError::Unsupported`, `ProbeError::Unsupported`; `mesa/guardada.rs` with `motivo: version` for a saved game or replay from a newer catalogue; `android.rs` outside Android (`detalle: android`), `export_reveal` on a `content://` (`detalle: content`), `elegirCarpetaParaExportar` on a phone (`detalle: carpeta`, thrown on the screen) and, on Android, `motivo: instalar_permiso` when the system does not yet allow this app to install packages (see [Releases and Auto Updates](Releases-and-Auto-Updates)) |
-| `Busy` | A job, or a game open on the table, prevents this now (`motivo: partida` when it is the game or an online room) | `blob_gc`, `optimizar_lanzar`, `update_install`, `red_crear`, `red_unirse`, `red_volver`, `red_identidad_importar`, `salas_usar`, `salas_sala_crear`, `salas_sala_unirse`, and JS-side guards |
+| `Busy` | A job, or a game open on the table, prevents this now (`motivo: partida` when it is the game or an online room) | `blob_gc`, `optimizar_lanzar`, `update_install`, `red_crear`, `red_unirse`, `red_volver`, `red_identidad_importar`, and JS-side guards |
 | `Internal` | Unexpected (programming error, failed thread pool, poisoned lock) | various `map_err` |
-| `Rejected` | The game table refuses that action. `params.motivo` is either the engine's `Rechazo` (`NoExiste`, `SinPermiso`, `ZonaVacia`, `FueraDeTurno`, `Limite`, `NoSePuede`, written with `{:?}`) or a reason of the app layer in snake_case: the session (`repeticion`, `como`, `red`, `no_existe`, `no_anfitrion`), the best-of match (`invitado`, `sin_encuentro`, `sin_terminar`, `encuentro_terminado`, `cambio`), the replay (`partida_abierta`, `sin_registro`, `sin_terminar`, `no_es_repeticion`), a spectator acting (`espectador`), a direct-code host without the majority (`sin_mayoria`), and the host's refusal to a guest (`codigo`, `version`, `llena`, `empezada`, `sin_deck`, `ritmo`, `sin_partida`, `expulsado`, `no_activo`…) | `mesa/sesion.rs` (`impl From<Rechazo> for AppError`), `mesa/encuentro.rs`, `mesa/repeticion.rs`, `commands/mesa.rs` (`mesa_accion`, `repeticion_abrir`, `repeticion_actual`, `mesa_info_carta`), `red/invitado.rs`, `salas_sala_expulsar_jugador` |
-| `Server` | The room server said no; `params.code` is the protocol code (`version`, `firma`, `limite`, `no_existe`, `caducada`, `llena`, `sin_permiso`, `ya_empezada`, `expulsado`, `mensaje`), with the server's `params` | `red/servidor/cliente.rs` (`pedir`, and the handshake, which carries only `code`) |
+| `Rejected` | The game table refuses that action. `params.motivo` is either the engine's `Rechazo` (`NoExiste`, `SinPermiso`, `ZonaVacia`, `FueraDeTurno`, `Limite`, `NoSePuede`, written with `{:?}`) or a reason of the app layer in snake_case: the session (`repeticion`, `como`, `red`, `no_existe`, `no_anfitrion`), the best-of match (`invitado`, `sin_encuentro`, `sin_terminar`, `encuentro_terminado`, `cambio`), the replay (`partida_abierta`, `sin_registro`, `sin_terminar`, `no_es_repeticion`), a spectator acting (`espectador`), a direct-code host without the majority (`sin_mayoria`), and the host's refusal to a guest (`codigo`, `version`, `llena`, `empezada`, `sin_deck`, `ritmo`, `sin_partida`, `expulsado`, `no_activo`…) | `mesa/sesion.rs` (`impl From<Rechazo> for AppError`), `mesa/encuentro.rs`, `mesa/repeticion.rs`, `commands/mesa.rs` (`mesa_accion`, `repeticion_abrir`, `repeticion_actual`, `mesa_info_carta`), `red/invitado.rs`, `red_expulsar` |
+| `Server` | The Tapete friends server said no; `params.code` is the server's code (`clock_skew`, `friend_code_not_found`, `not_friends`, `recipient_inbox_full`, `rate_limited`, `app_outdated`, `maintenance`…), with the server's `params`; the app also uses it for `not_friends` and `bad_encryption_key` found locally | `amigos/cliente.rs`, `amigos/sincronizar.rs`, `commands/amigos.rs` |
 
 Parameter keys used across the app (counted by grep): `detalle` (free-form technical detail, most common), `motivo` (machine reason such as `card_does_not_fit`, `invalid_settings`, `too_large`, `corrupt`), `estado` (HTTP status), `blob`, `url`, `fichero`, `deck`, `carta`, `ficha`, plus pack-loading keys (`estilo`, `hueco`, `falta`, `color`, `version`). **Gotcha:** most sentences in `src/lib/errores.ts` contain no `{placeholders}`, so these params are usually not shown to the user; they are for logs, tests and future texts. The exception is `estado` in the `Network` `rechazo` and `estado` sentences.
 
@@ -363,7 +366,7 @@ Both crates deny `unwrap()`/`expect()` outside tests (`#![cfg_attr(not(test), de
 
 - `TEXTOS: Record<ErrorCode, string>` has one Spanish source sentence per code, wrapped in `paraTraducir(...)` so the i18n tooling (`pnpm idiomas`) sees it; English comes from `src/i18n/en/`. The `Record<ErrorCode, …>` type makes the compiler fail if Rust adds a code the screen does not cover (after `pnpm bindings`).
 - `esAppError(e)`: object whose `code` is a key of `TEXTOS`. Rejections from `invoke` are `unknown`, and a plain JS object such as `{ code: "Busy", params: {} }` qualifies, which is how the front end raises `Busy` itself.
-- `MOTIVOS: Partial<Record<ErrorCode, Record<string, string>>>`: a sentence of its own for known reasons of a code, looked up by `params.motivo` or, failing that, `params.code`. Today `Rejected` has one per `Rechazo` variant plus the host's refusals (see below) and `partida_abierta`, `sin_registro`, `sin_terminar` and `repeticion` (game history and replay); `InvalidInput` has the game list reasons (`falta_lista`, `lista`, `lista_sin_nombre`) and `codigo`, `deck`, `identidad`; `Unsupported` has `version` and `instalar_permiso` (Android: «Android needs your permission to install the update: its setting has been opened…»); `InvalidInput` also has `codigo_de_deck` (the code of "Receive a deck", `PBD1-`, pasted where a game code goes); `Busy` has `partida` («Hay una partida abierta: termínala o sal de la mesa para actualizar.», written for the update but also shown when an online command is refused for the same reason); and `Server` has one per protocol code. Reasons with no entry (`como`, `red`, `no_existe`, `no_es_repeticion`, `invitado`, `sin_encuentro`, `encuentro_terminado`, `cambio`) show the code's general sentence. An unknown reason falls back to the code's general sentence, so a newer engine never shows a raw reason.
+- `MOTIVOS: Partial<Record<ErrorCode, Record<string, string>>>`: a sentence of its own for known reasons of a code, looked up by `params.motivo` or, failing that, `params.code`. Today `Rejected` has one per `Rechazo` variant plus the host's refusals (see below) and `partida_abierta`, `sin_registro`, `sin_terminar` and `repeticion` (game history and replay); `InvalidInput` has the game list reasons (`falta_lista`, `lista`, `lista_sin_nombre`) and `codigo`, `deck`, `identidad`, plus the friends reasons (`amigos_apagado`, `mensaje_largo`, `vacio`, `sin_rele`); `Unsupported` has `version` and `instalar_permiso` (Android: «Android needs your permission to install the update: its setting has been opened…»); `InvalidInput` also has `codigo_de_deck` (the code of "Receive a deck", `PBD1-`, pasted where a game code goes); `Busy` has `partida` («Hay una partida abierta: termínala o sal de la mesa para actualizar.», written for the update but also shown when an online command is refused for the same reason); and `Server` has one per protocol code. Reasons with no entry (`como`, `red`, `no_existe`, `no_es_repeticion`, `invitado`, `sin_encuentro`, `encuentro_terminado`, `cambio`) show the code's general sentence. An unknown reason falls back to the code's general sentence, so a newer engine never shows a raw reason.
 - `mensajeDeError(e, t)`: `AppError` → `t(MOTIVOS[code][motivo] ?? TEXTOS[code], params)`; `Error` → its message; anything else → `String(e)`.
 - `useLang().mensaje(e)` (`src/components/language-provider.tsx`) is `mensajeDeError` bound to the active `t`. Screens call `mensaje(e)` in `catch` blocks and show it in a toast or inline.
 
@@ -375,7 +378,7 @@ A job command never rejects for work failures; its `done` event carries `error: 
 
 ### Online play reasons
 
-The texts of `src/lib/errores.ts::MOTIVOS` also cover online play: `Network` with `motivo` `sin_servidor`, `sin_respuesta` or `desconectado`; `NotFound` `sin_sala`; `InvalidInput` `codigo` (a direct code that does not parse), `deck` and `identidad` (an imported file that is not an identity); `Rejected` from the host (`codigo`, `version`, `llena`, `empezada`, `sin_deck`, `ritmo`, `espectador`, `sin_partida`, `expulsado`, `no_anfitrion`, besides the engine's reasons; a refusal of an action sent later reaches a guest as `MensajeMesa::Rechazo`, not as the error of `mesa_accion`); and every `Server` code, `expulsado` included. `red` and `como` (looking or acting as another player online) have no sentence of their own. Network notices go as events (`red://aviso`, `salas://…`), not errors. See [Online Play](Online-Play).
+The texts of `src/lib/errores.ts::MOTIVOS` also cover online play: `Network` with `motivo` `sin_respuesta` or `desconectado`; `NotFound` `sin_sala`; `InvalidInput` `codigo` (a direct code that does not parse), `deck` and `identidad` (an imported file that is not an identity); `Rejected` from the host (`codigo`, `version`, `llena`, `empezada`, `sin_deck`, `ritmo`, `espectador`, `sin_partida`, `expulsado`, `no_anfitrion`, besides the engine's reasons; a refusal of an action sent later reaches a guest as `MensajeMesa::Rechazo`, not as the error of `mesa_accion`); and every code of the friends server under `Server`. `red` and `como` (looking or acting as another player online) have no sentence of their own. Network notices go as events (`red://aviso`), not errors. See [Online Play](Online-Play).
 
 Plain HTTP failures (Scryfall, Archidekt, external sources, downloads) build their `Network` error with `crate::error::red(reqwest::Error)` or `crate::error::estado_http(StatusCode)`, never by hand, so the screen can tell them apart: `conexion` (could not connect: check the connection, firewall or antivirus), `tiempo` (timed out), `respuesta` (an answer the app does not understand), `rechazo` (401/403, shown with `{estado}`: usually a VPN, a proxy or a blocked network) and `estado` (any other error status, with `{estado}`). Both functions also write a `warn` line to `proxy-builder.log` with the host and the full chain of causes, which is what to ask for when someone reports a network problem. Network failures that are not HTTP (the iroh connections and mDNS of [Deck Sharing](Deck-Sharing)) use `crate::error::red_sin_http(motivo, Option<&dyn Error>)` instead: the same `Network` with `motivo`, and with an underlying error the same chain of causes in the log and in `detalle`; without one (a timeout, a rejection from the other side) only the motivo is logged. The code stays `Network`, so retries and `matches!(e.code, ErrorCode::Network | …)` keep working. See [Scryfall Integration](Scryfall-Integration).
 
@@ -402,7 +405,7 @@ Shared types derive `TS` and carry `#[ts(export)]`; some also `#[serde(rename_al
 | `cancelar(id)` | Sets the flag; `false` if the job is already gone. |
 | `baja(id)` | Removes the job; the job calls it when done. |
 
-Separately, `AppState::trabajo()` returns a `TrabajoEnMarcha` guard (RAII, counter `trabajos`); `AppState::ocupado()` is true while any guard lives. It is used so blob GC and updater installs never run under a long job. Guards are held by `resolve_decklist`, `export_pdf`, `identify_batch`, `design_drafts_for_deck`, `design_complete_lang`, `design_export_png`, `names_index_download`, `card_fetch`, `card_fetch_externa`, `deck_tokens_detect`, `mesa_empezar`, `mesa_retomar`, `red_unirse`, `red_volver`, `red_empezar`, `salas_deck` (grep for `.trabajo()`). `ocupado()` is also true while a game is open on the table (`AppState::hay_partida()`), because an update would restart the app in the middle of it.
+Separately, `AppState::trabajo()` returns a `TrabajoEnMarcha` guard (RAII, counter `trabajos`); `AppState::ocupado()` is true while any guard lives. It is used so blob GC and updater installs never run under a long job. Guards are held by `resolve_decklist`, `export_pdf`, `identify_batch`, `design_drafts_for_deck`, `design_complete_lang`, `design_export_png`, `names_index_download`, `card_fetch`, `card_fetch_externa`, `deck_tokens_detect`, `mesa_empezar`, `mesa_retomar`, `red_unirse`, `red_volver`, `red_empezar`, `red_deck` (grep for `.trabajo()`). `ocupado()` is also true while a game is open on the table (`AppState::hay_partida()`), because an update would restart the app in the middle of it.
 
 Canonical job command shape (from `resolve_decklist` and `export_pdf`):
 
@@ -424,7 +427,7 @@ Cancellation is cooperative: nothing is killed; the worker checks the flag. Both
 | `design://progress` / `design://done` | `DesignProgressEvent { jobId, done, total, … }` / `DesignDoneEvent { jobId, error }` | `design_drafts_for_deck` (`diseno/lote.rs`) | `features/disenar/lote-dialog.tsx` |
 | `designlang://progress` / `designlang://done` | The same `DesignProgressEvent` (with the finished `card`) / `DesignDoneEvent` | `design_complete_lang` (`diseno/idioma.rs`) | `features/disenar/renumerar.ts` (`useTrabajo` type `idioma`) |
 | `designpng://progress` / `designpng://done` | `DesignPngProgressEvent`, `DesignPngDoneEvent` | `design_export_png` (`diseno/png.rs`) | `features/disenar/png-dialog.tsx` |
-| `mesa://progress` / `mesa://done` | `MesaProgressEvent { jobId, mazo, mazos, hechas, total }` / `MesaDoneEvent { jobId, error }` | `mesa_empezar`, `mesa_retomar`, `red_unirse`, `red_volver`, `red_empezar`, `salas_deck` | `features/mesa/conexion.ts` (`conProgreso`, also called from `features/mesa/red/conexion-red.ts` and `features/salas/conexion-salas.ts`) |
+| `mesa://progress` / `mesa://done` | `MesaProgressEvent { jobId, mazo, mazos, hechas, total }` / `MesaDoneEvent { jobId, error }` | `mesa_empezar`, `mesa_retomar`, `red_unirse`, `red_volver`, `red_empezar`, `red_deck` | `features/mesa/conexion.ts` (`conProgreso`, also called from `features/mesa/red/conexion-red.ts`) |
 | `original://progress` | `{ done, total }` | `original_download` | `features/disenar/marcos-originales.ts` |
 | `packs://progress` | `{ id, done, total }` | `pack_downloadable_download` | `features/disenar/packs-descargables.ts` |
 | `names://progress` | `{ fase, hecho, total }` | `names_index_download` | `features/settings/nombres-idiomas.tsx` |
@@ -433,7 +436,9 @@ Cancellation is cooperative: nothing is killed; the worker checks the flag. Both
 | `pbdeck://abierto` | `string` (a `content://`) | `abrir.rs`, when another app opens a `.pbdeck` with this one | `features/library/abrir-pbdeck.ts` |
 | `pasar://receptor`, `pasar://emisor`, `pasar://cerca` | `EstadoReceptor`, `EstadoEmisor`, `EquipoCerca[]` | `pasar/` | `features/pasar/estado.ts` |
 | `pasar://imagenes-progress` / `pasar://imagenes-done` | `ImagenesProgreso` / `ImagenesFin` | `pasar_completar` | `features/pasar/imagenes.ts` |
-| `salas://enlace` | `string` (the code) | `enlace.rs`, when a `proxybuilder://unirse/…` or `tapete://unirse/…` link reaches the running app | `features/salas/enlaces-entrantes.ts` |
+| `enlace://entrante` | `EnlaceEntrante` (`unirse` + code, or `amigo` + code) | `enlace.rs`, when a `tapete://` or `proxybuilder://` link reaches the running app | `features/amigos/enlaces.ts` (`useEnlacesEntrantes`) |
+| `amigos://estado` | `EstadoAmigos` (the whole friends state) | `amigos/sincronizar.rs::publicar` after each sync, and after `amigos_desactivar` or an identity import | `stores/amigos-store.ts` |
+| `amigos://mensajes` | `string[]` (keys of the friends who wrote) | `amigos/sincronizar.rs` when a sync brought new messages | `features/amigos/conversacion.tsx` (reloads the open conversation) |
 
 `original://`, `packs://`, `names://` and `update://progress` have no job id: they belong to a single awaited command (the `invoke` itself resolves when the download ends), are not cancelable, and are listened to directly with `on()`.
 
@@ -442,7 +447,6 @@ Some events are not in `Events` and are listened to with `listen` from `@tauri-a
 | Event | Payload | Emitted by | Listened by |
 |---|---|---|---|
 | `red://aviso` | `AvisoRed` | `red/mesa.rs` (online game notices: room, start, connection, links) | `features/mesa/red/conexion-red.ts` |
-| `salas://conexion`, `salas://playgroups`, `salas://sala`, `salas://enlaces`, `salas://host`, `salas://fuera` | `boolean`, `Playgroup[]`, `EstadoSala`, `EnlaceSala[]`, `HostSala`, `MotivoFuera` | `red/servidor/sala.rs` | `features/salas/conexion-salas.ts` |
 | `mesa://originales` | `OriginalMesa` (one per card) | `mesa_originales` (`commands/mesa.rs`) | `features/mesa/originales.ts` |
 
 ### Channels: the game table
@@ -530,6 +534,8 @@ Opening a file from outside (another app, `ACTION_VIEW`) is `src-tauri/src/abrir
 - [Testing and CI](Testing-and-CI)
 - [Game Table](Game-Table)
 - [Online Play](Online-Play)
+- [Friends and Messages](Friends-and-Messages)
 - [Mobile](Mobile)
 - [Deck Sharing](Deck-Sharing)
 - [Releases and Auto Updates](Releases-and-Auto-Updates)
+- [The Card Stamp](The-Card-Stamp)

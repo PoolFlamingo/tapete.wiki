@@ -6,7 +6,7 @@ The centre panel shows the sheets as they will print: one page per front sheet, 
 
 Source: `src/features/preview/` (`preview-pane.tsx`, `page-view.tsx`, `slot-view.tsx`, `slot-menu.tsx`, `acciones-carta.ts`, `arrastrar-ficheros.ts`, `mover-a-dialog.tsx`, `visibilidad.tsx`), `src/lib/image-url.ts`, `src/stores/plan-store.ts`, `src/stores/ui-store.ts`, `src-tauri/src/protocol.rs`, `src-tauri/src/render.rs`.
 
-![Sheets](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/hojas.jpg)
+![Sheets](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/hojas.jpg)
 
 ## How the preview consumes the `PagePlan`
 
@@ -91,12 +91,12 @@ Scrolling must use the shared `ScrollArea` (never `overflow-auto`), and is teste
 
 ### Parameters of `/r/`
 
-`PreviewParams` (`src-tauri/src/render.rs`, exported to TS): `{ edits, edge, back, bleedMm, bleedMode, fillCorners, card }`, JSON then base64url, built by `parametros(settings, edits, isBack, bleedMm)`. Rust decides whether edge darkening applies to this image (origin and back flag) with the same `edge_for` as exporting, so the screen and the PDF cannot disagree. `SlotView` overrides `card` with the slot's own trim size so large cards render at their size. `fillCorners` is `#[serde(default)]` so URLs without it still parse.
+`PreviewParams` (`src-tauri/src/render.rs`, exported to TS): `{ edits, edge, back, bleedMm, bleedMode, fillCorners, card, sello? }`, JSON then base64url, built by `parametros(settings, edits, isBack, bleedMm)`. Rust decides whether edge darkening applies to this image (origin and back flag) with the same `edge_for` as exporting, so the screen and the PDF cannot disagree. `SlotView` overrides `card` with the slot's own trim size so large cards render at their size, and sets `sello: slot.sello` so the sheet thumbnail shows the Tapete stamp as it will print, in the language Rust chose for the slot ([The Card Stamp](The-Card-Stamp)); no other thumbnail sends `sello`. `fillCorners` is `#[serde(default)]` so URLs without it still parse.
 
 ### Server side
 
 1. `ESQUEMA` handler `atender` takes a permit from `AppState.renders` (a `tokio::Semaphore` sized to `available_parallelism`), so a screenful of thumbnails cannot saturate the machine.
-2. `AppState::miniatura(blob, params, width)` (`render.rs`): read the blob, build `spec_de_miniatura` (`Width(width)`, JPEG quality 85, `edits`, `bleedMm`), and look for `app_cache_dir/renders/<spec.key()>.jpg`; on a miss run `imaging::pipeline::render` and write the cache atomically.
+2. `AppState::miniatura(blob, params, width)` (`render.rs`): read the blob, build `spec_de_miniatura` (`Width(width)`, JPEG quality 85, `edits`, `bleedMm`, `sello`), and look for `app_cache_dir/renders/<spec.key()>.jpg`; on a miss run `imaging::pipeline::render` and write the cache atomically.
 3. The width requested is the trim width; the actual image also carries the bleed pixels (`round(bleedMm * px_per_mm)` per side).
 
 Why a cache directory at all: `renders/` holds only derived data, so it can be deleted with no loss; the decks' images live in the blob store ([Storage and Blobs](Storage-and-Blobs)).
@@ -148,3 +148,4 @@ On a phone the sheets bar is the height of the phone's `BarraSuperior` (3 rem) a
 - [Card Editor Dialog](Card-Editor-Dialog)
 - [Frontend Architecture](Frontend-Architecture)
 - [Mobile](Mobile)
+- [The Card Stamp](The-Card-Stamp)

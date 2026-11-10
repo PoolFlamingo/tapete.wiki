@@ -6,7 +6,7 @@ Las estadísticas del mazo (curva de maná, colores, tipos, funciones, probabili
 
 Código fuente: `src-tauri/crates/proxy-core/src/stats/` (`mod.rs`, `funciones.rs`, `mana.rs`, `prob.rs`), `src-tauri/src/commands/stats.rs`, `src/features/stats/` y la regla `cuentan` en `src-tauri/crates/proxy-core/src/model.rs`.
 
-![Resumen de estadísticas](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/estadisticas-resumen.jpg)
+![Resumen de estadísticas](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/estadisticas-resumen.jpg)
 
 ## Arquitectura
 

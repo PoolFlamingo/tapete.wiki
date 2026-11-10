@@ -1,8 +1,8 @@
-# Proxy Builder wiki
+# Tapete wiki
 
 **English** · [Español](Documentación)
 
-Proxy Builder is a desktop and Android app (Tauri 2 + Rust + React/TypeScript) for building *Magic: The Gathering* proxy decks and exporting them to a print-ready PDF. This wiki is the reference for understanding, extending, debugging and rebuilding it. The user-facing presentation is the repository `README.md`.
+Tapete (called Proxy Builder until 4.0.0; see [Rename to Tapete](Rename-to-Tapete)) is a desktop and Android app (Tauri 2 + Rust + React/TypeScript) to prepare, test and play *Magic: The Gathering* decks: library, statistics, game table, friends, card editor and print-ready PDF. This wiki is the reference for understanding, extending, debugging and rebuilding it. The user-facing presentation is the repository `README.md`.
 
 Every page describes the code as it is now, with real file paths and symbols, and tries to explain **why** things are built the way they are. Anything not verified in the code is marked **Inferred:**.
 
@@ -25,6 +25,7 @@ Every page describes the code as it is now, with real file paths and symbols, an
 - [Development-Setup](Development-Setup): prerequisites, pnpm policy, commands, bindings, hooks.
 - [Testing-and-CI](Testing-and-CI): vitest, cargo tests, golden tests, every `pnpm check*` gate, the CI workflows.
 - [Releases-and-Auto-Updates](Releases-and-Auto-Updates): the release script, signing model (including the Android key), the Android APK, in-app updater.
+- [Rename-to-Tapete](Rename-to-Tapete): what the change from Proxy Builder to Tapete touched, what stays as it was and why.
 - [Conventions](Conventions): architecture, design-system, i18n and code rules with their rationale.
 
 ### Architecture and Rust application
@@ -48,6 +49,7 @@ Every page describes the code as it is now, with real file paths and symbols, an
 - [Layout-Engine](Layout-Engine): `PagePlan`, the single geometry for screen and paper.
 - [Imaging-and-PDF](Imaging-and-PDF): framing, bleed, corners, the PDF writer.
 - [Export](Export): the export job, presets, list export.
+- [The-Card-Stamp](The-Card-Stamp): the «Tapete · Not for sale» stamp on every printed or exported card, why it cannot be turned off, placement, languages and fonts.
 - [Live-Preview](Live-Preview): the sheet preview, slots, drag and drop, image unmounting.
 - [Statistics](Statistics): deck statistics, prices, probabilities.
 
@@ -63,7 +65,8 @@ Every page describes the code as it is now, with real file paths and symbols, an
 ### Game table
 - [Game-Engine](Game-Engine): the pure engine of the game table (`crates/mesa`): model, actions, randomness, visibility, undo and replay, teams, turn order, deaths, best-of encounters and the summary of a game.
 - [Game-Table](Game-Table): the «Jugar» tab: the session around the engine, image preparation, saving and resuming, mat, board, several players (local game, layouts, teams, formats, deaths), drag, menus, shortcuts, the log and the chat, the end summary, history and replay, sounds and settings.
-- [Online-Play](Online-Play): online games: iroh P2P with a host and guests, the direct code, the room server (identity without accounts, playgroups, rooms, host election and migration), images over the network, absentees and expelling, the own relay and deployment.
+- [Online-Play](Online-Play): online games: iroh P2P with a host and guests, the direct code and its links, host handover without a server, images over the network, absentees and expelling, relays.
+- [Friends-and-Messages](Friends-and-Messages): friends, end-to-end encrypted messages and game invitations through the Tapete server: consent, signed requests, the encryption key, the safety number, the sync loop, links and the QR.
 
 ### Mobile and moving decks
 - [Mobile](Mobile): the phone and tablet layouts, touch rules, the Back button, the life cycle, files and sharing on Android, TLS, limits and what has not been tried.

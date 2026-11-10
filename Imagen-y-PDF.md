@@ -13,7 +13,7 @@ Código fuente: `src-tauri/crates/proxy-core/src/imaging/` y `src-tauri/crates/p
 ```mermaid
 flowchart TD
     A["bytes (blob)"] --> PT{"passthrough?"}
-    PT -->|"sí: JPEG, proporción correcta, sin retoques, sin sangrado, sin borde"| OUT0["Rendered::Passthrough (bytes originales)"]
+    PT -->|"sí: JPEG, proporción correcta, sin retoques, sin sangrado, sin borde, sin sello"| OUT0["Rendered::Passthrough (bytes originales)"]
     PT -->|no| B["decode.rs: decodifica a RGBA8 + orientación EXIF"]
     B --> C{"fillCorners?"}
     C -->|activado| C1["corners::fill"]
@@ -22,12 +22,13 @@ flowchart TD
     C2 --> D
     D --> E["adjust::apply (11 retoques)"]
     E --> F["edges::apply (oscurecido de bordes opcional)"]
-    F --> G["bleed::extend (b px en los 4 lados)"]
+    F --> ST["sello::pintar (solo si RenderSpec.sello)"]
+    ST --> G["bleed::extend (b px en los 4 lados)"]
     G --> H["encode::jpeg / encode::png"]
     H --> OUT1["Rendered::Encoded {bytes, format, width, height}"]
 ```
 
-La cabecera del módulo (`imaging/mod.rs`) fija el orden: decodificar, esquinas, encuadre (rotación, zoom, desplazamiento, remuestreo), retoques, oscurecido de bordes, sangrado, codificar.
+La cabecera del módulo (`imaging/mod.rs`) fija el orden: decodificar, esquinas, encuadre (rotación, zoom, desplazamiento, remuestreo), retoques, oscurecido de bordes, sangrado, codificar. El sello de Tapete, cuando se pide, se pinta en la carta a su medida de corte después del oscurecido y antes del sangrado, así que nunca cae en lo que se corta ([El sello de las cartas](El-sello-de-las-cartas)).
 
 ### `RenderSpec` (`pipeline.rs`)
 
@@ -44,6 +45,7 @@ Todo lo que cambia el resultado de un renderizado. Su `key()` es el SHA-256 (hex
 | `target` | `SpecTarget::Dpi(f64)` para el PDF o `SpecTarget::Width(u32)` (ancho del corte en px) para las miniaturas. |
 | `format`, `jpegQuality` | Codificación de salida. |
 | `diseno` | `Option<DisenoRef { huella, cara, lang }>`: la celda es una carta diseñada, pintada por el motor del diseñador en lugar de leerse del blob. |
+| `sello` | `Option<DesignLang>`: pintar el sello de Tapete en este idioma (miniaturas de las hojas). `None` en el PDF, donde el sello es texto vectorial encima, y en todas las demás imágenes. Con `None` no se serializa (`skip_serializing_if`), así que una especificación sin sello conserva la clave que tenía antes de existir el campo. |
 
 `PIPELINE_VERSION` (actualmente 5) forma parte de la clave: subirla invalida todos los renderizados cacheados (caché `renders/`) cuando cambia cualquier salida. Tests: `misma_especificacion_misma_clave_y_cualquier_cambio_otra`.
 
@@ -53,7 +55,7 @@ Decisión: las miniaturas y las imágenes del PDF pasan por el mismo `render`; s
 
 ### Paso directo (passthrough)
 
-Un JPEG se incrusta sin tocar cuando se cumple todo lo siguiente (`passthrough()`): sin sangrado, retoques de identidad, sin oscurecido de bordes, el objetivo es `Dpi`, el fichero es un JPEG (`probe`) y su proporción está a menos de un 0,5 % de la de la carta. Motivo: sin recompresión, PDF más pequeños y rápidos. Test: `un_jpeg_63_88_sin_tocar_y_sin_sangrado_va_tal_cual`.
+Un JPEG se incrusta sin tocar cuando se cumple todo lo siguiente (`passthrough()`): sin sangrado, retoques de identidad, sin oscurecido de bordes, sin sello, el objetivo es `Dpi`, el fichero es un JPEG (`probe`) y su proporción está a menos de un 0,5 % de la de la carta. Motivo: sin recompresión, PDF más pequeños y rápidos. Test: `un_jpeg_63_88_sin_tocar_y_sin_sangrado_va_tal_cual`.
 
 ### Decodificación (`decode.rs`)
 
@@ -113,14 +115,14 @@ Para escaneos viejos con bordes negros agrisados. `EdgeDarkening { enabled, mode
 
 ### Cartas diseñadas: `render_desde_imagen`
 
-Para una celda cuya carta tiene diseño, el motor del diseñador pinta la carta al tamaño de corte y dpi exactos (`Salida::Impresion`, véase [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador)), y entonces solo se ejecuta el final de la tubería: `render_desde_imagen` hace el sangrado y la codificación, sin esquinas, encuadre, retoques ni oscurecido de bordes.
+Para una celda cuya carta tiene diseño, el motor del diseñador pinta la carta al tamaño de corte y dpi exactos (`Salida::Impresion`, véase [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador)), y entonces solo se ejecuta el final de la tubería: `render_desde_imagen` hace el sangrado y la codificación (y el sello, si `sello` está puesto), sin esquinas, encuadre, retoques ni oscurecido de bordes.
 
 ## Pegamento del lado de la app (`src-tauri/src/render.rs`)
 
 | Función | Papel |
 |---|---|
-| `spec_de_casilla(slot, img, edits, settings)` | Construye el `RenderSpec` de impresión a partir de una `Slot` del plan: los retoques solo si `slot.applyEdits`; `edge` mediante `edge_for` (una `SlotFace::Back` es un reverso, una `DfcFace` no); `card` = el tamaño de corte de la casilla (así las cartas grandes usan el suyo); `bleedMm = slot.bleedFullMm`; `target = Dpi(settings.quality.dpi())`; formato y calidad de `settings.encoding`. |
-| `spec_de_miniatura(blob, img, params, width)` | Especificación de miniatura: `Width(width)`, siempre JPEG calidad 85, retoques y sangrado de `PreviewParams`. |
+| `spec_de_casilla(slot, img, edits, settings)` | Construye el `RenderSpec` de impresión a partir de una `Slot` del plan: los retoques solo si `slot.applyEdits`; `edge` mediante `edge_for` (una `SlotFace::Back` es un reverso, una `DfcFace` no); `card` = el tamaño de corte de la casilla (así las cartas grandes usan el suyo); `bleedMm = slot.bleedFullMm`; `target = Dpi(settings.quality.dpi())`; formato y calidad de `settings.encoding`; `sello: None` (el PDF pone el sello encima, así que un JPEG puede seguir pasando tal cual). |
+| `spec_de_miniatura(blob, img, params, width)` | Especificación de miniatura: `Width(width)`, siempre JPEG calidad 85, retoques, sangrado y `sello` de `PreviewParams`. |
 | `AppState::miniatura(blob, params, width)` | Renderiza una miniatura con caché en disco en `app_cache_dir/renders/<key>.jpg`. Borrar la caché no pierde nada (test `la_miniatura_se_guarda_en_la_cache_y_se_sirve_de_ella`). |
 | `render_para_pdf(state, spec)` | Renderizado de impresión, sin caché en disco (demasiado grande; test `el_render_para_imprimir_no_deja_nada_en_la_cache`). |
 | `AppState::leer_blob(hash)` | Lee los bytes de un blob, sondea su tamaño y lee su origen de la tabla `blobs`. Los hashes desconocidos o mal formados dan `ErrorCode::NotFound`. |
@@ -137,12 +139,14 @@ Escrito con `krilla` (versión en `crates/proxy-core/Cargo.toml`, característic
 ```rust
 pub fn compose(
     plan: &PagePlan, guides: &CutGuides, meta: &PdfMeta,
-    imagen: impl FnMut(&Page, &Slot) -> Result<Option<Image>, PdfError>,
+    casilla: impl FnMut(&Page, &Slot) -> Result<Option<Casilla>, PdfError>,
     pagina_hecha: impl FnMut(usize) -> bool,
 ) -> Result<Vec<u8>, PdfError>
 ```
 
-Para cada `Page` del plan: inicia una página krilla de `widthMm x heightMm` (convertida con `mm_to_pt`), para cada casilla pide su imagen a la función de retrollamada (`None` = en blanco), llama a `dibujar_casilla`, luego a `dibujar_lineas` para las guías de la página, y termina. Tras cada página se llama a `pagina_hecha(i)`; si devuelve `false` se aborta con `PdfError::Cancelled` (así funcionan la cancelación y el progreso de la exportación).
+`Casilla { imagen: Image, sello: Option<SelloCasilla> }` es lo que va en una casilla: la imagen preparada y su sello (`SelloCasilla { lang, colocacion }`, que decide `sello::colocar` mirando la imagen; véase [El sello de las cartas](El-sello-de-las-cartas)). `PdfMeta { title, document_id, hoja }`: `hoja` es el idioma de la línea del margen de cada hoja (el de la app), `None` solo en la hoja de calibración, que no lleva cartas.
+
+Para cada `Page` del plan: inicia una página krilla de `widthMm x heightMm` (convertida con `mm_to_pt`), para cada casilla pide su `Casilla` a la función de retrollamada (`None` = en blanco), llama a `dibujar_casilla` y luego, si lo lleva, a `dibujar_sello` (el sello como texto vectorial sobre el corte de la carta, con una pastilla semitransparente si hace falta), después a `dibujar_lineas` para las guías de la página y, si `meta.hoja` está puesto, a `dibujar_linea_hoja` (la línea de la hoja, en el margen de abajo o el de arriba, `pdf::sello::base_hoja`), y termina. Las letras del sello se cargan una vez por documento (`Letras`) y krilla incrusta solo los glifos usados. Tras cada página se llama a `pagina_hecha(i)`; si devuelve `false` se aborta con `PdfError::Cancelled` (así funcionan la cancelación y el progreso de la exportación).
 
 `dibujar_casilla(surface, slot, image)`:
 
@@ -173,7 +177,8 @@ Errores (`PdfError`): `Geometry`, `Image(msg)`, `Write(msg)`, `Cancelled`. La ap
 | tests de `imaging/frame.rs` | estirar frente a recortar, línea del nombre conservada, límites de la caja de recorte, tamaños del corte |
 | `imaging/mitades.rs` | la costura se encuentra aunque no esté justo donde se espera, cada mitad lleva solo su cuadro, una imagen mínima no rompe |
 | `imaging/corners.rs`, `edges.rs`, `bleed.rs`, `encode.rs`, `decode.rs`, `probe.rs` | cada etapa |
-| tests de `pdf/compose.rs` | dos páginas A4 para 10 cartas, una sola imagen incrustada para copias idénticas (DCT), bytes deterministas, imágenes exactamente donde dice el plan, guías solo en los anversos |
+| tests de `pdf/compose.rs` | dos páginas A4 para 10 cartas, una sola imagen incrustada para copias idénticas (DCT), bytes deterministas, imágenes exactamente donde dice el plan, guías solo en los anversos, un sello por carta y una línea por hoja sin tocar la imagen, la línea de la hoja fuera de cartas y guías |
+| tests de `sello.rs`, `con_sello_ya_no_va_tal_cual_y_solo_cambia_la_franja_de_abajo` | el sello: textos y glifos, colocación, contraste, pastilla, que solo pinta su franja (véase [El sello de las cartas](El-sello-de-las-cartas)) |
 | `pdf/calibration.rs`, `pdf/estimate.rs` | hoja de calibración, estimación |
 | tests de `src-tauri/src/render.rs` | especificaciones a partir de casillas y vistas previas, comportamiento de la caché, conversión de errores |
 
@@ -192,3 +197,4 @@ Errores (`PdfError`): `Geometry`, `Image(msg)`, `Write(msg)`, `Cancelled`. La ap
 - [Visión general del diseñador](Visión-general-del-diseñador)
 - [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador)
 - [Diálogo Editar carta](Diálogo-Editar-carta)
+- [El sello de las cartas](El-sello-de-las-cartas)

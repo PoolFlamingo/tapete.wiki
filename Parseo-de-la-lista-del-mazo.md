@@ -2,7 +2,7 @@
 
 [English](Decklist-Parsing) · **Español**
 
-Proxy Builder convierte el texto que pega el usuario (o una URL de Archidekt) en una lista estructurada de líneas y, más tarde, convierte el mazo terminado de nuevo en texto para Moxfield, Arena, MTGO o texto plano. Ambos sentidos viven en el crate puro `proxy-core` (`src-tauri/crates/proxy-core/src/decklist/`), así que no usan red, ni Tauri, ni base de datos; la capa de Tauri solo los envuelve en comandos.
+Tapete convierte el texto que pega el usuario (o una URL de Archidekt) en una lista estructurada de líneas y, más tarde, convierte el mazo terminado de nuevo en texto para Moxfield, Arena, MTGO o texto plano. Ambos sentidos viven en el crate puro `proxy-core` (`src-tauri/crates/proxy-core/src/decklist/`), así que no usan red, ni Tauri, ni base de datos; la capa de Tauri solo los envuelve en comandos.
 
 Límites: esta página cubre *leer y escribir el texto de la lista*. Buscar las cartas (Scryfall, idiomas, imágenes) es [Integración con Scryfall](Integración-con-Scryfall); lo que ocurre con las cartas resultantes dentro del mazo es [Modelo del mazo](Modelo-del-mazo).
 

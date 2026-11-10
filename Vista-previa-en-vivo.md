@@ -6,7 +6,7 @@ El panel central muestra las hojas tal como se imprimirán: una página por hoja
 
 Código fuente: `src/features/preview/` (`preview-pane.tsx`, `page-view.tsx`, `slot-view.tsx`, `slot-menu.tsx`, `acciones-carta.ts`, `arrastrar-ficheros.ts`, `mover-a-dialog.tsx`, `visibilidad.tsx`), `src/lib/image-url.ts`, `src/stores/plan-store.ts`, `src/stores/ui-store.ts`, `src-tauri/src/protocol.rs`, `src-tauri/src/render.rs`.
 
-![Hojas](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/hojas.jpg)
+![Hojas](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/hojas.jpg)
 
 ## Cómo consume la vista previa el `PagePlan`
 
@@ -91,12 +91,12 @@ El scroll debe usar el `ScrollArea` compartido (nunca `overflow-auto`), y se pru
 
 ### Parámetros de `/r/`
 
-`PreviewParams` (`src-tauri/src/render.rs`, exportado a TS): `{ edits, edge, back, bleedMm, bleedMode, fillCorners, card }`, en JSON y luego base64url, construido por `parametros(settings, edits, isBack, bleedMm)`. Rust decide si el oscurecido de bordes se aplica a esta imagen (origen y bandera de reverso) con el mismo `edge_for` que la exportación, de modo que la pantalla y el PDF no pueden discrepar. `SlotView` sustituye `card` por el tamaño de corte propio de la casilla para que las cartas grandes se rendericen a su tamaño. `fillCorners` es `#[serde(default)]`, así que las URL que no lo llevan siguen siendo válidas.
+`PreviewParams` (`src-tauri/src/render.rs`, exportado a TS): `{ edits, edge, back, bleedMm, bleedMode, fillCorners, card, sello? }`, en JSON y luego base64url, construido por `parametros(settings, edits, isBack, bleedMm)`. Rust decide si el oscurecido de bordes se aplica a esta imagen (origen y bandera de reverso) con el mismo `edge_for` que la exportación, de modo que la pantalla y el PDF no pueden discrepar. `SlotView` sustituye `card` por el tamaño de corte propio de la casilla para que las cartas grandes se rendericen a su tamaño, y pone `sello: slot.sello` para que la miniatura de la hoja enseñe el sello de Tapete como saldrá impreso, en el idioma que Rust eligió para la casilla ([El sello de las cartas](El-sello-de-las-cartas)); ninguna otra miniatura manda `sello`. `fillCorners` es `#[serde(default)]`, así que las URL que no lo llevan siguen siendo válidas.
 
 ### Lado del servidor
 
 1. El manejador `atender` de `ESQUEMA` toma un permiso de `AppState.renders` (un `tokio::Semaphore` dimensionado a `available_parallelism`), de modo que una pantalla llena de miniaturas no pueda saturar la máquina.
-2. `AppState::miniatura(blob, params, width)` (`render.rs`): lee el blob, construye `spec_de_miniatura` (`Width(width)`, JPEG calidad 85, `edits`, `bleedMm`) y busca `app_cache_dir/renders/<spec.key()>.jpg`; si no está, ejecuta `imaging::pipeline::render` y escribe la caché de forma atómica.
+2. `AppState::miniatura(blob, params, width)` (`render.rs`): lee el blob, construye `spec_de_miniatura` (`Width(width)`, JPEG calidad 85, `edits`, `bleedMm`, `sello`) y busca `app_cache_dir/renders/<spec.key()>.jpg`; si no está, ejecuta `imaging::pipeline::render` y escribe la caché de forma atómica.
 3. El ancho pedido es el ancho del corte; la imagen real lleva además los píxeles de sangrado (`round(bleedMm * px_per_mm)` por lado).
 
 Por qué existe un directorio de caché: `renders/` guarda solo datos derivados, así que se puede borrar sin pérdida; las imágenes de los mazos viven en el almacén de blobs ([Almacenamiento y blobs](Almacenamiento-y-blobs)).
@@ -148,3 +148,4 @@ En el móvil la barra de las hojas tiene el alto de la `BarraSuperior` del móvi
 - [Diálogo Editar carta](Diálogo-Editar-carta)
 - [Arquitectura del frontend](Arquitectura-del-frontend)
 - [Móvil](Móvil)
+- [El sello de las cartas](El-sello-de-las-cartas)

@@ -78,9 +78,10 @@ El registro se inicializa en `setup` con `registro::iniciar(&app_log_dir)`: aña
 | `detalles` | `biblioteca::CacheDetalles` | Detalles de la biblioteca por mazo, en memoria con clave `updated_at`. |
 | `renders` | `tokio::sync::Semaphore` | Limita los renders de miniaturas simultáneos a `available_parallelism()` (4 si falla). |
 | `mesa` | `Mutex<Option<mesa::sesion::Sesion>>` | La sesión de la mesa de juego, si hay una partida abierta ([Mesa de juego](Mesa-de-juego)). |
-| `red` | `red::Red` | La red: la clave de la instalación, el nodo de iroh (se levanta al hacer falta), el papel P2P (`Sala`), el cliente del servidor de salas y su sala (`Salon`) ([Juego en línea](Juego-en-línea)). |
+| `red` | `red::Red` | La red: la clave de la instalación, el nodo de iroh (se levanta al hacer falta), y el papel P2P (`Sala`) ([Juego en línea](Juego-en-línea)). |
 | `mirada` | `Mutex<Option<red::mirada::Mirada>>` | Lo que ve un espectador (sin sesión, solo la vista y sus parches). |
 | `pasar` | `pasar::Pasar` | Lo que está en marcha al pasar decks entre equipos: la búsqueda de equipos cerca, el lado que recibe y el que envía ([Pasar decks](Pasar-decks)). |
+| `amigos` | `amigos::Amigos` | Amigos: el cliente HTTP del servidor de Tapete (se crea al primer uso), el último estado enseñado a la pantalla, los amigos tal como los describió el servidor la última vez (las claves para cifrarles), si hay un chat abierto o la app está en segundo plano, y el cerrojo de una vuelta a la vez del bucle de sincronización ([Amigos y mensajes](Amigos-y-mensajes)). |
 | `trabajos` (privado) | `AtomicUsize` | Número de trabajos largos en marcha; véanse `trabajo()` / `ocupado()`. `ocupado()` es verdadero mientras corre un trabajo **o** hay una partida abierta (`hay_partida()`), así no corren ni la limpieza de blobs ni una actualización (que reinicia la app). |
 
 `AppState::open(paths)` crea ambos directorios, abre `library.db`, ejecuta una vez `store::decks::rellenar_refs` (rellena `blob_refs` para que la GC proteja las imágenes diseñadas), construye el almacén de blobs y los recursos del diseñador, y los dos clientes HTTP. Los tests construyen un `AppState` sobre directorios de `tempfile` (véanse los ayudantes `estado()` en `render.rs`, `commands/cards.rs`, `diseno/*.rs`).
@@ -113,7 +114,7 @@ Validación, aplicada y probada con tests unitarios (los tests de `protocol.rs` 
 
 - `<sha256>` / `<huella>` deben pasar `store::blobs::es_huella` (exactamente 64 caracteres hexadecimales en minúscula), lo que además bloquea el path traversal.
 - `<width>` debe ser uno de `ANCHOS = [146, 244, 488, 672, 745, 1000]` (reflejado por `ANCHOS` en `image-url.ts`); `<side>` uno de `LADOS_ARTE = [1000, 2000]` (`diseno/vista.rs`).
-- `<params>` es el base64url (sin relleno) del JSON de `PreviewParams` (`render.rs`): `edits`, `edge` (oscurecido de bordes), `back`, `bleedMm`, `bleedMode`, `fillCorners`, `card` (`CardSize`). Máximo 2048 caracteres (`MAX_PARAMS`); debe decodificarse y deserializarse.
+- `<params>` es el base64url (sin relleno) del JSON de `PreviewParams` (`render.rs`): `edits`, `edge` (oscurecido de bordes), `back`, `bleedMm`, `bleedMode`, `fillCorners`, `card` (`CardSize`) y el `sello` opcional (`DesignLang`). Máximo 2048 caracteres (`MAX_PARAMS`); debe decodificarse y deserializarse.
 - `<pack>` son 1–40 caracteres de `[A-Za-z0-9_-]`; `<n>` un entero no negativo.
 - Los anchos de `/m/` tienen que ser de `ANCHOS_MESA` (los seis de `ANCHOS` más 1920, para el tapete); `<id de Scryfall>` tiene que pasar `mesa::imagenes::es_id_scryfall` (36 caracteres, dígitos hexadecimales y guiones) y `<cara>` es 0 o 1 (test `las_rutas_de_la_mesa`). Los ficheros salen de `app_cache_dir/mesa/`; con 745 o más se sirven tal cual y los anchos menores se reducen una vez en `renders/m/` (`mesa/imagenes.rs::servir`). Véase [Mesa de juego](Mesa-de-juego).
 - Códigos de estado: una forma reconocida pero no parseable es `400`, una forma desconocida `404`, un blob/diseño que falta `404`, otro fallo de renderizado `500`, una descarga remota fallida para `/t/` `502`.
@@ -140,9 +141,9 @@ Así, el WebView nunca contacta con ningún host de imágenes; la CSP de `img-sr
 
 | Elemento | Comportamiento |
 |---|---|
-| `PreviewParams` (`#[derive(TS)]`) | Lo que la pantalla pone en la URL. Rust decide si el oscurecido de bordes se aplica a esta imagen a partir de su origen y de si es un reverso (`proxy_core::imaging::pipeline::edge_for`), la misma regla que al exportar. |
-| `spec_de_miniatura(blob, img, params, ancho)` | `RenderSpec` con `target: SpecTarget::Width(ancho)`, calidad JPEG 85. |
-| `spec_de_casilla(slot, img, edits, settings)` | `RenderSpec` para una casilla del `PagePlan` a resolución de impresión: el tamaño de carta es el recorte de la casilla (así funcionan las cartas grandes), `bleed_mm` es el `bleed_full_mm` de la casilla, `SpecTarget::Dpi(quality.dpi())`, codificación según los ajustes de impresión; las ediciones solo se aplican si `slot.apply_edits`. |
+| `PreviewParams` (`#[derive(TS)]`) | Lo que la pantalla pone en la URL. Rust decide si el oscurecido de bordes se aplica a esta imagen a partir de su origen y de si es un reverso (`proxy_core::imaging::pipeline::edge_for`), la misma regla que al exportar. `sello` (opcional, `#[ts(optional)]`): pintar el sello de Tapete en este idioma; solo lo manda la vista previa de las hojas (`Slot.sello`), nunca el editor, las listas ni la mesa ([El sello de las cartas](El-sello-de-las-cartas)). |
+| `spec_de_miniatura(blob, img, params, ancho)` | `RenderSpec` con `target: SpecTarget::Width(ancho)`, calidad JPEG 85, `sello` de los parámetros. |
+| `spec_de_casilla(slot, img, edits, settings)` | `RenderSpec` para una casilla del `PagePlan` a resolución de impresión: el tamaño de carta es el recorte de la casilla (así funcionan las cartas grandes), `bleed_mm` es el `bleed_full_mm` de la casilla, `SpecTarget::Dpi(quality.dpi())`, codificación según los ajustes de impresión; las ediciones solo se aplican si `slot.apply_edits`; `sello: None` (en el PDF el sello es texto vectorial encima, así que el JPEG puede pasar tal cual). |
 | `AppState::carpeta_renders()` | `paths.cache/renders`. |
 | `AppState::leer_blob(hash)` | Lee el fichero localizado por el almacén de blobs, sondea el tamaño, lee `origin` de la tabla `blobs`; `NotFound` (parámetro `blob`) si falta. |
 | `AppState::miniatura(blob, params, ancho)` | Fichero de caché `renders/<RenderSpec::key()>.jpg`; si no está, renderiza y luego lo `escribir_atomico`; los errores al escribir la caché se ignoran. |
@@ -236,9 +237,10 @@ Otras dependencias de plataforma: `gtk` en Linux y `arboard` en el resto, ambas 
 | `android.rs` y `plugins/android-extra/` | El contrato con el plugin de Kotlin: compartir, instalar un APK, pantalla, multicast, nombres, ficheros abiertos desde fuera | esta página |
 | `fichero.rs`, `abrir.rs`, `commands/fichero.rs` | Ficheros elegidos como ruta o `content://`; abrir un `.pbdeck` desde otra app; compartir | [IPC y manejo de errores](IPC-y-manejo-de-errores), [Exportación](Exportación) |
 | `pasar/` (`encontrar`, `recibir`, `enviar`, `imagenes`, `protocolo`, `tipos`), `store/linaje.rs` y `commands/pasar.rs` | Pasar decks entre equipos por el nodo de iroh compartido; la tabla del linaje de los decks | [Pasar decks](Pasar-decks) |
-| `enlace.rs` | Enlaces de invitación `proxybuilder://unirse/<código>` y `tapete://unirse/<código>` (genera el primero, acepta los dos): validación, `enlace_pendiente`, `enlace_invitacion` | [Juego en línea](Juego-en-línea) |
+| `enlace.rs` | Enlaces: acepta `tapete://` y `proxybuilder://` con `unirse/<código PB1>` o `amigo/<código TAP>`; monta los enlaces de la web que se comparten (`enlace_invitacion` → `/join/<código>` sin IP, `enlace_amigo` → `/friend/<código>`); `enlace_pendiente`, evento `enlace://entrante` | [Juego en línea](Juego-en-línea), [Amigos y mensajes](Amigos-y-mensajes) |
+| `amigos/` (`firma`, `cifrado`, `cliente`, `sincronizar`, `avisar`), `store/amigos.rs` y `commands/amigos.rs` | Amigos y mensajes: peticiones firmadas al servidor de Tapete, la clave de cifrado derivada de la identidad, mensajes cifrados de extremo a extremo, el bucle de sincronización, los avisos | [Amigos y mensajes](Amigos-y-mensajes) |
 | `mesa/` (`sesion`, `preparar`, `imagenes`, `guardada`, `tapete`, `ejemplo`) | La sesión de la mesa de juego alrededor del crate `mesa`, la preparación de decks e imágenes, la partida guardada y el tapete | [Mesa de juego](Mesa-de-juego) |
-| `red/` (`perfil`, `identidad`, `nodo`, `protocolo`, `codigo`, `anfitrion`, `invitado`, `mirada`, `imagenes`, `latencia`, `mesa`, `colores`, `servidor/`) y `commands/{red,salas}.rs` | El juego en red: perfiles de debug, identidad, nodo de iroh, protocolo de la partida, código directo, host e invitado, espectadores, imágenes por la red, el cliente del servidor de salas y la sala en la app | [Juego en línea](Juego-en-línea) |
+| `red/` (`perfil`, `identidad`, `nodo`, `protocolo`, `codigo`, `anfitrion`, `invitado`, `mirada`, `imagenes`, `latencia`, `mesa`, `colores`, `sucesion`, `vuelta`) y `commands/red.rs` | El juego en red: perfiles de debug, identidad, nodo de iroh, protocolo de la partida, código directo, host e invitado, espectadores, imágenes por la red, el traspaso del anfitrión sin servidor, volver a una partida | [Juego en línea](Juego-en-línea) |
 
 ## Android y la capa móvil
 
@@ -254,17 +256,17 @@ flowchart LR
     W["WindowEvent::Suspended / Resumed"] --> CI["ciclo.rs"]
     CI -- "ciclo://pausa, ciclo://vuelta" --> S
     CI --> M["guardar la partida / network_change()"]
-    T["tls.rs"] --> H["clientes HTTP, actualizador, WebSocket de salas, iroh"]
+    T["tls.rs"] --> H["clientes HTTP (actualizador, servidor de amigos…), iroh"]
 ```
 
 ### `tls.rs`: un solo sitio para el TLS
 
-Hay tres consumidores de TLS: los clientes HTTP (`reqwest`, el actualizador entre ellos), el WebSocket del servidor de salas (`rustls`) y el nodo de iroh. `src-tauri/src/tls.rs` da a cada uno su configuración (`reqwest(builder)`, `rustls()`, `iroh()`), y un test (`nadie_crea_un_cliente_ni_un_verificador_fuera_de_tls_rs`) falla si cualquier otro fichero construye a mano un cliente o un verificador.
+Hay dos consumidores de TLS: los clientes HTTP (`reqwest`: Scryfall, el actualizador, el servidor de amigos de Tapete…) y el nodo de iroh. `src-tauri/src/tls.rs` da a cada uno su configuración (`reqwest(builder)`, `iroh()`), y un test (`nadie_crea_un_cliente_ni_un_verificador_fuera_de_tls_rs`) falla si cualquier otro fichero construye a mano un cliente o un verificador.
 
 - **Escritorio:** el verificador del sistema (`rustls-platform-verifier`, `CaTlsConfig::system()`): los certificados en los que el sistema ya confía, con su revocación.
 - **Android (e iOS, hasta que se pruebe allí):** los certificados raíz de Mozilla incrustados en la app (`webpki-root-certs` para `reqwest`, `webpki-roots` para `rustls`, `CaTlsConfig::embedded()` para iroh).
 
-Por qué: el verificador de la plataforma entra en pánico en Android si no se inicializa con su propia parte de Kotlin, y inicializarlo exige un contexto JNI al arrancar. Las raíces incrustadas no necesitan ni Kotlin ni JNI en el arranque. El precio es que una autoridad que alguien haya instalado a mano en el teléfono no es de fiar, cosa que esta app no necesita (solo habla con Scryfall, GitHub, las fuentes de [Fuentes externas](Fuentes-externas), el servidor de salas y los relés de iroh). El actualizador recibe su cliente con `UpdaterBuilder::configure_client(tls::reqwest)`.
+Por qué: el verificador de la plataforma entra en pánico en Android si no se inicializa con su propia parte de Kotlin, y inicializarlo exige un contexto JNI al arrancar. Las raíces incrustadas no necesitan ni Kotlin ni JNI en el arranque. El precio es que una autoridad que alguien haya instalado a mano en el teléfono no es de fiar, cosa que esta app no necesita (solo habla con Scryfall, GitHub, las fuentes de [Fuentes externas](Fuentes-externas), el servidor de amigos de Tapete y los relés de iroh). El actualizador recibe su cliente con `UpdaterBuilder::configure_client(tls::reqwest)`.
 
 `tls.rs` guarda también **`AGENTE`**, el único `User-Agent` de las peticiones HTTP de la app: `Tapete/<version> (+https://tapete.zodhub.app)`. Todo cliente de `reqwest` lo pone (`.user_agent(tls::AGENTE)`): Scryfall, `commands/cards.rs` (Archidekt), `fuentes::Externo`, los modelos del OCR, las letras libres y las CJK y los marcos Original. La excepción es el cliente del actualizador: `configure_client(tls::reqwest)` solo le pone el TLS (Deducido: el plugin mantiene su propio user agent). Por qué una sola constante: Scryfall pide a cada cliente un nombre y una forma de contacto, y GitHub, Google Fonts y los demás sitios ven el mismo nombre, así que el nombre y la versión no pueden desfasarse entre clientes. Los tests usan su propio `Tapete-test`.
 
@@ -343,9 +345,11 @@ La regla: **solo Rust llama al plugin**, por `src-tauri/src/android.rs`, una fun
 - [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador)
 - [Mesa de juego](Mesa-de-juego)
 - [Juego en línea](Juego-en-línea)
+- [Amigos y mensajes](Amigos-y-mensajes)
 - [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)
 - [Preparación del entorno de desarrollo](Preparación-del-entorno-de-desarrollo)
 - [Móvil](Móvil)
 - [Pasar decks](Pasar-decks)
 - [Exportación](Exportación)
 - [Fuentes externas](Fuentes-externas)
+- [El sello de las cartas](El-sello-de-las-cartas)

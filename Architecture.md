@@ -2,7 +2,7 @@
 
 **English** · [Español](Arquitectura)
 
-Proxy Builder is a Tauri 2 app, for desktop and Android: a React/TypeScript front end that only draws screens and holds screen state, an app crate (`proxy-builder`) that owns I/O (SQLite, disk, network, Tauri), and a pure crate (`proxy-core`) that owns every deterministic computation (parsing, page geometry, image processing, PDF, statistics, card-design engine). This page is the whole-system view; each box links to the page that goes deep.
+Tapete is a Tauri 2 app, for desktop and Android: a React/TypeScript front end that only draws screens and holds screen state, an app crate (`proxy-builder`) that owns I/O (SQLite, disk, network, Tauri), and a pure crate (`proxy-core`) that owns every deterministic computation (parsing, page geometry, image processing, PDF, statistics, card-design engine). This page is the whole-system view; each box links to the page that goes deep.
 
 ## The three layers
 
@@ -12,7 +12,7 @@ Proxy Builder is a Tauri 2 app, for desktop and Android: a React/TypeScript fron
 | App crate `proxy-builder` (lib `proxy_builder_lib`) | `src-tauri/src/` | Tauri wiring, commands, SQLite library, blob store, Scryfall and other sources, caches, jobs, `pbimg://` protocol, updater | Hold pure logic that could be tested without Tauri |
 | Core crate `proxy-core` | `src-tauri/crates/proxy-core/src/` | `model`, `decklist`, `layout`, `imaging`, `pdf`, `stats`, `diseno` (card designer engine), `paper`, `units` | Know about Tauri, the network, the database, or `AppError` |
 | Game engine crate `mesa` | `src-tauri/crates/mesa/src/` | The game table: model, action catalogue, deterministic randomness, visibility, undo and replay (see [Game Engine](Game-Engine)) | Same as `proxy-core`, plus any clock or outside randomness |
-| Room server (separate repository) | `server/` (ignored by the app) | Identity without accounts, playgroups, invitations, rooms, signalling, host election and migration, the relay callout (see [Online Play](Online-Play)) | Carry the game itself: games are P2P between the apps |
+| Tapete friends server (separate project) | Not in this repository; reached over HTTPS by `src-tauri/src/amigos/` | Public keys, friendships, end-to-end encrypted messages and game invitations it cannot read (see [Friends and Messages](Friends-and-Messages)) | Carry or arrange the game: games are P2P between the apps with the direct code (see [Online Play](Online-Play)) |
 
 The Rust crates are members of one Cargo workspace declared in `src-tauri/Cargo.toml` (`members = [".", "crates/proxy-core", "crates/mesa", "plugins/android-extra"]`). `proxy-core` has its own error enums (`LayoutError`, `ImagingError`, `PdfError`, `ProbeError`, `DisenoError`, `PackError`, `LineError`) and the app converts them to `AppError` with `From` impls (see [IPC and Error Handling](IPC-and-Error-Handling)).
 
@@ -293,5 +293,6 @@ Versions are the declared ranges in the manifests; the resolved versions in `src
 - [Glossary](Glossary)
 - [File Index](File-Index)
 - [Online Play](Online-Play)
+- [Friends and Messages](Friends-and-Messages)
 - [Mobile](Mobile)
 - [Deck Sharing](Deck-Sharing)

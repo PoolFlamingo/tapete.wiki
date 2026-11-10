@@ -2,11 +2,11 @@
 
 **English** · [Español](Guía-de-usuario)
 
-Proxy Builder turns a pasted Magic: The Gathering deck list into a print-ready PDF of proxy cards. This page walks through every user-facing feature end to end, how to install the app on each OS, and what the Settings dialog controls. Screenshots are taken from the English UI.
+Tapete (called Proxy Builder until 4.0.0) turns a pasted Magic: The Gathering deck list into a deck you can study, play and, if you want, print as a PDF of proxy cards. This page walks through every user-facing feature end to end, how to install the app on each OS, and what the Settings dialog controls. Screenshots are taken from the English UI.
 
 Everything heavy (Scryfall lookups, downloads, image processing, PDF, statistics) runs in Rust on your machine; the interface only draws state (see [Architecture](Architecture)). The only network traffic is to Scryfall and a closed list of other sources (see [Scryfall Integration](Scryfall-Integration) and [External Sources](External-Sources)).
 
-![Proxy Builder with a deck loaded](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/vista-principal.jpg)
+![Tapete with a deck loaded](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/vista-principal.jpg)
 
 ## Contents
 
@@ -67,7 +67,7 @@ The top bar has five tabs and a few buttons:
 | Help (question mark) | Opens the [tutorial](#tutorials) of the screen you are on. |
 | Settings (gear) | Opens the [Settings](#settings) dialog. A small dot on it shows an update downloading (amber) or ready (accent colour). |
 
-**Closing the app.** Your deck is saved the moment you close, so a change made a split second before is not lost. If nothing is at risk the window just closes. If something would be lost or interrupted, a "Close Proxy Builder?" dialog lists what: a long job running (with its phase), an update downloading or installing, a window with a running process or unsaved changes (designing the whole deck, exporting images, linking in bulk, editing collections), unsaved changes in the card you are designing, a deck that could not be saved, or a game open on the table (it is saved either way and you can continue it later). **Cancel** stays in the app; **Close anyway** cancels the running job and closes; when the card you are designing is unsaved there is also **Save and close**, which saves it first (if saving fails the window stays open). The same happens if you leave the Design tab for another tab with the card unsaved: you can discard or "Save and continue".
+**Closing the app.** Your deck is saved the moment you close, so a change made a split second before is not lost. If nothing is at risk the window just closes. If something would be lost or interrupted, a "Close Tapete?" dialog lists what: a long job running (with its phase), an update downloading or installing, a window with a running process or unsaved changes (designing the whole deck, exporting images, linking in bulk, editing collections), unsaved changes in the card you are designing, a deck that could not be saved, or a game open on the table (it is saved either way and you can continue it later). **Cancel** stays in the app; **Close anyway** cancels the running job and closes; when the card you are designing is unsaved there is also **Save and close**, which saves it first (if saving fails the window stays open). The same happens if you leave the Design tab for another tab with the card unsaved: you can discard or "Save and continue".
 
 The layout is defined in `src/features/shell/app-shell.tsx` (`AppShell`). See [Settings and Shell](Settings-and-Shell) and [Frontend Architecture](Frontend-Architecture).
 
@@ -84,7 +84,7 @@ Move with **Next** / **Back** or the Left/Right arrow keys (Enter also presses N
 3. **Check the sheets.** The preview and the PDF come from the same page calculation (`PagePlan`, in millimetres), so what you see is what is printed. See [Layout Engine](Layout-Engine) and [Live Preview](Live-Preview).
 4. **Export the PDF**, print at 100 %, cut and play. See [Exporting a PDF](#exporting-a-pdf).
 
-![The deck's sheets, exactly as they will come out on paper](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/hojas.jpg)
+![The deck's sheets, exactly as they will come out on paper](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/hojas.jpg)
 
 Warnings are honest and per slot: card not found, low-resolution image, card not yet scanned by Scryfall. The sections of the pasted list (for example Sideboard) are kept: cards in the Sideboard section arrive already marked as *sideboard*, and Maybeboard (if you include it) as *optional* (see [Card marks](#card-marks)).
 
@@ -100,15 +100,15 @@ Tokens, emblems and copies your cards create are appended at the end. **"Detecta
 
 **Change the printing.** Every card has all its editions one click away, in any language, optionally only high-resolution ones. You can change one copy or all copies at once (`features/variants`, see [Add Card and Variants](Add-Card-and-Variants)).
 
-![Choosing a card's printing](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/variantes.jpg)
+![Choosing a card's printing](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/variantes.jpg)
 
 **Search and add cards** by name (with autocomplete) or with Scryfall syntax: `t:dragon c:r r:m` finds red mythic dragons. Double-click a result to add it.
 
-![Searching with Scryfall syntax](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/anadir-carta.jpg)
+![Searching with Scryfall syntax](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/anadir-carta.jpg)
 
 **Browse whole sets** and load the cards you pick (or the entire set), replacing the list or appending to it (`features/set-browser`, see [Set Browser](Set-Browser)).
 
-![The set browser](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/explorar-sets.jpg)
+![The set browser](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/explorar-sets.jpg)
 
 Names in other languages: cards written by a Spanish (or other language) name that Scryfall does not have printed that way are also found. Without the optional names index (Settings) the app asks an online service, more slowly; with it, the lookup is local.
 
@@ -121,7 +121,7 @@ Names in other languages: cards written by a Spanish (or other language) name th
 
 A custom image is just an image: the app does not know which card it is. **Linking** it to its Scryfall card leaves the image untouched but makes the card count in the statistics, prices and legality, and the card info shows its real name and edition. Linking is stored as `CardSource::Custom { scryfallId?, externa? }` (see [Deck Model](Deck-Model)).
 
-![Unlinked custom proxies](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/vincular-antes.jpg)
+![Unlinked custom proxies](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/vincular-antes.jpg)
 
 To recognise them the app can run **OCR** locally over the whole card: the title, the type line and the bottom text (where many proxies carry the original name). It matches what it reads against the Scryfall catalogue in any language and proposes a card with a confidence level: exact, probable, or no proposal. It also reads the set, number and language printed at the bottom, so the image's language is recorded. The OCR models are downloaded the first time they are needed and are kept in the app's data folder. See [Card Identification and OCR](Card-Identification-and-OCR).
 
@@ -129,23 +129,23 @@ Three ways to link:
 
 - **One card**: right click, "Vincular con una carta…" (Link to a card…). The search starts from the file name; "Detectar con OCR" (Detect with OCR) reads the card.
 
-  ![Linking one card with OCR](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/vincular-una.jpg)
+  ![Linking one card with OCR](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/vincular-una.jpg)
 
 - **Selected cards**: select several with Ctrl or Shift, right click, "Vincular las seleccionadas…" (Link selected…). The dialog chooses between the selection and the whole deck, and between reading only the missing ones or all of them again.
 
-  ![Linking the selected cards from the menu](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/vincular-menu-seleccion.jpg)
+  ![Linking the selected cards from the menu](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/vincular-menu-seleccion.jpg)
 
 - **The whole deck**: the "Vincular con una carta" button in the left panel reads every custom image in one go, with a progress bar and remaining time. You can stop halfway and review. Each proposal can be changed in its dropdown or unticked before pressing "Vincular".
 
-  ![Linking the whole deck at once](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/vincular-todo-el-deck.jpg)
+  ![Linking the whole deck at once](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/vincular-todo-el-deck.jpg)
 
 The result is the same images with their real card behind them:
 
-![Linked proxies](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/vincular-despues.jpg)
+![Linked proxies](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/vincular-despues.jpg)
 
 ## Working on the sheets
 
-![Each card's menu](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/menu-de-carta.jpg)
+![Each card's menu](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/menu-de-carta.jpg)
 
 - **Reorder**: drag cards, or use "Mover antes / después / a la posición…" (Move before / after / to position…). Select several with Ctrl or Shift and act on all of them.
 - **Pin** a card to its slot so nothing moves it.
@@ -154,7 +154,7 @@ The result is the same images with their real card behind them:
 - **Undo / redo**: Ctrl+Z and Ctrl+Shift+Z (the last hundred changes), or the two arrow buttons at the start of the sheets toolbar. Removing cards and «Auto ordenar» also show a notice with «Deshacer».
 - **Zoom**: Ctrl + wheel. Sheets that are scrolled out of view unmount their images, so decks of hundreds of cards stay smooth.
 
-![Name and edition of each card](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/info-de-carta.jpg)
+![Name and edition of each card](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/info-de-carta.jpg)
 
 ### Card marks
 
@@ -164,7 +164,7 @@ The card menu's **"Marca" (Mark)** submenu tags a card as a **design variant** (
 
 "Editar carta" (Edit card) offers rotation, zoom, framing and **eleven adjustments**: brightness, exposure, contrast, saturation, warmth, intensity, sharpness, clarity, noise reduction, vignette and fade. The view updates instantly, and the preview is the same render that goes into the PDF.
 
-![Editing a card](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/editar-carta.jpg)
+![Editing a card](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/editar-carta.jpg)
 
 Then decide where the change goes:
 
@@ -172,7 +172,7 @@ Then decide where the change goes:
 - **Apply also to its copies**: every card using the same image, with rotation, framing and adjustments (handy for four copies, or all basic lands with the same art).
 - **Apply to all cards**: the colour adjustments only, to the whole deck (rotation and framing stay on the card).
 
-![The four Islands retouched at once](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/copias-retocadas.jpg)
+![The four Islands retouched at once](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/copias-retocadas.jpg)
 
 See [Card Editor Dialog](Card-Editor-Dialog) and [Imaging and PDF](Imaging-and-PDF).
 
@@ -180,7 +180,7 @@ See [Card Editor Dialog](Card-Editor-Dialog) and [Imaging and PDF](Imaging-and-P
 
 The right panel holds all print settings. The "Exportar PDF" button is split (disabled, with a tooltip saying why, while the deck has no cards): the main part exports; the **three-dots menu** next to it copies the deck list for Moxfield, Arena, MTGO or plain text, saves it as an MTGO `.txt`, or saves the deck with its images as `.pbdeck`.
 
-![A sheet from the exported PDF, with cut guides](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/pdf-resultado.jpg)
+![A sheet from the exported PDF, with cut guides](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/pdf-resultado.jpg)
 
 | Setting | Options |
 |---|---|
@@ -203,9 +203,9 @@ Other behaviour:
 - **Double-faced cards** print with their real back (duplex) or, for single-sided printers, as **interleaved pairs** (both faces in consecutive slots, to go in the same sleeve). **Large cards** (planes, schemes, Vanguard) go on their own sheets at the end, at their real size.
 - Image framing **stretches** the picture to the exact card slot (a slight deformation is accepted) and only crops when the proportions differ by more than 15 %.
 
-![Exporting](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/exportando.jpg)
+![Exporting](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/exportando.jpg)
 
-![Interleaved double-faced pairs and cut guides](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/pares-dfc-y-guias.jpg)
+![Interleaved double-faced pairs and cut guides](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/pares-dfc-y-guias.jpg)
 
 See [Export](Export), [Imaging and PDF](Imaging-and-PDF) and [Layout Engine](Layout-Engine).
 
@@ -222,13 +222,13 @@ A tabbed dialog, computed entirely in Rust (`proxy-core::stats`) from Scryfall d
 
 Only cards that count (see [Card marks](#card-marks)) are included. Linked custom cards participate through their link. See [Statistics](Statistics).
 
-![Statistics summary](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/estadisticas-resumen.jpg)
+![Statistics summary](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/estadisticas-resumen.jpg)
 
-![Probability calculator](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/estadisticas-probabilidades.jpg)
+![Probability calculator](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/estadisticas-probabilidades.jpg)
 
-![Each card's functions](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/estadisticas-funciones.jpg)
+![Each card's functions](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/estadisticas-funciones.jpg)
 
-![Deck prices](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/estadisticas-precios.jpg)
+![Deck prices](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/estadisticas-precios.jpg)
 
 ## The deck library
 
@@ -241,9 +241,9 @@ All saved decks with their cover. You can duplicate, rename, and **export as `.p
 - Two views: **grid** (three sizes) and **list** (colours, class and bracket, cards and tokens, average cost, price, language, custom images, dates).
 - Multi-select (Ctrl+click, Shift+click, Ctrl+A) to tag, favourite or delete together.
 
-![The library](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/biblioteca.jpg)
+![The library](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/biblioteca.jpg)
 
-![The library as a list, grouped by tag](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/biblioteca-lista.jpg)
+![The library as a list, grouped by tag](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/biblioteca-lista.jpg)
 
 See [Deck Library](Deck-Library).
 
@@ -274,9 +274,9 @@ The **Design** tab (and "Diseñar proxy" in each card's menu) creates your own v
 - Almost every Magic layout: planeswalkers, sagas, classes, cases, levels, adventures, split, aftermath, flip, double-faced, battles, meld, dungeons, large cards. **Dungeons** are drawn as a floor plan like the printed ones (no art and no type line; rooms side by side with walls and doors). Their text is English, because Scryfall has no dungeons in other languages, unless you write the rules yourself. The bottom half of an **aftermath** card is turned like on the printed ones (its title along the card's right edge) and has its own art: in the Art tab, pick "Part 2" at the top (the same selector as above the preview) and upload, paste or crop it there; dragging and the wheel on the preview move it live like any other art. For split, Fuse, Room and aftermath cards, Scryfall's art ("Scryfall art", and "Design the deck") gives each half only its own illustration, cut out of Scryfall's single image that holds both.
 - **Design the whole deck** at once (one draft per card, to review) and **export PNGs** at 300/600/900 DPI in the languages you tick (the deck's design language by default), each into its own folder named by its code (`es/`, `en/`, `fr/`…). Languages the cards do not have yet are fetched first.
 
-![The card editor](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/editor-de-cartas.jpg)
+![The card editor](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/editor-de-cartas.jpg)
 
-![The same card in English](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/editor-en-ingles.jpg)
+![The same card in English](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/editor-en-ingles.jpg)
 
 See [Designer Overview](Designer-Overview), [Designer UI](Designer-UI), [Designer Engine](Designer-Engine).
 
@@ -293,13 +293,15 @@ The **Play** tab is a kitchen table for trying a deck in solitaire. There are no
 
    **More ghosts.** To simulate a multiplayer table, choose how many at the entrance («Rivales fantasma», up to 9) or use «Añadir otro fantasma» in a ghost's right-click menu (hold it on a phone). Each one has its own life, poison and commander damage and can be attacked with an arrow. They do not bring more reactions: Sparring answers the same.
 
-**Playing with several people.** «Local game…» seats from 2 to 10 players on the same computer, each with a deck of the library: you choose the format, whether teams play (with or without friendly fire and shared life, Two-Headed Giant, or an archenemy against everyone), best of 1, 3 or 5 with a sideboard, who starts and the seat order (drag the players or shuffle). The player chips in the corner pass the screen from one player to the next, hand included; Settings can do it for you when the turn changes. With several boards a selector arranges them: one board, split in two, a large board with the others as thumbnails, or a grid (with the teammates together when there are teams); the choice is remembered for that number of players. In a game with teams the teammates see each other's hand without asking (the option «Los compañeros ven su mano» turns it off); everyone else's hand is always visible as card backs — in the large board and in the thumbnails, with the back of that player's deck even for double-faced cards. Commander games add a commander damage table and tax; Planechase shows the active plane and the planar die; Archenemy gives the archenemy their schemes. Online, the same table is played through «With friends…» and a room, or through «Online…» with a code: paste it as you received it (an invitation link also works) and press Enter.
+**Playing with several people.** «Local game…» seats from 2 to 10 players on the same computer, each with a deck of the library: you choose the format, whether teams play (with or without friendly fire and shared life, Two-Headed Giant, or an archenemy against everyone), best of 1, 3 or 5 with a sideboard, who starts and the seat order (drag the players or shuffle). The player chips in the corner pass the screen from one player to the next, hand included; Settings can do it for you when the turn changes. With several boards a selector arranges them: one board, split in two, a large board with the others as thumbnails, or a grid (with the teammates together when there are teams); the choice is remembered for that number of players. In a game with teams the teammates see each other's hand without asking (the option «Los compañeros ven su mano» turns it off); everyone else's hand is always visible as card backs — in the large board and in the thumbnails, with the back of that player's deck even for double-faced cards. Commander games add a commander damage table and tax; Planechase shows the active plane and the planar die; Archenemy gives the archenemy their schemes. Online, the same table is played through «Online…» with a code: the host creates the game and shares the code or its link («Copy link», or «Share» on Android); the others paste it as they received it (a link also works) and press Enter. If the host leaves or drops, another player carries on as host.
 
-![Four players on one table: each board in its player's colour](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/mesa-rejilla.jpg)
+**Friends and messages.** «With friends…» (and the people button on the top bar) opens «Friends». The first time it explains what is sent to the Tapete server and asks you to accept; nothing is sent before that, and everything else in the app works without it. Then you get your friend code (`TAP-XXXX-XXXX`), its link and a QR that any phone camera opens; add someone with their code or link (on a phone you can scan their QR). Messages are end-to-end encrypted: the server only stores bytes it cannot read, and deletes them once delivered. While you host an online game that has not started, «Invite to your game» sends your friend the code; they press «Join». Each friend has a safety number: compare it in person and mark them as verified; if their key changes, the app warns you. You can remove or block someone, report them, get a new code, and leave the service (optionally deleting your data on the server and on this device). See [Friends and Messages](Friends-and-Messages).
+
+![Four players on one table: each board in its player's colour](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/mesa-rejilla.jpg)
 
 **Who goes first.** Unless you choose it yourself, a wheel with everyone's names spins while the table is prepared and stops on the player who starts. If someone lost the previous game of a match, they start and there is no wheel. During play, the bar says whose turn it is («Tu turno» online), the player's board has a ring in the app colour, a notice appears when the turn changes, and a flag marks who went first for the whole game. The wheel can be turned off in Settings › «Mesa de juego».
 
-**Deaths and absentees.** The table never decides that someone is out: when a player reaches 0 life, ten poison counters or 21 damage from one commander, it asks them «¿Confirmas que estás fuera?» (who caused it can be chosen) and tells the others, who may mark it themselves after 15 seconds. When someone loses 5 or more life on another player's turn, the active player is asked whose damage it was with one click. If a player's connection drops, everyone sees it; after 30 seconds the next player can **skip their turn** and, in the mulligan, after a minute the absent player keeps their hand. The person who created the room can **expel** a player (from the player's menu on the table or from the lobby): they are eliminated and cannot come back into that game.
+**Deaths and absentees.** The table never decides that someone is out: when a player reaches 0 life, ten poison counters or 21 damage from one commander, it asks them «¿Confirmas que estás fuera?» (who caused it can be chosen) and tells the others, who may mark it themselves after 15 seconds. When someone loses 5 or more life on another player's turn, the active player is asked whose damage it was with one click. If a player's connection drops, everyone sees it; after 30 seconds the next player can **skip their turn** and, in the mulligan, after a minute the absent player keeps their hand. The host can **expel** a player (from the player's menu on the table or from the lobby): they are eliminated and cannot come back into that game.
 
 Almost everything has a key: T taps, G graveyard, H hand, E exile, C counter; over the library D draws and 1–9 draws that many; Ctrl+Z undoes, Ctrl+Enter passes the turn. Press **?** for the full list.
 
@@ -326,21 +328,21 @@ The gear opens a dialog (`src/features/settings/settings-dialog.tsx`, `SettingsD
 
 **"Más temas…" (More themes…)** in Appearance opens `settings/temas-tweakcn.tsx`: paste a link from the tweakcn community (`tweakcn.com/r/themes/<id>` or a theme id) and Rust (`src-tauri/src/temas.rs`) downloads it, converts it to CSS, and downloads its Google Fonts to the app data folder. Installed themes are appended to the theme list at startup. See [Themes and Skins](Themes-and-Skins).
 
-![Settings](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/ajustes.jpg)
+![Settings](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/ajustes.jpg)
 
 The same two actions are also in the decklist panel (clear the cache) and the library (free up space): clearing the cache never loses deck images (see [Storage and Blobs](Storage-and-Blobs)).
 
 ## On a phone or tablet
 
-Proxy Builder also runs on Android phones and tablets. It is the same app with the same decks, rearranged for a touch screen; everything in this guide applies, with the gestures below instead of the mouse. The reference with the reasons is [Mobile](Mobile).
+Tapete also runs on Android phones and tablets. It is the same app with the same decks, rearranged for a touch screen; everything in this guide applies, with the gestures below instead of the mouse. The reference with the reasons is [Mobile](Mobile).
 
-![Sheets on a phone](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/movil/hojas.jpg)
+![Sheets on a phone](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/movil/hojas.jpg)
 
 ### Installing
 
 1. On the phone, open the repository's *Releases* page in the browser and download the `.apk` of the latest version.
 2. Open the downloaded file. Android will ask you to allow installing apps from that source (your browser or file manager): allow it once. If it also asks about a security scan, you can continue.
-3. Open Proxy Builder. Updates then arrive inside the app: **Settings > Updates** (or the update button) downloads the new version and **Install** hands it to Android, which asks you to confirm and reopens the app.
+3. Open Tapete. Updates then arrive inside the app: **Settings > Updates** (or the update button) downloads the new version and **Install** hands it to Android, which asks you to confirm and reopens the app.
 
 The app is not on Google Play. Only the official `.apk` installs over an existing copy, and uninstalling the app erases its library, so export your decks as `.pbdeck` files first if you want a copy.
 
@@ -407,10 +409,10 @@ On macOS the Command key acts as Ctrl (the code checks `metaKey`). Interface tex
 
 - **A card says "not found"**: check the name; try the card search ("Añadir carta") or a different language setting. The slot keeps a warning until fixed.
 - **Scryfall works in the browser but not in the app**: the error now says why. «No se ha podido conectar con el servidor…» means the app never reached it (firewall, antivirus or a proxy; the system proxy of Windows and macOS is used). «El servidor ha rechazado la petición (error 403)…» means Scryfall's Cloudflare refused this network: usually a VPN, a proxy or a blocked or flagged connection; try another network. Lines starting with `red:` in `proxy-builder.log` (Windows: `%LOCALAPPDATA%\com.estigio.proxybuilder\logs\`) carry the full detail.
-- **On Android, "Install" opens a settings screen**: Android needs you to allow Proxy Builder to install apps; allow it, go back and tap **Install** again.
+- **On Android, "Install" opens a settings screen**: Android needs you to allow Tapete to install apps; allow it, go back and tap **Install** again.
 - **Update says it is unsupported**: you are running a build that did not come from an installer (dev build), or from a bare binary.
 - **Update asks for a password on Linux**: expected for `.deb`/`.rpm` (installed with `pkexec`).
-- **"Close Proxy Builder?" appears when closing**: something would be lost or interrupted (a running job, an update downloading, unsaved changes in the card or in a window). Read the list: cancel to go back and finish or save, or "Close anyway".
+- **"Close Tapete?" appears when closing**: something would be lost or interrupted (a running job, an update downloading, unsaved changes in the card or in a window). Read the list: cancel to go back and finish or save, or "Close anyway".
 - **"Hay un trabajo en marcha" (a job is running)**: installing an update or freeing space is refused while a long job (export, resolving, OCR) runs or, for freeing space, while a game is open; wait or cancel it. With a game open on the table the update says «Hay una partida abierta: termínala o sal de la mesa para actualizar.»: end the game or leave the table (keeping it for later) and install.
 - **Dialog animations invisible in a VM or on a GPU-less screen**: run with `WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1` (see [Development Setup](Development-Setup)).
 - **Log file**: `proxy-builder.log` in the app log dir lists what the app did and each request it made.

@@ -4,7 +4,7 @@
 
 The React side of the card designer: the "Diseñar" view (third tab of the app, next to "Deck" and "Library") plus its dialogs (collections, fonts/frames/symbols, "Design the deck", "Export images", crop an artwork). It only paints and keeps screen state; every render, hash and file operation is done by Rust ([Designer App Layer](Designer-App-Layer)) and the pure engine ([Designer Engine](Designer-Engine)).
 
-![The designer view](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/editor-de-cartas.jpg)
+![The designer view](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/editor-de-cartas.jpg)
 
 ## Layout and entry points
 

@@ -8,6 +8,7 @@
 - [Testing-and-CI](Testing-and-CI) · [Tests y CI](Tests-y-CI)
 - [Releases-and-Auto-Updates](Releases-and-Auto-Updates) · [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)
 - [Conventions](Conventions) · [Convenciones](Convenciones)
+- [Rename-to-Tapete](Rename-to-Tapete) · [Cambio de nombre a Tapete](Cambio-de-nombre-a-Tapete)
 
 **Architecture** · *Arquitectura*
 - [Architecture](Architecture) · [Arquitectura](Arquitectura)
@@ -30,6 +31,7 @@
 - [Layout-Engine](Layout-Engine) · [Motor de maquetación](Motor-de-maquetación)
 - [Imaging-and-PDF](Imaging-and-PDF) · [Imagen y PDF](Imagen-y-PDF)
 - [Export](Export) · [Exportación](Exportación)
+- [The-Card-Stamp](The-Card-Stamp) · [El sello de las cartas](El-sello-de-las-cartas)
 - [Live-Preview](Live-Preview) · [Vista previa en vivo](Vista-previa-en-vivo)
 - [Statistics](Statistics) · [Estadísticas](Estadísticas)
 
@@ -46,6 +48,7 @@
 - [Game-Engine](Game-Engine) · [Motor de la mesa](Motor-de-la-mesa)
 - [Game-Table](Game-Table) · [Mesa de juego](Mesa-de-juego)
 - [Online-Play](Online-Play) · [Juego en línea](Juego-en-línea)
+- [Friends-and-Messages](Friends-and-Messages) · [Amigos y mensajes](Amigos-y-mensajes)
 
 **Mobile** · *Móvil*
 - [Mobile](Mobile) · [Móvil](Móvil)

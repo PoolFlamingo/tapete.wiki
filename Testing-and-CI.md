@@ -2,7 +2,7 @@
 
 **English** · [Español](Tests-y-CI)
 
-What is tested, how, and which gate catches what: Vitest for the frontend and Node scripts, `cargo test` for Rust (including image-comparison golden tests for the card designer and the game engine crate `mesa`), the room server's own tests and the contract between app and server, the custom check scripts, Knip, the git hook, and the GitHub Actions workflows.
+What is tested, how, and which gate catches what: Vitest for the frontend and Node scripts, `cargo test` for Rust (including image-comparison golden tests for the card designer and the game engine crate `mesa`), the test vectors shared with the Tapete friends server, the custom check scripts, Knip, the git hook, and the GitHub Actions workflows.
 
 The local gates and CI run the same commands, so a green `pnpm check` plus the three Rust commands predicts a green CI. Setup is in [Development Setup](Development-Setup); conventions that the gates enforce are in [Conventions](Conventions).
 
@@ -65,7 +65,7 @@ Philosophy: React components are not rendered in tests. The tested code is the l
 | `src/features/export/__tests__/` | `acciones` |
 | `src/features/library/__tests__/` | `organizar` (filter, sort, group, selection), `partidas-deck` (win percentage) |
 | `src/features/mesa/__tests__/`, `mesa/dados/__tests__/`, `mesa/listas/__tests__/` | The game table screen logic (drag, shortcuts, search, chat, counters, commander damage, teams, layout, sounds, dice physics and geometry, list choice...); see [Game Table](Game-Table) |
-| `src/features/salas/__tests__/` | `enlaces-entrantes` (an incoming invitation link is kept for "Play with friends", or refused during a game), `codigo` (pasted codes and links, with either scheme), `formato-sala` |
+| `src/features/mesa/red/__tests__/`, `src/features/amigos/__tests__/` | `codigo` (pasted game codes and links: either scheme or the web `/join/` link), `visto` («last seen» as relative time) |
 | `src/features/preview/__tests__/` | `acciones-carta`, `arrastrar-ficheros` |
 | `src/features/variants/__tests__/` | `vincular` |
 | `src/features/card-editor/__tests__/` | `propagar` (apply to card / copies / all) |
@@ -153,9 +153,9 @@ Run with `cargo test <path> -- --ignored --nocapture`. They need local data or t
 | `PB_PDF_DE_PRUEBA` | `commands/export.rs` `de_punta_a_punta` | Where to leave the end-to-end PDF |
 | `PB_PACKS_LOCAL` | `diseno/descargables.rs` | **Debug builds only**: load downloadable packs from a local folder instead of GitHub (not just a test variable) |
 | `PB_DATOS`, `PB_CACHE` | `mesa/ejemplo.rs` `deck_de_ejemplo`, `deck_grande_de_ejemplo` | The app's data and cache folders: writes a sample deck of designed cards (no Scryfall needed) into that library, to try the game table |
-| `PB_PRUEBA_SERVIDOR`, `PB_PRUEBA_RELE` | `red/servidor/cliente.rs` | A deployed room server (`wss://…/v1/ws`) and its relay (see [Online play tests](#online-play-tests)) |
+| `PB_TAPETE` | `amigos/pruebas_servidor.rs` | A running Tapete friends server (e.g. `http://127.0.0.1:1530`) for the two-identity test (see [Friends: shared vectors and the server test](#friends-shared-vectors-and-the-server-test)) |
 
-Two more variables are not for ignored tests but rewrite saved data during a normal run: `PB_FIXTURES=1` (the protocol and server fixtures of `src-tauri/src/red/` and the patches of `crates/mesa`) and `PB_CATALOGO_ESCRIBIR=1` (the catalogue snapshot of `crates/mesa`). Both are covered below.
+Two more variables are not for ignored tests but rewrite saved data during a normal run: `PB_FIXTURES=1` (the protocol fixtures of `src-tauri/src/red/` and the patches of `crates/mesa`) and `PB_CATALOGO_ESCRIBIR=1` (the catalogue snapshot of `crates/mesa`). Both are covered below.
 
 Other `#[ignore]` examples: live downloads (`diseno/original.rs` `en_vivo`, `descargables.rs`, `fuentes/mtgio.rs`, `fuentes/cockatrice.rs`, `fuentes/mtgjson.rs`, `scryfall/client.rs`, `scryfall/nombres.rs`, `temas.rs`, `diseno/traduccion.rs`, `diseno/borrador.rs`).
 
@@ -199,40 +199,20 @@ The game table app layer and screen have their own tests (`src-tauri/src/mesa/`,
 - `src-tauri/src/red/pruebas.rs`: in-process games over iroh without relays (local addresses), each player with an in-memory session: three players and 200 random plays end with the same hash; a cut guest comes back with the same game; a wrong code, another version or (as a player) a started game is refused; when the host drops, the next player by seat carries on by itself and the others find it, with two players the one left waits without playing, a host that loses its network stops and then joins the new host as a guest, and a spectator keeps watching with the new host (host handover without a server, `red/sucesion.rs`, with the time unit at 40 ms); spectators never see hidden identities, and only get the movement of what they can see; own images reach a guest through the host and a wrong hash is dropped; each player knows its latency and whether the path is direct; the host clock is worked out even if the local one is behind; a guest's ghost reaches the host and the others with its name; a player who leaves shows as absent and stops being so on return; the host keeps the hand of an absent player who does not decide; a kicked player is eliminated, cut off and cannot come back.
 - `red/protocolo.rs`: frame limits, the `Hola` first, every message round-trips, broken JSON and decks, oversized or broken datagrams, and the examples for other clients in `src-tauri/src/red/fixtures/` (`al-host.json`, `del-host.json`, `datagramas.json`), which `PB_FIXTURES=1 cargo test --lib escribir_fixtures` rewrites.
 
-### The contract between app and room server
+### Friends: shared vectors and the server test
 
-The room server (playgroups, invitations, rooms, host election; the game itself stays P2P) is a separate repository, cloned inside the app checkout at `server/` and ignored by the app's git (`.gitignore`), so the app's Biome skips it too (`vcs.useIgnoreFile`). Its protocol v1 lives in `server/docs/protocolo.md`. Both sides keep example messages and each one checks the other's:
+The Tapete friends server is a separate project ([Friends and Messages](Friends-and-Messages)); it is not involved in the game. What keeps the two sides aligned:
 
-```mermaid
-flowchart LR
-    A["app: red/servidor/mensajes.rs"] -->|"writes (PB_FIXTURES=1)"| F["src-tauri/src/red/servidor/fixtures/al-servidor.json"]
-    F -->|"server/test/contrato.test.ts"| S["server zod schemas (src/protocolo.ts)"]
-    E["server/test/ejemplos/al-servidor.json, del-servidor.json"] -->|"contrato.test.ts"| S
-    E -->|"los_ejemplos_del_servidor_se_entienden"| A
-```
-
-| Side | Test | Checks |
-|---|---|---|
-| App | `red/servidor/mensajes.rs` `los_mensajes_de_la_app_son_los_de_los_fixtures` | One example of every message the app sends equals `fixtures/al-servidor.json` and reads back the same. After changing a message, rewrite it with `PB_FIXTURES=1 cargo test --lib los_mensajes_de_la_app` |
-| App | `los_ejemplos_del_servidor_se_entienden` | Every message of `server/test/ejemplos/del-servidor.json` parses, writes back identical (no field lost), and there are 11 message types. Without `server/` it prints a warning and passes |
-| App | `red/servidor/cliente.rs` `crea_un_playgroup_invita_y_otra_identidad_entra` | Starts the real server with `server/node_modules/.bin/tsx src/index.ts` on a free port (`PB_PUERTO`) with an in-memory database (`PB_DB=:memory:`); two identities connect, one creates a playgroup and a one-use invitation, the other joins (a second use fails with `caducada`), a room is created and joined, and the playgroup notice arrives. Without `server/node_modules` it is skipped |
-| App, ignored | `el_rele_solo_deja_pasar_a_quien_esta_en_el_servidor` | Against a deployment (`PB_PRUEBA_SERVIDOR`, `PB_PRUEBA_RELE`): `wss://` through nginx, and the own relay only lets in a key connected to the server |
-| Server | `test/contrato.test.ts` | The examples of `test/ejemplos/` pass the zod schemas and there is one of every type; the app's `al-servidor.json` also passes and covers every type (skipped when the server is cloned on its own). `pnpm protocolo:comprobar` runs only this file |
-
-Because CI checks out only the app repository, `server/` is not there and the app's server tests pass by skipping: the contract is only really checked on a machine with the server cloned (and `pnpm install` run in it, for `cliente.rs`).
-
-### Server tests
-
-The server has its own scripts and no CI workflow: `pnpm check` is `tsc --noEmit && vitest run && biome check .`, `pnpm test` is `vitest run` (`test/**/*.test.ts` and `src/**/*.test.ts`, Node environment). It needs Node 22.13 or later (`node:sqlite`). Files:
-
-| File | What |
+| Test | Checks |
 |---|---|
-| `identidad.test.ts` | Sign-in by signature: good signature welcomed; another challenge's signature, a malformed key or a long nickname refused; another protocol version refused and three bad messages close; at most three connections per key (the fourth closes the oldest) |
-| `playgroups.test.ts` | Owner invites, members join by code, permissions; invitations expire and have a use cap (fake clock); limits of 20 live invitations and 100 members; codes read regardless of case, dashes, I/L and O |
-| `salas.test.ts` | Over real sockets: three join by a code and see the addresses, the eleventh does not fit; after a server restart the room comes back with the epoch the clients bring; the relay callout only lets in a connected key or one in a room; playgroups announce their rooms and who is online; the room creator kicks someone, who leaves and cannot return |
-| `presencia.test.ts` | Host migration (fake clock): a cut host is replaced with epoch 2 within 10 s; a short cut within the grace period changes nothing; one complaint about a live host changes nothing; a host that does not answer the probe is replaced; two complaints for 10 s replace it |
-| `eleccion.test.ts` | Host election: lowest worst RTT wins, a relayed path counts ×1.5, a phone with 30 ms loses to a desktop with 60 ms, missing rows count 1,000 ms, ties broken by mean then order |
-| `contrato.test.ts` | The contract above |
+| `amigos/firma.rs` `los_vectores_del_servidor_casan` | `vectores/firma-v1.json` (format `tapete-firma-v1`): for each valid case the app builds the same canonical string and the same ed25519 signature; the invalid cases (`bad_signature`, `bad_key`) do not verify with `verify_strict` either |
+| `amigos/cifrado.rs` `los_vectores_de_la_clave_de_cifrado_casan` | `vectores/clave-cifrado-v1.json`: the HKDF derivation of the X25519 key and its signature, byte for byte |
+| `amigos/cifrado.rs` (other tests) | Seal and open a message, a tampered or foreign one does not open, the size limits, the safety number is the same from both sides |
+| `amigos/avisar.rs` `el_aviso_lleva_el_apodo_y_nunca_el_texto` | A notification body has the nickname and never the message |
+| `enlace.rs` | Friend codes and links (`codigo_amigo_pegado`), the web links, the accepted schemes match the registered ones |
+| `amigos/pruebas_servidor.rs`, `#[ignore]` | Against a running server (`PB_TAPETE=http://127.0.0.1:1530 cargo test --lib amigos::pruebas_servidor -- --ignored`): two new identities register, befriend, exchange an encrypted message and an invitation, acknowledge them and see the delivery receipt |
+
+🛑 The JSON files in `src-tauri/src/amigos/vectores/` are an exact copy of the server's `tests/vectores/`. If either side changes them, both must change in the same piece of work, or the app and the server stop understanding each other. CI only sees the app's copy.
 
 ## The check scripts
 
@@ -315,7 +295,7 @@ All actions are pinned by SHA with the version in a comment (a tag can be moved;
 | A Tauri command or store/DB behaviour | The module's `#[cfg(test)]` in `src-tauri/src/...`, using a temp `AppState` |
 | Network parsers | A saved fixture next to the module, plus an `#[ignore]` live test |
 | A game table action (`Accion`/`Cambio` variant) | Its case in `crates/mesa/tests/acciones.rs` (the exhaustive `match` will not compile without it), plus a `VERSION_CATALOGO` bump and its `tests/catalogo/v<N>.json` |
-| A room server message | The app's `ejemplos()` in `red/servidor/mensajes.rs` and `PB_FIXTURES=1` to rewrite `al-servidor.json`; on the server side, `test/ejemplos/` and its schema (`contrato.test.ts` checks there is one example of every type) |
+| A change to how friends requests are signed or the encryption key is derived | The shared vectors in `src-tauri/src/amigos/vectores/` **and** the same change in the server's `tests/vectores/` (they must stay identical) |
 | Frontend store/lib logic | `__tests__/` next to the code, mocking `@/lib/ipc` |
 | Something only a phone does (a `cfg(mobile)` branch, a file as `content://`) | A Rust test against a fake (`Acceso` in `fichero.rs`), and `pnpm check:clippy-android` for the branch itself; the Kotlin side is tried in the emulator |
 | A mouse-only handler | A `// táctil: ...` comment (the gate) and a pure function for the gesture, tested with Vitest |

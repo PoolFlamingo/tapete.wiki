@@ -6,7 +6,7 @@ Deck statistics (mana curve, colours, types, functions, draw probabilities, pric
 
 Source: `src-tauri/crates/proxy-core/src/stats/` (`mod.rs`, `funciones.rs`, `mana.rs`, `prob.rs`), `src-tauri/src/commands/stats.rs`, `src/features/stats/`, and the `cuentan` rule in `src-tauri/crates/proxy-core/src/model.rs`.
 
-![Statistics summary](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/estadisticas-resumen.jpg)
+![Statistics summary](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/estadisticas-resumen.jpg)
 
 ## Architecture
 

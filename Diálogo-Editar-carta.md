@@ -4,7 +4,7 @@
 
 «Editar carta» es el modal para retocar la imagen ya existente de una carta: rotación, encuadre con zoom/desplazamiento y once ajustes de color y detalle. Aplica el resultado a esa carta, a sus copias o a todas las cartas, y muestra una vista previa en vivo renderizada por el mismo código de Rust que el PDF. No es el *diseñador* de cartas; véase [Relación con la vista del diseñador](#relación-con-la-vista-del-diseñador) más abajo.
 
-![Diálogo Editar carta](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/editar-carta.jpg)
+![Diálogo Editar carta](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/editar-carta.jpg)
 
 ## Ficheros
 

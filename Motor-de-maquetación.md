@@ -43,7 +43,7 @@ Todos los tipos derivan `TS` y se exportan a `src/bindings/` (véase [IPC y mane
 |---|---|---|
 | `RectMm` (`grid.rs`) | `x, y, w, h` | Rectángulo en mm, con origen arriba a la izquierda. |
 | `Grid` (`grid.rs`) | `cols, rows, originX, originY, marginMm` | Cartas por página y esquina superior izquierda de la primera carta. `marginMm` es el margen efectivo usado para contar las cartas. `capacity()` = cols x rows. |
-| `Slot` | `index, row, col, cardId, face, image, applyEdits, trim, bleed, bleedFullMm` | Una celda ocupada en una página. |
+| `Slot` | `index, row, col, cardId, face, image, applyEdits, trim, bleed, bleedFullMm, sello` | Una celda ocupada en una página. |
 | `SlotFace` | `front`, `dfcFace`, `back` | Qué cara de la carta muestra la celda: el anverso, la segunda cara de una carta de doble cara colocada como carta propia, o el reverso en una hoja de reversos. |
 | `Page` | `index, sheet, side, widthMm, heightMm, slots, guides, big` | Una página del PDF. `index` es el número de página del PDF, `sheet` la hoja física (el anverso y el reverso de una hoja la comparten). `side` es `SheetSide::Front` o `Back`. |
 | `LineMm` | `x1, y1, x2, y2` | Un segmento de guía de corte. |
@@ -55,6 +55,7 @@ Detalles de los campos de `Slot`:
 - `index` es la posición entre las celdas de anverso de la página (fila a fila, de izquierda a derecha). `row` es siempre la fila del ANVERSO, también en las hojas de reversos, para poder emparejar los desplazamientos de fila y las miniaturas de los reversos con el anverso.
 - `image` es `None` para una casilla en blanco, una imagen pendiente o un reverso que falta.
 - `trim` es el rectángulo de corte. `bleed` es hasta dónde se pinta realmente la imagen (el corte más el sangrado recortado). `bleedFullMm` es el sangrado completo que lleva la imagen renderizada en cada lado (la imagen siempre se renderiza con el sangrado completo en los cuatro lados; el plan solo dice cuánto sobrevive, véase [Imagen y PDF](Imagen-y-PDF)).
+- `sello` es el idioma del sello de Tapete de la casilla (`DesignLang`), decidido una vez en `items()` con `sello::idioma_de_carta(card, settings.designLang)` y copiado a todas las caras y al reverso de la carta. Lo leen la miniatura de la hoja y el PDF, así la pantalla nunca decide el idioma ([El sello de las cartas](El-sello-de-las-cartas)).
 - `applyEdits` es verdadero solo en las caras de anverso. La «otra cara» de una carta de doble cara y los reversos nunca reciben los retoques de la carta (`edits`).
 
 `PagePlan.cells` guarda los cortes sin desplazar de todas las celdas de anverso. La vista previa lo usa para dibujar las celdas vacías de la última página. `bigGrid`/`bigCells` es lo mismo para las hojas de cartas grandes.
@@ -170,3 +171,4 @@ Tests: `src/stores/__tests__/plan-store.test.ts` (primera petición inmediata, u
 - [Modelo del mazo](Modelo-del-mazo)
 - [Arquitectura](Arquitectura)
 - [Composición del diseñador](Composición-del-diseñador)
+- [El sello de las cartas](El-sello-de-las-cartas)

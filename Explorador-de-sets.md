@@ -4,7 +4,7 @@
 
 «Explorar sets» es un diálogo modal (`src/features/set-browser/set-browser-dialog.tsx`) para elegir un set de Magic de la lista de Scryfall, filtrarlo opcionalmente por tipo de carta, seleccionar cartas en una rejilla de miniaturas y cargarlas directamente en el mazo o enviarlas a la lista de texto. Su parte de Rust son dos comandos en `src-tauri/src/commands/cards.rs`: `sets_list` y `set_cards`.
 
-![Explorar sets](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/explorar-sets.jpg)
+![Explorar sets](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/explorar-sets.jpg)
 
 ## Ficheros y punto de entrada
 

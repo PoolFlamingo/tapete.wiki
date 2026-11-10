@@ -6,7 +6,7 @@ El panel izquierdo de la pantalla del mazo (`src/features/decklist/`). Contiene 
 
 Para el parser en sí véase [Parseo de la lista del mazo](Parseo-de-la-lista-del-mazo); para la parte de Scryfall al resolver, véase [Integración con Scryfall](Integración-con-Scryfall).
 
-![Vista principal](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/vista-principal.jpg)
+![Vista principal](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/vista-principal.jpg)
 
 ## Ficheros
 

@@ -78,9 +78,10 @@ Logging is initialised in `setup` by `registro::iniciar(&app_log_dir)`: appends 
 | `detalles` | `biblioteca::CacheDetalles` | Library details per deck, in memory keyed by `updated_at`. |
 | `renders` | `tokio::sync::Semaphore` | Bounds concurrent thumbnail renders to `available_parallelism()` (fallback 4). |
 | `mesa` | `Mutex<Option<mesa::sesion::Sesion>>` | The game table session, if a game is open ([Game Table](Game-Table)). |
-| `red` | `red::Red` | The network: the installation key, the iroh node (started when needed), the P2P role (`Sala`), the room-server client and its room (`Salon`) ([Online Play](Online-Play)). |
+| `red` | `red::Red` | The network: the installation key, the iroh node (started when needed), and the P2P role (`Sala`) ([Online Play](Online-Play)). |
 | `mirada` | `Mutex<Option<red::mirada::Mirada>>` | What a spectator sees (no session, only the view and its patches). |
 | `pasar` | `pasar::Pasar` | What is in progress of moving decks between devices: the search for nearby devices, the receiving side and the sending side ([Deck Sharing](Deck-Sharing)). |
+| `amigos` | `amigos::Amigos` | Friends: the HTTP client of the Tapete server (created on first use), the last state shown to the screen, the friends as the server last described them (keys to encrypt to), whether a chat is open or the app is in the background, and the one-round-at-a-time lock of the sync loop ([Friends and Messages](Friends-and-Messages)). |
 | `trabajos` (private) | `AtomicUsize` | Count of running long jobs; see `trabajo()` / `ocupado()`. `ocupado()` is true while a job runs **or** a game is open (`hay_partida()`), so neither blob GC nor an update (which restarts the app) runs then. |
 
 `AppState::open(paths)` creates both directories, opens `library.db`, runs `store::decks::rellenar_refs` once (backfills `blob_refs` so designed images are protected from GC), builds the blob store and the designer resources, and the two HTTP clients. Tests build an `AppState` over `tempfile` directories (see the `estado()` helpers in `render.rs`, `commands/cards.rs`, `diseno/*.rs`).
@@ -113,7 +114,7 @@ Validation, enforced and unit-tested (`protocol.rs` tests `las_rutas_raras_se_re
 
 - `<sha256>` / `<huella>` must pass `store::blobs::es_huella` (exactly 64 lowercase hex characters), which also blocks path traversal.
 - `<width>` must be one of `ANCHOS = [146, 244, 488, 672, 745, 1000]` (mirrored by `ANCHOS` in `image-url.ts`); `<side>` one of `LADOS_ARTE = [1000, 2000]` (`diseno/vista.rs`).
-- `<params>` is the base64url (no padding) of the JSON `PreviewParams` (`render.rs`): `edits`, `edge` (edge darkening), `back`, `bleedMm`, `bleedMode`, `fillCorners`, `card` (`CardSize`). Maximum 2048 characters (`MAX_PARAMS`), must decode and deserialize.
+- `<params>` is the base64url (no padding) of the JSON `PreviewParams` (`render.rs`): `edits`, `edge` (edge darkening), `back`, `bleedMm`, `bleedMode`, `fillCorners`, `card` (`CardSize`) and the optional `sello` (`DesignLang`). Maximum 2048 characters (`MAX_PARAMS`), must decode and deserialize.
 - `<pack>` is 1–40 characters of `[A-Za-z0-9_-]`; `<n>` a non-negative integer.
 - `/m/` widths must be one of `ANCHOS_MESA` (the six of `ANCHOS` plus 1920, for the mat); `<scryfall id>` must pass `mesa::imagenes::es_id_scryfall` (36 characters, hex digits and dashes) and `<face>` is 0 or 1 (test `las_rutas_de_la_mesa`). Files come from `app_cache_dir/mesa/`; widths of 745 or more are served as stored, smaller ones are reduced once into `renders/m/` (`mesa/imagenes.rs::servir`). See [Game Table](Game-Table).
 - Status codes: unparsable-but-recognised shape is `400`, unknown shape `404`, missing blob/design `404`, other render failure `500`, failed remote fetch for `/t/` `502`.
@@ -140,9 +141,9 @@ The WebView therefore never contacts any image host; the `img-src` CSP allows on
 
 | Item | Behaviour |
 |---|---|
-| `PreviewParams` (`#[derive(TS)]`) | What the screen puts in the URL. Rust decides whether edge darkening applies to this image from its origin and whether it is a back (`proxy_core::imaging::pipeline::edge_for`), the same rule as at export. |
-| `spec_de_miniatura(blob, img, params, ancho)` | `RenderSpec` with `target: SpecTarget::Width(ancho)`, JPEG quality 85. |
-| `spec_de_casilla(slot, img, edits, settings)` | `RenderSpec` for a `PagePlan` slot at print resolution: card size is the slot's trim (so big cards work), `bleed_mm` is the slot's `bleed_full_mm`, `SpecTarget::Dpi(quality.dpi())`, encoding from the print settings; edits apply only if `slot.apply_edits`. |
+| `PreviewParams` (`#[derive(TS)]`) | What the screen puts in the URL. Rust decides whether edge darkening applies to this image from its origin and whether it is a back (`proxy_core::imaging::pipeline::edge_for`), the same rule as at export. `sello` (optional, `#[ts(optional)]`): paint the Tapete stamp in this language; only the sheet preview sends it (`Slot.sello`), never the editor, lists or the table ([The Card Stamp](The-Card-Stamp)). |
+| `spec_de_miniatura(blob, img, params, ancho)` | `RenderSpec` with `target: SpecTarget::Width(ancho)`, JPEG quality 85, `sello` from the params. |
+| `spec_de_casilla(slot, img, edits, settings)` | `RenderSpec` for a `PagePlan` slot at print resolution: card size is the slot's trim (so big cards work), `bleed_mm` is the slot's `bleed_full_mm`, `SpecTarget::Dpi(quality.dpi())`, encoding from the print settings; edits apply only if `slot.apply_edits`; `sello: None` (in the PDF the stamp is vector text on top, so the JPEG can pass through). |
 | `AppState::carpeta_renders()` | `paths.cache/renders`. |
 | `AppState::leer_blob(hash)` | Reads the file located by the blob store, probes size, reads `origin` from the `blobs` table; `NotFound` (param `blob`) if missing. |
 | `AppState::miniatura(blob, params, ancho)` | Cache file `renders/<RenderSpec::key()>.jpg`; on a miss renders, then `escribir_atomico`s it (errors writing the cache are ignored). |
@@ -236,9 +237,10 @@ Other platform dependencies: `gtk` on Linux and `arboard` elsewhere, both for re
 | `android.rs` and `plugins/android-extra/` | The contract with the Kotlin plugin: share, install an APK, screen, multicast, names, files opened from outside | this page |
 | `fichero.rs`, `abrir.rs`, `commands/fichero.rs` | Chosen files as paths or `content://`; opening a `.pbdeck` from another app; sharing | [IPC and Error Handling](IPC-and-Error-Handling#paths-and-content-uris), [Export](Export) |
 | `pasar/` (`encontrar`, `recibir`, `enviar`, `imagenes`, `protocolo`, `tipos`), `store/linaje.rs` and `commands/pasar.rs` | Moving decks between devices over the shared iroh node; the deck lineage table | [Deck Sharing](Deck-Sharing) |
-| `enlace.rs` | Invitation links `proxybuilder://unirse/<code>` and `tapete://unirse/<code>` (generates the first, accepts both): validation, `enlace_pendiente`, `enlace_invitacion` | [Online Play](Online-Play) |
+| `enlace.rs` | Links: accepts `tapete://` and `proxybuilder://` with `unirse/<PB1-code>` or `amigo/<TAP-code>`; builds the shareable web links (`enlace_invitacion` → `/join/<code>` without IPs, `enlace_amigo` → `/friend/<code>`); `enlace_pendiente`, event `enlace://entrante` | [Online Play](Online-Play), [Friends and Messages](Friends-and-Messages) |
+| `amigos/` (`firma`, `cifrado`, `cliente`, `sincronizar`, `avisar`), `store/amigos.rs` and `commands/amigos.rs` | Friends and messages: signed requests to the Tapete server, the encryption key derived from the identity, end-to-end encrypted messages, the sync loop, notifications | [Friends and Messages](Friends-and-Messages) |
 | `mesa/` (`sesion`, `preparar`, `imagenes`, `guardada`, `tapete`, `ejemplo`) | The game table session around the `mesa` crate, deck and image preparation, the saved game, the mat | [Game Table](Game-Table) |
-| `red/` (`perfil`, `identidad`, `nodo`, `protocolo`, `codigo`, `anfitrion`, `invitado`, `mirada`, `imagenes`, `latencia`, `mesa`, `colores`, `servidor/`) and `commands/{red,salas}.rs` | Online play: debug profiles, identity, iroh node, game protocol, direct code, host and guest, spectators, images over the network, the room-server client and the room in the app | [Online Play](Online-Play) |
+| `red/` (`perfil`, `identidad`, `nodo`, `protocolo`, `codigo`, `anfitrion`, `invitado`, `mirada`, `imagenes`, `latencia`, `mesa`, `colores`, `sucesion`, `vuelta`) and `commands/red.rs` | Online play: debug profiles, identity, iroh node, game protocol, direct code, host and guest, spectators, images over the network, host handover without a server, going back to a game | [Online Play](Online-Play) |
 
 ## Android and the mobile layer
 
@@ -254,17 +256,17 @@ flowchart LR
     W["WindowEvent::Suspended / Resumed"] --> CI["ciclo.rs"]
     CI -- "ciclo://pausa, ciclo://vuelta" --> S
     CI --> M["save game / network_change()"]
-    T["tls.rs"] --> H["HTTP clients, updater, rooms WebSocket, iroh"]
+    T["tls.rs"] --> H["HTTP clients (updater, friends server…), iroh"]
 ```
 
 ### `tls.rs`: one place for TLS
 
-There are three consumers of TLS: the HTTP clients (`reqwest`, the updater among them), the WebSocket of the room server (`rustls`) and the iroh node. `src-tauri/src/tls.rs` gives each its configuration (`reqwest(builder)`, `rustls()`, `iroh()`), and a test (`nadie_crea_un_cliente_ni_un_verificador_fuera_de_tls_rs`) fails if any other file builds a client or a verifier by hand.
+There are two consumers of TLS: the HTTP clients (`reqwest`: Scryfall, the updater, the Tapete friends server…) and the iroh node. `src-tauri/src/tls.rs` gives each its configuration (`reqwest(builder)`, `iroh()`), and a test (`nadie_crea_un_cliente_ni_un_verificador_fuera_de_tls_rs`) fails if any other file builds a client or a verifier by hand.
 
 - **Desktop:** the system verifier (`rustls-platform-verifier`, `CaTlsConfig::system()`): the certificates the system already trusts, with their revocation.
 - **Android (and iOS, until tried there):** the Mozilla root certificates embedded in the app (`webpki-root-certs` for `reqwest`, `webpki-roots` for `rustls`, `CaTlsConfig::embedded()` for iroh).
 
-Why: the platform verifier panics on Android unless it is initialised with its own Kotlin side, and initialising it needs a JNI context at start-up. Embedded roots need neither Kotlin nor JNI at boot. The price is that an authority a user installed by hand on the phone is not trusted, which this app does not need (it only talks to Scryfall, GitHub, the sources of [External Sources](External-Sources), the room server and iroh relays). The updater gets its client through `UpdaterBuilder::configure_client(tls::reqwest)`.
+Why: the platform verifier panics on Android unless it is initialised with its own Kotlin side, and initialising it needs a JNI context at start-up. Embedded roots need neither Kotlin nor JNI at boot. The price is that an authority a user installed by hand on the phone is not trusted, which this app does not need (it only talks to Scryfall, GitHub, the sources of [External Sources](External-Sources), the Tapete friends server and iroh relays). The updater gets its client through `UpdaterBuilder::configure_client(tls::reqwest)`.
 
 `tls.rs` also holds **`AGENTE`**, the one `User-Agent` of the app's HTTP requests: `Tapete/<version> (+https://tapete.zodhub.app)`. Every `reqwest` client sets it (`.user_agent(tls::AGENTE)`): Scryfall, `commands/cards.rs` (Archidekt), `fuentes::Externo`, the OCR models, the free and CJK fonts and the Original frames. The updater's client is the exception: `configure_client(tls::reqwest)` only sets its TLS (Inferred: the plugin keeps its own user agent). Why one constant: Scryfall asks every client for a name and a way to contact it, and GitHub, Google Fonts and the other sites see the same name, so the name and the version cannot drift between clients. Tests use their own `Tapete-test`.
 
@@ -343,9 +345,11 @@ The rule: **only Rust calls the plugin**, through `src-tauri/src/android.rs`, on
 - [Designer App Layer](Designer-App-Layer)
 - [Game Table](Game-Table)
 - [Online Play](Online-Play)
+- [Friends and Messages](Friends-and-Messages)
 - [Releases and Auto Updates](Releases-and-Auto-Updates)
 - [Development Setup](Development-Setup)
 - [Mobile](Mobile)
 - [Deck Sharing](Deck-Sharing)
 - [Export](Export)
 - [External Sources](External-Sources)
+- [The Card Stamp](The-Card-Stamp)

@@ -108,7 +108,7 @@ The **technical identity does not change**, on purpose: it is what keeps an inst
 | Data folders, log file `proxy-builder.log`, `localStorage` keys `proxybuilder.*` | Same data for the old and the new name |
 | ALPN `proxy-builder/*/1`, codes `PB1-` / `PBD1-` | A 3.x and a 4.0 copy keep playing and passing decks to each other |
 | `.pbdeck` and its manifest format; identity file type `proxy-builder-identidad` | Files written by older versions still open, and older versions still open new files |
-| `proxybuilder://` links (still generated; `tapete://` also accepted since 3.6.0) | A 3.5 or earlier copy only understands `proxybuilder://` |
+| `proxybuilder://` links (still accepted; the app now shares the web links `https://tapete.zodhub.app/join/…`, and `tapete://` is accepted since 3.6.0) | Links already sent keep opening the app, and a 3.5 or earlier copy only understands `proxybuilder://` |
 | Crate and package names, executable `proxy-builder`, packs repository `proxy-builder-packs`, Android Keystore alias | Internal names nobody sees; the Keystore alias seals the identity key, and a new alias could not open it |
 
 Because `productName` changes, the installers would otherwise leave **two apps** installed side by side (the install folder, the Windows "Uninstall" entry and the Linux package name all come from it). Each installer therefore replaces the old one:
@@ -176,7 +176,7 @@ The only Cargo feature of the app crate. With it, the updater reads the `latest.
 | `update_status` | Returns `ActualizacionEstado` |
 | `update_check` | Returns `Option<ActualizacionInfo>` |
 | `update_download(version)` | Emits `update://progress` with `ActualizacionProgressEvent { hecho, total }` (`total` is 0 when the server does not say) |
-| `update_install(version)` | **Busy guards**, both before doing anything. First the game: if `AppState::hay_partida()` (a session in `AppState.mesa`, even if the user is on another tab) it returns `Busy` with `params.motivo = "partida"`, which `src/lib/errores.ts` (`MOTIVOS.Busy.partida`) shows as «Hay una partida abierta: termínala o sal de la mesa para actualizar.». Then `AppState::ocupado()`: true while any `TrabajoEnMarcha` guard from `AppState::trabajo()` is alive (export, resolving a list, OCR batch, design batch, downloads, game and room preparation; see `commands/export.rs`, `cards.rs`, `identify.rs`, `diseno.rs`, `fuentes.rs`, `mesa.rs`, `red.rs`, `salas.rs`) or a game is open; that `Busy` has no `motivo` and shows the general «Hay un trabajo en marcha; espera a que termine.». Test `con_partida_la_app_esta_ocupada`. Why: restarting in the middle of a PDF export would lose it, and in the middle of a game would close it under the player (it is saved, but the session ends) |
+| `update_install(version)` | **Busy guards**, both before doing anything. First the game: if `AppState::hay_partida()` (a session in `AppState.mesa`, even if the user is on another tab) it returns `Busy` with `params.motivo = "partida"`, which `src/lib/errores.ts` (`MOTIVOS.Busy.partida`) shows as «Hay una partida abierta: termínala o sal de la mesa para actualizar.». Then `AppState::ocupado()`: true while any `TrabajoEnMarcha` guard from `AppState::trabajo()` is alive (export, resolving a list, OCR batch, design batch, downloads, game preparation; see `commands/export.rs`, `cards.rs`, `identify.rs`, `diseno.rs`, `fuentes.rs`, `mesa.rs`, `red.rs`) or a game is open; that `Busy` has no `motivo` and shows the general «Hay un trabajo en marcha; espera a que termine.». Test `con_partida_la_app_esta_ocupada`. Why: restarting in the middle of a PDF export would lose it, and in the middle of a game would close it under the player (it is saved, but the session ends) |
 
 The four commands are registered in `src-tauri/src/lib.rs` and typed in `src/lib/ipc.ts` (`update_status`, `update_check`, `update_download`, `update_install`; event `update://progress`). `ActualizacionInfo`, `ActualizacionEstado` and `ActualizacionProgressEvent` are exported to `src/bindings/` by ts-rs.
 
@@ -266,6 +266,7 @@ The install does not refuse and give up: it waits for the player to leave the ta
 | Re-running failed jobs | Transient network failures in matrix legs can be re-run in GitHub Actions; the draft collects whatever legs have uploaded |
 
 ## See also
+- [Rename to Tapete](Rename-to-Tapete)
 
 - [Testing and CI](Testing-and-CI), [Development Setup](Development-Setup)
 - [Settings and Shell](Settings-and-Shell), [State Stores](State-Stores)

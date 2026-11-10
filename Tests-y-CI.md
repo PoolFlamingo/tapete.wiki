@@ -2,7 +2,7 @@
 
 [English](Testing-and-CI) · **Español**
 
-Qué se prueba, cómo, y qué puerta atrapa cada cosa: Vitest para el frontend y los scripts de Node, `cargo test` para Rust (incluidos los tests dorados por comparación de imágenes del diseñador de cartas y el crate del motor de la mesa, `mesa`), los tests propios del servidor de salas y el contrato entre la app y el servidor, los scripts de comprobación propios, Knip, el git hook y los workflows de GitHub Actions.
+Qué se prueba, cómo, y qué puerta atrapa cada cosa: Vitest para el frontend y los scripts de Node, `cargo test` para Rust (incluidos los tests dorados por comparación de imágenes del diseñador de cartas y el crate del motor de la mesa, `mesa`), los vectores de prueba compartidos con el servidor de amigos de Tapete, los scripts de comprobación propios, Knip, el git hook y los workflows de GitHub Actions.
 
 Las puertas locales y CI ejecutan los mismos comandos, así que un `pnpm check` en verde más los tres comandos de Rust predicen un CI en verde. La preparación está en [Preparación del entorno de desarrollo](Preparación-del-entorno-de-desarrollo); las convenciones que hacen cumplir las puertas están en [Convenciones](Convenciones).
 
@@ -65,7 +65,7 @@ Filosofía: los componentes de React no se renderizan en los tests. El código p
 | `src/features/export/__tests__/` | `acciones` |
 | `src/features/library/__tests__/` | `organizar` (filtrar, ordenar, agrupar, selección), `partidas-deck` (porcentaje de victorias) |
 | `src/features/mesa/__tests__/`, `mesa/dados/__tests__/`, `mesa/listas/__tests__/` | La lógica de la pantalla de la mesa de juego (arrastre, atajos, búsqueda, chat, cuentas, daño de comandante, equipos, disposición, sonidos, física y geometría de los dados, elección de lista…); véase [Mesa de juego](Mesa-de-juego) |
-| `src/features/salas/__tests__/` | `enlaces-entrantes` (un enlace de invitación que llega se guarda para «Jugar con amigos», o se rechaza con una partida en marcha), `codigo` (códigos y enlaces pegados, con cualquiera de los dos esquemas), `formato-sala` |
+| `src/features/mesa/red/__tests__/`, `src/features/amigos/__tests__/` | `codigo` (códigos de partida y enlaces pegados: cualquiera de los dos esquemas o el enlace `/join/` de la web), `visto` (la última conexión como tiempo relativo) |
 | `src/features/preview/__tests__/` | `acciones-carta`, `arrastrar-ficheros` |
 | `src/features/variants/__tests__/` | `vincular` |
 | `src/features/card-editor/__tests__/` | `propagar` (aplicar a la carta / copias / todas) |
@@ -153,9 +153,9 @@ Se ejecutan con `cargo test <ruta> -- --ignored --nocapture`. Necesitan datos lo
 | `PB_PDF_DE_PRUEBA` | `commands/export.rs` `de_punta_a_punta` | Dónde dejar el PDF de punta a punta |
 | `PB_PACKS_LOCAL` | `diseno/descargables.rs` | **Solo compilaciones de depuración**: carga los packs descargables desde una carpeta local en vez de GitHub (no es solo una variable de test) |
 | `PB_DATOS`, `PB_CACHE` | `mesa/ejemplo.rs` `deck_de_ejemplo`, `deck_grande_de_ejemplo` | Las carpetas de datos y de caché de la app: escribe en esa biblioteca un deck de ejemplo con cartas diseñadas (sin Scryfall), para probar la mesa de juego |
-| `PB_PRUEBA_SERVIDOR`, `PB_PRUEBA_RELE` | `red/servidor/cliente.rs` | Un servidor de salas desplegado (`wss://…/v1/ws`) y su relé (véase «Tests del juego en línea», abajo) |
+| `PB_TAPETE` | `amigos/pruebas_servidor.rs` | Un servidor de amigos de Tapete en marcha (p. ej. `http://127.0.0.1:1530`) para el test de dos identidades (véase «Amigos: vectores compartidos y el test con el servidor», abajo) |
 
-Otras dos variables no son de tests ignorados, sino que reescriben datos guardados en una ejecución normal: `PB_FIXTURES=1` (los fixtures del protocolo y del servidor de `src-tauri/src/red/` y los parches de `crates/mesa`) y `PB_CATALOGO_ESCRIBIR=1` (la instantánea del catálogo de `crates/mesa`). Las dos se explican más abajo.
+Otras dos variables no son de tests ignorados, sino que reescriben datos guardados en una ejecución normal: `PB_FIXTURES=1` (los fixtures del protocolo de `src-tauri/src/red/` y los parches de `crates/mesa`) y `PB_CATALOGO_ESCRIBIR=1` (la instantánea del catálogo de `crates/mesa`). Las dos se explican más abajo.
 
 Otros ejemplos de `#[ignore]`: descargas en vivo (`diseno/original.rs` `en_vivo`, `descargables.rs`, `fuentes/mtgio.rs`, `fuentes/cockatrice.rs`, `fuentes/mtgjson.rs`, `scryfall/client.rs`, `scryfall/nombres.rs`, `temas.rs`, `diseno/traduccion.rs`, `diseno/borrador.rs`).
 
@@ -199,40 +199,20 @@ La capa de la app y la pantalla de la mesa de juego tienen sus propios tests (`s
 - `src-tauri/src/red/pruebas.rs`: partidas en el mismo proceso sobre iroh sin relés (direcciones locales), cada jugador con su sesión en memoria: tres jugadores y 200 jugadas al azar acaban con la misma huella; un invitado que se corta vuelve con la misma partida; un código malo, otra versión o (como jugador) una partida empezada se rechazan; si el host se cae, el siguiente jugador por asiento sigue solo y los demás lo encuentran; con dos jugadores, el que queda espera sin jugar; un host que pierde la red se para y luego se une al nuevo como invitado; y un espectador sigue mirando con el host nuevo (traspaso del anfitrión sin servidor, `red/sucesion.rs`, con la unidad de tiempo a 40 ms); los espectadores nunca ven la identidad de lo oculto, y solo les llega el movimiento de lo que ven; las imágenes propias llegan a un invitado por el host y una huella cambiada se tira; cada jugador sabe su latencia y si va directo; el reloj del host se calcula aunque el de aquí vaya atrasado; el fantasma de un invitado llega al host y a los demás con su nombre; quien se va aparece como ausente y deja de estarlo al volver; el host se queda la mano de un ausente que no decide; un expulsado queda eliminado, se le corta y no puede volver.
 - `red/protocolo.rs`: topes de las tramas, el `Hola` primero, cada mensaje de ida y vuelta, JSON y decks rotos, datagramas grandes o rotos, y los ejemplos para otros clientes en `src-tauri/src/red/fixtures/` (`al-host.json`, `del-host.json`, `datagramas.json`), que reescribe `PB_FIXTURES=1 cargo test --lib escribir_fixtures`.
 
-### El contrato entre la app y el servidor de salas
+### Amigos: vectores compartidos y el test con el servidor
 
-El servidor de salas (playgroups, invitaciones, salas, elección del host; la partida sigue siendo P2P) es un repositorio aparte, clonado dentro del checkout de la app en `server/` e ignorado por el git de la app (`.gitignore`), así que el Biome de la app tampoco lo mira (`vcs.useIgnoreFile`). Su protocolo v1 está en `server/docs/protocolo.md`. Los dos lados guardan mensajes de ejemplo y cada uno comprueba los del otro:
+El servidor de amigos de Tapete es un proyecto aparte ([Amigos y mensajes](Amigos-y-mensajes)); no interviene en la partida. Lo que mantiene alineados los dos lados:
 
-```mermaid
-flowchart LR
-    A["app: red/servidor/mensajes.rs"] -->|"escribe (PB_FIXTURES=1)"| F["src-tauri/src/red/servidor/fixtures/al-servidor.json"]
-    F -->|"server/test/contrato.test.ts"| S["esquemas zod del servidor (src/protocolo.ts)"]
-    E["server/test/ejemplos/al-servidor.json, del-servidor.json"] -->|"contrato.test.ts"| S
-    E -->|"los_ejemplos_del_servidor_se_entienden"| A
-```
-
-| Lado | Test | Comprueba |
-|---|---|---|
-| App | `red/servidor/mensajes.rs` `los_mensajes_de_la_app_son_los_de_los_fixtures` | Un ejemplo de cada mensaje que manda la app es igual a `fixtures/al-servidor.json` y se lee de vuelta igual. Tras cambiar un mensaje, se reescribe con `PB_FIXTURES=1 cargo test --lib los_mensajes_de_la_app` |
-| App | `los_ejemplos_del_servidor_se_entienden` | Cada mensaje de `server/test/ejemplos/del-servidor.json` se lee, se escribe de nuevo idéntico (no se pierde ningún campo) y hay 11 tipos de mensaje. Sin `server/` avisa y pasa |
-| App | `red/servidor/cliente.rs` `crea_un_playgroup_invita_y_otra_identidad_entra` | Arranca el servidor de verdad con `server/node_modules/.bin/tsx src/index.ts` en un puerto libre (`PB_PUERTO`) con la base de datos en memoria (`PB_DB=:memory:`); dos identidades se conectan, una crea un playgroup y una invitación de un solo uso, la otra entra (un segundo uso falla con `caducada`), se crea una sala y se entra en ella, y llega el aviso del playgroup. Sin `server/node_modules` se salta |
-| App, ignorado | `el_rele_solo_deja_pasar_a_quien_esta_en_el_servidor` | Contra un despliegue (`PB_PRUEBA_SERVIDOR`, `PB_PRUEBA_RELE`): `wss://` a través de nginx, y el relé propio solo deja entrar a una clave conectada al servidor |
-| Servidor | `test/contrato.test.ts` | Los ejemplos de `test/ejemplos/` pasan los esquemas zod y hay uno de cada tipo; el `al-servidor.json` de la app también pasa y cubre todos los tipos (se salta cuando el servidor está clonado solo). `pnpm protocolo:comprobar` ejecuta solo este fichero |
-
-Como el CI solo hace checkout del repositorio de la app, allí no hay `server/` y los tests de la app contra el servidor pasan saltándose: el contrato solo se comprueba de verdad en una máquina con el servidor clonado (y con `pnpm install` hecho dentro, para `cliente.rs`).
-
-### Tests del servidor
-
-El servidor tiene sus propios scripts y ningún workflow de CI: `pnpm check` es `tsc --noEmit && vitest run && biome check .`, y `pnpm test` es `vitest run` (`test/**/*.test.ts` y `src/**/*.test.ts`, entorno Node). Necesita Node 22.13 o posterior (`node:sqlite`). Ficheros:
-
-| Fichero | Qué es |
+| Test | Comprueba |
 |---|---|
-| `identidad.test.ts` | Entrada por firma: con la firma buena, bienvenido; la firma de otro reto, una clave mal escrita o un apodo largo no entran; otra versión del protocolo se rechaza y tres mensajes malos cierran; como mucho tres conexiones por clave (la cuarta cierra la más antigua) |
-| `playgroups.test.ts` | El dueño invita, se entra por el código, los permisos; las invitaciones caducan y tienen tope de usos (reloj falso); los límites de 20 invitaciones vivas y 100 miembros; los códigos se leen sin importar mayúsculas, guiones, I/L ni O |
-| `salas.test.ts` | Con sockets de verdad: tres se juntan por un código y ven las direcciones, el undécimo no cabe; tras reiniciar el servidor, la sala vuelve con el epoch que traen los clientes; el callout del relé solo deja pasar a una clave conectada o en una sala; los playgroups avisan de sus salas y de quién está en línea; quien creó la sala expulsa a otro, que sale y no vuelve |
-| `presencia.test.ts` | Migración del host (reloj falso): un host cortado se cambia por otro con epoch 2 antes de 10 s; un corte breve dentro de la gracia no cambia nada; un solo aviso con el host vivo no cambia nada; un host que no contesta al sondeo se cambia; dos avisos durante 10 s lo cambian |
-| `eleccion.test.ts` | Elección del host: gana el de menor peor RTT, un camino por relé cuenta ×1,5, un móvil con 30 ms pierde frente a un ordenador con 60 ms, las filas que faltan cuentan 1.000 ms, el empate lo decide la media y luego el orden |
-| `contrato.test.ts` | El contrato de arriba |
+| `amigos/firma.rs` `los_vectores_del_servidor_casan` | `vectores/firma-v1.json` (formato `tapete-firma-v1`): en cada caso válido la app monta la misma cadena canónica y la misma firma ed25519; los no válidos (`bad_signature`, `bad_key`) tampoco se verifican con `verify_strict` |
+| `amigos/cifrado.rs` `los_vectores_de_la_clave_de_cifrado_casan` | `vectores/clave-cifrado-v1.json`: la derivación HKDF de la clave X25519 y su firma, byte a byte |
+| `amigos/cifrado.rs` (los demás) | Cerrar y abrir un mensaje, uno alterado o ajeno no se abre, los límites de tamaño, el número de seguridad es el mismo en los dos lados |
+| `amigos/avisar.rs` `el_aviso_lleva_el_apodo_y_nunca_el_texto` | El aviso lleva el apodo y nunca el mensaje |
+| `enlace.rs` | Códigos y enlaces de amigo (`codigo_amigo_pegado`), los enlaces de la web, los esquemas aceptados son los registrados |
+| `amigos/pruebas_servidor.rs`, `#[ignore]` | Contra un servidor en marcha (`PB_TAPETE=http://127.0.0.1:1530 cargo test --lib amigos::pruebas_servidor -- --ignored`): dos identidades nuevas se dan de alta, se hacen amigas, se mandan un mensaje y una invitación cifrados, los confirman y ven el acuse de entrega |
+
+🛑 Los JSON de `src-tauri/src/amigos/vectores/` son copia exacta de los `tests/vectores/` del servidor. Si un lado los cambia, hay que cambiarlos en los dos en el mismo trabajo, o la app y el servidor dejan de entenderse. El CI solo ve la copia de la app.
 
 ## Los scripts de comprobación
 
@@ -315,7 +295,7 @@ Todas las acciones van fijadas por SHA con la versión en un comentario (una eti
 | Un comando de Tauri o el comportamiento del store/BD | El `#[cfg(test)]` del módulo en `src-tauri/src/...`, usando un `AppState` temporal |
 | Parsers de red | Un fixture guardado junto al módulo, más un test en vivo con `#[ignore]` |
 | Una acción de la mesa de juego (variante de `Accion`/`Cambio`) | Su caso en `crates/mesa/tests/acciones.rs` (sin él el `match` exhaustivo no compila), más subir `VERSION_CATALOGO` y su `tests/catalogo/v<N>.json` |
-| Un mensaje del servidor de salas | Los `ejemplos()` de la app en `red/servidor/mensajes.rs` y `PB_FIXTURES=1` para reescribir `al-servidor.json`; en el servidor, `test/ejemplos/` y su esquema (`contrato.test.ts` comprueba que hay un ejemplo de cada tipo) |
+| Un cambio en cómo se firman las peticiones de amigos o cómo se deriva la clave de cifrado | Los vectores compartidos de `src-tauri/src/amigos/vectores/` **y** el mismo cambio en los `tests/vectores/` del servidor (tienen que ser iguales) |
 | Lógica de stores/lib del frontend | `__tests__/` junto al código, simulando `@/lib/ipc` |
 | Algo que solo hace un móvil (una rama `cfg(mobile)`, un fichero como `content://`) | Un test de Rust contra un simulado (`Acceso` en `fichero.rs`) y `pnpm check:clippy-android` para la rama en sí; la parte de Kotlin se prueba en el emulador |
 | Un manejador solo de ratón | Un comentario `// táctil: ...` (la puerta) y una función pura para el gesto, probada con Vitest |

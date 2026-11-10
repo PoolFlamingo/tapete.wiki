@@ -259,7 +259,7 @@ The house fonts cover Latin and Cyrillic, but not CJK. Noto Sans JP, KR, SC and 
 `design_export_png(cards, folder, card_size, dpi, langs)` accepts only 300, 600 or 900 dpi and a non-empty `langs` (`InvalidInput { motivo: "png" }`), then runs in `spawn_blocking` as a job emitting `designpng://progress` and `designpng://done` (`files`, `error?`).
 
 - `tareas` builds the work list. Two copies with the same design count once: the key is the design JSON with `thumb_key`, `status` and `before` neutralised. For each language and each printed face (`caras_impresas`) one task.
-- Size: `componer::medida(&effective, card_size)` gives millimetres; width px = `mm / 25.4 * dpi`. Painted with `Salida::Impresion` at exactly the cut size.
+- Size: `componer::medida(&effective, card_size)` gives millimetres; width px = `mm / 25.4 * dpi`. Painted with `Salida::Impresion` at exactly the cut size, then `sello::pintar(&mut imagen, t.lang)` adds the Tapete stamp in that task's language before encoding ([The Card Stamp](The-Card-Stamp)). The stamp is painted on the finished image, outside the engine, so it does not change the design's fingerprint.
 - Layout on disk: one folder per language, named by its code (`<folder>/es/`, `<folder>/en/`, `<folder>/fr/`…, `carpeta`); file name `"<number> - <name>.png"` (`nombre_de_fichero` replaces `" // "` with `" - "` and OS-illegal characters with `-`); multi-face cards add ` (1)`, ` (2)`; collisions get ` ~2`, ` ~3`.
 - Test `png_a_su_medida_y_siempre_iguales` pins 744×1039 px at 300 dpi for 63×88 mm, byte-identical re-exports and a third language in its own folder.
 - Rust paints whatever data the design has: a language that was never completed falls back to English. That is why the PNG dialog (`src/features/disenar/png-dialog.tsx`) first runs `completarIdioma` for each chosen language other than Spanish and English, and only then launches the export.
@@ -360,4 +360,4 @@ Run with `pnpm test:rust` (see [Testing and CI](Testing-and-CI)).
 - [Designer Overview](Designer-Overview), [Designer Engine](Designer-Engine), [Designer Composition](Designer-Composition), [Frame Packs](Frame-Packs)
 - [Designer UI](Designer-UI), [Card Editor Dialog](Card-Editor-Dialog)
 - [Storage and Blobs](Storage-and-Blobs), [Rust App Layer](Rust-App-Layer), [IPC and Error Handling](IPC-and-Error-Handling)
-- [Scryfall Integration](Scryfall-Integration), [Imaging and PDF](Imaging-and-PDF), [Export](Export), [Live Preview](Live-Preview)
+- [Scryfall Integration](Scryfall-Integration), [Imaging and PDF](Imaging-and-PDF), [Export](Export), [Live Preview](Live-Preview), [The Card Stamp](The-Card-Stamp)

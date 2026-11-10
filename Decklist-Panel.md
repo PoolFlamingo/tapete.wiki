@@ -6,7 +6,7 @@ The left panel of the deck screen (`src/features/decklist/`). It owns the text b
 
 For the parser itself see [Decklist Parsing](Decklist-Parsing); for the Scryfall side of resolving see [Scryfall Integration](Scryfall-Integration).
 
-![Main view](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/vista-principal.jpg)
+![Main view](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/vista-principal.jpg)
 
 ## Files
 

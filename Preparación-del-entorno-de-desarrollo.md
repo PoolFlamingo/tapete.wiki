@@ -2,7 +2,7 @@
 
 [English](Development-Setup) · **Español**
 
-Cómo compilar, ejecutar y comprobar Proxy Builder desde el código fuente: requisitos previos, la política de pnpm, todos los scripts de `package.json`, la estructura del repositorio, el flujo de bindings de ts-rs, notas sobre WebKitGTK, los git hooks y las reglas de formato y lint.
+Cómo compilar, ejecutar y comprobar Tapete desde el código fuente: requisitos previos, la política de pnpm, todos los scripts de `package.json`, la estructura del repositorio, el flujo de bindings de ts-rs, notas sobre WebKitGTK, los git hooks y las reglas de formato y lint.
 
 Para saber qué hacen las comprobaciones en CI véase [Tests y CI](Tests-y-CI); para las reglas de código, [Convenciones](Convenciones).
 
@@ -13,7 +13,6 @@ Para saber qué hacen las comprobaciones en CI véase [Tests y CI](Tests-y-CI); 
 | Node.js | 22 o posterior | `engines.node` de `package.json`; CI usa Node 22 |
 | pnpm | 12 o posterior; la versión exacta está fijada en `packageManager` (`pnpm@12.14.0`) | `package.json`; npm **no** está soportado |
 | Rust (stable) | 1.92 o posterior (`rust-version` en `src-tauri/Cargo.toml`, `crates/proxy-core/Cargo.toml` y `crates/mesa/Cargo.toml`) | CI usa la última stable con `clippy` y `rustfmt` |
-| Node.js para el servidor de salas (opcional) | 22.13 o posterior (usa `node:sqlite`) | `engines.node` de `server/package.json`; solo hace falta para ejecutar el servidor o sus tests (véase abajo) |
 | Bibliotecas del sistema de Tauri (Linux) | WebKitGTK 4.1 y compañía | véase abajo |
 | JDK 21, SDK de Android (plataforma 37, build-tools 36), NDK 28.2 (opcional) | Solo para compilar para Android; véase [Android](#android) | `scripts/android-env.sh`, `.github/workflows/release.yml` |
 | Requisitos de Tauri (Windows, macOS) | los estándar de Tauri 2 (WebView2, herramientas de compilación MSVC / herramientas de línea de comandos de Xcode) | Deducido de los valores por defecto de Tauri 2; el repositorio no los fija |
@@ -92,7 +91,6 @@ flowchart LR
     root --> sc["scripts/ (herramientas de Node)"]
     root --> gh[".github/workflows"]
     root --> dc["docs/"]
-    root --> sv["server/ (servidor de salas, repo aparte, ignorado por git)"]
     st --> app["src/ (crate de la app: proxy_builder_lib)"]
     st --> core["crates/proxy-core (crate puro)"]
     st --> mesa["crates/mesa (motor puro de la mesa)"]
@@ -101,18 +99,17 @@ flowchart LR
 
 | Ruta | Responsabilidad |
 |---|---|
-| `src/features/<área>/` | Una carpeta por área de la interfaz: `decklist`, `preview`, `export`, `variants`, `card-editor`, `library`, `stats`, `set-browser`, `settings`, `shell`, `disenar`, `tutorial`, `mesa` (mesa de juego), `salas` (salas y playgroups), `pasar` (enviar y recibir decks entre equipos) (véase [Arquitectura del frontend](Arquitectura-del-frontend)) |
-| `src/stores/` | Stores de Zustand: `deck-store`, `plan-store`, `ui-store`, `trabajo-store`, `actualizacion-store`, `edicion-store`, `originales-store`, y para la mesa de juego y el juego en línea `mesa-store`, `vivo-store`, `chat-store`, `repeticion-store`, `red-store`, `salas-store` (véase [Stores de estado](Stores-de-estado)) |
+| `src/features/<área>/` | Una carpeta por área de la interfaz: `decklist`, `preview`, `export`, `variants`, `card-editor`, `library`, `stats`, `set-browser`, `settings`, `shell`, `disenar`, `tutorial`, `mesa` (mesa de juego), `amigos` (amigos y mensajes), `pasar` (enviar y recibir decks entre equipos) (véase [Arquitectura del frontend](Arquitectura-del-frontend)) |
+| `src/stores/` | Stores de Zustand: `deck-store`, `plan-store`, `ui-store`, `trabajo-store`, `actualizacion-store`, `edicion-store`, `originales-store`, y para la mesa de juego y el juego en línea `mesa-store`, `vivo-store`, `chat-store`, `repeticion-store`, `red-store`, `amigos-store` (véase [Stores de estado](Stores-de-estado)) |
 | `src/lib/` | `ipc.ts` (la única puerta hacia Rust), `trabajos.ts`, `image-url.ts`, `dialogos.ts`, `errores.ts`, utilidades de temas y las del móvil: `formato.ts`, `plataforma.ts`, `atras.ts`, `ciclo-de-vida.ts`, `teclado.ts`, `escaner.ts`, `pulsacion-larga.ts` ([Móvil](Móvil)) |
 | `src/components/` | Componentes compartidos y las primitivas de `ui/` (estilo shadcn, Radix) |
 | `src/i18n/` | Diccionarios de la interfaz, una carpeta por código de idioma con un fichero por área, más el traductor y el cargador perezoso (véase [Internacionalización](Internacionalización)) |
 | `src/bindings/` | Tipos de TypeScript **generados** desde Rust (no se editan; excluidos de Biome y de Knip) |
 | `src/lib/iconos/incluidos.ts` | **Generado** por `pnpm iconos`: los iconos de Iconify que el código escribe tal cual (no se edita; excluido de Biome) |
 | `src/themes.css`, `src/index.css`, `src/styles/`, `src/fonts.css` | Tokens de temas y CSS global (excluidos de Biome) |
-| `src-tauri/src/` | Crate de la app: `lib.rs` (solo arranque y registro de comandos), `commands/<área>.rs`, `store/`, `scryfall/`, `fuentes/`, `diseno/`, `mesa/` (la capa de la app de la mesa de juego), `red/` (juego en línea: nodo de iroh, protocolo, identidad, perfiles, cliente del servidor de salas), `enlace.rs` (enlaces `proxybuilder://` y `tapete://`), `pasar/` (pasar decks entre equipos), `tls.rs`, `ciclo.rs`, `android.rs`, `fichero.rs`, `abrir.rs` (la capa móvil), `ocr.rs`, `actualizar.rs`, `temas.rs`, `error.rs`, `state.rs`, `jobs.rs`, `protocol.rs`, `registro.rs` (véase [Capa de aplicación Rust](Capa-de-aplicación-Rust)) |
+| `src-tauri/src/` | Crate de la app: `lib.rs` (solo arranque y registro de comandos), `commands/<área>.rs`, `store/`, `scryfall/`, `fuentes/`, `diseno/`, `mesa/` (la capa de la app de la mesa de juego), `red/` (juego en línea: nodo de iroh, protocolo, identidad, perfiles, traspaso del anfitrión), `amigos/` (amigos y mensajes con el servidor de Tapete), `enlace.rs` (enlaces `tapete://` y `proxybuilder://`, y los enlaces de la web que se comparten), `pasar/` (pasar decks entre equipos), `tls.rs`, `ciclo.rs`, `android.rs`, `fichero.rs`, `abrir.rs` (la capa móvil), `ocr.rs`, `actualizar.rs`, `temas.rs`, `error.rs`, `state.rs`, `jobs.rs`, `protocol.rs`, `registro.rs` (véase [Capa de aplicación Rust](Capa-de-aplicación-Rust)) |
 | `src-tauri/crates/proxy-core/` | Núcleo puro: `decklist`, `layout`, `imaging`, `pdf`, `stats`, `diseno`, `model.rs`, `paper.rs`, `units.rs`. Sin Tauri, sin red, sin base de datos. Tiene los tests dorados en `tests/` |
 | `src-tauri/crates/mesa/` | Motor puro de la mesa de juego: la partida, sus acciones, el azar y lo que ve cada jugador. Sin Tauri, sin red. Tests en `tests/` (véase [Tests y CI](Tests-y-CI)) |
-| `server/` | El servidor de salas, un repositorio aparte clonado aquí e ignorado por el git de la app (véase abajo) |
 | `src-tauri/assets/` | Recursos incluidos y manifiestos, p. ej. `letras-libres.json`, `packs-descargables.json`, `letras-cjk.json` |
 | `src-tauri/capabilities/` | Permisos de Tauri de la ventana principal: `default.json` (incluido `core:window:allow-destroy`, que necesita la guarda de cierre; sin permiso `fs`, todo el acceso a disco pasa por comandos de Rust), `escritorio.json` (solo escritorio: estado de la ventana) y `movil.json` (móviles: la cámara del QR) |
 | `src-tauri/plugins/android-extra/` | El plugin de Tauri propio del proyecto para lo que solo hace Android, con su Kotlin; miembro del workspace |
@@ -221,27 +218,19 @@ Las compilaciones de debug leen tres variables; una compilación release no las 
 |---|---|---|
 | `PB_PERFIL=<nombre>` | `src-tauri/src/red/perfil.rs`, `lib.rs` | Otra instancia en el mismo equipo. El nombre tiene que ser letras, números, `-` o `_`, hasta 32 caracteres, y se pasa a minúsculas; cualquier otra cosa se ignora. El perfil tiene sus propias carpetas de datos, caché y registro (`perfiles/<nombre>` dentro de cada carpeta de la app), así que su propia biblioteca e identidad de iroh (`identidad/clave` vive en la carpeta de datos); su propia carpeta de datos de la vista web (`webview` en su caché, así que su propio `localStorage`: idioma, preferencias, tutoriales vistos); el perfil en el título de la ventana; y sin el plugin de window-state (las instancias se pisarían la posición). Con perfil también se quita el plugin de instancia única, para poder tener varias ventanas abiertas a la vez; entonces un enlace `proxybuilder://` no se pasa a una copia ya abierta. Copia `library.db*` y `blobs/` a la carpeta de datos del perfil para tener decks ahí. |
 | `PB_RELAY` | `src-tauri/src/red/nodo.rs` (`relay_de_entorno`) | `none` (sin distinguir mayúsculas): sin relés, solo direcciones directas (red local y pruebas). La URL de un relé: solo ese relé (para probar uno propio). Cualquier otro valor deja un aviso en el registro y se usa lo de siempre. Sin ella: lo de producción, que por ahora son los relés públicos de n0 (`RELE_PROPIO` es `None` mientras no haya dominio; cuando se ponga, el propio y detrás los de n0). |
-| `PB_SERVIDOR` | `src-tauri/src/red/servidor/mod.rs` (`url`) | La URL del servidor de salas, p. ej. `ws://127.0.0.1:8787/v1/ws`; vacía cuenta como no puesta. Sin ella se usa la URL de producción, que por ahora es `None`, así que sin `PB_SERVIDOR` la pantalla de salas dice que no hay servidor. |
+| `PB_TAPETE` | `src-tauri/src/amigos/cliente.rs` (`base`) | La URL base del servidor de amigos de Tapete, p. ej. `http://127.0.0.1:1530` para uno en local (se quita la `/` final). Sin ella: `https://tapete.zodhub.app` ([Amigos y mensajes](Amigos-y-mensajes)). |
 
 Las demás variables `PB_*` son solo de tests y están en [Tests y CI](Tests-y-CI), salvo `PB_PACKS_LOCAL` (en debug carga los packs de marcos descargables desde una carpeta local, véase [Packs de marcos](Packs-de-marcos)).
 
-### Ejecutar el servidor de salas en local
+### Amigos contra un servidor en local
 
-El servidor de salas es un repositorio aparte clonado en `server/` (ignorado por el git de la app; Node 22.13 o posterior):
-
-```bash
-cd server
-pnpm install
-pnpm dev        # tsx watch src/index.ts; GET /healthz contesta ok
-```
-
-Lee sus propias variables (`server/src/index.ts`): `PB_PUERTO` (puerto, por defecto `8787`), `PB_ESCUCHA` (dirección en la que escucha, por defecto `127.0.0.1`; en un despliegue va nginx delante), `PB_DB` (fichero de SQLite, por defecto `datos/servidor.db`; `:memory:` para pruebas) y `PB_RELAY_TOKEN` (el token que manda `iroh-relay` en su callout). Sus otros scripts: `pnpm check` (tsc, vitest, biome), `pnpm test`, `pnpm protocolo:comprobar` (solo el test de contrato), `pnpm build` y `pnpm start`. Con `server/node_modules` presente, el `pnpm test:rust` de la app también arranca el servidor para una prueba de verdad; véase [Tests y CI](Tests-y-CI).
+Jugar en red no necesita ningún servidor. Solo «Amigos» habla con uno: el servidor de amigos de Tapete, un proyecto aparte de Next.js con sus propias instrucciones. Para probar amigos entre dos instancias en local, se arranca ese servidor en local (en desarrollo escucha en el puerto 1530) y las dos instancias con `PB_TAPETE=http://127.0.0.1:1530`. El test ignorado `amigos::pruebas_servidor` usa la misma variable (véase [Tests y CI](Tests-y-CI)).
 
 ### Varias instancias
 
 Dos perfiles son también la forma de probar el paso de decks entre dos instalaciones de escritorio en una sola máquina («Recibir» en una, «Enviar» al equipo cercano o con el código en la otra; [Pasar decks](Pasar-decks)).
 
-Una prueba en línea típica en un solo equipo: el servidor en marcha como arriba, la instancia principal con `PB_SERVIDOR=ws://127.0.0.1:8787/v1/ws pnpm tauri dev` (añade `PB_RELAY=none` para quedarte en direcciones locales), y más instancias lanzadas desde el binario de debug con las mismas variables más un perfil, p. ej. `PB_PERFIL=b src-tauri/target/debug/proxy-builder` y `PB_PERFIL=c …`. En una máquina sin pantalla, todas en la misma pantalla de `Xvfb` con las variables de WebKit de arriba. **Deducido:** las instancias de más cargan el frontend del servidor de desarrollo de Vite (`devUrl`, puerto 1420), así que `pnpm tauri dev` (o `pnpm dev`) tiene que estar en marcha para que enseñen algo. Ver [Juego en línea](Juego-en-línea).
+Una prueba en línea típica en un solo equipo: la instancia principal con `pnpm tauri dev` (añade `PB_RELAY=none` para quedarte en direcciones locales, y `PB_TAPETE=…` para probar amigos con un servidor en local), una crea una partida con «En red…» y las demás se unen con su código; más instancias se lanzan desde el binario de debug con las mismas variables más un perfil, p. ej. `PB_PERFIL=b src-tauri/target/debug/proxy-builder` y `PB_PERFIL=c …`. En una máquina sin pantalla, todas en la misma pantalla de `Xvfb` con las variables de WebKit de arriba. **Deducido:** las instancias de más cargan el frontend del servidor de desarrollo de Vite (`devUrl`, puerto 1520), así que `pnpm tauri dev` (o `pnpm dev`) tiene que estar en marcha para que enseñen algo. Ver [Juego en línea](Juego-en-línea).
 
 ## Git hooks y arreglos automáticos
 
@@ -268,7 +257,7 @@ Trampas conocidas:
 | Rust | **Cuatro espacios** (por defecto de rustfmt) | `.editorconfig` `[*.rs]` |
 | Markdown/YAML | Dos espacios | `.editorconfig` |
 | Reglas de Biome | `recommended` más una lista de relajaciones explícitas (p. ej. `noNonNullAssertion`, `useExhaustiveDependencies`, muchas reglas de `a11y` desactivadas) | `biome.json` |
-| Ignorados por Biome | `node_modules`, `dist`, `dist-ssr`, `tmp`, `src-tauri/target`, `src-tauri/gen`, `pnpm-lock.yaml`, `public`, `src/bindings`, `src/lib/iconos/incluidos.ts` (generado), datos guardados de tests (`src-tauri/crates/proxy-core/tests/compatibilidad`, `src-tauri/crates/mesa/tests/catalogo`, `src/stores/__tests__/fixtures`), `src/index.css`, `src/themes.css`, `src/fonts.css`, `src/styles` y un par de carpetas de herramientas locales; además, todo lo de `.gitignore` (`vcs.useIgnoreFile`), y así queda fuera `server/` | `files.includes` y `vcs` de `biome.json` |
+| Ignorados por Biome | `node_modules`, `dist`, `dist-ssr`, `tmp`, `src-tauri/target`, `src-tauri/gen`, `pnpm-lock.yaml`, `public`, `src/bindings`, `src/lib/iconos/incluidos.ts` (generado), datos guardados de tests (`src-tauri/crates/proxy-core/tests/compatibilidad`, `src-tauri/crates/mesa/tests/catalogo`, `src/stores/__tests__/fixtures`), `src/index.css`, `src/themes.css`, `src/fonts.css`, `src/styles` y un par de carpetas de herramientas locales; además, todo lo de `.gitignore` (`vcs.useIgnoreFile`) | `files.includes` y `vcs` de `biome.json` |
 | Lints de Rust | Clippy con `-D warnings`; `#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]` en `src-tauri/src/lib.rs`, `crates/proxy-core/src/lib.rs` y `crates/mesa/src/lib.rs` | Los tests pueden usar `unwrap`; los ficheros de test añaden `#![allow(clippy::unwrap_used, clippy::expect_used)]` |
 | TypeScript | `strict`, `noUnusedLocals`, `noUnusedParameters`, alias `@/*` a `src/*` | `tsconfig.json` |
 
@@ -283,7 +272,6 @@ Particularidades del perfil de desarrollo de Rust (`src-tauri/Cargo.toml`): `deb
 | Tipos de `src/bindings` desactualizados o ausentes | `pnpm bindings`; confirma que `.cargo/config.toml` está en la raíz del repo |
 | `cargo` no encuentra GTK/WebKit | Instala los paquetes de Linux de arriba |
 | Diálogos invisibles en una pantalla sin GPU | Las variables de entorno de WebKit de arriba |
-| Las salas dicen que no hay servidor | Compilación de debug con `PB_SERVIDOR` puesta y el servidor en marcha (véase arriba) |
 | Registro de lo que hizo la app | `proxy-builder.log` en la carpeta de registros de la app (`src-tauri/src/registro.rs`) |
 
 ## Colaboradores automáticos

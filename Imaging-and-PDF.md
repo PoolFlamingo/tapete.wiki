@@ -13,7 +13,7 @@ Source: `src-tauri/crates/proxy-core/src/imaging/` and `src-tauri/crates/proxy-c
 ```mermaid
 flowchart TD
     A["bytes (blob)"] --> PT{"passthrough?"}
-    PT -->|"yes: JPEG, right aspect, no edits, no bleed, no edge"| OUT0["Rendered::Passthrough (original bytes)"]
+    PT -->|"yes: JPEG, right aspect, no edits, no bleed, no edge, no stamp"| OUT0["Rendered::Passthrough (original bytes)"]
     PT -->|no| B["decode.rs: decode to RGBA8 + EXIF orientation"]
     B --> C{"fillCorners?"}
     C -->|on| C1["corners::fill"]
@@ -22,12 +22,13 @@ flowchart TD
     C2 --> D
     D --> E["adjust::apply (11 retouches)"]
     E --> F["edges::apply (optional edge darkening)"]
-    F --> G["bleed::extend (b px on all 4 sides)"]
+    F --> ST["sello::pintar (only if RenderSpec.sello)"]
+    ST --> G["bleed::extend (b px on all 4 sides)"]
     G --> H["encode::jpeg / encode::png"]
     H --> OUT1["Rendered::Encoded {bytes, format, width, height}"]
 ```
 
-The module header (`imaging/mod.rs`) states the order: decode, corners, framing (rotation, zoom, offset, resampling), retouches, edge darkening, bleed, encode.
+The module header (`imaging/mod.rs`) states the order: decode, corners, framing (rotation, zoom, offset, resampling), retouches, edge darkening, bleed, encode. The Tapete stamp, when asked for, is painted on the card at its trim size after edge darkening and before the bleed, so it never lands in what is cut off ([The Card Stamp](The-Card-Stamp)).
 
 ### `RenderSpec` (`pipeline.rs`)
 
@@ -44,6 +45,7 @@ Everything that changes the result of a render. Its `key()` is the SHA-256 (hex,
 | `target` | `SpecTarget::Dpi(f64)` for the PDF or `SpecTarget::Width(u32)` (trim width in px) for thumbnails. |
 | `format`, `jpegQuality` | Output encoding. |
 | `diseno` | `Option<DisenoRef { huella, cara, lang }>`: the cell is a designed card, painted by the designer engine instead of read from the blob. |
+| `sello` | `Option<DesignLang>`: paint the Tapete stamp in this language (sheet thumbnails). `None` for the PDF, where the stamp is vector text on top, and for every other image. Skipped when `None` (`skip_serializing_if`), so specs without a stamp keep the key they had before the field existed. |
 
 `PIPELINE_VERSION` (currently 5) is part of the key: bumping it invalidates every cached render (`renders/` cache) when any output changes. Tests: `misma_especificacion_misma_clave_y_cualquier_cambio_otra`.
 
@@ -53,7 +55,7 @@ Decision: thumbnails and PDF images go through the same `render`; only `target` 
 
 ### Passthrough
 
-A JPEG is embedded untouched when all hold (`passthrough()`): no bleed, identity edits, no edge darkening, target is `Dpi`, the file is a JPEG (`probe`), and its aspect ratio is within 0.5 % of the card's. Why: no re-compression, smaller and faster PDFs. Test: `un_jpeg_63_88_sin_tocar_y_sin_sangrado_va_tal_cual`.
+A JPEG is embedded untouched when all hold (`passthrough()`): no bleed, identity edits, no edge darkening, no stamp, target is `Dpi`, the file is a JPEG (`probe`), and its aspect ratio is within 0.5 % of the card's. Why: no re-compression, smaller and faster PDFs. Test: `un_jpeg_63_88_sin_tocar_y_sin_sangrado_va_tal_cual`.
 
 ### Decode (`decode.rs`)
 
@@ -113,14 +115,14 @@ For old scans with greyish black borders. `EdgeDarkening { enabled, mode, amount
 
 ### Designed cards: `render_desde_imagen`
 
-For a cell whose card has a design, the designer engine paints the card at the exact trim size and dpi (`Salida::Impresion`, see [Designer App Layer](Designer-App-Layer)), and then only the tail of the pipeline runs: `render_desde_imagen` does bleed and encoding, with no corners, framing, retouches or edge darkening.
+For a cell whose card has a design, the designer engine paints the card at the exact trim size and dpi (`Salida::Impresion`, see [Designer App Layer](Designer-App-Layer)), and then only the tail of the pipeline runs: `render_desde_imagen` does bleed and encoding (and the stamp, if `sello` is set), with no corners, framing, retouches or edge darkening.
 
 ## App-side glue (`src-tauri/src/render.rs`)
 
 | Function | Role |
 |---|---|
-| `spec_de_casilla(slot, img, edits, settings)` | Builds the print `RenderSpec` from a plan `Slot`: edits only if `slot.applyEdits`; `edge` via `edge_for` (a `SlotFace::Back` is a back, a `DfcFace` is not); `card` = the slot's trim size (so large cards use their own size); `bleedMm = slot.bleedFullMm`; `target = Dpi(settings.quality.dpi())`; format and quality from `settings.encoding`. |
-| `spec_de_miniatura(blob, img, params, width)` | Thumbnail spec: `Width(width)`, always JPEG quality 85, edits and bleed from `PreviewParams`. |
+| `spec_de_casilla(slot, img, edits, settings)` | Builds the print `RenderSpec` from a plan `Slot`: edits only if `slot.applyEdits`; `edge` via `edge_for` (a `SlotFace::Back` is a back, a `DfcFace` is not); `card` = the slot's trim size (so large cards use their own size); `bleedMm = slot.bleedFullMm`; `target = Dpi(settings.quality.dpi())`; format and quality from `settings.encoding`; `sello: None` (the PDF stamps on top, so a JPEG can still pass through). |
+| `spec_de_miniatura(blob, img, params, width)` | Thumbnail spec: `Width(width)`, always JPEG quality 85, edits, bleed and `sello` from `PreviewParams`. |
 | `AppState::miniatura(blob, params, width)` | Renders a thumbnail with a disk cache at `app_cache_dir/renders/<key>.jpg`. Deleting the cache loses nothing (test `la_miniatura_se_guarda_en_la_cache_y_se_sirve_de_ella`). |
 | `render_para_pdf(state, spec)` | Print render, no disk cache (too large; test `el_render_para_imprimir_no_deja_nada_en_la_cache`). |
 | `AppState::leer_blob(hash)` | Reads a blob's bytes, probes its size and reads its origin from the `blobs` table. Unknown or malformed hashes give `ErrorCode::NotFound`. |
@@ -137,12 +139,14 @@ Written with `krilla` (version in `crates/proxy-core/Cargo.toml`, features `rast
 ```rust
 pub fn compose(
     plan: &PagePlan, guides: &CutGuides, meta: &PdfMeta,
-    imagen: impl FnMut(&Page, &Slot) -> Result<Option<Image>, PdfError>,
+    casilla: impl FnMut(&Page, &Slot) -> Result<Option<Casilla>, PdfError>,
     pagina_hecha: impl FnMut(usize) -> bool,
 ) -> Result<Vec<u8>, PdfError>
 ```
 
-For each `Page` in the plan: start a krilla page of `widthMm x heightMm` (converted with `mm_to_pt`), for each slot ask the callback for its image (`None` = blank), call `dibujar_casilla`, then `dibujar_lineas` for the page's guides, finish. After each page `pagina_hecha(i)` is called; returning `false` aborts with `PdfError::Cancelled` (this is how export cancel and progress work).
+`Casilla { imagen: Image, sello: Option<SelloCasilla> }` is what goes in a slot: the prepared image and its stamp (`SelloCasilla { lang, colocacion }`, decided by `sello::colocar` from the image, see [The Card Stamp](The-Card-Stamp)). `PdfMeta { title, document_id, hoja }`: `hoja` is the language of the line in each sheet's margin (the app's), `None` only for the calibration sheet, which has no cards.
+
+For each `Page` in the plan: start a krilla page of `widthMm x heightMm` (converted with `mm_to_pt`), for each slot ask the callback for its `Casilla` (`None` = blank), call `dibujar_casilla` and then, if it has one, `dibujar_sello` (the stamp as vector text over the card's trim, with an optional semi-transparent pill), then `dibujar_lineas` for the page's guides and, if `meta.hoja` is set, `dibujar_linea_hoja` (the sheet line, in the bottom or top margin, `pdf::sello::base_hoja`), finish. The stamp's fonts are loaded once per document (`Letras`) and krilla embeds only the glyphs used. After each page `pagina_hecha(i)` is called; returning `false` aborts with `PdfError::Cancelled` (this is how export cancel and progress work).
 
 `dibujar_casilla(surface, slot, image)`:
 
@@ -173,7 +177,8 @@ Errors (`PdfError`): `Geometry`, `Image(msg)`, `Write(msg)`, `Cancelled`. The ap
 | `imaging/frame.rs` tests | stretch vs crop, name line preserved, crop box bounds, trim sizes |
 | `imaging/mitades.rs` tests | seam found off the expected place, each half keeps only its picture, tiny images do not break |
 | `imaging/corners.rs`, `edges.rs`, `bleed.rs`, `encode.rs`, `decode.rs`, `probe.rs` | each stage |
-| `pdf/compose.rs` tests | two A4 pages for 10 cards, one embedded image for identical copies (DCT), deterministic bytes, images exactly where the plan says, guides only on fronts |
+| `pdf/compose.rs` tests | two A4 pages for 10 cards, one embedded image for identical copies (DCT), deterministic bytes, images exactly where the plan says, guides only on fronts, one stamp per card and one line per sheet without touching the image, the sheet line outside cards and guides |
+| `sello.rs` tests, `con_sello_ya_no_va_tal_cual_y_solo_cambia_la_franja_de_abajo` | the stamp: texts and glyphs, placement, contrast, pill, painting only its strip (see [The Card Stamp](The-Card-Stamp)) |
 | `pdf/calibration.rs`, `pdf/estimate.rs` | calibration sheet, estimate |
 | `src-tauri/src/render.rs` tests | specs from slots and previews, cache behaviour, error mapping |
 
@@ -192,3 +197,4 @@ Errors (`PdfError`): `Geometry`, `Image(msg)`, `Write(msg)`, `Cancelled`. The ap
 - [Designer Overview](Designer-Overview)
 - [Designer App Layer](Designer-App-Layer)
 - [Card Editor Dialog](Card-Editor-Dialog)
+- [The Card Stamp](The-Card-Stamp)

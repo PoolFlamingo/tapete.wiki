@@ -10,7 +10,7 @@ Code: `src/features/shell/` and `src/features/settings/`.
 
 | File | Responsibility |
 |---|---|
-| `app-shell.tsx` | `AppShell`: header + main area; `NombreDeck` (inline deck-name input); mounts `<Tutorial />` and calls `useTutorialInicial()` ([Tutorials](Tutorials)); mounts `<ConfirmarCierre />`; `cambiarVista` asks before leaving Design with an unsaved card (below); `useEnlacesEntrantes` (`src/features/salas/enlaces-entrantes.ts`) switches to Play when an invitation link `proxybuilder://unirse/<code>` (or `tapete://unirse/<code>`) arrives and is accepted (it is refused with a toast while a game is running; [Online Play](Online-Play)). |
+| `app-shell.tsx` | `AppShell`: header + main area; `NombreDeck` (inline deck-name input); mounts `<Tutorial />` and calls `useTutorialInicial()` ([Tutorials](Tutorials)); mounts `<ConfirmarCierre />`; `cambiarVista` asks before leaving Design with an unsaved card (below); `useEnlacesEntrantes` (`src/features/amigos/enlaces.ts`) switches to Play when a game link `tapete://unirse/<code>` (or `proxybuilder://unirse/<code>`) arrives and is accepted (it is refused with a toast while a game is running; [Online Play](Online-Play)), and opens «Amigos» with the code filled in for a `tapete://amigo/<code>` link ([Friends and Messages](Friends-and-Messages)). |
 | `scroll-por-vista.ts` | `useScrollPorVista(vista, raiz)`: remembers the scroll of each view and puts it back when returning (below). |
 | `confirmar-cierre.tsx` | `ConfirmarCierre`: the guard that asks before the window closes when something would be lost (below). |
 | `use-deck-inicial.ts` | `useDeckInicial()`: boot of deck, autosave, plan, undo/redo keys. |
@@ -39,7 +39,7 @@ Several of these elements carry a `data-tutorial` attribute (`pestanas`, `nombre
 
 `vista === "deck"`: `ResizablePanelGroup` horizontal with `izquierda` (decklist, default 22 %, min 260 px), `centro` (preview, min 360 px), `derecha` (export, default 22 %, min 260 px) and two handles with grips. Sizes persist in `localStorage["proxybuilder.paneles"]` through `useDefaultLayout`. The other views are a plain switch on `vista`: `disenar`, `mesa` and, for anything else, `biblioteca` render the screen `App` passes in. `mesa` is `MesaScreen` (`src/features/mesa/mesa-screen.tsx`, [Game Table](Game-Table)): it asks Rust `mesa_estado` once and, until then, renders nothing; with no game open it shows the entrance `EntradaMesa`, otherwise the table. Leaving the tab keeps the game open in Rust and saves it (`guardar()` on unmount); coming back picks it up as it was.
 
-The entrance (`src/features/mesa/entrada.tsx`) has the deck list of the library (search box, «Historial» of finished games, the most recently opened deck preselected), the «Partida a medias» card when a saved game exists («Seguir la partida» / «Descartar»), the player name, format, list to play (required in Commander when the deck has more than 100 cards), lives, mulligan, the turn helps, the sparring intensity and «Tapete de este deck…», and four ways to start: «Solitario» (asks first if it would replace the saved game, as does starting a local game), «Con amigos…» (rooms server), «Partida local…» and «En red…» («Con amigos…» turns into «Volver a la sala de amigos» and «En red…» into «Volver a la partida en red» while one of their rooms is open). The options scroll on their own and the start buttons stay fixed below; a disabled start button says why in its tooltip. The window minimum is 960 x 640 and the default 1440 x 900 (`src-tauri/tauri.conf.json`).
+The entrance (`src/features/mesa/entrada.tsx`) has the deck list of the library (search box, «Historial» of finished games, the most recently opened deck preselected), the «Partida a medias» card when a saved game exists («Seguir la partida» / «Descartar»), the player name, format, list to play (required in Commander when the deck has more than 100 cards), lives, mulligan, the turn helps, the sparring intensity and «Tapete de este deck…», and four ways to start: «Solitario» (asks first if it would replace the saved game, as does starting a local game), «Con amigos…» (opens «Amigos», [Friends and Messages](Friends-and-Messages)), «Partida local…» and «En red…» («En red…» turns into «Volver a la partida en red» while an online game is open). The options scroll on their own and the start buttons stay fixed below; a disabled start button says why in its tooltip. The window minimum is 960 x 640 and the default 1440 x 900 (`src-tauri/tauri.conf.json`).
 
 ### The shell by format
 
@@ -163,7 +163,7 @@ Decision: the window is created **hidden** with a dark background colour and sho
 
 ## Settings dialog (`src/features/settings/settings-dialog.tsx`)
 
-Opened by the **Settings** button (`AppShell` keeps `open` in local state). `DialogContent` is `sm:max-w-3xl` with `cambiosSinGuardar={false}` (nothing to lose when closing). The header shows the version read once with `getVersion()` from `@tauri-apps/api/app` ("Proxy Builder v2.5.3") and, when an update is downloaded, the `ReiniciarParaActualizar` button. Its description lists what is inside: «Idioma, aspecto, mesa de juego, actualizaciones y almacenamiento.».
+Opened by the **Settings** button (`AppShell` keeps `open` in local state). `DialogContent` is `sm:max-w-3xl` with `cambiosSinGuardar={false}` (nothing to lose when closing). The header shows the version read once with `getVersion()` from `@tauri-apps/api/app` ("Tapete v4.0.0") and, when an update is downloaded, the `ReiniciarParaActualizar` button. Its description lists what is inside: «Idioma, aspecto, mesa de juego, actualizaciones y almacenamiento.».
 
 Body, top to bottom:
 
@@ -253,7 +253,7 @@ The toast strings read the current language through a ref (`textos.current = lan
 | Window size, position, maximised | automatic | `tauri-plugin-window-state` (visibility excluded) |
 | Print settings (page size, card size, margins, bleed, cut guides, etc.) and export presets | Export panel | Inside the deck (`Deck.settings`, saved with the deck); presets in Rust (`preset_*` commands). See [Export](Export). |
 
-Factory values worth knowing (they are product decisions, not accidents): interface language English; theme Amber Minimal in dark mode with matte material; preview zoom 80 % (on a phone, the first time sheets appear the zoom fits the sheet to the screen width); preview quality 488 px (244 px with touch on a phone or tablet; a touch laptop counts as desktop and keeps 488); on a touch device the game table starts with shadows off and CSS 3D dice (`mesaDeFabricaPara` in `ui-store.ts`; whatever the person saved wins); "ask before replacing cards" on; auto-update on. Print defaults (2 mm gap, bleed 0, cut guides off, "Fill corners" off) live in the layout/export code, see [Layout Engine](Layout-Engine).
+Factory values worth knowing (they are product decisions, not accidents): interface language English; theme Nature (a green, like the logo) in dark mode with matte material; preview zoom 80 % (on a phone, the first time sheets appear the zoom fits the sheet to the screen width); preview quality 488 px (244 px with touch on a phone or tablet; a touch laptop counts as desktop and keeps 488); on a touch device the game table starts with shadows off and CSS 3D dice (`mesaDeFabricaPara` in `ui-store.ts`; whatever the person saved wins); "ask before replacing cards" on; auto-update on. Print defaults (2 mm gap, bleed 0, cut guides off, "Fill corners" off) live in the layout/export code, see [Layout Engine](Layout-Engine).
 
 ## Remembered folders (file dialogs)
 
@@ -289,7 +289,7 @@ Rationale: deck images live in the blob store (they are data), the cache only ho
 | Closing the window with a job, a download, an unsaved card, a busy dialog, a failed deck save or a game open | `ConfirmarCierre` asks; "Close anyway" cancels the job, saves the game and closes. |
 | Closing the window with nothing pending | The deck is flushed and the window closes without a dialog. |
 | `destroy()` fails | Toast "The window could not be closed." |
-| Selected installed theme no longer exists | `SincronizarTemas` resets to Amber Minimal. |
+| Selected installed theme no longer exists | `SincronizarTemas` resets to Nature. |
 
 ## Where to start when extending
 

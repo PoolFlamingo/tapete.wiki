@@ -108,7 +108,7 @@ La **identidad técnica no cambia**, a propósito: es lo que hace que una copia 
 | Carpetas de datos, fichero de log `proxy-builder.log`, claves de `localStorage` `proxybuilder.*` | Los mismos datos con el nombre viejo y con el nuevo |
 | ALPN `proxy-builder/*/1`, códigos `PB1-` / `PBD1-` | Una copia 3.x y una 4.0 siguen jugando y pasándose decks |
 | `.pbdeck` y el formato de su manifiesto; tipo del fichero de identidad `proxy-builder-identidad` | Los ficheros de versiones anteriores se siguen abriendo, y las versiones anteriores abren los nuevos |
-| Enlaces `proxybuilder://` (se siguen generando; `tapete://` también se acepta desde la 3.6.0) | Una copia 3.5 o anterior solo entiende `proxybuilder://` |
+| Enlaces `proxybuilder://` (se siguen aceptando; la app ahora comparte los de la web, `https://tapete.zodhub.app/join/…`, y `tapete://` se acepta desde la 3.6.0) | Los enlaces ya enviados siguen abriendo la app, y una copia 3.5 o anterior solo entiende `proxybuilder://` |
 | Nombres de crates y paquetes, ejecutable `proxy-builder`, repositorio de packs `proxy-builder-packs`, alias del Android Keystore | Nombres internos que nadie ve; el alias del Keystore sella la clave de la identidad, y con otro no se podría abrir |
 
 Como cambia `productName`, los instaladores dejarían si no **dos apps** instaladas una al lado de otra (la carpeta de instalación, la entrada de «Desinstalar» de Windows y el nombre del paquete de Linux salen de él). Por eso cada instalador reemplaza al viejo:
@@ -176,7 +176,7 @@ La única feature de Cargo del crate de la app. Con ella, el actualizador lee el
 | `update_status` | Devuelve `ActualizacionEstado` |
 | `update_check` | Devuelve `Option<ActualizacionInfo>` |
 | `update_download(version)` | Emite `update://progress` con `ActualizacionProgressEvent { hecho, total }` (`total` es 0 cuando el servidor no lo dice) |
-| `update_install(version)` | **Guardas de ocupado**, las dos antes de hacer nada. Primero la partida: si `AppState::hay_partida()` (hay una sesión en `AppState.mesa`, aunque se esté en otra pestaña) devuelve `Busy` con `params.motivo = "partida"`, que `src/lib/errores.ts` (`MOTIVOS.Busy.partida`) enseña como «Hay una partida abierta: termínala o sal de la mesa para actualizar.». Después `AppState::ocupado()`: true mientras esté vivo cualquier guarda `TrabajoEnMarcha` de `AppState::trabajo()` (exportar, resolver una lista, lote de OCR, lote de diseño, descargas, preparar una partida o una sala; véanse `commands/export.rs`, `cards.rs`, `identify.rs`, `diseno.rs`, `fuentes.rs`, `mesa.rs`, `red.rs`, `salas.rs`) o hay una partida abierta; ese `Busy` no lleva `motivo` y sale con el general «Hay un trabajo en marcha; espera a que termine.». Test `con_partida_la_app_esta_ocupada`. Motivo: reiniciar en mitad de una exportación de PDF la perdería, y en mitad de una partida la cerraría bajo quien juega (queda guardada, pero la sesión se acaba) |
+| `update_install(version)` | **Guardas de ocupado**, las dos antes de hacer nada. Primero la partida: si `AppState::hay_partida()` (hay una sesión en `AppState.mesa`, aunque se esté en otra pestaña) devuelve `Busy` con `params.motivo = "partida"`, que `src/lib/errores.ts` (`MOTIVOS.Busy.partida`) enseña como «Hay una partida abierta: termínala o sal de la mesa para actualizar.». Después `AppState::ocupado()`: true mientras esté vivo cualquier guarda `TrabajoEnMarcha` de `AppState::trabajo()` (exportar, resolver una lista, lote de OCR, lote de diseño, descargas, preparar una partida; véanse `commands/export.rs`, `cards.rs`, `identify.rs`, `diseno.rs`, `fuentes.rs`, `mesa.rs`, `red.rs`) o hay una partida abierta; ese `Busy` no lleva `motivo` y sale con el general «Hay un trabajo en marcha; espera a que termine.». Test `con_partida_la_app_esta_ocupada`. Motivo: reiniciar en mitad de una exportación de PDF la perdería, y en mitad de una partida la cerraría bajo quien juega (queda guardada, pero la sesión se acaba) |
 
 Los cuatro comandos están registrados en `src-tauri/src/lib.rs` y tipados en `src/lib/ipc.ts` (`update_status`, `update_check`, `update_download`, `update_install`; evento `update://progress`). `ActualizacionInfo`, `ActualizacionEstado` y `ActualizacionProgressEvent` los exporta ts-rs a `src/bindings/`.
 
@@ -266,6 +266,7 @@ La instalación no se rechaza sin más: espera a que quien juega salga de la mes
 | Relanzar trabajos fallidos | Los fallos transitorios de red en las entradas de la matriz se pueden relanzar en GitHub Actions; el borrador acumula lo que hayan subido las entradas |
 
 ## Véase también
+- [Cambio de nombre a Tapete](Cambio-de-nombre-a-Tapete)
 
 - [Tests y CI](Tests-y-CI), [Preparación del entorno de desarrollo](Preparación-del-entorno-de-desarrollo)
 - [Ajustes y shell](Ajustes-y-shell), [Stores de estado](Stores-de-estado)

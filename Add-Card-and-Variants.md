@@ -4,7 +4,7 @@
 
 The dialogs in `src/features/variants/` that put a single card into the deck from Scryfall ("Add card"), swap the printing of a card already in the deck ("Change variant"), and link an own-image card to its real Scryfall card ("Link with a card", one at a time or in bulk). They all share one results grid and one fetch helper, and talk to Rust through `card_search`, `card_prints`, `card_fetch` and friends.
 
-Screenshots: ![Add card](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/anadir-carta.jpg) ![Variants](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/en/variantes.jpg)
+Screenshots: ![Add card](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/anadir-carta.jpg) ![Variants](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/variantes.jpg)
 
 ## Files
 

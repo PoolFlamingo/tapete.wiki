@@ -155,7 +155,7 @@ Puntos de entrada: el botón «Vincular con una carta» del panel de la lista (t
 
 El paso de revisión es la red de seguridad: Rust solo *propone*; nada se vincula hasta que el usuario confirma.
 
-Capturas (interfaz en español): ![Vincular una carta](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/vincular-una.jpg) ![Vincular todo el mazo](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/vincular-todo-el-deck.jpg)
+Capturas (interfaz en español): ![Vincular una carta](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/vincular-una.jpg) ![Vincular todo el mazo](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/vincular-todo-el-deck.jpg)
 
 ## Modos de fallo
 

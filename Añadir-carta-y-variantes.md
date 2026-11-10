@@ -4,7 +4,7 @@
 
 Los diálogos de `src/features/variants/` que meten una sola carta de Scryfall en el mazo («Añadir carta»), cambian la impresión de una carta que ya está en el mazo («Variante») y vinculan una carta con imagen propia a su carta real de Scryfall («Vincular con una carta», una a una o en bloque). Todos comparten una misma rejilla de resultados y una misma función de descarga, y hablan con Rust mediante `card_search`, `card_prints`, `card_fetch` y compañía.
 
-Capturas: ![Añadir carta](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/anadir-carta.jpg) ![Variantes](https://raw.githubusercontent.com/PoolFlamingo/proxy-builder/main/docs/presentacion/variantes.jpg)
+Capturas: ![Añadir carta](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/anadir-carta.jpg) ![Variantes](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/variantes.jpg)
 
 ## Ficheros
 

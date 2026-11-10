@@ -189,6 +189,15 @@ What only Android does is written in Kotlin in one small plugin of our own, `src
 
 On desktop each one is a no-op (`Ok`) when there is nothing to do (screen, bars, multicast) or returns `Unsupported` when it makes no sense without Android; a command that uses them treats `Unsupported` as "nothing to do" when that is the case. Why our own plugin and not `tauri-plugin-sharekit` or `tauri-plugin-android-installer`: they were pre-release or very new, and these are three short intents; our own depends on no third party and is the place where an iOS equivalent would live (an `ios/` folder in Swift).
 
+## Release build and R8
+
+The release APK goes through R8 in full mode (the default since AGP 9); the `android dev` build does not. In full mode a library's `-keep class X` no longer keeps its constructors, so anything a library creates by reflection with the empty constructor disappears and only fails in the release. Two cases are covered:
+
+- `plugins/android-extra/android/consumer-rules.pro`: `-keep class * extends androidx.room.RoomDatabase { <init>(); }`. WorkManager (used by `AvisosAmigos`) stores its queue in a Room database built by reflection (`WorkDatabase_Impl()`) from `androidx.startup.InitializationProvider` when the process starts. Without it the app closes as soon as it opens. The same file keeps `Nativo` and `AvisosAmigos` by name (JNI and WorkManager look them up that way).
+- `gen/android/app/proguard-rules.pro`: `-keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }`, for the ML Kit pieces of the QR scanner (`ComponentDiscovery`).
+
+**How to check a new Android dependency:** build the release for the emulator (`pnpm tauri android build --apk --target x86_64`), `zipalign` and sign it with the debug key (`apksigner`), install it and read `adb logcat` for `FATAL`, `NoSuchMethodException` or `ComponentDiscovery` warnings. A debug build passing proves nothing about R8.
+
 ## Backups
 
 Android's automatic backup is on, but `identidad/` and `logs/` are excluded (`res/xml/backup_rules.xml` up to Android 11, `res/xml/data_extraction_rules.xml` from 12, the latter also for device-to-device transfer). The sealed key could not be opened on another phone anyway. **The backup is not a way to keep a library:** Google's quota is 25 MB per app, and above it Android backs up nothing (`bmgr backupnow` answers «Size quota exceeded» with a 69 MB library). A deck is kept safe with `.pbdeck` or Deck Sharing.

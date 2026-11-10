@@ -189,6 +189,15 @@ Lo que solo hace Android está escrito en Kotlin en un único plugin propio y pe
 
 En escritorio cada una no hace nada (`Ok`) cuando no hay nada que hacer (pantalla, barras, multicast) o devuelve `Unsupported` cuando no tiene sentido sin Android; un comando que las usa trata `Unsupported` como «nada que hacer» cuando es el caso. Por qué un plugin propio y no `tauri-plugin-sharekit` ni `tauri-plugin-android-installer`: estaban en versión previa o eran muy nuevos, y esto son tres intents cortos; el propio no depende de terceros y es el sitio donde viviría el equivalente de iOS (una carpeta `ios/` en Swift).
 
+## La build de release y R8
+
+El APK de release pasa por R8 en modo completo (el de fábrica desde AGP 9); la build de `android dev`, no. En modo completo un `-keep class X` de una librería ya no conserva sus constructores, así que lo que una librería crea por reflexión con el constructor vacío desaparece y solo falla en la release. Hay dos casos cubiertos:
+
+- `plugins/android-extra/android/consumer-rules.pro`: `-keep class * extends androidx.room.RoomDatabase { <init>(); }`. WorkManager (lo usa `AvisosAmigos`) guarda su cola en una base de datos de Room que se crea por reflexión (`WorkDatabase_Impl()`) desde `androidx.startup.InitializationProvider` al arrancar el proceso. Sin ella la app se cierra nada más abrirse. El mismo fichero conserva `Nativo` y `AvisosAmigos` por su nombre (JNI y WorkManager los buscan así).
+- `gen/android/app/proguard-rules.pro`: `-keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }`, para las piezas de ML Kit del lector de QR (`ComponentDiscovery`).
+
+**Cómo comprobar una dependencia de Android nueva:** compilar la release para el emulador (`pnpm tauri android build --apk --target x86_64`), pasarle `zipalign` y firmarla con la clave de depuración (`apksigner`), instalarla y mirar en `adb logcat` si hay `FATAL`, `NoSuchMethodException` o avisos de `ComponentDiscovery`. Que la build de depuración funcione no dice nada de R8.
+
 ## Copias de seguridad
 
 La copia automática de Android está encendida, pero `identidad/` y `logs/` quedan fuera (`res/xml/backup_rules.xml` hasta Android 11 y `res/xml/data_extraction_rules.xml` desde el 12, este también para pasar datos a un móvil nuevo). La clave sellada tampoco se podría abrir en otro móvil. **La copia no sirve para conservar una biblioteca:** la cuota de Google es de 25 MB por app y, si se pasa, Android no copia nada (`bmgr backupnow` contesta «Size quota exceeded» con una biblioteca de 69 MB). Un deck se conserva con un `.pbdeck` o con Pasar decks.

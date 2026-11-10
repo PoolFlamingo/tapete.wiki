@@ -105,8 +105,9 @@ Timing:
 
 | Situation | Next round |
 |---|---|
+| Something changed on the server (`cambio` over `/events`, see below) | Right away |
 | Normal | 60 s (`NORMAL`) |
-| A conversation is open (`amigos_ritmo(true)`) | 10 s (`CON_CHAT`), and one round right away when it opens |
+| A conversation is open (`amigos_ritmo(true)`) and `/events` is not connected | 10 s (`CON_CHAT`), and one round right away when it opens |
 | App in the background (`ciclo.rs` calls `segundo_plano(true)`) | No calls at all; the loop just waits. Coming back triggers a round |
 | Server or network failure | 60 s, 120 s, 240 s, 480 s, then 600 s (`MAX_ESPERA`) for every further failure; the error is shown in the state and cleared by the next good round |
 
@@ -122,7 +123,8 @@ sequenceDiagram
     A->>S: POST /messages {to, ciphertext, clientId} (signed)
     S-->>A: 201 {id}
     A->>A: mark «enviado»
-    loop every 60 s (10 s with a chat open)
+    S-->>B: event: cambio (over /events)
+    loop right away, and every 60 s as a safety net
         B->>S: GET /sync?since=cursor (signed)
         S-->>B: friends, requests, messages, receipts, cursor
         B->>B: verify A's key, open box, store, emit amigos://mensajes
@@ -135,6 +137,36 @@ sequenceDiagram
 ```
 
 Message states (`amigos_mensajes.estado`): mine go `pendiente` → `enviado` → `entregado`, or `fallido` when the server refuses (not friends, inbox full…; network errors leave them `pendiente`). `amigos_reintentar` resends a failed one with the same `clientId`. Received ones are `recibido`; the unique index on `id_servidor` stops duplicates when an `ack` was lost.
+
+## Real time: `/events` (SSE)
+
+While the app is in front it keeps one connection open to the server: `GET /events`, a Server-Sent Events stream (`amigos/directo.rs`). It is signed like every other request (the signature only opens it) and carries no data of its own:
+
+| Event | What the app does |
+|---|---|
+| `hola` (on connect) | Wakes the sync loop to catch up (`Amigos::ya()`) |
+| `cambio` | Wakes the sync loop: something of mine changed |
+| `escribiendo` `{from}` | Emits `amigos://escribiendo` with that friend's key |
+| `: latido` comment every 20 s | Nothing; it keeps proxies (Cloudflare cuts after 100 s of silence) and the app's 60 s read timeout happy |
+
+The server sends `cambio` on a new message, a delivery receipt, a friend request (new, accepted, declined or withdrawn), a friend removing or blocking me or deleting their account, a friend's `hello` (new nickname or encryption key), and a friend connecting (so they show «online» at once: `online` is also true while their `/events` is open). **Why no data in the event:** everything still goes through `sync`, with its signatures, permissions and encryption; the stream only says *when* to look. That keeps the server's push path trivial and the app's logic in one place.
+
+Details:
+
+- One reader (`LectorSse`, in `cliente.rs`) cuts the stream into events, tolerating chunks split anywhere and `\r\n`.
+- `en_directo` is true while connected: then an open chat no longer speeds the loop up to 10 s. The 60 s round stays as a safety net (and refreshes «last seen»).
+- Reconnection: 2 s, doubling up to 2 min; a connection that lasted over a minute resets the wait. A 404 that is **not** a JSON error from the API (an old server without the route) stops the listener, and only the periodic sync remains. A 404 with `{code}` (for example `not_registered`, when the stream races the first `hello`) is just retried.
+- `Amigos.cortar` (`notify_waiters`, so no stale notice cuts the next connection) closes it when the app goes to the background on a phone, when friends are switched off and when the identity changes; the connection also checks on every chunk that it should still be open (app in front, friends on, same key).
+- On the server the listeners live in the process memory (`lib/dominio/eventos.ts`); the server runs as a single PM2 process. A client not connected gets nothing and finds out in its next `sync`.
+
+## Typing
+
+While I write in a conversation, `amigos_escribiendo(clave)` sends `POST /typing {to}` at most every 3 s (only with text in the field; sending a message resets the timer). The server forwards it as `escribiendo` only if we are friends with no block, and stores nothing; its answer is the same either way. The screen keeps «Escribiendo…» for 6 s after the last notice (`ESCRIBIENDO_MS`, `useEscribiendo` in `amigos-store.ts`), and clears it as soon as a message from that friend arrives. It shows under the name in the conversation and in the friend's row of the list.
+
+## My name, and a friend's name and note
+
+- **My name** («Tu nombre», top of the list, `TuNombre` in `nombres.tsx`) is the same device name used to pass decks (`pasar_nombre`/`pasar_nombre_set`, setting `red.apodo`; empty = the device's own name). Saving it wakes the loop; the `hello` fingerprint changed, so the next round re-introduces itself and the server tells my friends at once.
+- **A friend's name and note** («Nombre y nota» in the friend's ⋯ menu, `NombreYNota`): a name only I see (up to 32 characters, `alias`) and a private note (up to 500, `nota`), like the friend notes of some online games. Stored only on this device (`amigos_alias`, migration 0011) through `amigos_personal(clave, alias, nota)`; empty clears each. The friend never sees them and the server does not know them. The name I gave is shown first everywhere (`nombreAmigo`: list, conversation, report dialog, system notifications), with their own name underneath; the note shows as a dashed bar at the top of the conversation (tap to edit) and as an icon in the list. Removing or blocking the friend, or leaving friends with local deletion, forgets them too.
 
 ## Notifications
 
@@ -214,6 +246,8 @@ Migration `0010_amigos.sql`:
 - `amigos_mensajes`: the decrypted conversation (`amigo` = friend's identity hex, `mio`, `tipo`, `texto`, `enviado` = sender's clock, `orden` = this device's clock, which orders the conversation, `estado`, `id_cliente`, `id_servidor`).
 - `amigos_claves`: per friend, the last seen encryption key, `verificado`, `cambio` and `leido_hasta` (unread counts).
 
+Migration `0011_amigos_alias.sql`: `amigos_alias` (`amigo`, `alias`, `nota`), what I note about a friend, only for me. A separate table because an `amigos_claves` row is born with the friend's encryption key, and these can be set before; a row with neither is deleted.
+
 Settings in `app_settings`: `amigos.activo`, `amigos.cursor`, `amigos.hola`, `amigos.codigo`.
 
 ## Errors
@@ -230,6 +264,8 @@ Server errors (`{ code, params }`) reach the screen as `ErrorCode::Server` with 
 - `pruebas_servidor.rs` (`#[ignore]`) runs two fresh identities against a real server: register, befriend, exchange an encrypted message and an invitation, acknowledge, and see the delivery receipt. Run with `PB_TAPETE=http://127.0.0.1:1530 cargo test --lib amigos::pruebas_servidor -- --ignored`.
 - `pruebas_servidor.rs` also checks the background path against the real server: one notification with the nickname, none on the next round, and the message still pending for the app.
 - `fondo.rs` checks one notification per friend without the text, no repeats, ids collected by the app dropped, undecryptable messages ignored, and nothing without the screen's texts.
+- `cliente.rs` reads an SSE stream split anywhere; `store/amigos.rs` sets, clears and forgets a friend's name and note; `fondo.rs` uses the name I gave in the notification.
+- On the server, `lib/dominio/eventos.test.ts` (who gets each notice) and `tests/api/directo.test.ts` (request, acceptance, message and typing arrive over `/events`; typing only from a friend; online while connected).
 - `avisar.rs` checks that a notification carries the nickname and never the text; `src/features/amigos/__tests__/visto.test.ts` covers the relative time.
 
 ## See also

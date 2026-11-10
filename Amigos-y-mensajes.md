@@ -105,8 +105,9 @@ Ritmo:
 
 | Situación | Siguiente vuelta |
 |---|---|
+| Algo cambió en el servidor (`cambio` por `/events`, ver abajo) | Al momento |
 | Normal | 60 s (`NORMAL`) |
-| Con una conversación abierta (`amigos_ritmo(true)`) | 10 s (`CON_CHAT`), y una vuelta en el momento de abrirla |
+| Con una conversación abierta (`amigos_ritmo(true)`) y `/events` sin conectar | 10 s (`CON_CHAT`), y una vuelta en el momento de abrirla |
 | App en segundo plano (`ciclo.rs` llama a `segundo_plano(true)`) | Ninguna llamada; el bucle solo espera. Al volver, una vuelta |
 | Fallo del servidor o de la red | 60 s, 120 s, 240 s, 480 s y luego 600 s (`MAX_ESPERA`) en cada fallo siguiente; el error se ve en el estado y se limpia con la siguiente vuelta buena |
 
@@ -122,7 +123,8 @@ sequenceDiagram
     A->>S: POST /messages {to, ciphertext, clientId} (firmada)
     S-->>A: 201 {id}
     A->>A: marca «enviado»
-    loop cada 60 s (10 s con un chat abierto)
+    S-->>B: event: cambio (por /events)
+    loop al momento, y cada 60 s como red de seguridad
         B->>S: GET /sync?since=cursor (firmada)
         S-->>B: amigos, solicitudes, mensajes, acuses, cursor
         B->>B: comprueba la clave de A, abre la caja, guarda, emite amigos://mensajes
@@ -135,6 +137,36 @@ sequenceDiagram
 ```
 
 Estados de un mensaje (`amigos_mensajes.estado`): los míos pasan de `pendiente` a `enviado` y a `entregado`, o a `fallido` si el servidor dice que no (no sois amigos, bandeja llena…; un fallo de red los deja `pendiente`). `amigos_reintentar` vuelve a mandar uno fallido con el mismo `clientId`. Los recibidos son `recibido`; el índice único de `id_servidor` evita duplicados si se perdió un `ack`.
+
+## En directo: `/events` (SSE)
+
+Mientras la app está delante, mantiene una conexión abierta con el servidor: `GET /events`, un stream de Server-Sent Events (`amigos/directo.rs`). Va firmada como las demás peticiones (la firma solo sirve para abrirla) y no lleva datos propios:
+
+| Evento | Qué hace la app |
+|---|---|
+| `hola` (al conectar) | Despierta el bucle de sincronización para ponerse al día (`Amigos::ya()`) |
+| `cambio` | Despierta el bucle: algo mío ha cambiado |
+| `escribiendo` `{from}` | Emite `amigos://escribiendo` con la clave de ese amigo |
+| Comentario `: latido` cada 20 s | Nada; mantiene vivos los proxies (Cloudflare corta tras 100 s sin bytes) y el tope de lectura de 60 s de la app |
+
+El servidor manda `cambio` con un mensaje nuevo, un acuse de entrega, una solicitud de amistad (nueva, aceptada, rechazada o retirada), un amigo que me quita, me bloquea o borra su cuenta, el `hello` de un amigo (apodo o clave de cifrado nuevos) y un amigo que se conecta (para que salga «en línea» al momento: `online` también vale mientras tiene `/events` abierto). **Por qué el evento no lleva datos:** todo sigue pasando por `sync`, con sus firmas, permisos y cifrado; el stream solo dice *cuándo* mirar. Así el camino de los avisos en el servidor es trivial y la lógica de la app sigue en un solo sitio.
+
+Detalles:
+
+- Un lector (`LectorSse`, en `cliente.rs`) corta el stream en eventos, aunque los trozos lleguen partidos por cualquier sitio y con `\r\n`.
+- `en_directo` vale mientras está conectado: entonces un chat abierto ya no acelera el bucle a 10 s. La vuelta de 60 s se queda como red de seguridad (y pone al día el «visto»).
+- Reconexión: 2 s, doblando hasta 2 min; una conexión que duró más de un minuto reinicia la espera. Un 404 que **no** es un error JSON del API (un servidor viejo sin la ruta) para la escucha y queda solo el `sync` periódico. Un 404 con `{code}` (por ejemplo `not_registered`, cuando el stream se adelanta al primer `hello`) solo se reintenta.
+- `Amigos.cortar` (`notify_waiters`, para que un aviso viejo no corte la siguiente conexión) la cierra cuando la app pasa a segundo plano en un móvil, cuando se apagan los amigos y cuando cambia la identidad; además, la conexión comprueba con cada trozo que debe seguir abierta (app delante, amigos activos, misma clave).
+- En el servidor, quién escucha vive en la memoria del proceso (`lib/dominio/eventos.ts`); el servidor corre como un solo proceso de PM2. Quien no está conectado no recibe nada y se entera en su siguiente `sync`.
+
+## Escribiendo
+
+Mientras escribo en una conversación, `amigos_escribiendo(clave)` manda `POST /typing {to}` como mucho cada 3 s (solo con texto en el campo; mandar un mensaje reinicia la cuenta). El servidor lo reenvía como `escribiendo` solo si somos amigos sin bloqueo, y no guarda nada; su respuesta es la misma en los dos casos. La pantalla enseña «Escribiendo…» durante 6 s desde el último aviso (`ESCRIBIENDO_MS`, `useEscribiendo` en `amigos-store.ts`) y lo quita en cuanto llega un mensaje de ese amigo. Sale bajo el nombre en la conversación y en la fila del amigo en la lista.
+
+## Mi nombre, y el nombre y la nota de un amigo
+
+- **Mi nombre** («Tu nombre», arriba de la lista, `TuNombre` en `nombres.tsx`) es el mismo nombre del equipo que se usa al pasar decks (`pasar_nombre`/`pasar_nombre_set`, ajuste `red.apodo`; vacío = el del dispositivo). Al guardarlo se despierta el bucle; la huella del `hello` cambió, así que la siguiente vuelta se vuelve a presentar y el servidor se lo cuenta a mis amigos al momento.
+- **Nombre y nota de un amigo** («Nombre y nota» en el ⋯ del amigo, `NombreYNota`): un nombre que solo veo yo (hasta 32 caracteres, `alias`) y una nota privada (hasta 500, `nota`), como las notas de amigos de algunos juegos en línea. Solo en este equipo (`amigos_alias`, migración 0011), con `amigos_personal(clave, alias, nota)`; vacío quita cada uno. El amigo nunca los ve y el servidor no los sabe. El nombre que le puse sale primero en todas partes (`nombreAmigo`: lista, conversación, diálogo de denuncia, avisos del sistema), con el suyo debajo; la nota sale como una barra discontinua arriba de la conversación (al tocarla se edita) y como un icono en la lista. Quitar o bloquear al amigo, o salir de amigos borrando lo local, los olvida también.
 
 ## Avisos
 
@@ -214,6 +246,8 @@ Migración `0010_amigos.sql`:
 - `amigos_mensajes`: la conversación descifrada (`amigo` = identidad del amigo en hex, `mio`, `tipo`, `texto`, `enviado` = reloj de quien lo escribió, `orden` = reloj de este equipo, que ordena la conversación, `estado`, `id_cliente`, `id_servidor`).
 - `amigos_claves`: de cada amigo, la última clave de cifrado vista, `verificado`, `cambio` y `leido_hasta` (los sin leer).
 
+Migración `0011_amigos_alias.sql`: `amigos_alias` (`amigo`, `alias`, `nota`), lo que apunto de un amigo, solo para mí. Tabla aparte porque la fila de `amigos_claves` nace con la clave de cifrado del amigo, y esto se puede poner antes; una fila sin ninguno de los dos se borra.
+
 Ajustes en `app_settings`: `amigos.activo`, `amigos.cursor`, `amigos.hola`, `amigos.codigo`.
 
 ## Errores
@@ -230,6 +264,8 @@ Los errores del servidor (`{ code, params }`) llegan a la pantalla como `ErrorCo
 - `pruebas_servidor.rs` (`#[ignore]`) lleva dos identidades nuevas contra un servidor de verdad: alta, amistad, un mensaje y una invitación cifrados, confirmación y acuse de entrega. Se lanza con `PB_TAPETE=http://127.0.0.1:1530 cargo test --lib amigos::pruebas_servidor -- --ignored`.
 - `pruebas_servidor.rs` comprueba también el camino en segundo plano contra el servidor de verdad: un aviso con el apodo, ninguno en la vuelta siguiente y el mensaje aún pendiente para la app.
 - `fondo.rs` comprueba un aviso por amigo sin el texto, que no se repite, que lo recogido por la app sale de la lista, que lo que no se descifra se ignora y que sin los textos de la pantalla no se avisa.
+- `cliente.rs` lee un stream SSE partido por cualquier sitio; `store/amigos.rs` pone, quita y olvida el nombre y la nota de un amigo; `fondo.rs` usa en el aviso el nombre que le puse.
+- En el servidor, `lib/dominio/eventos.test.ts` (a quién le llega cada aviso) y `tests/api/directo.test.ts` (solicitud, aceptación, mensaje y «escribiendo» llegan por `/events`; «escribiendo» solo de un amigo; en línea mientras está conectado).
 - `avisar.rs` comprueba que un aviso lleva el apodo y nunca el texto; `src/features/amigos/__tests__/visto.test.ts` cubre el tiempo relativo.
 
 ## Véase también

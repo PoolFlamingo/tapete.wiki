@@ -29,7 +29,7 @@ El identificador es el mismo en todos los manifiestos, así las herramientas de 
 - **Magic: The Gathering**: los nombres de las cartas, el texto de reglas, las imágenes, los símbolos de expansión y los marcos oficiales son de Wizards of the Coast. La app los descarga (Scryfall, Card Conjurer) y no los distribuye.
 - **Los recursos de terceros conservan su licencia**: las letras incluidas, Noto Color Emoji, los juegos de iconos de Iconify (`game-icons:*`, incluido el del logo, pide atribución), las plantillas del pack Balatro y su letra, y las fuentes de datos. Están en la sección «Créditos» del `README.es.md`.
 - **El contenido descargable** (los marcos «Original», packs como Balatro, letras libres, temas de tweakcn) se baja bajo demanda con un commit fijado y un SHA-256 por fichero y nunca va en los instaladores (véase [Packs de marcos](Packs-de-marcos)), así que la licencia de la app no le cambia la suya.
-- El servidor de amigos y el repositorio de packs de marcos son proyectos aparte, con su propia licencia.
+- El servidor de amigos y el repositorio de packs de marcos son proyectos aparte, con su propia licencia: el servidor es `AGPL-3.0-or-later` (la GPL para software que se usa por la red: quien ponga en marcha una copia modificada para otros tiene que ofrecerles su código), y en el de packs solo los scripts de construcción son `GPL-3.0-or-later`, mientras que cada pack conserva las condiciones de sus autores (su `CREDITS.md`).
 
 ## Las dependencias tienen que ser compatibles
 

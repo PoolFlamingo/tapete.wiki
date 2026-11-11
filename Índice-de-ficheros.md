@@ -15,6 +15,7 @@ Dónde vive cada área del repositorio y qué página de la wiki la documenta. L
 | `scripts/` | `idiomas.mjs`, `sin-title-nativo.mjs`, `release.mjs`, `release-notas.mjs`, `emoji-noto.mjs`, `iconos.mjs` (escribe `src/lib/iconos/incluidos.ts`, `pnpm iconos`), `icono.py` (termina el icono de la app después de `pnpm tauri icon`: primer plano y fondo del icono adaptable de Android, quita `icons/ios/`), `reverso.py` (reverso genérico de carta), `android-env.sh` (el entorno de Android, para cargar con `source`), `i18n-anadir.py` (añade cadenas a los 15 diccionarios sin pisarse), `sello-letras.py` (saca con fontTools los recortes CJK de las letras del sello; se vuelve a pasar si cambia un texto del sello en `ja`/`ko`/`zhs`/`zht`), `sin-hover-solo.mjs` (`pnpm check:tactil`), `__tests__/` (`idiomas.test.mjs`, `release-notas.test.mjs`) | [Tests y CI](Tests-y-CI), [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas), [Arquitectura del frontend](Arquitectura-del-frontend) |
 | `README.md`, `README.es.md`, `docs/presentacion/` | Presentación para el usuario y capturas | [Guía de usuario](Guía-de-usuario) |
 | `docs/packs-de-marcos.md` | Documento original del formato de packs | [Packs de marcos](Packs-de-marcos) |
+| `LICENSE` | Texto completo de la GPL v3 (el proyecto es `GPL-3.0-or-later`) | [Licencia](Licencia) |
 | `CLAUDE.md` | Instrucciones del proyecto para el asistente de IA | [Convenciones](Convenciones) |
 
 ## Rust: `src-tauri/` (crate de la aplicación)

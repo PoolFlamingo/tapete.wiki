@@ -26,6 +26,7 @@ Cada página describe el código tal como está ahora, con rutas y símbolos rea
 - [Tests y CI](Tests-y-CI): vitest, tests de cargo, tests dorados, cada puerta `pnpm check*`, los workflows del CI.
 - [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas): el script de release, el modelo de firma (con la clave de Android), el APK de Android, el actualizador de la app.
 - [Cambio de nombre a Tapete](Cambio-de-nombre-a-Tapete): qué tocó el paso de Proxy Builder a Tapete, qué se queda como estaba y por qué.
+- [Licencia](Licencia): GPL-3.0-or-later, dónde se declara, qué no cubre y qué licencias de dependencias son compatibles.
 - [Convenciones](Convenciones): reglas de arquitectura, diseño, i18n y código, con su razón.
 
 ### Arquitectura y aplicación Rust

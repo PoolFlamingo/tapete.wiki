@@ -26,6 +26,7 @@ Every page describes the code as it is now, with real file paths and symbols, an
 - [Testing-and-CI](Testing-and-CI): vitest, cargo tests, golden tests, every `pnpm check*` gate, the CI workflows.
 - [Releases-and-Auto-Updates](Releases-and-Auto-Updates): the release script, signing model (including the Android key), the Android APK, in-app updater.
 - [Rename-to-Tapete](Rename-to-Tapete): what the change from Proxy Builder to Tapete touched, what stays as it was and why.
+- [License](License): GPL-3.0-or-later, where it is declared, what it does not cover and which dependency licences are compatible.
 - [Conventions](Conventions): architecture, design-system, i18n and code rules with their rationale.
 
 ### Architecture and Rust application

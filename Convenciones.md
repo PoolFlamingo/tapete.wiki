@@ -103,6 +103,7 @@ Detalles: [Internacionalización](Internacionalización).
 ## Dependencias y plataforma
 
 - **Sin OpenSSL**: `reqwest` usa `rustls` con `default-features = false`; CI falla si `cargo tree -i openssl` encuentra algo.
+- **Licencias compatibles con la GPL-3.0**: Tapete es `GPL-3.0-or-later`, así que cada crate o paquete de npm que se distribuye necesita una licencia compatible (MIT, Apache-2.0, BSD, ISC, MPL-2.0…; nunca GPL-2.0-only, SSPL, BUSL, privativa ni CC NC/ND). Cómo comprobarlo, en [Licencia](Licencia).
 - **pnpm 12, no npm**, con `minimumReleaseAge: 1440` y `allowBuilds` en `pnpm-workspace.yaml`; regenera el lockfile con la versión de `packageManager`.
 - `rusqlite` se compila con SQLite `bundled` para que las tres plataformas se comporten igual. `zip` usa solo deflate (Rust puro). El OCR usa `ocrs` (Rust puro); los modelos se descargan en el primer uso, no se incluyen.
 - El contenido que no debe ir en los instaladores (marcos «Original» de Card Conjurer, packs descargables como Balatro, letras libres, letras de los temas de tweakcn) se **descarga bajo demanda con un commit fijado y un SHA-256 por fichero** y se guarda bajo `app_data_dir`. Véase [Packs de marcos](Packs-de-marcos).
@@ -158,6 +159,6 @@ Ejemplo trabajado: el actualizador. `src-tauri/src/actualizar.rs` (lógica y env
 
 - [Arquitectura](Arquitectura), [IPC y manejo de errores](IPC-y-manejo-de-errores), [Capa de aplicación Rust](Capa-de-aplicación-Rust)
 - [Arquitectura del frontend](Arquitectura-del-frontend), [Stores de estado](Stores-de-estado), [Internacionalización](Internacionalización), [Temas y skins](Temas-y-skins), [Iconos](Iconos)
-- [Tests y CI](Tests-y-CI), [Preparación del entorno de desarrollo](Preparación-del-entorno-de-desarrollo)
+- [Tests y CI](Tests-y-CI), [Preparación del entorno de desarrollo](Preparación-del-entorno-de-desarrollo), [Licencia](Licencia)
 - [Móvil](Móvil), [Pasar decks](Pasar-decks)
 - [Glosario](Glosario)

@@ -9,6 +9,7 @@
 - [Releases-and-Auto-Updates](Releases-and-Auto-Updates) · [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)
 - [Conventions](Conventions) · [Convenciones](Convenciones)
 - [Rename-to-Tapete](Rename-to-Tapete) · [Cambio de nombre a Tapete](Cambio-de-nombre-a-Tapete)
+- [License](License) · [Licencia](Licencia)
 
 **Architecture** · *Arquitectura*
 - [Architecture](Architecture) · [Arquitectura](Arquitectura)

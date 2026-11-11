@@ -15,6 +15,7 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `scripts/` | `idiomas.mjs`, `sin-title-nativo.mjs`, `release.mjs`, `release-notas.mjs`, `emoji-noto.mjs`, `iconos.mjs` (writes `src/lib/iconos/incluidos.ts`, `pnpm iconos`), `icono.py` (finishes the app icon after `pnpm tauri icon`: Android adaptive foreground and background, removes `icons/ios/`), `reverso.py` (generic card back), `android-env.sh` (the Android environment, to be sourced), `i18n-anadir.py` (adds strings to the 15 dictionaries without clashes), `sello-letras.py` (makes the CJK font subsets of the card stamp with fontTools; re-run when a `ja`/`ko`/`zhs`/`zht` stamp text changes), `sin-hover-solo.mjs` (`pnpm check:tactil`), `__tests__/` (`idiomas.test.mjs`, `release-notas.test.mjs`) | [Testing-and-CI](Testing-and-CI), [Releases-and-Auto-Updates](Releases-and-Auto-Updates), [Frontend-Architecture](Frontend-Architecture) |
 | `README.md`, `README.es.md`, `docs/presentacion/` | User-facing presentation and screenshots | [User-Guide](User-Guide) |
 | `docs/packs-de-marcos.md` | Original pack-format document | [Frame-Packs](Frame-Packs) |
+| `LICENSE` | Full text of the GPL v3 (the project is `GPL-3.0-or-later`) | [License](License) |
 | `CLAUDE.md` | Project instructions for the AI assistant | [Conventions](Conventions) |
 
 ## Rust: `src-tauri/` (application crate)

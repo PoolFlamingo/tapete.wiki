@@ -39,3 +39,4 @@ The old name described one function (proxies) and made the app look like a «pro
 - [The Card Stamp](The-Card-Stamp)
 - [Friends and Messages](Friends-and-Messages)
 - [Conventions](Conventions)
+- [License](License)

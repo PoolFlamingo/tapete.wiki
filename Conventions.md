@@ -103,6 +103,7 @@ Details: [Internationalization](Internationalization).
 ## Dependencies and platform
 
 - **No OpenSSL**: `reqwest` uses `rustls` with `default-features = false`; CI fails if `cargo tree -i openssl` finds anything.
+- **Licences must be GPL-3.0-compatible**: Tapete is `GPL-3.0-or-later`, so every crate or npm package that ships needs a compatible licence (MIT, Apache-2.0, BSD, ISC, MPL-2.0…; never GPL-2.0-only, SSPL, BUSL, proprietary or CC NC/ND). How to check, in [License](License).
 - **pnpm 12, not npm**, with `minimumReleaseAge: 1440` and `allowBuilds` in `pnpm-workspace.yaml`; regenerate the lockfile with the `packageManager` version.
 - `rusqlite` is built with `bundled` SQLite so all three platforms behave the same. `zip` uses only deflate (pure Rust). OCR uses `ocrs` (pure Rust); models are downloaded on first use, not shipped.
 - Content that should not ship in installers (Card Conjurer "Original" frames, downloadable packs such as Balatro, free fonts, tweakcn theme fonts) is **downloaded on demand with a pinned commit and a SHA-256 per file** and stored under `app_data_dir`. See [Frame Packs](Frame-Packs).
@@ -158,6 +159,6 @@ Worked example: the updater. `src-tauri/src/actualizar.rs` (logic and plugin wra
 
 - [Architecture](Architecture), [IPC and Error Handling](IPC-and-Error-Handling), [Rust App Layer](Rust-App-Layer)
 - [Frontend Architecture](Frontend-Architecture), [State Stores](State-Stores), [Internationalization](Internationalization), [Themes and Skins](Themes-and-Skins), [Icons](Icons)
-- [Testing and CI](Testing-and-CI), [Development Setup](Development-Setup)
+- [Testing and CI](Testing-and-CI), [Development Setup](Development-Setup), [License](License)
 - [Mobile](Mobile), [Deck Sharing](Deck-Sharing)
 - [Glossary](Glossary)

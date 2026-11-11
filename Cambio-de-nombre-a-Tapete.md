@@ -39,3 +39,4 @@ El nombre viejo describía una sola función (las proxies) y hacía parecer la a
 - [El sello de las cartas](El-sello-de-las-cartas)
 - [Amigos y mensajes](Amigos-y-mensajes)
 - [Convenciones](Convenciones)
+- [Licencia](Licencia)

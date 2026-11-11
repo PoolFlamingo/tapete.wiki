@@ -319,7 +319,7 @@ The only downloadable pack so far (`id: balatro`, version 2, `escalado: pixel`).
 
 When the manifest moves to a new commit of the packs repository, an installed pack shows the changed files as pending (`faltan`) until the user downloads it again from "Fonts, frames and symbols" ("Letras, marcos y símbolos"); a change that only touches the layouts is a single file, `pack.json`. Inferred: until then the installed copy keeps loading with its previous layouts, because packs are read from disk whatever the manifest says.
 
-Credits are in the pack's `CREDITS.md` (templates by a community artist redistributed with permission; Balatro belongs to its publisher; the cards are proxies for playing, not selling).
+Credits are in the pack's `CREDITS.md`. The original templates and sample cards are by **u/Poke_Hybrids** ([original post](https://www.reddit.com/r/mtg/comments/1fglapq/balatrothemed_mtg_proxy_deck/)); PoolFlamingo integrated them into Tapete as this pack but is not their original creator. Express permission to redistribute them within Tapete is **pending confirmation**, and no licence for them is stated. Balatro belongs to its publisher, and the cards are proxies for playing, not selling.
 
 ## The pack authoring repository
 

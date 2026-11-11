@@ -319,7 +319,7 @@ El único pack descargable hasta ahora (`id: balatro`, versión 2, `escalado: pi
 
 Cuando el manifiesto pasa a un commit nuevo del repositorio de packs, un pack instalado muestra los ficheros cambiados como pendientes (`faltan`) hasta que el usuario lo vuelve a descargar desde «Letras, marcos y símbolos»; un cambio que solo toca los layouts es un único fichero, `pack.json`. Deducido: mientras tanto la copia instalada sigue cargando con sus layouts anteriores, porque los packs se leen del disco diga lo que diga el manifiesto.
 
-Los créditos están en el `CREDITS.md` del pack (plantillas de una artista de la comunidad redistribuidas con permiso; Balatro pertenece a su editor; las cartas son proxies para jugar, no para vender).
+Los créditos están en el `CREDITS.md` del pack. Las plantillas y las cartas de ejemplo originales son de **u/Poke_Hybrids** ([publicación original](https://www.reddit.com/r/mtg/comments/1fglapq/balatrothemed_mtg_proxy_deck/)); PoolFlamingo las ha integrado en Tapete como este pack, pero no es su creador original. La autorización expresa para redistribuirlas dentro de Tapete está **pendiente de confirmación**, y no consta ninguna licencia para ellas. Balatro pertenece a su editor, y las cartas son proxies para jugar, no para vender.
 
 ## El repositorio de creación de packs
 

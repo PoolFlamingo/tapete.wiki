@@ -40,7 +40,7 @@ All are registered in `src-tauri/src/lib.rs` and typed in `src/lib/ipc.ts`. Erro
 
 | Command | Purpose |
 |---|---|
-| `design_draft(card, usados, collection, lang?)` | Build a `DesignDraft` for a deck card; `lang` (default Spanish) is the deck's design language, whose printing is fetched too (`borrador::datos_de`) and whose texts are pre-filled (`borrador::poner_textos`). Fails with `InvalidInput { motivo: "sin_vincular" }` if the card has no Scryfall id (`borrador::id_scryfall`). `usados` = footer numbers already in the deck, so the next free number can be chosen. |
+| `design_draft(card, usados, collection, lang?)` | Build a `DesignDraft` for a deck card; `lang` (default Spanish) is the deck's design language, whose printing is fetched too (`borrador::datos_de`) and whose texts are pre-filled (`borrador::poner_textos`). A custom card linked to a token Scryfall does not have (`borrador::ref_externa`, a Cockatrice token) takes its snapshot from the Cockatrice catalogue instead (`borrador::datos_cockatrice`: name, type with "Token", text and P/T in English; Spanish and the other languages flagged as without official text; `scryfall_id` empty and `CardData.externa` set). Fails with `InvalidInput { motivo: "sin_vincular" }` if the card has neither (`borrador::id_scryfall`). `usados` = footer numbers already in the deck, so the next free number can be chosen. |
 | `collection_list` / `collection_save` / `collection_delete` | CRUD on collections, stored in `presets` (`kind = 'collection'`) by `src-tauri/src/store/colecciones.rs`. |
 | `design_save(card, design, lang)` | Paint the thumbnail(s), store them in the blob store and return the new `DeckCard`. Does **not** write the deck; the screen applies it. |
 | `design_remove(card)` | Restore the card from `design.before`. Registered, but the screen currently uses its own `quitarDiseno` in `src/features/disenar/grupos.ts` (same logic), so this command is unused by the UI. |
@@ -212,13 +212,13 @@ The frontend composition (see [Designer UI](Designer-UI#live-artwork-dragging)):
 1. Resolve the effective design; `clave = huella_de(.., cara 0, ..)`.
 2. Paint face 0 at `ANCHO_MINIATURA = 1000` px with `Salida::Impresion`, encode JPEG quality 92 and store it with `ImageOrigin::Designed`.
 3. If the layout prints two faces (`d.faces.len() >= 2 && maquetacion(&d.card).0.caras_impresas() == 2`), paint face 1 too and set `back = BackSpec::Dfc { image }`. Otherwise keep `d.before.back`, except a former Scryfall DFC back becomes `BackSpec::DeckDefault`.
-4. Return a clone of the card with `source = CardSource::Custom { scryfall_id: Some(..), externa: None }`, `front = thumbnail`, `edits = default`, `meta.is_dfc` updated and `design = Some(design with thumb_key = clave)`.
+4. Return a clone of the card with `source = CardSource::Custom { scryfall_id: Some(..), externa: None }` (for a design of a card from another source, `CardData.externa` with an empty `scryfall_id`, `Custom { scryfall_id: None, externa }`, so the card stays linked to its token), `front = thumbnail`, `edits = default`, `meta.is_dfc` updated and `design = Some(design with thumb_key = clave)`.
 
 The deck itself is not written: the screen swaps the card in with one `setCartas` so undo works.
 
 - Consequence: a designed card behaves in the deck like a custom card whose image is the 1000 px thumbnail. Layout, stats and preview need no special case; only the PDF re-paints from the design.
 - `thumb_key` records the hash that produced the thumbnail. `rehacer` compares it with the current hash (so a changed collection, font, pack, symbol set or engine version triggers a re-thumbnail) and only re-applies mismatches. The screen calls `rehacerMiniaturas()` when opening a deck and when the collections/resources dialogs close.
-- `renumerar` walks the deck in order, skips designs with `footer.number_manual`, assigns `0001…` to cards and `T001…` to tokens (`CardData::es_ficha`), and gives copies (same `scryfall_id`) the same number. It re-applies only cards whose number changes.
+- `renumerar` walks the deck in order, skips designs with `footer.number_manual`, assigns `0001…` to cards and `T001…` to tokens (`CardData::es_ficha`), and gives copies (same `CardData::clave()`: the Scryfall id, or `cockatrice:<id>`) the same number. It re-applies only cards whose number changes.
 - `quitar(card)` restores `source/front/back/edits` from `design.before`. `con_estado` (set `Ready`/`Draft`) exists but has no callers.
 
 ## Bulk drafts: "Design the deck"
@@ -322,7 +322,7 @@ Details and invariants:
 
 | Situation | Result |
 |---|---|
-| Card not linked to Scryfall | `InvalidInput { motivo: "sin_vincular" }` from `design_draft` |
+| Card not linked (neither Scryfall nor another source) | `InvalidInput { motivo: "sin_vincular" }` from `design_draft` |
 | No network while building a draft | `Network`; bulk job aborts, single card shows an error toast |
 | Unknown render hash on `/d/` or `/c/` | `NotFound` -> HTTP 404 (the design was evicted from the 64-entry registry or never registered) |
 | Width/side not in the allowed lists | `InvalidInput` (command) or HTTP 400 (protocol) |

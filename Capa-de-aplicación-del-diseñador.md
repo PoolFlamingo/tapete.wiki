@@ -40,7 +40,7 @@ Todos están registrados en `src-tauri/src/lib.rs` y tipados en `src/lib/ipc.ts`
 
 | Comando | Para qué sirve |
 |---|---|
-| `design_draft(card, usados, collection, lang?)` | Construye un `DesignDraft` para una carta del mazo; `lang` (de fábrica, español) es el idioma de diseño del deck, cuya impresión también se baja (`borrador::datos_de`) y cuyos textos se rellenan (`borrador::poner_textos`). Falla con `InvalidInput { motivo: "sin_vincular" }` si la carta no tiene id de Scryfall (`borrador::id_scryfall`). `usados` = números de pie que ya hay en el mazo, para poder elegir el siguiente libre. |
+| `design_draft(card, usados, collection, lang?)` | Construye un `DesignDraft` para una carta del mazo; `lang` (de fábrica, español) es el idioma de diseño del deck, cuya impresión también se baja (`borrador::datos_de`) y cuyos textos se rellenan (`borrador::poner_textos`). Una carta propia vinculada a una ficha que Scryfall no tiene (`borrador::ref_externa`, una ficha de Cockatrice) saca su instantánea del catálogo de Cockatrice (`borrador::datos_cockatrice`: nombre, tipo con «Token», texto y F/R en inglés; el español y los demás idiomas, marcados como sin texto oficial; `scryfall_id` vacío y `CardData.externa` puesto). Falla con `InvalidInput { motivo: "sin_vincular" }` si la carta no tiene ninguna de las dos (`borrador::id_scryfall`). `usados` = números de pie que ya hay en el mazo, para poder elegir el siguiente libre. |
 | `collection_list` / `collection_save` / `collection_delete` | CRUD de colecciones, guardadas en `presets` (`kind = 'collection'`) por `src-tauri/src/store/colecciones.rs`. |
 | `design_save(card, design, lang)` | Pinta la(s) miniatura(s), las guarda en el almacén de blobs y devuelve la nueva `DeckCard`. **No** escribe el mazo; lo aplica la pantalla. |
 | `design_remove(card)` | Restaura la carta desde `design.before`. Está registrado, pero la pantalla usa ahora su propio `quitarDiseno` en `src/features/disenar/grupos.ts` (misma lógica), así que la interfaz no usa este comando. |
@@ -212,13 +212,13 @@ La composición en el frontend (véase [Interfaz del diseñador](Interfaz-del-di
 1. Resuelve el diseño efectivo; `clave = huella_de(.., cara 0, ..)`.
 2. Pinta la cara 0 a `ANCHO_MINIATURA = 1000` px con `Salida::Impresion`, la codifica en JPEG con calidad 92 y la guarda con `ImageOrigin::Designed`.
 3. Si la maquetación imprime dos caras (`d.faces.len() >= 2 && maquetacion(&d.card).0.caras_impresas() == 2`), pinta también la cara 1 y pone `back = BackSpec::Dfc { image }`. Si no, conserva `d.before.back`, salvo que un antiguo reverso DFC de Scryfall pasa a `BackSpec::DeckDefault`.
-4. Devuelve un clon de la carta con `source = CardSource::Custom { scryfall_id: Some(..), externa: None }`, `front = miniatura`, `edits = default`, `meta.is_dfc` actualizado y `design = Some(design con thumb_key = clave)`.
+4. Devuelve un clon de la carta con `source = CardSource::Custom { scryfall_id: Some(..), externa: None }` (en el diseño de una carta de otra fuente, `CardData.externa` con `scryfall_id` vacío, `Custom { scryfall_id: None, externa }`, para que siga vinculada a su ficha), `front = miniatura`, `edits = default`, `meta.is_dfc` actualizado y `design = Some(design con thumb_key = clave)`.
 
 El mazo en sí no se escribe: la pantalla cambia la carta con un único `setCartas` para que el deshacer funcione.
 
 - Consecuencia: una carta diseñada se comporta en el mazo como una carta propia cuya imagen es la miniatura de 1000 px. La maquetación, las estadísticas y la vista previa no necesitan ningún caso especial; solo el PDF vuelve a pintar desde el diseño.
 - `thumb_key` guarda el hash que produjo la miniatura. `rehacer` lo compara con el hash actual (así, un cambio de colección, letra, pack, conjunto de símbolos o versión del motor provoca rehacer la miniatura) y solo vuelve a aplicar las que no coinciden. La pantalla llama a `rehacerMiniaturas()` al abrir un mazo y al cerrar los diálogos de colecciones y recursos.
-- `renumerar` recorre el mazo en orden, se salta los diseños con `footer.number_manual`, asigna `0001…` a las cartas y `T001…` a las fichas (`CardData::es_ficha`), y da el mismo número a las copias (mismo `scryfall_id`). Solo vuelve a aplicar las cartas cuyo número cambia.
+- `renumerar` recorre el mazo en orden, se salta los diseños con `footer.number_manual`, asigna `0001…` a las cartas y `T001…` a las fichas (`CardData::es_ficha`), y da el mismo número a las copias (misma `CardData::clave()`: el id de Scryfall o `cockatrice:<id>`). Solo vuelve a aplicar las cartas cuyo número cambia.
 - `quitar(card)` restaura `source/front/back/edits` desde `design.before`. `con_estado` (pone `Ready`/`Draft`) existe pero no tiene llamadas.
 
 ## Borradores en bloque: «Diseñar el deck»
@@ -322,7 +322,7 @@ Detalles e invariantes:
 
 | Situación | Resultado |
 |---|---|
-| Carta no vinculada a Scryfall | `InvalidInput { motivo: "sin_vincular" }` desde `design_draft` |
+| Carta no vinculada (ni a Scryfall ni a otra fuente) | `InvalidInput { motivo: "sin_vincular" }` desde `design_draft` |
 | Sin red al construir un borrador | `Network`; el trabajo en bloque aborta, una carta suelta muestra un aviso de error |
 | Hash de renderizado desconocido en `/d/` o `/c/` | `NotFound` -> HTTP 404 (el diseño fue expulsado del registro de 64 entradas o nunca se registró) |
 | Ancho/lado fuera de las listas permitidas | `InvalidInput` (comando) o HTTP 400 (protocolo) |

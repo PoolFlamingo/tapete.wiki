@@ -122,7 +122,7 @@ Not to be confused with `src-tauri/src/diseno/borrador.rs` (the app-side Scryfal
    - `FrameColor::Palette` / `Gradient` / `Custom` are taken as given.
    - `Auto`: one card colour gives its palette; two give a gradient of the two (in order); three or more give `gold`; none gives `artifact` (type contains Artifact) or `colorless`. A colourless **land** uses its colour identity if any (so a dual land is coloured), else the `land` palette. Face colours win over card colours.
    - Palettes (`PaletaDef`) become `Tonos { claro, medio, oscuro, tinte, caja, tinta }`; a custom colour is turned into tones by lightening/darkening; a gradient mixes the two (`Tonos::mezcla`). A palette missing from the pack renders grey.
-3. **Rules-box mode.** From `FrameOptions.rules_box` (`Auto` uses the style's `cajaPorDefecto`: `Tinte` = colour tint at 0.80 opacity, `Clara` = light box at 1.0; `Dark` = near-black 0.85; `Light` = cream 0.92; `Tint{hex}` = 0.80 for a 6-digit hex; an 8-digit `#rrggbbaa` uses its alpha as the opacity). The fine-tuning `rules_box_opacity` pushes the opacity toward 1. The text ink (`tintaCaja`) is white or the palette ink depending on the perceived luminance of the box.
+3. **Rules-box mode.** From `FrameOptions.rules_box` (`Auto` uses the style's `cajaPorDefecto`: `Tinte` = colour tint at 0.80 opacity, `Clara` = light box at 1.0; `Dark` = near-black 0.85; `Light` = cream 0.92; `Tint{hex}` = 0.80 for a 6-digit hex; an 8-digit `#rrggbbaa` uses its alpha as the opacity). The fine-tuning `rules_box_opacity` pushes the opacity toward 1 (the editor no longer offers it: the only opacity control is "Tint opacity", next to the tint colour; a value saved before still applies until "Reset all"). The text ink (`tintaCaja`) is white or the palette ink depending on the perceived luminance of the box.
 4. **SVG variables.** A `BTreeMap<String,String>` (`vars`) with `defs` (the gradients) and the colours listed in [Frame-Packs](Frame-Packs#units-expressions-and-variables), later extended with the dynamic-box geometry.
 5. **Rules text first.** The body is laid out **before** anything is painted because the growing rules box moves the title bar and the artwork edge:
    - `contenido_de_la_cara` → a `Contenido` (plain text, sections with badges, or adventure columns; see [Designer-Composition](Designer-Composition)).
@@ -179,7 +179,7 @@ Image-based packs (Original, Balatro) have one PNG per colour instead of a gradi
 
 - `ExtraMarco::Degradado(b)`: paint the first palette's PNG, then the second palette's PNG with `fundir_a_la_derecha` (alpha ramp from 35 % to 65 % of the card width).
 - `ExtraMarco::Tinte(color)`: take the *neutral* (`colorless`) PNG and `tenir` it, an overlay-style blend driven by luminance that keeps highlights and shadows.
-- `ExtraMarco::Nada`: the PNG of the chosen palette. Two-colour cards in `Auto` stay on `gold` (`clave_marco`).
+- `ExtraMarco::Nada`: the PNG of the chosen palette. Two-colour cards in `Auto` stay on `gold` (`clave_marco`), and so do the frame's drawn SVG pieces (the original-name ribbon, the crown cover…): when the style paints its frame from a `{color}` PNG (`marco_de_imagen`), `colores_marco_en` gives `pintar_cara` the `gold` palette without a second colour, so `#marco` has no gradient and everything matches. A gradient chosen by hand still blends (the PNG fuses the second palette too).
 
 ### PNG caches
 

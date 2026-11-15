@@ -401,7 +401,7 @@ In solitaire, the phantom opponent of [Game Engine](Game-Engine) (the «Sparring
 
 Rust decides every result (`Cambio::Dados`, `Monedas`, `DadoPlanar`, each with a `semilla_animacion` drawn from the event's seed); the screen only shows it. `conexion.ts` hands every patch event to `useDados.encolar` (`cola.ts`), and `tiradaDe` turns the change into pieces: one die per die rolled (a d100 is two d10, tens and units, `dadosDeTirada`), the last batch of coins (with «until losing», the one that lost) or the planar die; at most `MAX_PIEZAS` = 20 are drawn, the full result is shown anyway. The queue keeps the roll on screen and at most two waiting: rolling very fast drops the ones in between. Each roll only gives way to the next when its animation says it has finished, so one that never finishes would leave the table without dice for the rest of the game: after `TOPE_TIRADA_MS` = 8 s (the physics lasts at most 4 s, plus loading three and Rapier the first time) `CapaDados` shows the result anyway and, if it was the 3D, the next rolls use the light CSS 3D. The impact sounds the 3D loop plays are inside a `try` (`escena3d.ts`) and `audio.ts` creates the `AudioContext` inside one too (without an audio output the constructor can throw): a sound that fails never stops a roll. `azar.tsx` closes on rolling, so the roll is seen on the table.
 
-`capa.tsx` (`CapaDados`, in `mesa-screen.tsx`) sits between the top bar and the hand (`top-[11%] bottom-[26%]`), does not take the pointer, and after each roll shows `ResultadoAzar` (the same block as the dialog) for `RESULTADO_MS` = 2.2 s; a click dismisses it. Three levels, chosen in settings (`mesa.dados`):
+`capa.tsx` (`CapaDados`, in `mesa-screen.tsx`) sits between the top bar and the hand (`top-[11%] bottom-[26%]`), does not take the pointer, and after each roll shows `ResultadoAzar` (`dados/resultado.tsx`: the rolled pieces standing still, the same 2D dice and coins of the player's look, `PiezaQuieta`, plus the sum or the planar face). The level rule (`nivelReal`, in `dados/nivel.ts`) is shared with `TiradaEnVivo` (`dados/en-vivo.tsx`), which plays any `Tirada` in a box with the table's own scene (3D physics and shadows, or CSS 3D/2D) and leaves the pieces where they fell: the Settings sample and the «Dados y monedas» dialog, which replays the last roll (the physics goes by the seed, so it falls the same way) with the sum or planar face below for `RESULTADO_MS` = 2.2 s; a click dismisses it. Three levels, chosen in settings (`mesa.dados`):
 
 | Level | Files | How |
 |---|---|---|
@@ -513,7 +513,7 @@ There: everything the table does, with the gestures above. Not there or not meas
 | Status panel next to the large view | `panelEstado` | on |
 | Quality of battlefield images | `calidad` | 244 (146 low, 488 high) |
 | Dice and coins (Automatic, 3D with physics, Light 3D, 2D) | `dados` | `auto` (light 3D, `css`, on a touch device) |
-| Look of the dice and coin (`aspecto-dados.tsx`, with a CSS 3D sample rolled by «Probar») | `mesa.dados` in Rust (`app_settings`) | player's colour, white numbers, plain, gold |
+| Look of the dice and coin (`aspecto-dados.tsx`, with a sample rolled by «Probar» as on the table: `TiradaEnVivo`) | `mesa.dados` in Rust (`app_settings`) | player's colour, white numbers, plain, gold |
 | Dice and coin sound | `sonidoDados` | on |
 | Card sounds (shuffle, draw, turn, play) | `sonidoCartas` | on |
 | Turn sounds (pass, your turn) | `sonidoTurno` | on |

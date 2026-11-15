@@ -128,7 +128,7 @@ Los huecos pueden usar `yReglas`, `altoReglas`, `yTipo` y `subeCaja` en sumas y 
 
 ### Paletas (`PaletaDef`)
 
-Cada una de `W U B R G gold artifact land colorless`: `claro`, `medio`, `oscuro` (luz del marco, cuerpo, sombra; el degradado vertical), `tinte` (caja de reglas translúcida), `caja`, `tinta` (caja de reglas clara y su tinta). Elección de color: un color da su paleta; dos dan un degradado de las dos paletas; tres o más dan `gold`; ninguno da `artifact`, `land` o `colorless`. El usuario puede forzar otro (`FrameColor`).
+Cada una de `W U B R G gold artifact land colorless`: `claro`, `medio`, `oscuro` (luz del marco, cuerpo, sombra; el degradado vertical), `tinte` (caja de reglas translúcida), `caja`, `tinta` (caja de reglas clara y su tinta). Elección de color: un color da su paleta; dos dan un degradado de las dos paletas; tres o más dan `gold`; ninguno da `artifact`, `land` o `colorless`. En los marcos de imagen (PNG con `{color}`, como Original y Balatro), una carta de dos colores en automático también va en `gold`, y las piezas dibujadas del marco (la cinta del nombre original, la corona…) van a juego en vez de con el degradado automático (`colores_marco_en`); un degradado elegido a mano se respeta. El usuario puede forzar otro (`FrameColor`).
 
 ### Letras (`LetraDef`)
 

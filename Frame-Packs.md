@@ -128,7 +128,7 @@ Hueco expressions can use `yReglas`, `altoReglas`, `yTipo` and `subeCaja` in sum
 
 ### Palettes (`PaletaDef`)
 
-Each of `W U B R G gold artifact land colorless`: `claro`, `medio`, `oscuro` (frame highlight, body, shadow; the vertical gradient), `tinte` (translucent rules box), `caja`, `tinta` (light rules box and its ink). Colour choice: one colour gives its palette; two give a gradient of the two palettes; three or more give `gold`; none give `artifact`, `land` or `colorless`. The user can force another (`FrameColor`).
+Each of `W U B R G gold artifact land colorless`: `claro`, `medio`, `oscuro` (frame highlight, body, shadow; the vertical gradient), `tinte` (translucent rules box), `caja`, `tinta` (light rules box and its ink). Colour choice: one colour gives its palette; two give a gradient of the two palettes; three or more give `gold`; none give `artifact`, `land` or `colorless`. On image frames (`{color}` PNGs, like Original and Balatro) an automatic two-colour card goes `gold` too, and the frame's drawn pieces (the original-name ribbon, the crown…) follow it instead of the automatic gradient (`colores_marco_en`); a gradient picked by hand is kept. The user can force another (`FrameColor`).
 
 ### Fonts (`LetraDef`)
 

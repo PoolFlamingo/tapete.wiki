@@ -80,6 +80,8 @@ Serialización: `Accion` lleva la etiqueta `"que"` (no `"tipo"`, porque varias v
 
 El catálogo v6 añade los rivales imaginados de más del solitario: `AnadirFantasma`, `QuitarFantasma`, `VidaOtroFantasma`, `DanoComandanteOtroFantasma`, `VenenoOtroFantasma` y `Extremo::OtroFantasma`, sobre `Partida.fantasmas_extra` (`Config.fantasmas_extra` al empezar, como mucho `MAX_FANTASMAS` = 9 con el primero). Son variantes nuevas en vez de un índice en las de antes para no tocar las viejas, y la lista no se escribe si está vacía, así que las partidas que ya existen conservan su huella. La vida a todos y el drenaje también les llegan. Quitar uno se lleva sus flechas y renumera las de los de detrás. `sparring::reaccionar` nunca los lee, y lo vigila `tests/sparring.rs::mas_fantasmas_no_cambian_las_reacciones` (las mismas reacciones salvo su `id`, que es el `seq` del evento).
 
+El catálogo v7 añade `QuitarFlecha { de, a, tipo }`: quita **una** de mis flechas, la primera que va de `de` a `a` con ese `tipo` (dos flechas iguales se pusieron por separado, así que solo se va una), y se rechaza con `NoExiste` si no hay ninguna o es de otro. `QuitarFlechas` solo podía quitar todas mis flechas o todas las que salen de una carta, así que una flecha equivocada entre varias obligaba a rehacerlas todas.
+
 El catálogo actual es la **versión 4**. Lo que añadió cada versión:
 - v2: las acciones marcadas «v2» en la tabla del módulo `accion.rs` (actuar por otro jugador con `PorJugador`, `MirarMano`, el control con `CopiaFicha`/`DarControl`/`TomarControl`, `DejarDeMostrar`…).
 - v3: las notas (`PonerNota`, `EditarNota`, `QuitarNota`, `Partida.notas`) y 16 colores de etiqueta.

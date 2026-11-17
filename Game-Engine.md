@@ -80,6 +80,8 @@ Serialisation: `Accion` is tagged with `"que"` (not `"tipo"`, because several va
 
 Catalogue v6 adds the extra imagined opponents of solitaire: `AnadirFantasma`, `QuitarFantasma`, `VidaOtroFantasma`, `DanoComandanteOtroFantasma`, `VenenoOtroFantasma` and `Extremo::OtroFantasma`, over `Partida.fantasmas_extra` (`Config.fantasmas_extra` at the start, at most `MAX_FANTASMAS` = 9 with the first). They are new variants rather than an index on the old ones so the old variants stay untouched, and the list is skipped when empty so existing games keep their fingerprint. Life-to-everyone and drain also reach them. Removing one takes its arrows and renumbers the ones behind it. `sparring::reaccionar` never reads them, which `tests/sparring.rs::mas_fantasmas_no_cambian_las_reacciones` guards (same reactions apart from their `id`, which is the event `seq`).
 
+Catalogue v7 adds `QuitarFlecha { de, a, tipo }`: it removes **one** of my arrows, the first one going from `de` to `a` with that `tipo` (two identical arrows were placed separately, so only one goes), and is rejected with `NoExiste` if there is none or it belongs to someone else. `QuitarFlechas` could only remove all my arrows or all those leaving one card, so a wrong arrow among several meant redoing them all.
+
 The current catalogue is **version 4**. What each version added:
 - v2: the actions marked «v2» in the module table of `accion.rs` (acting for another player with `PorJugador`, `MirarMano`, control with `CopiaFicha`/`DarControl`/`TomarControl`, `DejarDeMostrar`…).
 - v3: notes (`PonerNota`, `EditarNota`, `QuitarNota`, `Partida.notas`) and 16 label colours.

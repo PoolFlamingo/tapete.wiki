@@ -42,6 +42,7 @@ El sistema de temas, las skins (Hera, Zeus), los materiales, `src/themes.css` (t
 | Regla | Motivo |
 |---|---|
 | Radio 14 px, densidad 10 px (`p-2.5`, `gap-2.5`), texto base `text-xs` | Coherencia visual; la app es densa por diseño |
+| Todo lo que tiene forma de carta lleva `rounded-carta` (`src/index.css`: `border-radius: 5.04% / 3.61%`, una esquina de 3,175 mm sobre 63 × 88 mm), nunca `rounded-[5%]` | Un solo porcentaje es una parte del ancho en horizontal pero del **alto** en vertical, así que la esquina salía de unos 4 mm de alto y se comía el borde de la carta |
 | **El scroll siempre usa el `ScrollArea` compartido** (`src/components/ui/scroll-area.tsx`), nunca `overflow-auto` en código nuevo | Barras de scroll coherentes y comportamiento de scroll virtual en WebKitGTK; el `root` del IntersectionObserver es su viewport |
 | Las listas cuyos items tienen borde o anillo llevan padding `p-1` | Para que el contenedor de scroll no corte los anillos |
 | **Nada de `title=` nativo**; usa `<Tooltip>` o `WithTooltip` (`src/components/ui/with-tooltip.tsx`) | GTK dibuja los tooltips nativos con los colores del sistema. Lo hace cumplir `pnpm check:title` (`scripts/sin-title-nativo.mjs`) |

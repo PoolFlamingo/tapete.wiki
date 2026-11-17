@@ -42,6 +42,7 @@ The theme system, skins (Hera, Zeus), materials, `src/themes.css` (tweakcn), `sr
 | Rule | Why |
 |---|---|
 | Radius 14 px, density 10 px (`p-2.5`, `gap-2.5`), base text `text-xs` | Visual consistency; the app is dense by design |
+| Anything shaped like a card gets `rounded-carta` (`src/index.css`: `border-radius: 5.04% / 3.61%`, a 3.175 mm corner on 63 × 88 mm), never `rounded-[5%]` | A single percentage is a share of the width horizontally but of the **height** vertically, so the corner came out about 4 mm tall and ate into the card border |
 | **Scroll always uses the shared `ScrollArea`** (`src/components/ui/scroll-area.tsx`), never `overflow-auto` in new code | Consistent scrollbars and virtual-scroll behaviour in WebKitGTK; the IntersectionObserver `root` is its viewport |
 | Lists whose items have a border or ring get `p-1` padding | So rings are not clipped by the scroll container |
 | **No native `title=`**; use `<Tooltip>` or `WithTooltip` (`src/components/ui/with-tooltip.tsx`) | GTK draws native tooltips with system colours. Enforced by `pnpm check:title` (`scripts/sin-title-nativo.mjs`) |

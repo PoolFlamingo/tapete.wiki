@@ -229,6 +229,7 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 | `partida_borrar` | Deletes a game from the history together with its replay. |
 | `repeticion_abrir` | Opens a game of the history as a replay in its own session (`VistaRepeticion`); `Rejected` `partida_abierta` with a game open, `sin_registro` without a record, `Unsupported` with `version` if it comes from a newer catalogue. |
 | `repeticion_actual`, `repeticion_ir`, `repeticion_salir` | Replay the game that has just ended, in place (`Rejected` `sin_terminar` if it has not ended); go to a point (`pos`, `como`); leave the replay (back to the finished game or, if it was opened from the history, close the table). While replaying, `mesa_accion` is `Rejected` `repeticion` except for chat and quick notices; the actions of other players online keep being applied to the live game. |
+| `repeticion_sin_imagen` | The Scryfall printings of the replay's cards whose own image is not on this device, to show them with their original (empty with a room open) |
 | `mesa_guardar` | Saves the game now (leaving the tab, closing the window). |
 | `mesa_salir` | Leaves the table: with `guardar` the game stays saved, without it the file is deleted. |
 | `mesa_info_carta` | Rules text of a card the viewer may see («Inspeccionar»). |

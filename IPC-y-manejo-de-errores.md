@@ -229,6 +229,7 @@ Los ficheros están bajo `src-tauri/src/commands/`. «Trabajo» significa que el
 | `partida_borrar` | Borra una partida del historial junto con su repetición. |
 | `repeticion_abrir` | Abre una partida del historial como repetición en su propia sesión (`VistaRepeticion`); `Rejected` `partida_abierta` con una partida abierta, `sin_registro` sin registro, `Unsupported` con `version` si viene de un catálogo más nuevo. |
 | `repeticion_actual`, `repeticion_ir`, `repeticion_salir` | Repetir la partida que acaba de terminar, en su sitio (`Rejected` `sin_terminar` si no ha terminado); ir a un punto (`pos`, `como`); salir de la repetición (vuelve a la partida terminada o, si se abrió desde el historial, cierra la mesa). Mientras se repite, `mesa_accion` es `Rejected` `repeticion` salvo el chat y los avisos rápidos; en red, lo que hacen los demás jugadores se sigue aplicando a la partida de verdad. |
+| `repeticion_sin_imagen` | Las impresiones de Scryfall de las cartas de la repetición cuya imagen propia no está en este equipo, para enseñarlas con su original (vacío con una sala abierta) |
 | `mesa_guardar` | Guarda la partida ya (al salir de la pestaña, al cerrar la ventana). |
 | `mesa_salir` | Sale de la mesa: con `guardar` la partida queda guardada; sin él, se borra el fichero. |
 | `mesa_info_carta` | El texto de reglas de una carta que quien mira puede ver («Inspeccionar»). |

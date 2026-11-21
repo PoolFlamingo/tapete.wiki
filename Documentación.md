@@ -45,6 +45,7 @@ Cada página describe el código tal como está ahora, con rutas y símbolos rea
 - [Integración con Scryfall](Integración-con-Scryfall): cliente, resolución, idiomas, búsqueda, detección de fichas.
 - [Fuentes externas](Fuentes-externas): las fuentes permitidas que no son Scryfall (Cockatrice, magicthegathering.io, MTGJSON).
 - [Identificación de cartas y OCR](Identificación-de-cartas-y-OCR): vincular imágenes propias con la carta real, OCR, vinculación en bloque.
+- [Identificar por foto](Identificar-por-foto): reconocer cartas reales y su impresión por una foto o, en Android, con el escáner en vivo de la cámara.
 
 ### Maquetación, imagen y PDF
 - [Motor de maquetación](Motor-de-maquetación): `PagePlan`, la geometría única de pantalla y papel.

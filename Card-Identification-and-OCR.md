@@ -10,7 +10,7 @@ Boundaries: Scryfall access is [Scryfall-Integration](Scryfall-Integration); the
 
 | File | Responsibility |
 |---|---|
-| `src-tauri/src/commands/identify.rs` | Commands `ocr_ready`, `card_identify`, `identify_batch`, `card_link`, `card_link_externa`; the pipeline `identificar()`; scoring (`puntuar`, `parecido`, `normalizar`); ordering of typed searches. |
+| `src-tauri/src/commands/identify.rs` | Commands `ocr_ready`, `card_identify`, `identify_batch`, `card_link`, `card_link_externa`; the pipeline `identificar()`, split into `leer_imagen` (the OCR) and `proponer` (the proposal) so [Identify From a Photo](Identify-From-a-Photo) shares them; scoring (`puntuar`, `parecido`, `normalizar`); ordering of typed searches. |
 | `src-tauri/src/ocr.rs` | OCR engine (`ocrs` + `rten`), model download, line reading, zone split (`repartir`), footer/type/token heuristics. |
 | `src-tauri/src/originales.rs` | Finding the *original* English name anywhere on the card (`buscar`) and reading set / number / language from the footer (`pie_leido`). |
 | `src-tauri/src/scryfall/nombres.rs` | The local name and set-code indexes these two use (`Indice`, `codigos_de_sets`). |
@@ -100,8 +100,8 @@ For each candidate it builds the names to compare: `name` and `printed_name` ("w
 
 ## OCR (`ocr.rs`)
 
-- **Engine.** The pure-Rust `ocrs` crate on the `rten` runtime: no system libraries. Two models, `text-detection.rten` and `text-recognition.rten` (about 12 MB together), are **not bundled**. They are downloaded on first use to `app_data_dir/modelos/` (`descargar_modelos`, written with `escribir_atomico`) and stay there; `modelos_listos` checks both exist and are non-empty. The app needs them for nothing else. `ocr_ready` (command) lets the UI warn about the first-time download ("about 12 MB, works offline afterwards").
-- Gotcha: the models come from a third-party storage host with plain `reqwest`, **not** through `fuentes::Externo`, and without a hash check ([External-Sources](External-Sources)).
+- **Engine.** The pure-Rust `ocrs` crate on the `rten` runtime: no system libraries. Two models, text detection and text recognition (about 12 MB together), are **not bundled**. They are downloaded on first use to `app_data_dir/modelos/` (`descargar_modelos`, written with `escribir_atomico`) and stay there. The `ocrs` project stopped publishing the `.rten` files (they answer 403) and now publishes the same models as ONNX, so the app downloads `text-detection.onnx` and `text-recognition.onnx`, reads them with `rten`'s ONNX loader (the `onnx` feature of `ocrs`, which pulls `rten-onnx`), and keeps each one only if its SHA-256 matches the one pinned in `MODELOS` (`motivo: huella` otherwise) and it is under 32 MB. The `.rten` pair downloaded by older versions still counts: `ficheros` prefers a complete `.rten` pair, else a complete `.onnx` pair, never a mix; `modelos_listos` is true when either pair is complete. Both pairs read exactly the same text. The app needs them for nothing else. `ocr_ready` (command) lets the UI warn about the first-time download ("about 12 MB, works offline afterwards").
+- Gotcha: the models come from a third-party storage host with plain `reqwest`, **not** through `fuentes::Externo` ([External-Sources](External-Sources)); the pinned SHA-256 is what guarantees the content. If upstream moves them again, `descargar_modelos` fails with the HTTP status and the OCR stops working for new installs until `MODELOS` is updated.
 - **One engine per process.** `MOTOR: OnceLock<OcrEngine>`; two threads racing initialise it twice and one result is dropped.
 - **Reading.** `leer_carta(datos, img)` reads the **whole card at original resolution** (not just a title strip: small footer text needs the pixels). `lineas()` runs detect words, find text lines, recognise text, and returns `LineaLeida { texto, y, alto }` where `y` is the line's vertical centre and `alto` its glyph height, both as fractions of the card height (0 = top).
 - **Zones** (`repartir`). Constants `FRANJA_TITULO = 0.16` and `FRANJA_PIE = 0.94`:
@@ -171,7 +171,7 @@ Screenshots (English UI): ![Link a single card](https://raw.githubusercontent.co
 ## Tests
 
 - `src-tauri/src/commands/identify.rs`: `parecido`, exact/probable/none scoring, double-faced matching, whole-card preference, typed-order (`lo_escrito_ordena_por_parecido`), `normalizar`; an `#[ignore]`d live test over a folder.
-- `src-tauri/src/ocr.rs`: noise rejection, footer names, token detection only in type line or footer, type lines, `limpiar`; a live test (`en_vivo`, `#[ignore]`d, needs the models via `PB_OCR_DATOS`) that reads a real image.
+- `src-tauri/src/ocr.rs`: noise rejection, footer names, token detection only in type line or footer, type lines, `limpiar`, which model pair is used (old `.rten` or `.onnx`, never a mix), the SHA-256 helper; a live test (`en_vivo`, `#[ignore]`d, needs the models via `PB_OCR_DATOS`) that reads a real image.
 - `src-tauri/src/originales.rs`: real-case reading of a custom card, original name in each position (footer, under the title, type-line parentheses, small caps, split lines, one wrong letter), rules-text words not counted, footer set/number/language, a speed guard (many lines against 30 000 names in under 500 ms).
 - `src-tauri/src/scryfall/nombres.rs`, `fichas.rs`: the index and token-name table.
 - `src/features/variants/__tests__/vincular.test.ts`: linking all same-image copies, not taking the Scryfall image state, unlink, error leaves the deck unchanged, `propiasPorImagen`.
@@ -189,4 +189,5 @@ Screenshots (English UI): ![Link a single card](https://raw.githubusercontent.co
 - [Deck-Model](Deck-Model) - `CardSource`, `CardMeta`.
 - [Statistics](Statistics) - why linked cards matter.
 - [Add-Card-and-Variants](Add-Card-and-Variants) - the sibling dialogs in `features/variants`.
+- [Identify From a Photo](Identify-From-a-Photo) - the same OCR and proposal for photos of real cards, with the printing.
 - [Settings-and-Shell](Settings-and-Shell), [IPC-and-Error-Handling](IPC-and-Error-Handling)

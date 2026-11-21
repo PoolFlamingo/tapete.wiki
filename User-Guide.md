@@ -102,7 +102,7 @@ Tokens, emblems and copies your cards create are appended at the end. **"Detecta
 
 ![Choosing a card's printing](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/variantes.jpg)
 
-**Search and add cards** by name (with autocomplete) or with Scryfall syntax: `t:dragon c:r r:m` finds red mythic dragons. Double-click a result to add it.
+**Search and add cards** by name (with autocomplete) or with Scryfall syntax: `t:dragon c:r r:m` finds red mythic dragons. Double-click a result to add it. With the cards in your hands, the scan button («Identify from a photo») adds them from photos, or from the camera on a phone, with their printing and copies.
 
 ![Searching with Scryfall syntax](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/anadir-carta.jpg)
 
@@ -254,6 +254,7 @@ The **Search** tab looks up any Magic card, with no deck involved. See [Card-Sea
 - **What to type.** A name in any language (with suggestions as you type), or Scryfall syntax such as `t:dragon c:r`. Press Enter or **Search**.
 - **Filters.** Colours (including them, exactly them, or a colour identity within them), type, rarity, the format it is legal in, mana value, set code, language, and whether to see one result per card, per artwork or every printing. Changing a filter updates the results by itself. On a computer they are in a side panel; on a phone or tablet, behind the **Filters** button.
 - **Results.** Sort them by name, release date, mana value, rarity, power or price, up or down. More load as you scroll.
+- **Identify from a photo.** The scan button next to **Search** recognises a real card you have in front of you, and its printing. On a computer, drop photos on the window that opens or pick them (one card per photo). On a phone it opens the camera: point at a card, straight on and in good light, hold still a moment and it is recognised by itself; you can scan several in a row, each one goes to the list below and the same card twice counts as two copies. Each row shows your photo beside the printing found and how it was found (exact by the set and number in the footer, by the illustration, or by the name only, when you choose the printing); the selector corrects it. Tapping a row's details button opens its card. See [Identify From a Photo](Identify-From-a-Photo).
 - **The card.** Opening a result shows its image (with a button for the other face on a double-faced card), its text, its printing, its price in euros and dollars (foil too), its legality in the main formats, its rulings (Scryfall only has them in English) and its other printings in the same language. **Add to the deck** puts the copies you choose at the end of the open deck.
 
 ## The card editor (Design tab)

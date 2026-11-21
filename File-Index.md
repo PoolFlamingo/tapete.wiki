@@ -34,13 +34,14 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `src-tauri/src/archidekt.rs` | Archidekt deck import | [Decklist-Parsing](Decklist-Parsing) |
 | `src-tauri/src/fuentes/` (`mod`, `cockatrice`, `mtgio`, `mtgjson`) | Allow-listed external sources | [External-Sources](External-Sources) |
 | `src-tauri/src/ocr.rs`, `src-tauri/src/originales.rs`, `src-tauri/src/commands/identify.rs` | OCR and original-name identification | [Card-Identification-and-OCR](Card-Identification-and-OCR) |
+| `src-tauri/src/reconocer/` (`mod`, `impresion`, `vivo`), `src-tauri/src/commands/reconocer.rs` | Identify a real card from a photo: pipeline, printing by footer or illustration, the live scanner and its JNI entry points | [Identify-From-a-Photo](Identify-From-a-Photo) |
 | `src-tauri/src/diseno/` (`borrador`, `recursos`, `pintar`, `vista`, `arte`, `lote`, `png`, `traduccion`, `portapapeles`, `original`, `descargables`, `letras_libres`, `idioma`, `letras_cjk`) | Designer application side (`idioma`: complete a design language in a deck; `letras_cjk`: download the Japanese, Korean and Chinese fonts) | [Designer-App-Layer](Designer-App-Layer), [Frame-Packs](Frame-Packs) |
 | `src-tauri/src/temas.rs` | tweakcn theme install | [Themes-and-Skins](Themes-and-Skins) |
 | `src-tauri/src/iconos.rs`, `src-tauri/src/commands/iconos.rs` | Iconify client for the icon picker: catalogue, search, icon data, chosen icons kept offline, SVG sanitising | [Icons](Icons) |
 | `src-tauri/src/actualizar.rs` | In-app updater (desktop installers and the Android APK, feature `actualizar-local` for tests) | [Releases-and-Auto-Updates](Releases-and-Auto-Updates) |
 | `src-tauri/src/tls.rs` | The TLS of each platform; the only place that builds an HTTP client or verifier | [Rust-App-Layer](Rust-App-Layer) |
 | `src-tauri/src/ciclo.rs` | Android lifecycle: save when the app goes to the background, reconnect when it comes back | [Rust-App-Layer](Rust-App-Layer), [Mobile](Mobile) |
-| `src-tauri/src/android.rs` and `src-tauri/plugins/android-extra/` (`src/lib.rs`, `src/movil.rs`, `android/` with the Kotlin `AndroidExtraPlugin`, `permissions/`) | The contract with the own Android plugin: share, install an APK, screen on and full screen, multicast lock, name of a `content://`, files opened from outside. Only Rust calls it | [Rust-App-Layer](Rust-App-Layer), [Mobile](Mobile) |
+| `src-tauri/src/android.rs` and `src-tauri/plugins/android-extra/` (`src/lib.rs`, `src/movil.rs`, `android/` with the Kotlin `AndroidExtraPlugin`, `permissions/`) | The contract with the own Android plugin: share, install an APK, screen on and full screen, multicast lock, name of a `content://`, files opened from outside, the camera of «Identify from a photo» (`EscanerCartas`, `Nativo`). Only Rust calls it | [Rust-App-Layer](Rust-App-Layer), [Mobile](Mobile) |
 | `src-tauri/src/fichero.rs`, `src-tauri/src/abrir.rs`, `src-tauri/src/commands/fichero.rs` | Chosen files as paths or `content://`, ZIPs, sharing; a `.pbdeck` opened from another app | [IPC-and-Error-Handling](IPC-and-Error-Handling), [Export](Export), [Mobile](Mobile) |
 | `src-tauri/src/pasar/` (`mod`, `encontrar`, `recibir`, `enviar`, `imagenes`, `protocolo`, `tipos`, `pruebas`), `src-tauri/src/commands/pasar.rs`, `src-tauri/src/store/linaje.rs` and `src-tauri/crates/proxy-core/src/compartir.rs` | Moving decks between devices over the shared iroh node: nearby devices, codes and QR, the offer, the transfer, deck lineage and "without proxies" decks | [Deck-Sharing](Deck-Sharing) |
 | `src-tauri/src/enlace.rs` | Incoming `tapete://` and `proxybuilder://` links (`unirse/<code>`, `amigo/<code>`; `ESQUEMAS` the ones accepted; deep link, single instance) and the shareable web links (`enlace_invitacion`, `enlace_amigo`) | [Online-Play](Online-Play) |
@@ -62,6 +63,7 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `src-tauri/crates/proxy-core/src/layout/` (`plan`, `grid`, `arrange`) | `PagePlan` | [Layout-Engine](Layout-Engine) |
 | `src-tauri/crates/proxy-core/src/imaging/` (`frame`, `bleed`, `corners`, `edges`, `adjust`, `blur`, `compactar`, `decode`, `encode`, `probe`, `pipeline`, `mitades`) | Image processing | [Imaging-and-PDF](Imaging-and-PDF) |
 | `src-tauri/crates/proxy-core/src/pdf/` (`compose`, `estimate`, `calibration`, `sello`) | PDF generation (`sello`: the card stamp as vector text and the sheet-margin line) | [Imaging-and-PDF](Imaging-and-PDF), [Export](Export), [The-Card-Stamp](The-Card-Stamp) |
+| `src-tauri/crates/proxy-core/src/foto/` (`detectar`, `enderezar`, `firma`) | A real card in a photo: its corners, straightening it, the illustration fingerprint | [Identify-From-a-Photo](Identify-From-a-Photo) |
 | `src-tauri/crates/proxy-core/src/sello.rs` | The Tapete card stamp: texts, fonts, glyph layout (`linea`), box (`caja`), placement (`SITIOS`, `colocar`, `colocaciones`), painting (`pintar`), language (`idioma_de_carta`) | [The-Card-Stamp](The-Card-Stamp) |
 | `src-tauri/crates/proxy-core/assets/sello/` (`textos.json`, `sello-ja.ttf`, `sello-ko.ttf`, `sello-zhs.ttf`, `sello-zht.ttf`, `Noto-CJK-LICENSE.txt`) | Stamp texts in the 15 languages (card and sheet line) and the Noto CJK subsets at weight 600 | [The-Card-Stamp](The-Card-Stamp) |
 | `src-tauri/crates/proxy-core/src/decklist/` (`mod`, `exportar`) | List parser and exporter | [Decklist-Parsing](Decklist-Parsing) |
@@ -106,6 +108,7 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `themes.css`, `index.css`, `fonts.css` | Theme tokens, global rules, fonts | [Themes-and-Skins](Themes-and-Skins) |
 | `features/decklist/` | Left panel | [Decklist-Panel](Decklist-Panel) |
 | `features/buscar/`, `stores/busqueda-store.ts` | The Search screen and the card details | [Card-Search](Card-Search) |
+| `features/reconocer/`, `stores/reconocer-store.ts` | «Identify from a photo»: dialog, live scanner, tray | [Identify-From-a-Photo](Identify-From-a-Photo) |
 | `features/variants/` | Add card, printings, linking | [Add-Card-and-Variants](Add-Card-and-Variants), [Card-Identification-and-OCR](Card-Identification-and-OCR) |
 | `features/set-browser/` | Set browser | [Set-Browser](Set-Browser) |
 | `features/preview/` | Sheets, slots, menu, drag | [Live-Preview](Live-Preview) |

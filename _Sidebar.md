@@ -27,6 +27,7 @@
 - [Scryfall-Integration](Scryfall-Integration) · [Integración con Scryfall](Integración-con-Scryfall)
 - [External-Sources](External-Sources) · [Fuentes externas](Fuentes-externas)
 - [Card-Identification-and-OCR](Card-Identification-and-OCR) · [Identificación de cartas y OCR](Identificación-de-cartas-y-OCR)
+- [Identify-From-a-Photo](Identify-From-a-Photo) · [Identificar por foto](Identificar-por-foto)
 
 **Layout, images, PDF** · *Maquetación, imagen y PDF*
 - [Layout-Engine](Layout-Engine) · [Motor de maquetación](Motor-de-maquetación)

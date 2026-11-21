@@ -47,6 +47,7 @@ A step points at an area through an **anchor**: the value of a `data-tutorial` a
 | | `biblioteca-decks` | Your decks | deck area (`library/library-screen.tsx`) |
 | `buscar` | none | Search cards | |
 | | `buscar-campo` | What to search for | the search field (`buscar/buscar-screen.tsx`) |
+| | `identificar-foto` | Identify from a photo | the scan button next to Search (`reconocer/boton-reconocer.tsx`); on touch screens its text talks about the camera |
 | | `buscar-filtros` | Filters | the side panel, or the Filters button when there is no room (`buscar/buscar-screen.tsx`) |
 | | `buscar-resultados` | The results | the results area (`buscar/buscar-screen.tsx`) |
 | `mesa` | none | The game table | |

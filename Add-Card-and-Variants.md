@@ -67,6 +67,7 @@ Behavior (`add-card-dialog.tsx`):
 - Results: `RejillaCartas`; single click selects, double click selects and adds. If exactly one result comes back it is auto-selected. A `NotFound` error is shown as "No results", every other error as a toast.
 - Footer: the selected printing, a "Copies" number (1-99) and "Add". `anadir` calls `traerCarta(c)` once; copies after the first are clones with a fresh `nuevoId()` (same images, no extra download). They are inserted with `useDeck.getState().setCartas((cs) => insertar(hueco ? quitar(cs, [hueco]) : cs, copias, en))` (one undo step) and announce "N x card added".
 - The dialog refuses to close while adding (`ocupado={anadiendo}`).
+- «Identify from a photo» (the scan button next to «Search», not in «Change card» mode) closes this dialog and opens [Identify From a Photo](Identify-From-a-Photo) in deck mode with the same `en` and `hueco`: the recognised cards go in at that position, or in place of the blank slot, with their copies.
 
 ### "Change card" mode
 
@@ -135,6 +136,7 @@ Linking says which real card an own image is, without changing the image: the ca
 - [Scryfall Integration](Scryfall-Integration)
 - [External Sources](External-Sources)
 - [Card Identification and OCR](Card-Identification-and-OCR)
+- [Identify From a Photo](Identify-From-a-Photo)
 - [Card Editor Dialog](Card-Editor-Dialog)
 - [Live Preview](Live-Preview)
 - [Storage and Blobs](Storage-and-Blobs)

@@ -184,6 +184,7 @@ What only Android does is written in Kotlin in one small plugin of our own, `src
 | `multicast(uso, si)` | holds a Wi-Fi `MulticastLock` (without it Android filters the multicast packets that "devices nearby" discovery needs) while the nearby search or «Recibir» is open. The Kotlin side has a single lock with no counter, so Rust counts who uses it (`UsoMulticast::Buscar` / `Recibir`, a set: asking twice for the same use does not count twice) and only takes it with the first use and releases it with the last, so closing «Recibir» does not leave the search without it |
 | `instalar_apk(ruta)` | hands the downloaded APK to the system installer; if the app may not install packages it opens that setting instead and fails with `Unsupported`, `motivo: instalar_permiso` |
 | `nombre_de_uri(uri)` | the display name of a `content://` |
+| `escaner_abrir`, `escaner_cerrar`, `escaner_linterna(si)` | the camera of [Identify From a Photo](Identify-From-a-Photo) (`EscanerCartas.kt`): a CameraX preview behind the transparent WebView, the `camera` permission (asked through the plugin's `requestPermissionForAlias`; refused = `Unsupported`, `motivo: permiso_camara`) and the torch. Frames do not come back through the plugin: Kotlin hands them to Rust by JNI (`Nativo.quiere`, `Nativo.fotograma`, implemented in `reconocer/vivo.rs`). The scanner keeps the screen on with `UsoPantalla::Escaner` |
 | `nombre_equipo()` | the device's name, or else make and model, to introduce itself to other devices |
 | (`escucharAbiertos`, `onNewIntent`) | pick up the URI of a file opened from another app |
 
@@ -193,7 +194,7 @@ On desktop each one is a no-op (`Ok`) when there is nothing to do (screen, bars,
 
 The release APK goes through R8 in full mode (the default since AGP 9); the `android dev` build does not. In full mode a library's `-keep class X` no longer keeps its constructors, so anything a library creates by reflection with the empty constructor disappears and only fails in the release. Two cases are covered:
 
-- `plugins/android-extra/android/consumer-rules.pro`: `-keep class * extends androidx.room.RoomDatabase { <init>(); }`. WorkManager (used by `AvisosAmigos`) stores its queue in a Room database built by reflection (`WorkDatabase_Impl()`) from `androidx.startup.InitializationProvider` when the process starts. Without it the app closes as soon as it opens. The same file keeps `Nativo` and `AvisosAmigos` by name (JNI and WorkManager look them up that way).
+- `plugins/android-extra/android/consumer-rules.pro`: `-keep class * extends androidx.room.RoomDatabase { <init>(); }`. WorkManager (used by `AvisosAmigos`) stores its queue in a Room database built by reflection (`WorkDatabase_Impl()`) from `androidx.startup.InitializationProvider` when the process starts. Without it the app closes as soon as it opens. The same file keeps `Nativo` (now in `Nativo.kt`: `comprobar` for the friends notifications, `quiere` and `fotograma` for the card scanner) and `AvisosAmigos` by name (JNI and WorkManager look them up that way).
 - `gen/android/app/proguard-rules.pro`: `-keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }`, for the ML Kit pieces of the QR scanner (`ComponentDiscovery`).
 
 **How to check a new Android dependency:** build the release for the emulator (`pnpm tauri android build --apk --target x86_64`), `zipalign` and sign it with the debug key (`apksigner`), install it and read `adb logcat` for `FATAL`, `NoSuchMethodException` or `ComponentDiscovery` warnings. A debug build passing proves nothing about R8.
@@ -258,6 +259,7 @@ A phone has far less memory than a computer, and the system kills the app instea
 - [Online Play](Online-Play)
 - [Friends and Messages](Friends-and-Messages)
 - [Deck Sharing](Deck-Sharing)
+- [Identify From a Photo](Identify-From-a-Photo)
 - [Deck Package Format](Deck-Package-Format)
 - [Export](Export)
 - [Rust App Layer](Rust-App-Layer)

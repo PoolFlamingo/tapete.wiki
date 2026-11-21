@@ -59,7 +59,7 @@ A modo de orientación, otras llamadas salientes tienen su propia protección:
 |---|---|
 | `scryfall/client.rs` | Host fijo `api.scryfall.com`, límite de ritmo, reintentos. Imágenes solo desde URL que devolvió Scryfall. |
 | `commands/cards.rs` `import_archidekt` | `reqwest` normal a `archidekt.com/api/decks/{id}/` donde `{id}` es un entero parseado ([Parseo de la lista del mazo](Parseo-de-la-lista-del-mazo)). |
-| `ocr.rs` `descargar_modelos` | `reqwest` normal al host de los modelos de OCR; sin comprobación de hash ([Identificación de cartas y OCR](Identificación-de-cartas-y-OCR)). |
+| `ocr.rs` `descargar_modelos` | `reqwest` normal al host de los modelos de OCR (los ONNX); cada fichero se comprueba contra su SHA-256 fijado y un tope de 32 MB ([Identificación de cartas y OCR](Identificación-de-cartas-y-OCR)). |
 | `diseno/original.rs`, `diseno/letras_libres.rs` | `reqwest` normal a un commit fijo de GitHub, con SHA-256 verificado por fichero. |
 
 ## API de `Externo`

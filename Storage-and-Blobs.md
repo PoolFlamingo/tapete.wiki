@@ -297,7 +297,7 @@ Everything below is relative to the platform's `app_data_dir` or `app_cache_dir`
 |---|---|---|---|
 | `library.db` (+ `-wal`, `-shm`) | SQLite library: decks, cards, tags, presets (including collections), settings, `scryfall_cards` | `store/db.rs` | **No.** Deleting it deletes every deck. Quit the app first; copy the three files together. |
 | `blobs/<xx>/<sha256>.<ext>` | Deck images (content-addressed) | `store/blobs.rs` | **No.** Decks would reference missing images. Use the in-app "free unused images" instead. |
-| `modelos/` | Two OCR models (`text-detection.rten`, `text-recognition.rten`, ~12 MB), downloaded on first OCR use | `ocr.rs` | Yes (re-downloaded when OCR is used again). |
+| `modelos/` | Two OCR models (`text-detection.onnx`, `text-recognition.onnx`, ~12 MB; older versions left the same models as `.rten`, which still count), downloaded on first OCR use | `ocr.rs` | Yes (re-downloaded when OCR is used again). |
 | `temas/<id>.json`, `temas/fuentes/<hash>.woff2` | Installed tweakcn themes (converted to CSS) and their Google Fonts | `temas.rs` | Yes, but those themes disappear until reinstalled. |
 | `simbolos/` (`indice.json` + SVGs) | Scryfall mana/set symbols, renewed when the index is older than 30 days | `diseno/recursos.rs` | Yes (re-downloaded). |
 | `fuentes/<sha256>.<ttf\|otf>`, `fuentes/licencias/` | Fonts imported by the user or from the free-fonts catalogue, with their licences | `diseno/recursos.rs`, `diseno/letras_libres.rs` | Only if you accept designs that use them falling back to another font. User-imported fonts are not recoverable. |
@@ -321,6 +321,7 @@ Everything below is relative to the platform's `app_data_dir` or `app_cache_dir`
 | `mesa/s/<scryfall id>-<face>.jpg` | Scryfall faces shown by «Originals in my language» (and the ones an online game downloads from Scryfall), as downloaded | `mesa/imagenes.rs`, `mesa/originales.rs` | Yes (downloaded again when shown). |
 | `mesa/r/<xx>/<sha256>.jpg` | In an online game, the bytes of other players' own images as received (the ones whose SHA-256 matches, to pass on); the sanitised copy shown on screen goes to `mesa/<xx>/` | `red/imagenes.rs` | Yes (asked for again when shown). |
 | `scryfall-card-names.json`, `scryfall-set-codes.json` | Catalogue of Scryfall card names and set codes for local OCR matching, renewed weekly | `scryfall/nombres.rs` | Yes (re-downloaded when needed; needs network). |
+| `reconocer/<scryfall id>.jpg` | Scryfall `small` images of the printings compared by «Identify from a photo» (one per illustration, plus up to 12 of the winning art to choose the frame) | `reconocer/impresion.rs` | Yes (downloaded again when compared). |
 | `cockatrice-tokens.xml` | Cockatrice token database (only the tokens Scryfall lacks are used), renewed weekly | `fuentes/cockatrice.rs` | Yes. |
 | `pasar/<uuid>/deck.pbdeck` | The package being sent or received while an exchange runs ([Deck Sharing](Deck-Sharing)); the folder is deleted when the exchange ends or is cancelled, and what is left is removed when «Recibir» opens or a send starts | `pasar/mod.rs` (`Temporal`) | Yes. |
 | `fichero/` | On Android, copies of the `content://` files the person picks (an import is read from a copy because a ZIP needs `Seek`) and the temporary files written before copying or sharing; a copy is deleted when released and anything older than 24 h is swept | `fichero.rs` | Yes. |
@@ -380,3 +381,4 @@ Error codes are defined in `src-tauri/src/error.rs`; see [IPC-and-Error-Handling
 - [Friends and Messages](Friends-and-Messages)
 - [Deck Sharing](Deck-Sharing)
 - [Mobile](Mobile)
+- [Identify From a Photo](Identify-From-a-Photo)

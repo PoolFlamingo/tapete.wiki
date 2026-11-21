@@ -45,6 +45,7 @@ Every page describes the code as it is now, with real file paths and symbols, an
 - [Scryfall-Integration](Scryfall-Integration): client, resolution pipeline, languages, search, token detection.
 - [External-Sources](External-Sources): the allow-listed non-Scryfall sources (Cockatrice, magicthegathering.io, MTGJSON).
 - [Card-Identification-and-OCR](Card-Identification-and-OCR): linking custom images to real cards, OCR, batch linking.
+- [Identify-From-a-Photo](Identify-From-a-Photo): recognising real cards and their printing from a photo, or with the live camera scanner on Android.
 
 ### Layout, images and PDF
 - [Layout-Engine](Layout-Engine): `PagePlan`, the single geometry for screen and paper.

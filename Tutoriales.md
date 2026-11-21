@@ -47,6 +47,7 @@ Un paso señala una zona con un **ancla**: el valor de un atributo `data-tutoria
 | | `biblioteca-decks` | Tus decks | la zona de los decks (`library/library-screen.tsx`) |
 | `buscar` | ninguna | Buscar cartas | |
 | | `buscar-campo` | Qué buscar | el campo de búsqueda (`buscar/buscar-screen.tsx`) |
+| | `identificar-foto` | Identificar por foto | el botón de escanear junto a Buscar (`reconocer/boton-reconocer.tsx`); en táctil su texto habla de la cámara |
 | | `buscar-filtros` | Filtros | el panel lateral, o el botón Filtros si no hay sitio (`buscar/buscar-screen.tsx`) |
 | | `buscar-resultados` | Los resultados | la zona de resultados (`buscar/buscar-screen.tsx`) |
 | `mesa` | ninguna | La mesa de juego | |

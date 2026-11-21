@@ -10,7 +10,7 @@ Límites: el acceso a Scryfall es [Integración con Scryfall](Integración-con-S
 
 | Fichero | Responsabilidad |
 |---|---|
-| `src-tauri/src/commands/identify.rs` | Comandos `ocr_ready`, `card_identify`, `identify_batch`, `card_link`, `card_link_externa`; el flujo `identificar()`; la puntuación (`puntuar`, `parecido`, `normalizar`); el orden de las búsquedas escritas. |
+| `src-tauri/src/commands/identify.rs` | Comandos `ocr_ready`, `card_identify`, `identify_batch`, `card_link`, `card_link_externa`; el flujo `identificar()`, partido en `leer_imagen` (el OCR) y `proponer` (la propuesta) para que [Identificar por foto](Identificar-por-foto) los comparta; la puntuación (`puntuar`, `parecido`, `normalizar`); el orden de las búsquedas escritas. |
 | `src-tauri/src/ocr.rs` | Motor de OCR (`ocrs` + `rten`), descarga de modelos, lectura de líneas, reparto en zonas (`repartir`), heurísticas de pie/tipo/ficha. |
 | `src-tauri/src/originales.rs` | Encontrar el nombre *original* en inglés en cualquier parte de la carta (`buscar`) y leer set / número / idioma del pie (`pie_leido`). |
 | `src-tauri/src/scryfall/nombres.rs` | Los índices locales de nombres y de códigos de set que usan esos dos (`Indice`, `codigos_de_sets`). |
@@ -100,8 +100,8 @@ Para cada candidata construye los nombres que comparar: `name` y `printed_name` 
 
 ## OCR (`ocr.rs`)
 
-- **Motor.** El crate `ocrs`, en Rust puro, sobre el runtime `rten`: sin librerías del sistema. Dos modelos, `text-detection.rten` y `text-recognition.rten` (unos 12 MB entre los dos), **no se incluyen en la app**. Se descargan en el primer uso a `app_data_dir/modelos/` (`descargar_modelos`, escritos con `escribir_atomico`) y se quedan allí; `modelos_listos` comprueba que ambos existen y no están vacíos. La app no los necesita para nada más. `ocr_ready` (comando) permite que la interfaz avise de la descarga de la primera vez («La primera vez se descargan los modelos del OCR (unos 12 MB). Después funciona sin red.»).
-- Trampa conocida: los modelos vienen de un host de almacenamiento de terceros con `reqwest` normal, **no** a través de `fuentes::Externo`, y sin comprobación de hash ([Fuentes externas](Fuentes-externas)).
+- **Motor.** El crate `ocrs`, en Rust puro, sobre el runtime `rten`: sin librerías del sistema. Dos modelos, el de detección y el de reconocimiento de texto (unos 12 MB entre los dos), **no se incluyen en la app**. Se descargan en el primer uso a `app_data_dir/modelos/` (`descargar_modelos`, escritos con `escribir_atomico`) y se quedan allí. El proyecto `ocrs` dejó de publicar los `.rten` (dan 403) y ahora publica los mismos modelos en ONNX, así que la app baja `text-detection.onnx` y `text-recognition.onnx`, los lee con el cargador ONNX de `rten` (la feature `onnx` de `ocrs`, que trae `rten-onnx`) y solo guarda cada uno si su SHA-256 es el fijado en `MODELOS` (si no, `motivo: huella`) y pesa menos de 32 MB. Los `.rten` que bajaron las versiones de antes siguen valiendo: `ficheros` prefiere el par `.rten` completo y, si no, el par `.onnx` completo, nunca uno de cada; `modelos_listos` es cierto con cualquiera de los dos pares completo. Los dos pares leen exactamente el mismo texto. La app no los necesita para nada más. `ocr_ready` (comando) permite que la interfaz avise de la descarga de la primera vez («La primera vez se descargan los modelos del OCR (unos 12 MB). Después funciona sin red.»).
+- Trampa conocida: los modelos vienen de un host de almacenamiento de terceros con `reqwest` normal, **no** a través de `fuentes::Externo` ([Fuentes externas](Fuentes-externas)); lo que garantiza el contenido es el SHA-256 fijado. Si upstream los vuelve a mover, `descargar_modelos` falla con el estado HTTP y el OCR deja de funcionar en las instalaciones nuevas hasta que se actualice `MODELOS`.
 - **Un motor por proceso.** `MOTOR: OnceLock<OcrEngine>`; si dos hilos compiten, se inicializa dos veces y un resultado se descarta.
 - **Lectura.** `leer_carta(datos, img)` lee la **carta entera a resolución original** (no solo una franja del título: el texto pequeño del pie necesita los píxeles). `lineas()` ejecuta detectar palabras, encontrar líneas de texto y reconocer texto, y devuelve `LineaLeida { texto, y, alto }`, donde `y` es el centro vertical de la línea y `alto` la altura de sus glifos, ambos como fracciones de la altura de la carta (0 = arriba).
 - **Zonas** (`repartir`). Constantes `FRANJA_TITULO = 0.16` y `FRANJA_PIE = 0.94`:
@@ -171,7 +171,7 @@ Capturas (interfaz en español): ![Vincular una carta](https://raw.githubusercon
 ## Tests
 
 - `src-tauri/src/commands/identify.rs`: `parecido`, puntuación exacta/probable/ninguna, coincidencia de doble cara, preferencia por la carta entera, orden de lo escrito (`lo_escrito_ordena_por_parecido`), `normalizar`; un test en vivo `#[ignore]` sobre una carpeta.
-- `src-tauri/src/ocr.rs`: rechazo de ruido, nombres del pie, detección de fichas solo en la línea de tipo o en el pie, líneas de tipo, `limpiar`; un test en vivo (`en_vivo`, `#[ignore]`, necesita los modelos mediante `PB_OCR_DATOS`) que lee una imagen real.
+- `src-tauri/src/ocr.rs`: rechazo de ruido, nombres del pie, detección de fichas solo en la línea de tipo o en el pie, líneas de tipo, `limpiar`, qué par de modelos se usa (los `.rten` de antes o los `.onnx`, nunca uno de cada), la huella SHA-256; un test en vivo (`en_vivo`, `#[ignore]`, necesita los modelos mediante `PB_OCR_DATOS`) que lee una imagen real.
 - `src-tauri/src/originales.rs`: lectura de un caso real de carta propia, nombre original en cada posición (pie, bajo el título, paréntesis de la línea de tipo, versalitas, líneas partidas, una letra equivocada), palabras del texto de reglas que no cuentan, set/número/idioma del pie, una protección de velocidad (muchas líneas contra 30 000 nombres en menos de 500 ms).
 - `src-tauri/src/scryfall/nombres.rs`, `fichas.rs`: el índice y la tabla de nombres de ficha.
 - `src/features/variants/__tests__/vincular.test.ts`: vincular todas las copias de la misma imagen, no tomar el estado de imagen de Scryfall, desvincular, un error deja el mazo sin cambios, `propiasPorImagen`.
@@ -189,4 +189,5 @@ Capturas (interfaz en español): ![Vincular una carta](https://raw.githubusercon
 - [Modelo del mazo](Modelo-del-mazo) - `CardSource`, `CardMeta`.
 - [Estadísticas](Estadísticas) - por qué importan las cartas vinculadas.
 - [Añadir carta y variantes](Añadir-carta-y-variantes) - los diálogos hermanos en `features/variants`.
+- [Identificar por foto](Identificar-por-foto) - el mismo OCR y la misma propuesta para fotos de cartas reales, con la impresión.
 - [Ajustes y shell](Ajustes-y-shell), [IPC y manejo de errores](IPC-y-manejo-de-errores)

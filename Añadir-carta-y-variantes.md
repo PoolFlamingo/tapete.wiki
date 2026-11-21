@@ -67,6 +67,7 @@ Comportamiento (`add-card-dialog.tsx`):
 - Resultados: `RejillaCartas`; un clic selecciona, doble clic selecciona y añade. Si llega exactamente un resultado, se autoselecciona. Un error `NotFound` se muestra como «Sin resultados.», cualquier otro error como toast.
 - Pie: la impresión seleccionada, un número de «Copias» (1-99) y «Añadir». `anadir` llama a `traerCarta(c)` una sola vez; las copias posteriores a la primera son clones con un `nuevoId()` nuevo (mismas imágenes, sin descarga extra). Se insertan con `useDeck.getState().setCartas((cs) => insertar(hueco ? quitar(cs, [hueco]) : cs, copias, en))` (un solo paso de deshacer) y anuncian «N × carta añadida».
 - El diálogo se niega a cerrarse mientras añade (`ocupado={anadiendo}`).
+- «Identificar por foto» (el botón de escanear junto a «Buscar», no en el modo «Cambiar carta») cierra este diálogo y abre [Identificar por foto](Identificar-por-foto) en modo deck con los mismos `en` y `hueco`: las cartas reconocidas entran en esa posición, o en lugar de la casilla en blanco, con sus copias.
 
 ### Modo «Cambiar carta»
 
@@ -135,6 +136,7 @@ Vincular dice qué carta real es una imagen propia, sin cambiar la imagen: la ca
 - [Integración con Scryfall](Integración-con-Scryfall)
 - [Fuentes externas](Fuentes-externas)
 - [Identificación de cartas y OCR](Identificación-de-cartas-y-OCR)
+- [Identificar por foto](Identificar-por-foto)
 - [Diálogo Editar carta](Diálogo-Editar-carta)
 - [Vista previa en vivo](Vista-previa-en-vivo)
 - [Almacenamiento y blobs](Almacenamiento-y-blobs)

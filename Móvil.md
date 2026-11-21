@@ -184,6 +184,7 @@ Lo que solo hace Android está escrito en Kotlin en un único plugin propio y pe
 | `multicast(uso, si)` | mantiene un `MulticastLock` de Wi-Fi (sin él Android filtra los paquetes multicast que necesita el descubrimiento de «equipos cerca») mientras la búsqueda de equipos cerca o «Recibir» están abiertos. El Kotlin tiene un solo lock sin contador, así que Rust cuenta quién lo usa (`UsoMulticast::Buscar` / `Recibir`, un conjunto: pedirlo dos veces para el mismo uso no cuenta doble) y solo lo coge con el primer uso y lo suelta con el último, así cerrar «Recibir» no deja sin él a la búsqueda |
 | `instalar_apk(ruta)` | entrega al instalador del sistema el APK descargado; si la app no tiene permiso para instalar paquetes abre ese ajuste y falla con `Unsupported`, `motivo: instalar_permiso` |
 | `nombre_de_uri(uri)` | el nombre visible de un `content://` |
+| `escaner_abrir`, `escaner_cerrar`, `escaner_linterna(si)` | la cámara de [Identificar por foto](Identificar-por-foto) (`EscanerCartas.kt`): una vista previa de CameraX detrás de la vista web transparente, el permiso `camera` (pedido con `requestPermissionForAlias` del plugin; si se niega, `Unsupported`, `motivo: permiso_camara`) y la linterna. Los fotogramas no vuelven por el plugin: Kotlin se los da a Rust por JNI (`Nativo.quiere`, `Nativo.fotograma`, que implementa `reconocer/vivo.rs`). El escáner mantiene la pantalla encendida con `UsoPantalla::Escaner` |
 | `nombre_equipo()` | el nombre del dispositivo o, si no, marca y modelo, para presentarse a otros equipos |
 | (`escucharAbiertos`, `onNewIntent`) | recogen la URI de un fichero abierto desde otra app |
 
@@ -193,7 +194,7 @@ En escritorio cada una no hace nada (`Ok`) cuando no hay nada que hacer (pantall
 
 El APK de release pasa por R8 en modo completo (el de fábrica desde AGP 9); la build de `android dev`, no. En modo completo un `-keep class X` de una librería ya no conserva sus constructores, así que lo que una librería crea por reflexión con el constructor vacío desaparece y solo falla en la release. Hay dos casos cubiertos:
 
-- `plugins/android-extra/android/consumer-rules.pro`: `-keep class * extends androidx.room.RoomDatabase { <init>(); }`. WorkManager (lo usa `AvisosAmigos`) guarda su cola en una base de datos de Room que se crea por reflexión (`WorkDatabase_Impl()`) desde `androidx.startup.InitializationProvider` al arrancar el proceso. Sin ella la app se cierra nada más abrirse. El mismo fichero conserva `Nativo` y `AvisosAmigos` por su nombre (JNI y WorkManager los buscan así).
+- `plugins/android-extra/android/consumer-rules.pro`: `-keep class * extends androidx.room.RoomDatabase { <init>(); }`. WorkManager (lo usa `AvisosAmigos`) guarda su cola en una base de datos de Room que se crea por reflexión (`WorkDatabase_Impl()`) desde `androidx.startup.InitializationProvider` al arrancar el proceso. Sin ella la app se cierra nada más abrirse. El mismo fichero conserva `Nativo` (ahora en `Nativo.kt`: `comprobar` para los avisos de amigos, `quiere` y `fotograma` para el escáner de cartas) y `AvisosAmigos` por su nombre (JNI y WorkManager los buscan así).
 - `gen/android/app/proguard-rules.pro`: `-keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }`, para las piezas de ML Kit del lector de QR (`ComponentDiscovery`).
 
 **Cómo comprobar una dependencia de Android nueva:** compilar la release para el emulador (`pnpm tauri android build --apk --target x86_64`), pasarle `zipalign` y firmarla con la clave de depuración (`apksigner`), instalarla y mirar en `adb logcat` si hay `FATAL`, `NoSuchMethodException` o avisos de `ComponentDiscovery`. Que la build de depuración funcione no dice nada de R8.
@@ -258,6 +259,7 @@ Un teléfono tiene mucha menos memoria que un ordenador, y el sistema mata la ap
 - [Juego en línea](Juego-en-línea)
 - [Amigos y mensajes](Amigos-y-mensajes)
 - [Pasar decks](Pasar-decks)
+- [Identificar por foto](Identificar-por-foto)
 - [Formato del paquete de mazo](Formato-del-paquete-de-mazo)
 - [Exportación](Exportación)
 - [Capa de aplicación Rust](Capa-de-aplicación-Rust)

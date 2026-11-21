@@ -17,7 +17,7 @@ La pantalla **Buscar** (`src/features/buscar/`) consulta cualquier carta sin dec
 | `src/features/buscar/simbolos-mana.tsx` | Los símbolos de maná, pintados con CSS dentro del texto de reglas y los costes. |
 | `src/features/buscar/consulta.ts` | La parte pura: filtros de fábrica, `hayCriterio`, `cuantosFiltros`, `claveDeFiltros`, `partirSimbolos`, con tests. |
 
-Reutiliza `RejillaCartas` y `useSugerencias` de `features/variants/` y `traerCarta` para añadir una carta.
+Reutiliza `RejillaCartas` y `useSugerencias` de `features/variants/` y `traerCarta` para añadir una carta. El botón de escanear junto al campo («Identificar por foto») abre [Identificar por foto](Identificar-por-foto) en modo Buscar: el escáner en vivo en el móvil, el diálogo de fotos en el escritorio; cada carta reconocida abre esta ficha.
 
 ## Cómo se monta la consulta
 
@@ -58,6 +58,7 @@ Una consulta vacía devuelve una página vacía sin llamar a Scryfall. Una consu
 ## Véase también
 
 - [Añadir carta y variantes](Añadir-carta-y-variantes)
+- [Identificar por foto](Identificar-por-foto)
 - [Explorador de sets](Explorador-de-sets)
 - [Integración con Scryfall](Integración-con-Scryfall)
 - [IPC y manejo de errores](IPC-y-manejo-de-errores)

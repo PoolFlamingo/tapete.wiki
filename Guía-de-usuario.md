@@ -102,7 +102,7 @@ Las fichas, emblemas y copias que crean tus cartas se añaden al final. **«Dete
 
 ![Elegir la impresión de una carta](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/variantes.jpg)
 
-**Buscar y añadir cartas** por nombre (con autocompletado) o con la sintaxis de Scryfall: `t:dragon c:r r:m` encuentra dragones míticos rojos. Haz doble clic en un resultado para añadirlo.
+**Buscar y añadir cartas** por nombre (con autocompletado) o con la sintaxis de Scryfall: `t:dragon c:r r:m` encuentra dragones míticos rojos. Haz doble clic en un resultado para añadirlo. Con las cartas en la mano, el botón de escanear («Identificar por foto») las añade por fotos, o con la cámara en el móvil, con su impresión y sus copias.
 
 ![Buscar con la sintaxis de Scryfall](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/anadir-carta.jpg)
 
@@ -254,6 +254,7 @@ La pestaña **Buscar** consulta cualquier carta de Magic, sin deck de por medio.
 - **Qué escribir.** Un nombre en cualquier idioma (con sugerencias mientras escribes) o la sintaxis de Scryfall, como `t:dragon c:r`. Pulsa Enter o **Buscar**.
 - **Filtros.** Colores (que los incluya, exactamente esos o una identidad de color dentro de ellos), tipo, rareza, el formato en el que es legal, coste de maná, código del set, idioma y si quieres un resultado por carta, por ilustración o todas las impresiones. Al cambiar un filtro los resultados se actualizan solos. En el ordenador están en un panel lateral; en el móvil o la tableta, tras el botón **Filtros**.
 - **Resultados.** Se ordenan por nombre, fecha de salida, coste de maná, rareza, fuerza o precio, hacia arriba o hacia abajo. Al bajar se cargan más.
+- **Identificar por foto.** El botón de escanear junto a **Buscar** reconoce una carta real que tengas delante, y su impresión. En el ordenador, suelta fotos en la ventana que se abre o elígelas (una carta por foto). En el móvil abre la cámara: apunta a una carta, de frente y con luz, quédate quieto un momento y se reconoce sola; puedes escanear varias seguidas, cada una va a la lista de abajo y la misma carta dos veces cuenta como dos copias. Cada fila enseña tu foto junto a la impresión encontrada y cómo se encontró (exacta por la colección y el número del pie, por la ilustración, o solo por el nombre, cuando eliges tú la impresión); el selector la corrige. El botón de detalles de una fila abre su ficha. Véase [Identificar por foto](Identificar-por-foto).
 - **La carta.** Al abrir un resultado se ve su imagen (con un botón para la otra cara en una de doble cara), su texto, su impresión, su precio en euros y dólares (también foil), su legalidad en los formatos principales, sus aclaraciones de reglas (Scryfall solo las tiene en inglés) y sus otras impresiones en el mismo idioma. **Añadir al deck** pone las copias que elijas al final del deck abierto.
 
 ## El editor de cartas (pestaña Diseñar)

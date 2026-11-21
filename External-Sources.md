@@ -59,7 +59,7 @@ For orientation, other outbound calls have their own guard:
 |---|---|
 | `scryfall/client.rs` | Fixed host `api.scryfall.com`, rate limiter, retries. Images only from URLs Scryfall returned. |
 | `commands/cards.rs` `import_archidekt` | Plain `reqwest` to `archidekt.com/api/decks/{id}/` where `{id}` is a parsed integer ([Decklist-Parsing](Decklist-Parsing)). |
-| `ocr.rs` `descargar_modelos` | Plain `reqwest` to the OCR model host; no hash check ([Card-Identification-and-OCR](Card-Identification-and-OCR)). |
+| `ocr.rs` `descargar_modelos` | Plain `reqwest` to the OCR model host (the ONNX models); each file checked against its pinned SHA-256 and a 32 MB cap ([Card-Identification-and-OCR](Card-Identification-and-OCR)). |
 | `diseno/original.rs`, `diseno/letras_libres.rs` | Plain `reqwest` to a fixed commit on GitHub, SHA-256 verified per file. |
 
 ## `Externo` API

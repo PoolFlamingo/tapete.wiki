@@ -297,7 +297,7 @@ Todo lo que sigue es relativo al `app_data_dir` o `app_cache_dir` de la platafor
 |---|---|---|---|
 | `library.db` (+ `-wal`, `-shm`) | Biblioteca SQLite: mazos, cartas, etiquetas, presets (incluidas las colecciones), ajustes, `scryfall_cards` | `store/db.rs` | **No.** Borrarla borra todos los mazos. Cierra antes la app; copia los tres ficheros juntos. |
 | `blobs/<xx>/<sha256>.<ext>` | Imágenes de los mazos (direccionadas por contenido) | `store/blobs.rs` | **No.** Los mazos quedarían referenciando imágenes inexistentes. Usa en su lugar «Liberar espacio» de la app. |
-| `modelos/` | Dos modelos de OCR (`text-detection.rten`, `text-recognition.rten`, ~12 MB), descargados la primera vez que se usa el OCR | `ocr.rs` | Sí (se vuelven a descargar cuando se usa el OCR otra vez). |
+| `modelos/` | Dos modelos de OCR (`text-detection.onnx`, `text-recognition.onnx`, ~12 MB; las versiones de antes dejaron los mismos modelos en `.rten`, que siguen valiendo), descargados la primera vez que se usa el OCR | `ocr.rs` | Sí (se vuelven a descargar cuando se usa el OCR otra vez). |
 | `temas/<id>.json`, `temas/fuentes/<hash>.woff2` | Temas de tweakcn instalados (convertidos a CSS) y sus Google Fonts | `temas.rs` | Sí, pero esos temas desaparecen hasta que se reinstalen. |
 | `simbolos/` (`indice.json` + SVG) | Símbolos de maná y de sets de Scryfall, renovados cuando el índice tiene más de 30 días | `diseno/recursos.rs` | Sí (se vuelven a descargar). |
 | `fuentes/<sha256>.<ttf\|otf>`, `fuentes/licencias/` | Letras importadas por el usuario o del catálogo de letras libres, con sus licencias | `diseno/recursos.rs`, `diseno/letras_libres.rs` | Solo si aceptas que los diseños que las usan recurran a otra letra. Las letras importadas por el usuario no se pueden recuperar. |
@@ -321,6 +321,7 @@ Todo lo que sigue es relativo al `app_data_dir` o `app_cache_dir` de la platafor
 | `mesa/s/<id de Scryfall>-<cara>.jpg` | Las caras de Scryfall que enseña «Originales en mi idioma» (y las que una partida en red baja de Scryfall), tal como se bajaron | `mesa/imagenes.rs`, `mesa/originales.rs` | Sí (se vuelven a bajar al enseñarlas). |
 | `mesa/r/<xx>/<sha256>.jpg` | En una partida en red, los bytes de las imágenes propias de los demás tal como llegaron (los que dan la SHA-256, para pasárselos a otro); la copia saneada que se ve va a `mesa/<xx>/` | `red/imagenes.rs` | Sí (se vuelven a pedir al enseñarlas). |
 | `scryfall-card-names.json`, `scryfall-set-codes.json` | Catálogo de nombres de cartas y códigos de sets de Scryfall para el reconocimiento local del OCR, renovado cada semana | `scryfall/nombres.rs` | Sí (se vuelve a descargar cuando hace falta; requiere red). |
+| `reconocer/<id de scryfall>.jpg` | Imágenes `small` de Scryfall de las impresiones que compara «Identificar por foto» (una por ilustración, y hasta 12 del arte ganador para elegir el marco) | `reconocer/impresion.rs` | Sí (se bajan otra vez al comparar). |
 | `cockatrice-tokens.xml` | Base de datos de fichas de Cockatrice (solo se usan las fichas que Scryfall no tiene), renovada cada semana | `fuentes/cockatrice.rs` | Sí. |
 | `pasar/<uuid>/deck.pbdeck` | El paquete que se envía o se recibe mientras dura un intercambio ([Pasar decks](Pasar-decks)); la carpeta se borra al acabar o cancelar, y lo que quede se limpia al abrir «Recibir» o al empezar un envío | `pasar/mod.rs` (`Temporal`) | Sí. |
 | `fichero/` | En Android, copias de los ficheros `content://` que elige la persona (una importación se lee de una copia porque un ZIP necesita `Seek`) y los temporales que se escriben antes de copiar o compartir; una copia se borra al soltarla y lo que tenga más de 24 h se barre | `fichero.rs` | Sí. |
@@ -380,3 +381,4 @@ Los códigos de error se definen en `src-tauri/src/error.rs`; véase [IPC y mane
 - [Amigos y mensajes](Amigos-y-mensajes)
 - [Pasar decks](Pasar-decks)
 - [Móvil](Móvil)
+- [Identificar por foto](Identificar-por-foto)

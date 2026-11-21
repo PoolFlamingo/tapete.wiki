@@ -17,7 +17,7 @@ The **Search** screen (`src/features/buscar/`) looks up any card with no deck in
 | `src/features/buscar/simbolos-mana.tsx` | Mana symbols drawn in CSS inside rules text and costs. |
 | `src/features/buscar/consulta.ts` | The pure part: factory filters, `hayCriterio`, `cuantosFiltros`, `claveDeFiltros`, `partirSimbolos`, with tests. |
 
-It reuses `RejillaCartas` and `useSugerencias` from `features/variants/` and `traerCarta` to add a card.
+It reuses `RejillaCartas` and `useSugerencias` from `features/variants/` and `traerCarta` to add a card. The scan button next to the search field («Identify from a photo») opens [Identify From a Photo](Identify-From-a-Photo) in search mode: the live scanner on a phone, the photo dialog on desktop; each recognised card opens these details.
 
 ## Building the query
 
@@ -58,6 +58,7 @@ An empty query returns an empty page without calling Scryfall. A query with no m
 ## See also
 
 - [Add Card and Variants](Add-Card-and-Variants)
+- [Identify From a Photo](Identify-From-a-Photo)
 - [Set Browser](Set-Browser)
 - [Scryfall Integration](Scryfall-Integration)
 - [IPC and Error Handling](IPC-and-Error-Handling)

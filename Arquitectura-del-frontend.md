@@ -10,7 +10,7 @@ El frontend es una interfaz de una sola página en React 19 + TypeScript servida
 |---|---|
 | La UI habla con Rust solo mediante `call()` / `on()`, nunca con un `invoke` suelto. | `src/lib/ipc.ts` (`Commands`, `Events`, `call`, `on`). |
 | Una sola geometría para pantalla y papel: las posiciones salen del `PagePlan` de Rust y la UI nunca las recalcula. | `src/stores/plan-store.ts` (`usePlan`), véase [Motor de maquetación](Motor-de-maquetación). |
-| La vista web no sale a internet; toda la red la hace Rust. | CSP de `src-tauri/tauri.conf.json` (`connect-src: ipc: http://ipc.localhost`); véase [Fuentes externas](Fuentes-externas). |
+| La vista web no sale a internet; toda la red la hace Rust. La única excepción es la galería de la comunidad de tweakcn, que se ve en un iframe del diálogo de temas (`frame-src https://tweakcn.com` en la CSP); el tema se sigue bajando por Rust. | CSP de `src-tauri/tauri.conf.json` (`connect-src: ipc: http://ipc.localhost`); véase [Fuentes externas](Fuentes-externas). |
 | Todo el texto visible para el usuario pasa por `t("<cadena fuente en español>")`. | `src/components/language-provider.tsx`, `scripts/idiomas.mjs`; véase [Internacionalización](Internacionalización). |
 | El scroll usa el `ScrollArea` compartido, nunca `overflow-auto`. | `src/components/ui/scroll-area.tsx`. |
 | Nada de tooltips nativos con `title=`; se usa `<Tooltip>` / `<WithTooltip>`. | `scripts/sin-title-nativo.mjs` (`pnpm check:title`) y la red de seguridad en ejecución `src/components/tooltips-nativos.tsx`. |

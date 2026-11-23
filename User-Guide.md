@@ -327,7 +327,7 @@ The gear opens a dialog (`src/features/settings/settings-dialog.tsx`, `SettingsD
 | Game table | `settings/mesa.tsx` (`AjustesMesa`) | Play: offer the bonus of auras and equipment when attaching, show the phantom's life, hold the button to open the card menu. Board: size of battlefield cards, size of the large view, status panel. Performance: image quality, dice and coins, reduce animations, shadows, frame counter, «Modo rendimiento». See [Game Table](Game-Table). |
 | Storage | `settings/almacenamiento.tsx` (`Almacenamiento`) | How much the thumbnail cache takes, with «Limpiar caché de miniaturas» (they are generated again when seen; deck images are not touched), and «Liberar espacio» (images no deck uses any more). |
 
-**"Más temas…" (More themes…)** in Appearance opens `settings/temas-tweakcn.tsx`: paste a link from the tweakcn community (`tweakcn.com/r/themes/<id>` or a theme id) and Rust (`src-tauri/src/temas.rs`) downloads it, converts it to CSS, and downloads its Google Fonts to the app data folder. Installed themes are appended to the theme list at startup. See [Themes and Skins](Themes-and-Skins).
+**"Más temas…" (More themes…)** in Appearance opens `settings/temas-tweakcn.tsx`, with the tweakcn community gallery inside: open a theme there, press its share button and paste anywhere in the dialog (Ctrl+V), or paste any tweakcn link or theme id in the field, and Rust (`src-tauri/src/temas.rs`) downloads it, converts it to CSS, and downloads its Google Fonts to the app data folder. Installed themes are appended to the theme list at startup. See [Themes and Skins](Themes-and-Skins).
 
 ![Settings](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/en/ajustes.jpg)
 

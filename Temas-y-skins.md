@@ -95,7 +95,7 @@ Tarjetas, cada una respaldada por un setter de `useTheme()`: Apariencia (modo), 
 
 ## Temas de tweakcn instalables
 
-Los usuarios pueden añadir temas más allá de los 43 integrados: el registro oficial de tweakcn o cualquier tema de la comunidad por enlace/id. La vista web nunca toca la red; Rust los descarga, valida y guarda.
+Los usuarios pueden añadir temas más allá de los 43 integrados: el registro oficial de tweakcn o cualquier tema de la comunidad por enlace/id. El diálogo enseña la galería de la comunidad de tweakcn en un iframe (`frame-src https://tweakcn.com` en la CSP). Esa página es de otro origen, así que la app no puede saber qué tema está abierto: el botón de compartir de la galería copia el enlace del tema (el iframe permite `clipboard-write`) y pegarlo en cualquier parte del diálogo (un oyente de `paste` en el documento, o el `onPaste` del propio campo del enlace) lo busca. Solo se toma un texto que contenga `tweakcn.com/`, para que una palabra copiada sin querer no busque nada. Rust descarga, valida y guarda el tema; el iframe es la única red que hace la vista web.
 
 ```mermaid
 sequenceDiagram
@@ -139,7 +139,7 @@ Lista de destinos de red permitidos: todas las descargas pasan por `fuentes::Ext
 
 ### Comandos (`src-tauri/src/commands/temas.rs`, filas en `src/lib/ipc.ts`)
 
-`themes_catalog`, `theme_fetch({id})`, `theme_install({id})`, `themes_installed`, `theme_remove({id})`, `themes_open_community` (abre `https://tweakcn.com/community` en el navegador del sistema con `tauri_plugin_opener`; la galería de la comunidad no tiene una API pública de listado, así que los usuarios navegan allí y pegan un enlace).
+`themes_catalog`, `theme_fetch({id})`, `theme_install({id})`, `themes_installed`, `theme_remove({id})`, `themes_open_community` (abre `https://tweakcn.com/community` en el navegador del sistema con `tauri_plugin_opener`: la alternativa cuando el iframe no carga o su botón de compartir no puede escribir en el portapapeles; la galería de la comunidad no tiene una API pública de listado).
 
 ### Servir las letras
 

@@ -10,7 +10,7 @@ The frontend is a React 19 + TypeScript single-page UI served inside the Tauri 2
 |---|---|
 | The UI talks to Rust only through `call()` / `on()`, never a bare `invoke`. | `src/lib/ipc.ts` (`Commands`, `Events`, `call`, `on`). |
 | One geometry for screen and paper: positions come from Rust's `PagePlan`, the UI never recomputes them. | `src/stores/plan-store.ts` (`usePlan`), see [Layout Engine](Layout-Engine). |
-| The web view never goes to the internet; all network is done by Rust. | `src-tauri/tauri.conf.json` CSP (`connect-src: ipc: http://ipc.localhost`); see [External Sources](External-Sources). |
+| The web view never goes to the internet; all network is done by Rust. The one exception is the tweakcn community gallery, shown in an iframe of the themes dialog (`frame-src https://tweakcn.com` in the CSP); the theme itself is still downloaded by Rust. | `src-tauri/tauri.conf.json` CSP (`connect-src: ipc: http://ipc.localhost`); see [External Sources](External-Sources). |
 | All user-visible text goes through `t("<Spanish source>")`. | `src/components/language-provider.tsx`, `scripts/idiomas.mjs`; see [Internationalization](Internationalization). |
 | Scrolling uses the shared `ScrollArea`, never `overflow-auto`. | `src/components/ui/scroll-area.tsx`. |
 | No native `title=` tooltips; use `<Tooltip>` / `<WithTooltip>`. | `scripts/sin-title-nativo.mjs` (`pnpm check:title`) and the runtime net `src/components/tooltips-nativos.tsx`. |

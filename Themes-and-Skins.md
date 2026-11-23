@@ -95,7 +95,7 @@ Cards, each backed by a `useTheme()` setter: Appearance (mode), Interface size (
 
 ## Installable tweakcn themes
 
-Users can add themes beyond the 43 built-in ones: the official tweakcn registry or any community theme by link/id. The web view never touches the network; Rust downloads, validates and stores them.
+Users can add themes beyond the 43 built-in ones: the official tweakcn registry or any community theme by link/id. The dialog shows the tweakcn community gallery in an iframe (`frame-src https://tweakcn.com` in the CSP). That page is another origin, so the app cannot see which theme is open: the gallery's share button copies the theme link (the iframe allows `clipboard-write`), and pasting it anywhere in the dialog (a `paste` listener on the document, or the link field's own `onPaste`) fetches it. Only text containing `tweakcn.com/` is taken, so a stray word copied by accident fetches nothing. Rust downloads, validates and stores the theme; the iframe is the only network the web view does.
 
 ```mermaid
 sequenceDiagram
@@ -139,7 +139,7 @@ Network allowlist: all downloads go through `fuentes::Externo` (see [External So
 
 ### Commands (`src-tauri/src/commands/temas.rs`, rows in `src/lib/ipc.ts`)
 
-`themes_catalog`, `theme_fetch({id})`, `theme_install({id})`, `themes_installed`, `theme_remove({id})`, `themes_open_community` (opens `https://tweakcn.com/community` in the system browser with `tauri_plugin_opener`; the community gallery has no public listing API, so users browse there and paste a link).
+`themes_catalog`, `theme_fetch({id})`, `theme_install({id})`, `themes_installed`, `theme_remove({id})`, `themes_open_community` (opens `https://tweakcn.com/community` in the system browser with `tauri_plugin_opener`: the fallback when the iframe does not load or its share button cannot write to the clipboard; the community gallery has no public listing API).
 
 ### Serving the fonts
 

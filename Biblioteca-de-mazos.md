@@ -115,7 +115,7 @@ Lo devuelve `deck_details`. Campos y significado:
 
 | Campo | Significado |
 |---|---|
-| `kind` (`DeckKind`) | `commander`, `constructed` o `limited`, deducido por `proxy_core::stats::deducir`: menos de 50 cartas que no son fichas es limited; 90-110 con como mucho dos cartas repetidas que no son básicas es Commander; en otro caso constructed |
+| `kind` (`DeckKind`) | `commander`, `constructed` o `limited`, deducido por `proxy_core::stats::deducir`: menos de 50 cartas que no son fichas es limited; 90 o más con como mucho dos cartas repetidas que no son básicas (una más por cada 50 cartas) es Commander, sin tope por arriba, porque un deck de Commander con alternativas que se eligen con una lista para jugar pasa de 100 y sigue siendo singleton, a diferencia de un construido grande; en otro caso constructed |
 | `colorIdentity` | Subconjunto de `W U B R G`, ordenado en orden WUBRG; vacío = incoloro |
 | `deckSize`, `lands`, `tokens` | Copias contadas por las estadísticas (las fichas se excluyen de `deckSize`) |
 | `unknown` | Copias sin datos de Scryfall (imágenes propias sin vincular, nada en la caché) |

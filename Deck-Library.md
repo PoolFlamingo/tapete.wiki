@@ -115,7 +115,7 @@ Returned by `deck_details`. Fields and meaning:
 
 | Field | Meaning |
 |---|---|
-| `kind` (`DeckKind`) | `commander`, `constructed` or `limited`, deduced by `proxy_core::stats::deducir`: fewer than 50 non-token cards is limited; 90-110 with at most two repeated non-basic cards is Commander; otherwise constructed |
+| `kind` (`DeckKind`) | `commander`, `constructed` or `limited`, deduced by `proxy_core::stats::deducir`: fewer than 50 non-token cards is limited; 90 or more with at most two repeated non-basic cards (one more per 50 cards) is Commander, with no upper limit, because a Commander deck with alternatives chosen through a play list goes past 100 and is still singleton, unlike a big constructed deck; otherwise constructed |
 | `colorIdentity` | `W U B R G` subset, sorted in WUBRG order; empty = colourless |
 | `deckSize`, `lands`, `tokens` | Copies counted by statistics (tokens excluded from `deckSize`) |
 | `unknown` | Copies without Scryfall data (unlinked own images, nothing in cache) |

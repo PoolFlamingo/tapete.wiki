@@ -241,6 +241,7 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 | `mesa_lista_comprobar` | `AvisoLista[]` of a list for a format (only warnings or blocking ones, see [Game Table](Game-Table)). |
 | `mesa_lista_guardar` / `mesa_lista_borrar` | Save (create or replace; returns it with its id) or delete a game list. `mesa_empezar` refuses a deck that needs a list and has none (`InvalidInput`, `motivo: falta_lista`) or a list that is not valid (`motivo: lista`). |
 | `mesa_tapete_get` / `mesa_tapete_set` / `mesa_tapete_ajustes` | The mat of a deck (`deck: null` = the general one): read, set or remove, change only veil and blur. |
+| `mesa_tapete_partida` | With a game open, takes the deck's current mat (its own or the general one) into the game with `Accion::CambiarTapete`, so the other players see it; nothing if there is no game or it did not change. Veil and blur do not travel. |
 | `mesa_dados_get` / `mesa_dados_set` / `mesa_dados_imagen` | The look of the player's dice and coin (`VistaAspectoDados`): read, save (colours checked), set or remove the image of their own. |
 
 **Online play with a direct code** (`red.rs`; logic in `src-tauri/src/red/`, see [Online Play](Online-Play))

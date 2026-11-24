@@ -26,7 +26,7 @@ Serialized from the private `Manifiesto` struct (pretty-printed JSON):
 | `version` | u32 | Package version, currently `VERSION = 2`. |
 | `deck` | `Deck` | The whole [Deck-Model](Deck-Model) value, as JSON (cards, settings, default back, `decklistText`, marks, designs...). |
 | `colecciones` | `Vec<Collection>` | The designer collections referenced by the designs in the deck (`design.collection`). `#[serde(default)]`. |
-| `biblioteca` | optional | Library data: `etiquetas` (`[{nombre, color, icono?}]`; `icono`, an Iconify id, is written only when the tag has one), `notas` (string), `idioma` (optional language override), `linaje`, `actualizado` and `portada` (see «Import options, lineage and «without proxies»»), `listas` (the game table's game lists, `[ListaDeJuego]` with copy ids of this deck; omitted when empty). `#[serde(default)]`; every inner field also defaults. |
+| `biblioteca` | optional | Library data: `etiquetas` (`[{nombre, color, icono?}]`; `icono`, an Iconify id, is written only when the tag has one), `notas` (string), `idioma` (optional language override), `clase` (optional format chosen by hand: `commander`, `constructed` or `limited`; an older app ignores it), `linaje`, `actualizado` and `portada` (see «Import options, lineage and «without proxies»»), `listas` (the game table's game lists, `[ListaDeJuego]` with copy ids of this deck; omitted when empty). `#[serde(default)]`; every inner field also defaults. |
 
 Short example of the shape (abridged):
 

@@ -107,6 +107,7 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 | `deck_notes_set` | Notes text of a deck. |
 | `deck_cover_set` | Chosen cover card (or `null`). |
 | `deck_lang_set` | Manual deck language override (or `null` to compute it). |
+| `deck_kind_set` / `deck_kind_get` | Manual deck format override (or `null` to deduce it), and reading it. |
 | `blob_import_files` | Copies user-chosen image files into the blob store; returns `FaceImage[]`. The names may be `content://` URIs. |
 | `blob_generic_back` | The app's generic card back as a `FaceImage`. |
 | `blob_gc` | Deletes unreferenced blobs older than 24 h; `Busy` while a job runs. |

@@ -26,7 +26,7 @@ Se serializa desde la struct privada `Manifiesto` (JSON con sangrado):
 | `version` | u32 | Versión del paquete, actualmente `VERSION = 2`. |
 | `deck` | `Deck` | El valor completo de [Modelo del mazo](Modelo-del-mazo), como JSON (cartas, ajustes, reverso del mazo, `decklistText`, marcas, diseños...). |
 | `colecciones` | `Vec<Collection>` | Las colecciones del diseñador a las que hacen referencia los diseños del mazo (`design.collection`). `#[serde(default)]`. |
-| `biblioteca` | opcional | Datos de la biblioteca: `etiquetas` (`[{nombre, color, icono?}]`; `icono`, un id de Iconify, solo se escribe si la etiqueta tiene uno), `notas` (string), `idioma` (anulación de idioma opcional), `linaje`, `actualizado` y `portada` (ver «Opciones de importación, linaje y «sin proxies»»), `listas` (las listas para jugar de la mesa de juego, `[ListaDeJuego]` con ids de copias de este deck; no se escribe si está vacío). `#[serde(default)]`; cada campo interior también tiene valor por defecto. |
+| `biblioteca` | opcional | Datos de la biblioteca: `etiquetas` (`[{nombre, color, icono?}]`; `icono`, un id de Iconify, solo se escribe si la etiqueta tiene uno), `notas` (string), `idioma` (anulación de idioma opcional), `clase` (formato elegido a mano, opcional: `commander`, `constructed` o `limited`; una app anterior lo ignora), `linaje`, `actualizado` y `portada` (ver «Opciones de importación, linaje y «sin proxies»»), `listas` (las listas para jugar de la mesa de juego, `[ListaDeJuego]` con ids de copias de este deck; no se escribe si está vacío). `#[serde(default)]`; cada campo interior también tiene valor por defecto. |
 
 Ejemplo breve de la forma (abreviado):
 

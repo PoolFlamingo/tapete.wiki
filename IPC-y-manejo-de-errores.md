@@ -107,6 +107,7 @@ Los ficheros están bajo `src-tauri/src/commands/`. «Trabajo» significa que el
 | `deck_notes_set` | Texto de las notas de un mazo. |
 | `deck_cover_set` | Carta de portada elegida (o `null`). |
 | `deck_lang_set` | Idioma del mazo fijado a mano (o `null` para calcularlo). |
+| `deck_kind_set` / `deck_kind_get` | Formato del mazo fijado a mano (o `null` para deducirlo), y leerlo. |
 | `blob_import_files` | Copia al almacén de blobs los ficheros de imagen que elige el usuario; devuelve `FaceImage[]`. Los nombres pueden ser URI `content://`. |
 | `blob_generic_back` | El reverso genérico de carta de la app como `FaceImage`. |
 | `blob_gc` | Borra los blobs sin referencias con más de 24 h; `Busy` mientras corre un trabajo. |

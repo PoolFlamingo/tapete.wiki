@@ -34,6 +34,7 @@ Las migraciones son ficheros SQL con `include_str!` listados en orden en `MIGRAC
 | 9 | `0009_linaje.sql` | Tabla `deck_linaje (deck_id, linaje, actualizado)`, con `deck_id` como clave primaria que referencia `decks(id)` `ON DELETE CASCADE`, índice `deck_linaje_linaje`; la migración da además a cada deck que ya existe su propio id como linaje y su `updated_at` como hora: qué decks de equipos distintos son «el mismo deck» ([Pasar decks](Pasar-decks)). |
 | 10 | `0010_amigos.sql` | Tablas `amigos_mensajes` (la conversación descifrada con cada amigo: `amigo` = su identidad en hex, `mio`, `tipo` `texto`/`invitacion`, `texto`, `enviado` = reloj de quien lo escribió, `orden` = reloj de este equipo, `estado`, `id_cliente`, `id_servidor`; índices únicos en `id_cliente` y en `id_servidor` de los recibidos, para que reenviar o perder un `ack` nunca duplique) y `amigos_claves` (de cada amigo: la clave de cifrado vista la última vez, `verificado`, `cambio`, `leido_hasta`). El servidor solo tuvo estos mensajes cifrados ([Amigos y mensajes](Amigos-y-mensajes)). |
 | 11 | `0011_amigos_alias.sql` | Tabla `amigos_alias (amigo PRIMARY KEY, alias, nota)`: el nombre que le pongo a un amigo y mi nota privada sobre él, solo en este equipo ([Amigos y mensajes](Amigos-y-mensajes)). |
+| 12 | `0012_clase_deck.sql` | Columna `decks.kind_override` (formato del mazo elegido a mano: `commander`, `constructed`, `limited`; `NULL` significa «deducido de las cartas»). Aparte de `updated_at`, como el idioma ([Biblioteca de mazos](Biblioteca-de-mazos)). |
 
 Test: `abrir_dos_veces_aplica_la_migracion_una_sola_vez` (`db.rs`) también ejecuta `PRAGMA integrity_check`.
 
@@ -69,6 +70,7 @@ erDiagram
         int opened_at
         text cover_card_id
         text lang_override
+        text kind_override
     }
     deck_cards {
         text id

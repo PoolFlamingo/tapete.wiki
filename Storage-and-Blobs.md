@@ -34,6 +34,7 @@ Migrations are `include_str!` SQL files listed in order in `MIGRACIONES` (`store
 | 9 | `0009_linaje.sql` | Table `deck_linaje (deck_id, linaje, actualizado)`, `deck_id` the primary key and referencing `decks(id)` `ON DELETE CASCADE`, index `deck_linaje_linaje`; the migration also gives every existing deck its own id as lineage and its `updated_at` as time: which decks on different computers are «the same deck» ([Deck Sharing](Deck-Sharing)). |
 | 10 | `0010_amigos.sql` | Tables `amigos_mensajes` (the decrypted conversation with each friend: `amigo` = their identity in hex, `mio`, `tipo` `texto`/`invitacion`, `texto`, `enviado` = sender's clock, `orden` = this device's clock, `estado`, `id_cliente`, `id_servidor`; unique indexes on `id_cliente` and on `id_servidor` of received ones, so a resend or a lost `ack` never duplicates) and `amigos_claves` (per friend: the encryption key last seen, `verificado`, `cambio`, `leido_hasta`). The server only ever held these messages encrypted ([Friends and Messages](Friends-and-Messages)). |
 | 11 | `0011_amigos_alias.sql` | Table `amigos_alias (amigo PRIMARY KEY, alias, nota)`: the name I give a friend and my private note about them, only on this device ([Friends and Messages](Friends-and-Messages)). |
+| 12 | `0012_clase_deck.sql` | Column `decks.kind_override` (deck format chosen by hand: `commander`, `constructed`, `limited`; `NULL` means "deduced from the cards"). Separate from `updated_at` like the language ([Deck Library](Deck-Library)). |
 
 Test: `abrir_dos_veces_aplica_la_migracion_una_sola_vez` (`db.rs`) also runs `PRAGMA integrity_check`.
 
@@ -69,6 +70,7 @@ erDiagram
         int opened_at
         text cover_card_id
         text lang_override
+        text kind_override
     }
     deck_cards {
         text id

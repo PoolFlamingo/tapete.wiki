@@ -70,7 +70,7 @@ Decision: filtering, sorting and grouping happen in the web view (pure functions
 
 ### SQLite (`src-tauri/src/store/migrations`)
 
-Migration `0003_biblioteca.sql` adds to `decks`: `pinned INTEGER NOT NULL DEFAULT 0`, `notes TEXT NOT NULL DEFAULT ''`, `opened_at INTEGER`, `cover_card_id TEXT`, and two tables. Migration `0004_idioma_deck.sql` adds `decks.lang_override TEXT` (NULL = computed from the cards). Migrations are registered in `src-tauri/src/store/db.rs` (`(3, include_str!(...))`, `(4, ...)`); the connection enables `PRAGMA foreign_keys = ON`, which makes the cascades below work.
+Migration `0003_biblioteca.sql` adds to `decks`: `pinned INTEGER NOT NULL DEFAULT 0`, `notes TEXT NOT NULL DEFAULT ''`, `opened_at INTEGER`, `cover_card_id TEXT`, and two tables. Migration `0004_idioma_deck.sql` adds `decks.lang_override TEXT` (NULL = computed from the cards), and `0012_clase_deck.sql` adds `decks.kind_override TEXT` (`commander`, `constructed` or `limited` chosen by hand; NULL = deduced by `proxy_core::stats::deducir`). Migrations are registered in `src-tauri/src/store/db.rs` (`(3, include_str!(...))`, `(4, ...)`); the connection enables `PRAGMA foreign_keys = ON`, which makes the cascades below work.
 
 ```mermaid
 erDiagram
@@ -85,6 +85,7 @@ erDiagram
         int opened_at
         text cover_card_id
         text lang_override
+        text kind_override
     }
     tags {
         text id PK
@@ -115,7 +116,7 @@ Returned by `deck_details`. Fields and meaning:
 
 | Field | Meaning |
 |---|---|
-| `kind` (`DeckKind`) | `commander`, `constructed` or `limited`, deduced by `proxy_core::stats::deducir`: fewer than 50 non-token cards is limited; 90 or more with at most two repeated non-basic cards (one more per 50 cards) is Commander, with no upper limit, because a Commander deck with alternatives chosen through a play list goes past 100 and is still singleton, unlike a big constructed deck; otherwise constructed |
+| `kind` (`DeckKind`) | `commander`, `constructed` or `limited`: the one chosen by hand (`DeckSummary.kindOverride`, applied by `biblioteca::detalles` after the cache, since it does not change `updated_at`) or else the one deduced by `proxy_core::stats::deducir`: fewer than 50 non-token cards is limited; 90 or more with at most two repeated non-basic cards (one more per 50 cards) is Commander, with no upper limit, because a Commander deck with alternatives chosen through a play list goes past 100 and is still singleton, unlike a big constructed deck; otherwise constructed |
 | `colorIdentity` | `W U B R G` subset, sorted in WUBRG order; empty = colourless |
 | `deckSize`, `lands`, `tokens` | Copies counted by statistics (tokens excluded from `deckSize`) |
 | `unknown` | Copies without Scryfall data (unlinked own images, nothing in cache) |
@@ -164,6 +165,8 @@ Gotchas:
 | `deck_pin` | `decks`, `pinned` | | Favourites (column `pinned`) |
 | `deck_notes_set` | `id`, `notes` | | Trimmed at the end, capped at 4000 characters; `NotFound` for an unknown deck |
 | `deck_lang_set` | `decks`, `lang?` | | `None` clears; only codes in `etiquetas::IDIOMAS` (`es en fr de it pt ja ko ru zhs zht ph`), else `InvalidInput` with `motivo = "idioma"` |
+| `deck_kind_set` | `decks`, `kind?` | | The format chosen by hand (`DeckKind`); `None` goes back to the deduced one. Like the language it does not touch `updated_at` |
+| `deck_kind_get` | `id` | `DeckKind?` | The format chosen by hand, if any (the statistics dialog starts from it) |
 | `deck_cover_set` | `id`, `card?` | | `None` = first card |
 | `deck_export_package`, `deck_import_package` | | | `.pbdeck`, see below |
 | `blob_gc` | | `GcReport` | In the "Free up space" dialog: deletes images no deck uses and older than 24 h; fails with `Busy` while a job runs (`state.ocupado()`) |
@@ -214,7 +217,7 @@ All pure functions; the screen only calls them inside `useMemo`.
 
 - **Opening a deck**: clicking a card/row opens it (`abrirDeck(id)` from `src/stores/deck-store.ts` saves the current deck first, calls `deck_open`, stores `last_deck_id`, then `useUi.setVista("deck")`). With any selection active, a click toggles selection instead (open via the menu, or double click in the list view).
 - **Selection and keyboard** (a `window` keydown handler, ignored inside dialogs, menus and text fields): Ctrl+F focuses search, Ctrl+A selects everything visible, Esc clears search text or selection, Delete asks to delete the selection.
-- **Shared menu** (`menu-deck.tsx`): a single `Items` component renders against three primitive sets (`DESPLEGABLE` for the `...` dropdown, `CONTEXTUAL` for right click, `HOJA` for the phone sheet, made of `ItemHoja`, `SubHoja`, `CasillaHoja`... of `components/hoja-menu.tsx`), so all menus are identical. The views use `BotonMenuDeck`, which picks the dropdown or, on a phone, a bottom sheet titled with the deck's name. If the clicked deck is part of a multi-selection, the actions (favourite, tags, language, delete) apply to all selected decks (`ids`); single-deck actions (open, properties, rename, duplicate, export `.pbdeck`) are hidden when several are selected. Tags are checkbox items that show an indeterminate state when only some of the selected decks have the tag, and keep the menu open (`preventDefault`) so several can be toggled.
+- **Shared menu** (`menu-deck.tsx`): a single `Items` component renders against three primitive sets (`DESPLEGABLE` for the `...` dropdown, `CONTEXTUAL` for right click, `HOJA` for the phone sheet, made of `ItemHoja`, `SubHoja`, `CasillaHoja`... of `components/hoja-menu.tsx`), so all menus are identical. The views use `BotonMenuDeck`, which picks the dropdown or, on a phone, a bottom sheet titled with the deck's name. If the clicked deck is part of a multi-selection, the actions (favourite, tags, language, format, delete) apply to all selected decks (`ids`); single-deck actions (open, properties, rename, duplicate, export `.pbdeck`) are hidden when several are selected. The «Formato» submenu fixes the deck's format when the deduction gets it wrong («Automático (según las cartas)», Commander, Construido, Limitado); it is saved and wins in the library, the statistics and the default format of Play. Tags are checkbox items that show an indeterminate state when only some of the selected decks have the tag, and keep the menu open (`preventDefault`) so several can be toggled.
 - **Tag sidebar** (`barra-lateral.tsx`): "All decks", "Favourites", "No tag" and each tag with its count (its icon in the tag's colour instead of the colour dot when it has one: `piezas.tsx::PuntoEtiqueta` takes the same width, so rows stay aligned; the same in the deck menu and the chips); click filters, Ctrl+click picks several; each tag has a menu to edit colour/name or delete. Creating a new deck while exactly one tag filter is active gives the deck that tag.
 - **Tag dialog** (`etiqueta-dialog.tsx`): an icon button (`SelectorIcono`, clearable) next to the name field, the colour swatches and a live chip preview; creating a tag with a name that exists just applies the existing one to the selected decks; renaming onto another tag's name is blocked (`bloqueada`).
 - **Properties dialog** (`propiedades-dialog.tsx`): name, tags, notes and cover. It loads cards via `deck_peek` and offers one card per distinct front image as a cover choice; saving only calls the commands whose value changed (`deck_rename`, `deck_notes_set`, `deck_cover_set`; choosing the first card stores `null`). It also shows the summary built from `DeckDetails` (class, colours, lands, average cost, estimated price, languages, own/linked images, designed/ready, double-faced, dates).

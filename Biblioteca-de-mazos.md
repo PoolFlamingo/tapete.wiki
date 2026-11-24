@@ -70,7 +70,7 @@ Decisión: filtrar, ordenar y agrupar ocurre en la vista web (funciones puras en
 
 ### SQLite (`src-tauri/src/store/migrations`)
 
-La migración `0003_biblioteca.sql` añade a `decks`: `pinned INTEGER NOT NULL DEFAULT 0`, `notes TEXT NOT NULL DEFAULT ''`, `opened_at INTEGER`, `cover_card_id TEXT`, y dos tablas. La migración `0004_idioma_deck.sql` añade `decks.lang_override TEXT` (NULL = calculado a partir de las cartas). Las migraciones se registran en `src-tauri/src/store/db.rs` (`(3, include_str!(...))`, `(4, ...)`); la conexión activa `PRAGMA foreign_keys = ON`, lo que hace que funcionen las cascadas de abajo.
+La migración `0003_biblioteca.sql` añade a `decks`: `pinned INTEGER NOT NULL DEFAULT 0`, `notes TEXT NOT NULL DEFAULT ''`, `opened_at INTEGER`, `cover_card_id TEXT`, y dos tablas. La migración `0004_idioma_deck.sql` añade `decks.lang_override TEXT` (NULL = calculado a partir de las cartas), y `0012_clase_deck.sql` añade `decks.kind_override TEXT` (`commander`, `constructed` o `limited` elegido a mano; NULL = el que deduce `proxy_core::stats::deducir`). Las migraciones se registran en `src-tauri/src/store/db.rs` (`(3, include_str!(...))`, `(4, ...)`); la conexión activa `PRAGMA foreign_keys = ON`, lo que hace que funcionen las cascadas de abajo.
 
 ```mermaid
 erDiagram
@@ -85,6 +85,7 @@ erDiagram
         int opened_at
         text cover_card_id
         text lang_override
+        text kind_override
     }
     tags {
         text id PK
@@ -115,7 +116,7 @@ Lo devuelve `deck_details`. Campos y significado:
 
 | Campo | Significado |
 |---|---|
-| `kind` (`DeckKind`) | `commander`, `constructed` o `limited`, deducido por `proxy_core::stats::deducir`: menos de 50 cartas que no son fichas es limited; 90 o más con como mucho dos cartas repetidas que no son básicas (una más por cada 50 cartas) es Commander, sin tope por arriba, porque un deck de Commander con alternativas que se eligen con una lista para jugar pasa de 100 y sigue siendo singleton, a diferencia de un construido grande; en otro caso constructed |
+| `kind` (`DeckKind`) | `commander`, `constructed` o `limited`: el elegido a mano (`DeckSummary.kindOverride`, que `biblioteca::detalles` aplica después de la caché, porque no cambia `updated_at`) o, si no, el deducido por `proxy_core::stats::deducir`: menos de 50 cartas que no son fichas es limited; 90 o más con como mucho dos cartas repetidas que no son básicas (una más por cada 50 cartas) es Commander, sin tope por arriba, porque un deck de Commander con alternativas que se eligen con una lista para jugar pasa de 100 y sigue siendo singleton, a diferencia de un construido grande; en otro caso constructed |
 | `colorIdentity` | Subconjunto de `W U B R G`, ordenado en orden WUBRG; vacío = incoloro |
 | `deckSize`, `lands`, `tokens` | Copias contadas por las estadísticas (las fichas se excluyen de `deckSize`) |
 | `unknown` | Copias sin datos de Scryfall (imágenes propias sin vincular, nada en la caché) |
@@ -164,6 +165,8 @@ Trampas conocidas:
 | `deck_pin` | `decks`, `pinned` | | Favoritos (columna `pinned`) |
 | `deck_notes_set` | `id`, `notes` | | Recortado por el final, limitado a 4000 caracteres; `NotFound` para un mazo desconocido |
 | `deck_lang_set` | `decks`, `lang?` | | `None` lo borra; solo los códigos de `etiquetas::IDIOMAS` (`es en fr de it pt ja ko ru zhs zht ph`), si no `InvalidInput` con `motivo = "idioma"` |
+| `deck_kind_set` | `decks`, `kind?` | | El formato elegido a mano (`DeckKind`); `None` vuelve al deducido. Como el idioma, no toca `updated_at` |
+| `deck_kind_get` | `id` | `DeckKind?` | El formato elegido a mano, si lo hay (el diálogo de estadísticas parte de él) |
 | `deck_cover_set` | `id`, `card?` | | `None` = la primera carta |
 | `deck_export_package`, `deck_import_package` | | | `.pbdeck`, véase abajo |
 | `blob_gc` | | `GcReport` | En el diálogo «Liberar espacio»: borra las imágenes que ningún mazo usa y de más de 24 h; falla con `Busy` mientras corre un trabajo (`state.ocupado()`) |
@@ -214,7 +217,7 @@ Todas son funciones puras; la pantalla solo las llama dentro de `useMemo`.
 
 - **Abrir un mazo**: pulsar una tarjeta/fila lo abre (`abrirDeck(id)` de `src/stores/deck-store.ts` guarda primero el mazo actual, llama a `deck_open`, guarda `last_deck_id` y luego `useUi.setVista("deck")`). Con cualquier selección activa, un clic alterna la selección en su lugar (se abre desde el menú, o con doble clic en la vista de lista).
 - **Selección y teclado** (un manejador de `keydown` en `window`, ignorado dentro de diálogos, menús y campos de texto): Ctrl+F enfoca la búsqueda, Ctrl+A selecciona todo lo visible, Esc borra el texto de búsqueda o la selección, Supr pide borrar la selección.
-- **Menú compartido** (`menu-deck.tsx`): un único componente `Items` se renderiza contra tres conjuntos de primitivas (`DESPLEGABLE` para el desplegable `...`, `CONTEXTUAL` para el clic derecho, `HOJA` para la hoja del móvil, hecha con `ItemHoja`, `SubHoja`, `CasillaHoja`… de `components/hoja-menu.tsx`), así que todos los menús son idénticos. Las vistas usan `BotonMenuDeck`, que elige el desplegable o, en el móvil, una hoja de abajo con el nombre del deck de título. Si el mazo pulsado forma parte de una selección múltiple, las acciones (favorito, etiquetas, idioma, borrar) se aplican a todos los mazos seleccionados (`ids`); las acciones de un solo mazo (abrir, propiedades, renombrar, duplicar, exportar `.pbdeck`) se ocultan cuando hay varios seleccionados. Las etiquetas son elementos con casilla que muestran un estado indeterminado cuando solo algunos de los mazos seleccionados tienen la etiqueta, y mantienen el menú abierto (`preventDefault`) para poder alternar varias.
+- **Menú compartido** (`menu-deck.tsx`): un único componente `Items` se renderiza contra tres conjuntos de primitivas (`DESPLEGABLE` para el desplegable `...`, `CONTEXTUAL` para el clic derecho, `HOJA` para la hoja del móvil, hecha con `ItemHoja`, `SubHoja`, `CasillaHoja`… de `components/hoja-menu.tsx`), así que todos los menús son idénticos. Las vistas usan `BotonMenuDeck`, que elige el desplegable o, en el móvil, una hoja de abajo con el nombre del deck de título. Si el mazo pulsado forma parte de una selección múltiple, las acciones (favorito, etiquetas, idioma, formato, borrar) se aplican a todos los mazos seleccionados (`ids`); las acciones de un solo mazo (abrir, propiedades, renombrar, duplicar, exportar `.pbdeck`) se ocultan cuando hay varios seleccionados. El submenú «Formato» fija el formato del mazo cuando la deducción se equivoca («Automático (según las cartas)», Commander, Construido, Limitado); se guarda y manda en la biblioteca, en las estadísticas y en el formato de fábrica de Jugar. Las etiquetas son elementos con casilla que muestran un estado indeterminado cuando solo algunos de los mazos seleccionados tienen la etiqueta, y mantienen el menú abierto (`preventDefault`) para poder alternar varias.
 - **Barra lateral de etiquetas** (`barra-lateral.tsx`): «Todos los decks», «Favoritos», «Sin etiqueta» y cada etiqueta con su recuento (con su icono en el color de la etiqueta en vez del punto de color cuando tiene uno: `piezas.tsx::PuntoEtiqueta` ocupa el mismo ancho, así las filas no se descolocan; igual en el menú del deck y en los chips); un clic filtra, Ctrl+clic elige varias; cada etiqueta tiene un menú para editar el color/nombre o borrarla. Crear un mazo nuevo con exactamente un filtro de etiqueta activo le da esa etiqueta al mazo.
 - **Diálogo de etiqueta** (`etiqueta-dialog.tsx`): un botón de icono (`SelectorIcono`, que se puede quitar) junto al campo del nombre, las muestras de color y una vista del chip en vivo; crear una etiqueta con un nombre que ya existe simplemente aplica la existente a los mazos seleccionados; renombrar sobre el nombre de otra etiqueta está bloqueado (`bloqueada`).
 - **Diálogo de propiedades** (`propiedades-dialog.tsx`): nombre, etiquetas, notas y portada. Carga las cartas mediante `deck_peek` y ofrece una carta por cada imagen frontal distinta como opción de portada; al guardar solo llama a los comandos cuyo valor cambió (`deck_rename`, `deck_notes_set`, `deck_cover_set`; elegir la primera carta guarda `null`). También muestra el resumen construido a partir de `DeckDetails` (clase, colores, tierras, coste medio, precio estimado, idiomas, imágenes propias/vinculadas, diseñadas/listas, doble cara, fechas).

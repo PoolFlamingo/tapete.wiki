@@ -32,7 +32,7 @@ Every page describes the code as it is now, with real file paths and symbols, an
 ### Architecture and Rust application
 - [Architecture](Architecture): layers, process boundaries, data locations, diagrams.
 - [IPC-and-Error-Handling](IPC-and-Error-Handling): every command, `AppError`, bindings, long jobs and events.
-- [Rust-App-Layer](Rust-App-Layer): startup, `AppState`, the `pbimg://` protocol, thumbnails, Tauri configuration, and the Android layer (`tls.rs`, `ciclo.rs`, the Kotlin plugin).
+- [Rust-App-Layer](Rust-App-Layer): startup, `AppState`, the `pbimg://` protocol, thumbnails, Tauri configuration, and the Android layer (`tls.rs`, `lifecycle.rs`, the Kotlin plugin).
 
 ### Data
 - [Deck-Model](Deck-Model): `Deck`, `DeckCard`, sources, marks, print settings.
@@ -57,16 +57,16 @@ Every page describes the code as it is now, with real file paths and symbols, an
 
 ### Card designer
 - [Designer-Overview](Designer-Overview): concepts and how the designer fits in.
-- [Designer-Engine](Designer-Engine): the rendering engine (`proxy-core::diseno`).
+- [Designer-Engine](Designer-Engine): the rendering engine (`proxy-core::design`).
 - [Designer-Composition](Designer-Composition): multi-face cards, layouts, abilities, bodies.
 - [Frame-Packs](Frame-Packs): the pack format, built-in, Original and downloadable packs, free fonts.
 - [Designer-App-Layer](Designer-App-Layer): the Tauri side of the designer.
-- [Designer-UI](Designer-UI): the «Diseñar» view.
-- [Card-Editor-Dialog](Card-Editor-Dialog): «Editar carta».
+- [Designer-UI](Designer-UI): the "Design" view.
+- [Card-Editor-Dialog](Card-Editor-Dialog): "Edit card".
 
 ### Game table
-- [Game-Engine](Game-Engine): the pure engine of the game table (`crates/mesa`): model, actions, randomness, visibility, undo and replay, teams, turn order, deaths, best-of encounters and the summary of a game.
-- [Game-Table](Game-Table): the «Jugar» tab: the session around the engine, image preparation, saving and resuming, mat, board, several players (local game, layouts, teams, formats, deaths), drag, menus, shortcuts, the log and the chat, the end summary, history and replay, sounds and settings.
+- [Game-Engine](Game-Engine): the pure engine of the game table (`crates/table_engine`): model, actions, randomness, visibility, undo and replay, teams, turn order, deaths, best-of encounters and the summary of a game.
+- [Game-Table](Game-Table): the "Play" tab: the session around the engine, image preparation, saving and resuming, mat, board, several players (local game, layouts, teams, formats, deaths), drag, menus, shortcuts, the log and the chat, the end summary, history and replay, sounds and settings.
 - [Online-Play](Online-Play): online games: iroh P2P with a host and guests, the direct code and its links, host handover without a server, images over the network, absentees and expelling, relays.
 - [Friends-and-Messages](Friends-and-Messages): friends, end-to-end encrypted messages and game invitations through the Tapete server: consent, signed requests, the encryption key, the safety number, the sync loop, links and the QR.
 
@@ -79,7 +79,7 @@ Every page describes the code as it is now, with real file paths and symbols, an
 - [State-Stores](State-Stores): the zustand stores and their data flow.
 - [Internationalization](Internationalization): `t()`, dictionaries, the three kinds of language.
 - [Themes-and-Skins](Themes-and-Skins): themes, skins, materials, tweakcn themes.
-- [Icons](Icons): Iconify icons, the generated bundle (`pnpm iconos`), the icon picker and its Rust client.
+- [Icons](Icons): Iconify icons, the generated bundle (`pnpm icons`), the icon picker and its Rust client.
 - [Settings-and-Shell](Settings-and-Shell): the app shell and the settings dialog.
 - [Tutorials](Tutorials): the guided tour of each screen and the help button.
 - [Decklist-Panel](Decklist-Panel), [Add-Card-and-Variants](Add-Card-and-Variants), [Set-Browser](Set-Browser): the card-getting dialogs and panels.

@@ -23,23 +23,23 @@ El aspecto de la app es un sistema por capas: un **tema de color** (una paleta d
 |---|---|
 | `src/index.css` | Entrada de Tailwind 4 (`@import "tailwindcss"`, `tw-animate-css`, `fonts.css`), tokens por defecto de `:root`/`.dark`, mapeo de colores con `@theme inline`, imports de `themes.css` y `styles/*`, anulaciones de la casa (radio, color de borde, excepción del tema base), capa base (selección, cursor), barras de scroll, colores de los toasts, regla de opacidad de los modales. |
 | `src/themes.css` | Un bloque `[data-theme="<nombre>"]` (claro) y un bloque `[data-theme="<nombre>"].dark` por tema, 43 temas. Variables CSS puras exportadas de tweakcn (los últimos se produjeron con el generador propio del proyecto; `base` se añadió a mano). |
-| `src/lib/themes.ts` | `Mode`, `TemaDeSerie` (unión de los 43 nombres), `ThemeName = TemaDeSerie \| \`tw-${string}\`` y `THEMES: { name, label, swatch }[]` (la lista del selector). La primera entrada es `base`, a propósito. El fichero se edita a mano; el orden y los nombres deben coincidir con `themes.css`. |
+| `src/lib/themes.ts` | `Mode`, `BuiltInTheme` (unión de los 43 nombres), `ThemeName = BuiltInTheme \| \`tw-${string}\`` y `THEMES: { name, label, swatch }[]` (la lista del selector). La primera entrada es `base`, a propósito. El fichero se edita a mano; el orden y los nombres deben coincidir con `themes.css`. |
 | `src/components/theme-provider.tsx` | `ThemeProvider` / `useTheme()`. **De solo lectura por regla del proyecto**: es código heredado y aquí no se modifica; se amplía alrededor. |
-| `src/lib/tema-inicial.ts` | `ponerTemaAntesDeMontar()`: aplica el aspecto guardado a `<html>` antes del primer pintado. |
-| `src/lib/temas-instalados.ts` | Temas de tweakcn instalados: `useTemasInstalados`, `prepararTemasInstalados`, `esTemaInstalado`. |
+| `src/lib/initial-theme.ts` | `applyThemeBeforeMount()`: aplica el aspecto guardado a `<html>` antes del primer pintado. |
+| `src/lib/installed-themes.ts` | Temas de tweakcn instalados: `useInstalledThemes`, `prepareInstalledThemes`, `isInstalledTheme`. |
 | `src/features/settings/appearance.tsx` | La sección Apariencia de Ajustes (todos los controles). |
-| `src/features/settings/temas-tweakcn.tsx` | El diálogo «Más temas…» y `SincronizarTemas`. |
+| `src/features/settings/tweakcn-themes.tsx` | El diálogo «Más temas…» y `SyncThemes`. |
 | `src/styles/materials.css`, `skin-zeus.css`, `skin-hera.css` | CSS de materiales/fondo y de los skins, ligado a los atributos `data-slot` de los componentes compartidos. |
 | `src/fonts.css` + `public/fonts/*.woff2` | 19 familias de letra locales de peso variable que usan los temas integrados (Inter, Plus Jakarta Sans, Open Sans, DM Sans, Montserrat, Poppins, Geist, Geist Mono, Fira Code, JetBrains Mono, IBM Plex Mono, Roboto Mono, Source Code Pro, Source Serif 4, Lora, Merriweather, Libre Baskerville, Antic, Architects Daughter). Cabecera autogenerada; no se edita a mano. |
-| `src-tauri/src/temas.rs`, `src-tauri/src/commands/temas.rs` | La mitad de Rust de los temas instalables. |
+| `src-tauri/src/themes.rs`, `src-tauri/src/commands/themes.rs` | La mitad de Rust de los temas instalables. |
 
 `biome.json` excluye `src/index.css`, `src/themes.css`, `src/fonts.css` y `src/styles` del lint/formato, de modo que esos ficheros conservan el formato de su generador (indentación de dos espacios).
 
 ## Valores de fábrica y el paso previo al montaje
 
-Valores de fábrica: tema `nature` (un verde, como el logo; `ThemeProvider`, de solo lectura, aún trae `amber-minimal`, así que `tema-inicial.ts` escribe `nature` en `proxybuilder.theme` antes de montar si no hay ninguno elegido, y el provider lo lee como elegido), modo `dark`, sin skin, sin fondo, **material `matte`**, desenfoque de 25 px, grano 0.25, nivel de sombra 3 («Fuerte»), escala 100 %, scroll suave activado, `fxSidebar` y `heraFiligree` desactivados. Se eligió `amber-minimal` porque es el tema integrado más cercano al aspecto dorado sobre negro del sitio que reproduce la app.
+Valores de fábrica: tema `nature` (un verde, como el logo; `ThemeProvider`, de solo lectura, aún trae `amber-minimal`, así que `initial-theme.ts` escribe `nature` en `proxybuilder.theme` antes de montar si no hay ninguno elegido, y el provider lo lee como elegido), modo `dark`, sin skin, sin fondo, **material `matte`**, desenfoque de 25 px, grano 0.25, nivel de sombra 3 («Fuerte»), escala 100 %, scroll suave activado, `fxSidebar` y `heraFiligree` desactivados. Se eligió `amber-minimal` porque es el tema integrado más cercano al aspecto dorado sobre negro del sitio que reproduce la app.
 
-`ThemeProvider` aplica el tema desde un `useEffect`, que se ejecuta después del primer pintado. Con la ventana mostrándose de inmediato (véase [Arquitectura del frontend](Arquitectura-del-frontend)) eso haría destellar la paleta clara por defecto. Por eso `main.tsx` llama primero a `ponerTemaAntesDeMontar()`. Esta refleja la lógica del proveedor: lee `proxybuilder.theme` (solo se acepta si está en `THEMES`; si no, `amber-minimal`; si no, el primer tema), `proxybuilder.mode` (por defecto `dark`; `system` usa `matchMedia`), pone `data-theme` y conmuta `dark`; para cualquier tema salvo `base` también pone `data-skin`, `data-bg` y `data-material` (el material por defecto es `matte`; el atributo se omite para `solid`). Las constantes y las claves de almacenamiento están duplicadas respecto al proveedor: **si cambias una, cambia la otra** (el propio fichero lo dice). Lo protege `src/lib/__tests__/tema-inicial.test.ts` (oscuro + mate de fábrica, valores guardados, modo sistema, un tema desconocido recurre al de fábrica, `base` queda limpio).
+`ThemeProvider` aplica el tema desde un `useEffect`, que se ejecuta después del primer pintado. Con la ventana mostrándose de inmediato (véase [Arquitectura del frontend](Arquitectura-del-frontend)) eso haría destellar la paleta clara por defecto. Por eso `main.tsx` llama primero a `applyThemeBeforeMount()`. Esta refleja la lógica del proveedor: lee `proxybuilder.theme` (solo se acepta si está en `THEMES`; si no, `amber-minimal`; si no, el primer tema), `proxybuilder.mode` (por defecto `dark`; `system` usa `matchMedia`), pone `data-theme` y conmuta `dark`; para cualquier tema salvo `base` también pone `data-skin`, `data-bg` y `data-material` (el material por defecto es `matte`; el atributo se omite para `solid`). Las constantes y las claves de almacenamiento están duplicadas respecto al proveedor: **si cambias una, cambia la otra** (el propio fichero lo dice). Lo protege `src/lib/__tests__/initial-theme.test.ts` (oscuro + mate de fábrica, valores guardados, modo sistema, un tema desconocido recurre al de fábrica, `base` queda limpio).
 
 ### Claves de almacenamiento (las escribe `ThemeProvider`)
 
@@ -54,9 +54,9 @@ Valores de fábrica: tema `nature` (un verde, como el logo; `ThemeProvider`, de 
 | `proxybuilder.blur`, `.noise`, `.shadow` | números (sombra limitada de 0 a 4) |
 | `proxybuilder.fxSidebar`, `.heraFiligree` | `"1"` / `"0"` |
 | `proxybuilder.smoothScroll` | `"1"` / `"0"` (activado salvo que sea exactamente `"0"`) |
-| `proxybuilder.temasInstalados` | espejo en JSON de los temas instalados (lo escribe `temas-instalados.ts`) |
+| `proxybuilder.temasInstalados` | espejo en JSON de los temas instalados (lo escribe `installed-themes.ts`) |
 
-Las lecturas numéricas usan `numeroGuardado(clave, defecto, valido)` en vez de `Number(localStorage.getItem(k))`, porque `Number(null) === 0` es un número válido y anularía en silencio todos los valores de fábrica.
+Las lecturas numéricas usan `storedNumber(key, fallback, isValid)` en vez de `Number(localStorage.getItem(k))`, porque `Number(null) === 0` es un número válido y anularía en silencio todos los valores de fábrica.
 
 ## Tokens y anulaciones de la casa (`src/index.css`)
 
@@ -72,7 +72,7 @@ Las lecturas numéricas usan `numeroGuardado(clave, defecto, valido)` en vez de 
 
 ## Escala de la UI
 
-`ThemeProvider` pone `document.documentElement.style.fontSize = "<escala*100>%"` (vacío al 100 %) y elimina explícitamente cualquier `zoom`. Tailwind se basa en rem, así que todo escala junto. El `zoom` de CSS no se usa nunca: en WKWebView rompe `position: fixed` y el posicionamiento de los popper de Radix basado en `getBoundingClientRect` (los modales centrados se desplazan, las superposiciones no cubren la ventana, los desplegables caen lejos de su disparador). El control de Ajustes avanza de 5 en 5 % entre 70 % y 150 % (`ESCALA_MIN`/`ESCALA_MAX` en `appearance.tsx`).
+`ThemeProvider` pone `document.documentElement.style.fontSize = "<escala*100>%"` (vacío al 100 %) y elimina explícitamente cualquier `zoom`. Tailwind se basa en rem, así que todo escala junto. El `zoom` de CSS no se usa nunca: en WKWebView rompe `position: fixed` y el posicionamiento de los popper de Radix basado en `getBoundingClientRect` (los modales centrados se desplazan, las superposiciones no cubren la ventana, los desplegables caen lejos de su disparador). El control de Ajustes avanza de 5 en 5 % entre 70 % y 150 % (`MIN_SCALE`/`MAX_SCALE` en `appearance.tsx`).
 
 ## Skins y materiales
 
@@ -87,7 +87,7 @@ Tanto los skins como los materiales dan estilo a los componentes mediante atribu
 
 ### Los modales son 100 % opacos
 
-Decisión: los diálogos son siempre opacos, sea cual sea el material o el skin. Motivo: con el material mate/cristal o el skin Hera, el diálogo dejaba ver lo que había detrás y costaba leerlo. La última regla de `src/index.css` fija `[data-slot="dialog-content"] { background-color: var(--card) !important; backdrop-filter: none !important }`; las imágenes de grano y filigrana (dibujadas por encima del color) siguen viéndose, pero nada de lo que hay debajo se transparenta. Va la última del fichero y usa `!important` para ganar tanto a `materials.css` como a las reglas de los skins. El subdiálogo de confirmar la salida (`ConfirmarSalida` en `dialog.tsx`) también es `data-slot="dialog-content"`, así que sigue la misma regla, y la misma lista de selectores incluye la tarjeta del tutorial (`[data-slot="tutorial-tarjeta"]`, véase [Tutoriales](Tutoriales)), que flota sobre la pantalla oscurecida y tiene que leerse bien por el mismo motivo.
+Decisión: los diálogos son siempre opacos, sea cual sea el material o el skin. Motivo: con el material mate/cristal o el skin Hera, el diálogo dejaba ver lo que había detrás y costaba leerlo. La última regla de `src/index.css` fija `[data-slot="dialog-content"] { background-color: var(--card) !important; backdrop-filter: none !important }`; las imágenes de grano y filigrana (dibujadas por encima del color) siguen viéndose, pero nada de lo que hay debajo se transparenta. Va la última del fichero y usa `!important` para ganar tanto a `materials.css` como a las reglas de los skins. El subdiálogo de confirmar la salida (`ConfirmExit` en `dialog.tsx`) también es `data-slot="dialog-content"`, así que sigue la misma regla, y la misma lista de selectores incluye la tarjeta del tutorial (`[data-slot="tutorial-card"]`, véase [Tutoriales](Tutoriales)), que flota sobre la pantalla oscurecida y tiene que leerse bien por el mismo motivo.
 
 ## Los controles de Ajustes (`appearance.tsx`)
 
@@ -99,72 +99,72 @@ Los usuarios pueden añadir temas más allá de los 43 integrados: el registro o
 
 ```mermaid
 sequenceDiagram
-    participant UI as temas-tweakcn.tsx
-    participant ST as useTemasInstalados
+    participant UI as tweakcn-themes.tsx
+    participant ST as useInstalledThemes
     participant IPC as call() / ipc.ts
-    participant RS as temas.rs (Rust)
+    participant RS as themes.rs (Rust)
     participant NET as tweakcn.com / Google Fonts
     participant PR as protocolo pbimg://
     UI->>IPC: theme_fetch(id o enlace)
-    IPC->>RS: traer()
+    IPC->>RS: fetch_remote()
     RS->>NET: GET /r/themes/id
-    RS-->>UI: TemaCatalogo (css para la vista previa, colores)
-    UI->>ST: instalar(id)
+    RS-->>UI: CatalogTheme (css para la vista previa, colores)
+    UI->>ST: install(id)
     ST->>IPC: theme_install
     RS->>NET: JSON del tema + CSS de letras + ficheros woff2
-    RS->>RS: validar variables, escribir temas/id.json, temas/fuentes/hash.woff2
-    RS-->>ST: TemaInstalado (id tw-id, css con marcador BASE)
-    ST->>ST: aplicar(): sustituir BASE, actualizar style#temas-tweakcn, añadir a THEMES, espejo en localStorage
+    RS->>RS: validar variables, escribir themes/id.json, themes/fonts/hash.woff2
+    RS-->>ST: InstalledTheme (id tw-id, css con marcador BASE)
+    ST->>ST: applyThemes(): sustituir {{PBIMG}}, actualizar style#tweakcn-themes, añadir a THEMES, espejo en localStorage
     UI->>UI: setTheme(tw-id)
     Note over PR: letras servidas desde /f/hash.woff2
 ```
 
-### Lado de Rust (`src-tauri/src/temas.rs`)
+### Lado de Rust (`src-tauri/src/themes.rs`)
 
 | Función | Qué hace |
 |---|---|
-| `id_de(texto)` | Extrae el id de un tema de lo que pega el usuario: un id suelto, `/themes/<id>`, `/r/themes/<id>.json` o `/editor/theme?theme=<id>`. Cualquier cosa que parezca un enlace debe contener `tweakcn.com/`. Los ids tienen de 2 a 64 caracteres de `[A-Za-z0-9_-]`. El fallo es `InvalidInput` con `motivo = "tema_enlace"`. |
-| `catalogo(externo)` | Descarga `https://tweakcn.com/r/themes/registry.json` (máx. 4 MiB) en un `Vec<TemaCatalogo>` (id, nombre, 4 colores de muestra para claro y oscuro, letra principal, CSS de vista previa sin letras). |
-| `traer(externo, texto)` | Un tema por id/enlace para previsualizarlo. |
-| `instalar(externo, datos, texto)` | Descarga el JSON del tema, lo convierte a CSS, descarga las letras que necesita, escribe `<app_data>/temas/<id>.json` (de forma atómica) y devuelve `TemaInstalado { id: "tw-<id>", nombre, css, muestra }`. |
-| `instalados(datos)` | Lee todos los `temas/*.json`, ordenados por nombre. |
-| `quitar(datos, id)` | Borra `temas/<id>.json`; los ficheros de letras se quedan (pueden pertenecer a otro tema). |
-| `letra(datos, nombre)` | Devuelve los bytes de `temas/fuentes/<sha256>.woff2` para el protocolo; el nombre debe ser un hash de 64 hex. |
+| `id_from(text)` | Extrae el id de un tema de lo que pega el usuario: un id suelto, `/themes/<id>`, `/r/themes/<id>.json` o `/editor/theme?theme=<id>`. Cualquier cosa que parezca un enlace debe contener `tweakcn.com/`. Los ids tienen de 2 a 64 caracteres de `[A-Za-z0-9_-]`. El fallo es `InvalidInput` con `reason = "theme_link"`. |
+| `catalog(external)` | Descarga `https://tweakcn.com/r/themes/registry.json` (máx. 4 MiB) en un `Vec<CatalogTheme>` (id, nombre, 4 colores de muestra para claro y oscuro, letra principal, CSS de vista previa sin letras). |
+| `fetch_remote(external, text)` | Un tema por id/enlace para previsualizarlo. |
+| `install(external, data, text)` | Descarga el JSON del tema, lo convierte a CSS, descarga las letras que necesita, escribe `<app_data>/themes/<id>.json` (de forma atómica) y devuelve `InstalledTheme { id: "tw-<id>", name, css, sample }`. |
+| `installed(data)` | Lee todos los `themes/*.json`, ordenados por nombre. |
+| `remove(data, id)` | Borra `themes/<id>.json`; los ficheros de letras se quedan (pueden pertenecer a otro tema). |
+| `font(data, name)` | Devuelve los bytes de `themes/fonts/<sha256>.woff2` para el protocolo; el nombre debe ser un hash de 64 hex. |
 
-Seguridad (**nunca llega CSS libre a la página**): solo se usan `cssVars` (los mapas `theme`, `light`, `dark`). Los nombres de variable deben cumplir `[a-z0-9-]{1,40}`; los valores, como máximo 400 caracteres y no pueden contener `; { } < > \ @` ni `url(`. El CSS lo genera la app con la forma exacta de `themes.css`: `[data-theme="tw-<id>"] { --name: value; }` y lo mismo con `.dark`. Cualquier variable infractora hace fallar el tema entero con `InvalidInput`. Tests: `el_id_de_lo_que_se_pegue`, `el_css_con_el_formato_de_la_app`, `nada_de_css_libre`, `solo_se_bajan_las_letras_que_faltan` en `temas.rs`.
+Seguridad (**nunca llega CSS libre a la página**): solo se usan `cssVars` (los mapas `theme`, `light`, `dark`). Los nombres de variable deben cumplir `[a-z0-9-]{1,40}`; los valores, como máximo 400 caracteres y no pueden contener `; { } < > \ @` ni `url(`. El CSS lo genera la app con la forma exacta de `themes.css`: `[data-theme="tw-<id>"] { --name: value; }` y lo mismo con `.dark`. Cualquier variable infractora hace fallar el tema entero con `InvalidInput`. Tests: `id_from_whatever_is_pasted`, `css_uses_the_app_format`, `rejects_free_form_css`, `only_missing_fonts_are_downloaded` en `themes.rs`.
 
-Letras: para `font-sans`, `font-serif`, `font-mono` se toma la primera familia de la pila; los nombres se restringen a `[A-Za-z0-9 -]` y se saltan cuando ya vienen incluidas (`YA_ESTAN`, que refleja `src/fonts.css` más las letras del sistema). Para cada familia restante se pide el CSS de Google Fonts (API v1, pesos 300 a 700, latin y latin-ext) presentándose como un navegador (Google solo sirve woff2 a los navegadores que conoce), se descarga cada woff2 (máx. 2 MiB, debe empezar con la firma `wOF2`), se guarda por su hash SHA-256 y se reescribe el `url(...)` a `{{PBIMG}}f/<hash>.woff2`. Una letra que no se pueda descargar solo registra un aviso y el tema recurre a su pila.
+Letras: para `font-sans`, `font-serif`, `font-mono` se toma la primera familia de la pila; los nombres se restringen a `[A-Za-z0-9 -]` y se saltan cuando ya vienen incluidas (`ALREADY_BUNDLED`, que refleja `src/fonts.css` más las letras del sistema). Para cada familia restante se pide el CSS de Google Fonts (API v1, pesos 300 a 700, latin y latin-ext) presentándose como un navegador (Google solo sirve woff2 a los navegadores que conoce), se descarga cada woff2 (máx. 2 MiB, debe empezar con la firma `wOF2`), se guarda por su hash SHA-256 y se reescribe el `url(...)` a `{{PBIMG}}f/<hash>.woff2`. Una letra que no se pueda descargar solo registra un aviso y el tema recurre a su pila.
 
-Lista de destinos de red permitidos: todas las descargas pasan por `fuentes::Externo` (véase [Fuentes externas](Fuentes-externas)), cuya lista `PERMITIDOS` incluye `tweakcn.com /r/themes/`, `fonts.googleapis.com /css` y `fonts.gstatic.com /s/`; las redirecciones se vuelven a comprobar y los tamaños tienen tope.
+Lista de destinos de red permitidos: todas las descargas pasan por `sources::ExternalFetcher` (véase [Fuentes externas](Fuentes-externas)), cuya lista `ALLOWED` incluye `tweakcn.com /r/themes/`, `fonts.googleapis.com /css` y `fonts.gstatic.com /s/`; las redirecciones se vuelven a comprobar y los tamaños tienen tope.
 
-### Comandos (`src-tauri/src/commands/temas.rs`, filas en `src/lib/ipc.ts`)
+### Comandos (`src-tauri/src/commands/themes.rs`, filas en `src/lib/ipc.ts`)
 
 `themes_catalog`, `theme_fetch({id})`, `theme_install({id})`, `themes_installed`, `theme_remove({id})`, `themes_open_community` (abre `https://tweakcn.com/community` en el navegador del sistema con `tauri_plugin_opener`: la alternativa cuando el iframe no carga o su botón de compartir no puede escribir en el portapapeles; la galería de la comunidad no tiene una API pública de listado).
 
 ### Servir las letras
 
-El protocolo `pbimg` (`src-tauri/src/protocol.rs`) tiene una ruta `/f/<64-hex>.woff2` (`Ruta::Letra`) que devuelve `font/woff2` con `Cache-Control: max-age=31536000, immutable` (la URL es un hash del contenido). La CSP de `src-tauri/tauri.conf.json` permite `font-src 'self' data: pbimg: http://pbimg.localhost` y `style-src 'unsafe-inline'` (necesario para el `<style>` inyectado). El path traversal se bloquea exigiendo que el nombre sea un hash válido (`es_huella`).
+El protocolo `pbimg` (`src-tauri/src/protocol.rs`) tiene una ruta `/f/<64-hex>.woff2` (`Route::Font`) que devuelve `font/woff2` con `Cache-Control: max-age=31536000, immutable` (la URL es un hash del contenido). La CSP de `src-tauri/tauri.conf.json` permite `font-src 'self' data: pbimg: http://pbimg.localhost` y `style-src 'unsafe-inline'` (necesario para el `<style>` inyectado). El path traversal se bloquea exigiendo que el nombre sea un hash válido (`is_fingerprint`).
 
-### Lado del frontend (`src/lib/temas-instalados.ts`)
+### Lado del frontend (`src/lib/installed-themes.ts`)
 
-- `BASE = "{{PBIMG}}"`: Rust no puede conocer la raíz del protocolo (cambia según la plataforma), así que el CSS guardado lleva este marcador y `aplicar()` lo sustituye por `raizProtocolo()` (`src/lib/image-url.ts`).
-- `aplicar(temas)` escribe el CSS de todos los temas en un único `<style id="temas-tweakcn">` en `<head>` y reconstruye la cola `tw-*` de `THEMES` (elimina todas las entradas `tw-` existentes y añade las actuales con `swatch = muestra`). `THEMES` es un array de módulo mutable; lo leen tanto el selector como `ThemeProvider`.
-- `useTemasInstalados`: `temas` (`null` hasta que responde Rust), `cargar()`, `instalar(id)` (ordena por nombre, sustituye una entrada existente con el mismo id para que reinstalar no duplique), `quitar(id)`. Cada mutación llama a `poner()` = aplicar + recordar + fijar el estado.
-- `recordar()` refleja la lista de instalados en `localStorage["proxybuilder.temasInstalados"]`, y `prepararTemasInstalados()` (llamada en `main.tsx` antes de montar) la reproduce. Por qué: `ThemeProvider` solo acepta un tema guardado que esté en `THEMES`; sin el espejo, un tema instalado arrancaría con los colores por defecto hasta que respondiera Rust. Un espejo corrupto se ignora.
-- `SincronizarTemas` (montado en `App.tsx`) llama a `cargar()` al arrancar y, si el tema seleccionado es un `tw-*` que ya no existe (quitado, o carpeta de datos borrada), cambia a `nature` (el tema de fábrica, `TEMA_FABRICA`; antes era `amber-minimal`). `TemasTweakcn.quitarTema` también cambia antes de quitarlo si el tema quitado es el activo.
-- La vista previa del diálogo (`Muestra`) inyecta el CSS del candidato en un `<style>` y renderiza una carta de muestra dentro de un elemento con `data-theme="tw-<id>"` (más `dark` cuando la app está en modo oscuro), de modo que el tema real no se aplica a la app hasta que se instala.
+- `BASE = "{{PBIMG}}"`: Rust no puede conocer la raíz del protocolo (cambia según la plataforma), así que el CSS guardado lleva este marcador y `applyThemes()` lo sustituye por `protocolRootUrl()` (`src/lib/image-url.ts`).
+- `applyThemes(themes)` escribe el CSS de todos los temas en un único `<style id="tweakcn-themes">` en `<head>` y reconstruye la cola `tw-*` de `THEMES` (elimina todas las entradas `tw-` existentes y añade las actuales con `swatch = sample`). `THEMES` es un array de módulo mutable; lo leen tanto el selector como `ThemeProvider`.
+- `useInstalledThemes`: `themes` (`null` hasta que responde Rust), `load()`, `install(id)` (ordena por nombre, sustituye una entrada existente con el mismo id para que reinstalar no duplique), `remove(id)`. Cada mutación llama a `put()` = aplicar + recordar + fijar el estado.
+- `remember()` refleja la lista de instalados en `localStorage["proxybuilder.temasInstalados"]`, y `prepareInstalledThemes()` (llamada en `main.tsx` antes de montar) la reproduce. Por qué: `ThemeProvider` solo acepta un tema guardado que esté en `THEMES`; sin el espejo, un tema instalado arrancaría con los colores por defecto hasta que respondiera Rust. Un espejo corrupto se ignora.
+- `SyncThemes` (montado en `App.tsx`) llama a `load()` al arrancar y, si el tema seleccionado es un `tw-*` que ya no existe (quitado, o carpeta de datos borrada), cambia a `nature` (el tema de fábrica, `DEFAULT_THEME`; antes era `amber-minimal`). `TweakcnThemes.removeTheme` también cambia antes de quitarlo si el tema quitado es el activo.
+- La vista previa del diálogo (`ThemeSwatch`) inyecta el CSS del candidato en un `<style>` y renderiza una carta de muestra dentro de un elemento con `data-theme="tw-<id>"` (más `dark` cuando la app está en modo oscuro), de modo que el tema real no se aplica a la app hasta que se instala.
 - La lista del catálogo excluye los ids que ya coinciden con el nombre de un tema integrado.
 
-Protección: `src/lib/__tests__/temas-instalados.test.ts` (instalar/quitar no duplican ni dejan restos; el marcador de la raíz se sustituye; la memoria se restaura antes de montar; una memoria rota no rompe el arranque).
+Protección: `src/lib/__tests__/installed-themes.test.ts` (instalar/quitar no duplican ni dejan restos; el marcador de la raíz se sustituye; la memoria se restaura antes de montar; una memoria rota no rompe el arranque).
 
 ### Añadir un tema integrado
 
-Pega la exportación de tweakcn como bloques `[data-theme="<nombre>"]` más `[data-theme="<nombre>"].dark` en `src/themes.css`, añade el nombre a `TemaDeSerie` y una entrada a `THEMES` en `src/lib/themes.ts` (nombre, etiqueta, color de muestra). Si necesita una familia de letra nueva, añade su woff2 en `public/fonts/`, un `@font-face` en `src/fonts.css` y el nombre de la familia en minúsculas a `YA_ESTAN` en `src-tauri/src/temas.rs` para que los temas instalados no la vuelvan a descargar. No edites `theme-provider.tsx`.
+Pega la exportación de tweakcn como bloques `[data-theme="<nombre>"]` más `[data-theme="<nombre>"].dark` en `src/themes.css`, añade el nombre a `BuiltInTheme` y una entrada a `THEMES` en `src/lib/themes.ts` (nombre, etiqueta, color de muestra). Si necesita una familia de letra nueva, añade su woff2 en `public/fonts/`, un `@font-face` en `src/fonts.css` y el nombre de la familia en minúsculas a `ALREADY_BUNDLED` en `src-tauri/src/themes.rs` para que los temas instalados no la vuelvan a descargar. No edites `theme-provider.tsx`.
 
 ## Trampas conocidas
 
-- `ThemeProvider` es de solo lectura por convención; los cambios de comportamiento van en `tema-inicial.ts`, `temas-instalados.ts` y CSS.
-- Las tres constantes de claves de almacenamiento y los valores por defecto existen tanto en `theme-provider.tsx` como en `tema-inicial.ts`.
+- `ThemeProvider` es de solo lectura por convención; los cambios de comportamiento van en `initial-theme.ts`, `installed-themes.ts` y CSS.
+- Las tres constantes de claves de almacenamiento y los valores por defecto existen tanto en `theme-provider.tsx` como en `initial-theme.ts`.
 - Las anulaciones del radio y del color de borde usan `!important` en selectores `[data-theme]`; un tema nuevo no puede excluirse salvo siendo `base`.
 - Todo lo translúcido sobre la página (cristal, `data-bg`) necesita algo detrás que desenfocar; con material `glass`/`matte` y sin fondo, la hoja de estilos añade un velo radial tenue por ese motivo.
 - Prueba los skins en WebKitGTK, no en Chrome (el desenfoque, el backdrop-filter y el comportamiento de las capas de GPU difieren).

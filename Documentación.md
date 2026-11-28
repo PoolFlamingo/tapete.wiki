@@ -32,7 +32,7 @@ Cada página describe el código tal como está ahora, con rutas y símbolos rea
 ### Arquitectura y aplicación Rust
 - [Arquitectura](Arquitectura): capas, límites de proceso, ubicación de los datos, diagramas.
 - [IPC y manejo de errores](IPC-y-manejo-de-errores): todos los comandos, `AppError`, bindings, trabajos largos y eventos.
-- [Capa de aplicación Rust](Capa-de-aplicación-Rust): arranque, `AppState`, el protocolo `pbimg://`, miniaturas, configuración de Tauri y la capa de Android (`tls.rs`, `ciclo.rs`, el plugin de Kotlin).
+- [Capa de aplicación Rust](Capa-de-aplicación-Rust): arranque, `AppState`, el protocolo `pbimg://`, miniaturas, configuración de Tauri y la capa de Android (`tls.rs`, `lifecycle.rs`, el plugin de Kotlin).
 
 ### Datos
 - [Modelo del mazo](Modelo-del-mazo): `Deck`, `DeckCard`, orígenes, marcas, ajustes de impresión.
@@ -57,7 +57,7 @@ Cada página describe el código tal como está ahora, con rutas y símbolos rea
 
 ### Diseñador de cartas
 - [Visión general del diseñador](Visión-general-del-diseñador): conceptos y encaje en la app.
-- [Motor del diseñador](Motor-del-diseñador): el motor de pintado (`proxy-core::diseno`).
+- [Motor del diseñador](Motor-del-diseñador): el motor de pintado (`proxy-core::design`).
 - [Composición del diseñador](Composición-del-diseñador): cartas de varias caras, layouts, habilidades, cuerpos.
 - [Packs de marcos](Packs-de-marcos): el formato de pack, packs integrado, Original y descargables, letras libres.
 - [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador): la parte de Tauri.
@@ -65,7 +65,7 @@ Cada página describe el código tal como está ahora, con rutas y símbolos rea
 - [Diálogo Editar carta](Diálogo-Editar-carta): «Editar carta».
 
 ### Mesa de juego
-- [Motor de la mesa](Motor-de-la-mesa): el motor puro de la mesa de juego (`crates/mesa`): modelo, acciones, azar, visibilidad, deshacer y repetición, equipos, orden de turnos, muertes, encuentros al mejor de y el resumen de una partida.
+- [Motor de la mesa](Motor-de-la-mesa): el motor puro de la mesa de juego (`crates/table_engine`): modelo, acciones, azar, visibilidad, deshacer y repetición, equipos, orden de turnos, muertes, encuentros al mejor de y el resumen de una partida.
 - [Mesa de juego](Mesa-de-juego): la pestaña «Jugar»: la sesión alrededor del motor, la preparación de imágenes, guardar y seguir, el tapete, el tablero, varios jugadores (partida local, disposiciones, equipos, formatos, muertes), el arrastre, los menús, los atajos, el registro y el chat, el resumen del final, el historial y la repetición, los sonidos y los ajustes.
 - [Juego en línea](Juego-en-línea): las partidas en red: P2P con iroh con un host e invitados, el código directo y sus enlaces, el traspaso del anfitrión sin servidor, las imágenes por la red, ausentes y expulsiones, los relés.
 - [Amigos y mensajes](Amigos-y-mensajes): amigos, mensajes cifrados de extremo a extremo e invitaciones a partidas por el servidor de Tapete: consentimiento, peticiones firmadas, la clave de cifrado, el número de seguridad, el bucle de sincronización, los enlaces y el QR.
@@ -79,7 +79,7 @@ Cada página describe el código tal como está ahora, con rutas y símbolos rea
 - [Stores de estado](Stores-de-estado): los stores de zustand y su flujo de datos.
 - [Internacionalización](Internacionalización): `t()`, diccionarios, los tres tipos de idioma.
 - [Temas y skins](Temas-y-skins): temas, skins, materiales, temas de tweakcn.
-- [Iconos](Iconos): los iconos de Iconify, el paquete generado (`pnpm iconos`), el selector de iconos y su cliente en Rust.
+- [Iconos](Iconos): los iconos de Iconify, el paquete generado (`pnpm icons`), el selector de iconos y su cliente en Rust.
 - [Ajustes y shell](Ajustes-y-shell): el shell de la app y el diálogo de ajustes.
 - [Tutoriales](Tutoriales): el recorrido guiado de cada pantalla y el botón de ayuda.
 - [Panel de la lista del mazo](Panel-de-la-lista-del-mazo), [Añadir carta y variantes](Añadir-carta-y-variantes), [Explorador de sets](Explorador-de-sets): los paneles y diálogos para conseguir cartas.

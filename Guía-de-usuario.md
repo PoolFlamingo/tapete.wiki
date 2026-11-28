@@ -6,7 +6,7 @@ Tapete (se llamó Proxy Builder hasta la 4.0.0) convierte una lista de mazo de M
 
 Todo lo pesado (consultas a Scryfall, descargas, procesado de imagen, PDF, estadísticas) se ejecuta en Rust en tu máquina; la interfaz solo pinta el estado (véase [Arquitectura](Arquitectura)). El único tráfico de red va a Scryfall y a una lista cerrada de otras fuentes (véanse [Integración con Scryfall](Integración-con-Scryfall) y [Fuentes externas](Fuentes-externas)).
 
-![Tapete con un mazo cargado](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/vista-principal.jpg)
+![Tapete con un mazo cargado](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/main-view.jpg)
 
 ## Contenido
 
@@ -57,10 +57,10 @@ La barra superior tiene cinco pestañas y unos cuantos botones:
 | Parte | Qué es |
 |---|---|
 | Pestaña **Deck** | La vista de trabajo: tres paneles redimensionables (los anchos se recuerdan). Izquierda: la lista de cartas (`features/decklist`). Centro: la vista previa de las hojas (`features/preview`). Derecha: los ajustes de exportación (`features/export`). |
-| Pestaña **Diseñar** | La vista «Diseñar» del editor de cartas, para crear tu propia versión de una carta (`features/disenar`). |
+| Pestaña **Diseñar** | La vista «Diseñar» del editor de cartas, para crear tu propia versión de una carta (`features/design`). |
 | Pestaña **Biblioteca** | Todos tus mazos guardados (`features/library`). |
-| Pestaña **Buscar** | Consultar cualquier carta sin tocar el mazo (`features/buscar`). Véase [Buscar cartas](#buscar-cartas-pestaña-buscar). |
-| Pestaña **Jugar** | La mesa de juego: jugar en solitario un deck de la biblioteca (`features/mesa`). Véase [Jugar con un deck](#jugar-con-un-deck-pestaña-jugar). |
+| Pestaña **Buscar** | Consultar cualquier carta sin tocar el mazo (`features/search`). Véase [Buscar cartas](#buscar-cartas-pestaña-buscar). |
+| Pestaña **Jugar** | La mesa de juego: jugar en solitario un deck de la biblioteca (`features/table`). Véase [Jugar con un deck](#jugar-con-un-deck-pestaña-jugar). |
 | Nombre del mazo | Editable en el sitio (Intro confirma, Escape cancela). |
 | Indicador de guardado | Los mazos **se guardan solos** mientras trabajas (`features/shell/save-indicator.tsx`). |
 | Botón de actualización | Aparece solo cuando se ha descargado una versión nueva y espera a que reinicies. |
@@ -73,7 +73,7 @@ La estructura está definida en `src/features/shell/app-shell.tsx` (`AppShell`).
 
 ## Tutoriales
 
-Cada pantalla (Deck, Diseñar, Biblioteca, Buscar, Jugar) tiene un recorrido guiado corto. Se abre solo la primera vez que entras en esa pantalla (salvo que haya un diálogo abierto) y el **botón de ayuda** (signo de interrogación, «Tutorial de esta pantalla») al lado de Ajustes lo repite cuando quieras. Cada paso oscurece todo menos una zona, la rodea y la explica en una tarjeta a su lado: el recorrido del deck cuenta las pestañas, el nombre del deck, el cuadro de la lista y sus opciones, la barra y las hojas de la vista previa, exportar y sus ajustes, Ajustes y el botón de ayuda; el de Diseñar, la lista de cartas, la barra de herramientas, la vista previa, los avisos, las pestañas para editar y el pie para guardar; el de la Biblioteca, buscar y ordenar, las acciones de nuevo/importar/espacio, las etiquetas y favoritos, y los decks; el de Jugar, elegir deck y formato, el botón Solitario, la barra de la mesa, el campo, la mano, la biblioteca, tu vida y los atajos.
+Cada pantalla (Deck, Diseñar, Biblioteca, Buscar, Jugar) tiene un recorrido guiado corto. Se abre solo la primera vez que entras en esa pantalla (salvo que haya un diálogo abierto) y el **botón de ayuda** (signo de interrogación, «Tutorial de esta pantalla») al lado de Ajustes lo repite cuando quieras. Cada paso oscurece todo menos una zona, la rodea y la explica en una tarjeta a su lado: el recorrido del deck cuenta las pestañas, el nombre del deck, el cuadro de la lista y sus opciones, la barra y las hojas de la vista previa, exportar y sus ajustes, Ajustes y el botón de ayuda; el de Diseñar, la lista de cartas, la barra de herramientas, la vista previa, los avisos, las pestañas para editar y el pie para guardar; el de la Biblioteca, buscar y ordenar, las acciones de nuevo/importar/espacio, las etiquetas y favoritos, y los decks; el de Buscar, el campo de búsqueda, identificar una carta por foto, los filtros y los resultados; el de Jugar, elegir deck y formato, el botón Solitario, jugar en red, la barra de la mesa, el campo, la mano, la biblioteca, tu vida y los atajos.
 
 Se avanza con **Siguiente** / **Anterior** o con las flechas izquierda/derecha (Intro también pulsa Siguiente); **Terminar**, la X o Escape lo cierran. Se recuerda qué pantallas ya has visto. Véase [Tutoriales](Tutoriales).
 
@@ -84,7 +84,7 @@ Se avanza con **Siguiente** / **Anterior** o con las flechas izquierda/derecha (
 3. **Revisa las hojas.** La vista previa y el PDF salen del mismo cálculo de página (`PagePlan`, en milímetros), así que lo que ves es lo que se imprime. Véanse [Motor de maquetación](Motor-de-maquetación) y [Vista previa en vivo](Vista-previa-en-vivo).
 4. **Exporta el PDF**, imprime al 100 %, recorta y juega. Véase [Exportar un PDF](#exportar-un-pdf).
 
-![Las hojas del mazo, exactamente como saldrán en papel](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/hojas.jpg)
+![Las hojas del mazo, exactamente como saldrán en papel](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/sheets.jpg)
 
 Los avisos son honestos y van por casilla: carta no encontrada, imagen de baja resolución, carta aún no escaneada por Scryfall. Las secciones de la lista pegada (por ejemplo Sideboard) se conservan: las cartas de la sección Sideboard llegan ya marcadas como *banquillo*, y las de Maybeboard (si la incluyes) como *opcionales* (véase [Marcas de carta](#marcas-de-carta)).
 
@@ -94,21 +94,21 @@ Elige el idioma en el que quieres las impresiones. Si una carta no existe en ese
 
 ### Fichas automáticas
 
-Las fichas, emblemas y copias que crean tus cartas se añaden al final. **«Detectar fichas»** en el panel de la lista busca las que le faltan a un mazo ya existente, también para las cartas propias vinculadas (`features/decklist/fichas-dialog.tsx`). Las fichas que Scryfall no tiene (por ejemplo Kelp o algunos Oozes) vienen del catálogo de fichas de Cockatrice: aparecen al vincular, en «Añadir carta» y al resolver la lista. Véase [Fuentes externas](Fuentes-externas).
+Las fichas, emblemas y copias que crean tus cartas se añaden al final. **«Detectar fichas»** en el panel de la lista busca las que le faltan a un mazo ya existente, también para las cartas propias vinculadas (`features/decklist/tokens-dialog.tsx`). Las fichas que Scryfall no tiene (por ejemplo Kelp o algunos Oozes) vienen del catálogo de fichas de Cockatrice: aparecen al vincular, en «Añadir carta» y al resolver la lista. Véase [Fuentes externas](Fuentes-externas).
 
 ## Buscar y cambiar cartas
 
 **Cambiar la impresión.** Cada carta tiene todas sus ediciones a un clic, en cualquier idioma, opcionalmente solo las de alta resolución. Puedes cambiar una copia o todas las copias a la vez (`features/variants`, véase [Añadir carta y variantes](Añadir-carta-y-variantes)).
 
-![Elegir la impresión de una carta](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/variantes.jpg)
+![Elegir la impresión de una carta](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/variants.jpg)
 
 **Buscar y añadir cartas** por nombre (con autocompletado) o con la sintaxis de Scryfall: `t:dragon c:r r:m` encuentra dragones míticos rojos. Haz doble clic en un resultado para añadirlo. Con las cartas en la mano, el botón de escanear («Identificar por foto») las añade por fotos, o con la cámara en el móvil, con su impresión y sus copias.
 
-![Buscar con la sintaxis de Scryfall](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/anadir-carta.jpg)
+![Buscar con la sintaxis de Scryfall](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/add-card.jpg)
 
 **Explorar sets completos** y cargar las cartas que elijas (o el set entero), sustituyendo la lista o añadiéndolas a ella (`features/set-browser`, véase [Explorador de sets](Explorador-de-sets)).
 
-![El explorador de sets](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/explorar-sets.jpg)
+![El explorador de sets](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/browse-sets.jpg)
 
 Nombres en otros idiomas: también se encuentran las cartas escritas con un nombre en español (u otro idioma) que Scryfall no tiene impreso así. Sin el índice opcional de nombres (Ajustes) la app pregunta a un servicio en línea, más despacio; con él, la búsqueda es local.
 
@@ -119,9 +119,9 @@ Nombres en otros idiomas: también se encuentran las cartas escritas con un nomb
 
 ### Vincular una imagen propia con su carta real
 
-Una imagen propia es solo una imagen: la app no sabe qué carta es. **Vincularla** con su carta de Scryfall deja la imagen intacta pero hace que la carta cuente en las estadísticas, los precios y la legalidad, y que la información de la carta muestre su nombre y edición reales. El vínculo se guarda como `CardSource::Custom { scryfallId?, externa? }` (véase [Modelo del mazo](Modelo-del-mazo)).
+Una imagen propia es solo una imagen: la app no sabe qué carta es. **Vincularla** con su carta de Scryfall deja la imagen intacta pero hace que la carta cuente en las estadísticas, los precios y la legalidad, y que la información de la carta muestre su nombre y edición reales. El vínculo se guarda como `CardSource::Custom { scryfallId?, external? }` (véase [Modelo del mazo](Modelo-del-mazo)).
 
-![Proxies propios sin vincular](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/vincular-antes.jpg)
+![Proxies propios sin vincular](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/link-before.jpg)
 
 Para reconocerlas, la app puede ejecutar **OCR** en local sobre la carta entera: el título, la línea de tipo y el texto del pie (donde muchos proxies llevan el nombre original). Compara lo que lee con el catálogo de Scryfall en cualquier idioma y propone una carta con un nivel de confianza: exacta, probable o sin propuesta. También lee el set, el número y el idioma impresos al pie, de modo que queda registrado el idioma de la imagen. Los modelos de OCR se descargan la primera vez que hacen falta y se guardan en la carpeta de datos de la app. Véase [Identificación de cartas y OCR](Identificación-de-cartas-y-OCR).
 
@@ -129,42 +129,42 @@ Tres formas de vincular:
 
 - **Una carta**: clic derecho, «Vincular con una carta…». La búsqueda parte del nombre del fichero; «Detectar con OCR» lee la carta.
 
-  ![Vincular una carta con OCR](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/vincular-una.jpg)
+  ![Vincular una carta con OCR](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/link-one.jpg)
 
 - **Cartas seleccionadas**: selecciona varias con Ctrl o Mayús, clic derecho, «Vincular las seleccionadas…». El diálogo permite elegir entre la selección y todo el mazo, y entre leer solo las que faltan o volver a leerlas todas.
 
-  ![Vincular las cartas seleccionadas desde el menú](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/vincular-menu-seleccion.jpg)
+  ![Vincular las cartas seleccionadas desde el menú](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/link-selection-menu.jpg)
 
 - **Todo el mazo**: el botón «Vincular con una carta» del panel izquierdo lee todas las imágenes propias de una vez, con barra de progreso y tiempo restante. Puedes parar a medias y revisar. Cada propuesta se puede cambiar en su desplegable o desmarcar antes de pulsar «Vincular».
 
-  ![Vincular todo el mazo de una vez](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/vincular-todo-el-deck.jpg)
+  ![Vincular todo el mazo de una vez](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/link-whole-deck.jpg)
 
 El resultado son las mismas imágenes con su carta real detrás:
 
-![Proxies vinculados](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/vincular-despues.jpg)
+![Proxies vinculados](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/link-after.jpg)
 
 ## Trabajar con las hojas
 
-![El menú de cada carta](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/menu-de-carta.jpg)
+![El menú de cada carta](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/card-menu.jpg)
 
-- **Reordenar**: arrastra las cartas, o usa «Mover antes / después / a la posición…». Selecciona varias con Ctrl o Mayús y actúa sobre todas.
+- **Reordenar**: arrastra las cartas, o usa «Mover antes», «Mover después» o «Mover a posición…». Selecciona varias con Ctrl o Mayús y actúa sobre todas.
 - **Fijar** una carta a su casilla para que nada la mueva.
-- **Ordenar automáticamente** agrupa las copias, elimina los huecos y respeta las cartas fijadas.
+- **«Auto ordenar»** agrupa las copias, elimina los huecos y respeta las cartas fijadas.
 - **La información de la carta** muestra el nombre y la edición de cada casilla; **«Ver reversos»** muestra el otro lado de la hoja.
 - **Deshacer / rehacer**: Ctrl+Z y Ctrl+Mayús+Z (los últimos cien cambios), o los dos botones de flecha al principio de la barra de las hojas. Quitar cartas y «Auto ordenar» enseñan además un aviso con «Deshacer».
 - **Zoom**: Ctrl + rueda. Las hojas que quedan fuera de la vista desmontan sus imágenes, así que los mazos de cientos de cartas siguen yendo fluidos.
 
-![Nombre y edición de cada carta](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/info-de-carta.jpg)
+![Nombre y edición de cada carta](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/card-info.jpg)
 
 ### Marcas de carta
 
-El submenú **«Marca»** del menú de la carta etiqueta una carta como **variante de diseño** (otra versión de una carta que ya está en el mazo, para elegir luego), **opcional** o **banquillo** (insignia violeta). Las cartas marcadas *se imprimen*, pero no cuentan para el tamaño del mazo, el límite de copias, las estadísticas ni la lista exportada (las cartas del banquillo van a la sección de banquillo). De las variantes de una misma carta, una sigue contando si no está marcada. Así es como un mazo de Commander con variantes sigue sumando 100. Código: `DeckCard.marca` y `proxy_core::model::cuentan` (véase [Modelo del mazo](Modelo-del-mazo)).
+El submenú **«Marca»** del menú de la carta etiqueta una carta como **variante de diseño** (otra versión de una carta que ya está en el mazo, para elegir luego), **opcional** o **banquillo** (insignia violeta). Las cartas marcadas *se imprimen*, pero no cuentan para el tamaño del mazo, el límite de copias, las estadísticas ni la lista exportada (las cartas del banquillo van a la sección de banquillo). De las variantes de una misma carta, una sigue contando si no está marcada. Así es como un mazo de Commander con variantes sigue sumando 100. Código: `DeckCard.mark` y `proxy_core::model::counted` (véase [Modelo del mazo](Modelo-del-mazo)).
 
 ## Retocar una carta
 
 «Editar carta» ofrece rotación, zoom, encuadre y **once ajustes**: brillo, exposición, contraste, saturación, calidez, intensidad, nitidez, claridad, reducción de ruido, viñeta y desvanecido. La vista se actualiza al instante, y la vista previa es el mismo renderizado que va al PDF.
 
-![Editar una carta](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/editar-carta.jpg)
+![Editar una carta](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/edit-card.jpg)
 
 Después decides adónde va el cambio:
 
@@ -172,7 +172,7 @@ Después decides adónde va el cambio:
 - **Aplicar también a sus copias**: todas las cartas que usan la misma imagen, con rotación, encuadre y ajustes (útil para cuatro copias, o para todas las tierras básicas con el mismo arte).
 - **Aplicar a todas las cartas**: solo los ajustes de color, a todo el mazo (la rotación y el encuadre se quedan en la carta).
 
-![Las cuatro Islas retocadas a la vez](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/copias-retocadas.jpg)
+![Las cuatro Islas retocadas a la vez](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/retouched-copies.jpg)
 
 Véanse [Diálogo Editar carta](Diálogo-Editar-carta) e [Imagen y PDF](Imagen-y-PDF).
 
@@ -180,7 +180,7 @@ Véanse [Diálogo Editar carta](Diálogo-Editar-carta) e [Imagen y PDF](Imagen-y
 
 El panel derecho reúne todos los ajustes de impresión. El botón «Exportar PDF» está partido (desactivado, con un tooltip que dice por qué, mientras el deck no tiene cartas): la parte principal exporta; el **menú de los tres puntos** que tiene al lado copia la lista del mazo para Moxfield, Arena, MTGO o texto plano, la guarda como `.txt` de MTGO, o guarda el mazo con sus imágenes como `.pbdeck`.
 
-![Una hoja del PDF exportado, con guías de corte](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/pdf-resultado.jpg)
+![Una hoja del PDF exportado, con guías de corte](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/pdf-result.jpg)
 
 | Ajuste | Opciones |
 |---|---|
@@ -199,13 +199,13 @@ Valores de fábrica: 2 mm de separación, sangrado 0, guías de corte apagadas y
 Otros comportamientos:
 
 - Exportar muestra una barra de progreso y se puede **cancelar** en cualquier momento.
-- **Alineación dúplex**: la **hoja de calibración** y **«Alinear filas»** corrigen el desfase de tu impresora fila a fila, medido con una regla (`features/export/alinear-filas.tsx`).
+- **Alineación dúplex**: la **hoja de calibración** y **«Alinear filas»** corrigen el desfase de tu impresora fila a fila, medido con una regla (`features/export/align-rows.tsx`).
 - Las **cartas de doble cara** se imprimen con su reverso real (dúplex) o, para impresoras de una sola cara, como **pares intercalados** (ambas caras en casillas consecutivas, para meterlas en la misma funda). Las **cartas grandes** (planos, planes, Vanguard) van en hojas propias al final, a su tamaño real.
 - El encuadre de la imagen **estira** el dibujo al hueco exacto de la carta (se admite una ligera deformación) y solo recorta cuando las proporciones difieren en más de un 15 %.
 
-![Exportando](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/exportando.jpg)
+![Exportando](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/exporting.jpg)
 
-![Pares intercalados de doble cara y guías de corte](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/pares-dfc-y-guias.jpg)
+![Pares intercalados de doble cara y guías de corte](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/dfc-pairs-and-guides.jpg)
 
 Véanse [Exportación](Exportación), [Imagen y PDF](Imagen-y-PDF) y [Motor de maquetación](Motor-de-maquetación).
 
@@ -222,13 +222,13 @@ Un diálogo con pestañas, calculado por completo en Rust (`proxy-core::stats`) 
 
 Solo se incluyen las cartas que cuentan (véase [Marcas de carta](#marcas-de-carta)). Las cartas propias vinculadas participan a través de su vínculo. Véase [Estadísticas](Estadísticas).
 
-![Resumen de estadísticas](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/estadisticas-resumen.jpg)
+![Resumen de estadísticas](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/stats-summary.jpg)
 
-![Calculadora de probabilidades](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/estadisticas-probabilidades.jpg)
+![Calculadora de probabilidades](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/stats-odds.jpg)
 
-![Las funciones de cada carta](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/estadisticas-funciones.jpg)
+![Las funciones de cada carta](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/stats-roles.jpg)
 
-![Precios del mazo](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/estadisticas-precios.jpg)
+![Precios del mazo](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/stats-prices.jpg)
 
 ## La biblioteca de mazos
 
@@ -241,9 +241,9 @@ Todos los mazos guardados con su portada. Puedes duplicar, renombrar y **exporta
 - Dos vistas: **cuadrícula** (tres tamaños) y **lista** (colores, clase y bracket, cartas y fichas, coste medio, precio, idioma, imágenes propias, fechas).
 - Selección múltiple (Ctrl+clic, Mayús+clic, Ctrl+A) para etiquetar, marcar como favorito o borrar a la vez.
 
-![La biblioteca](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/biblioteca.jpg)
+![La biblioteca](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/library.jpg)
 
-![La biblioteca como lista, agrupada por etiqueta](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/biblioteca-lista.jpg)
+![La biblioteca como lista, agrupada por etiqueta](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/library-list.jpg)
 
 Véase [Biblioteca de mazos](Biblioteca-de-mazos).
 
@@ -266,7 +266,7 @@ La pestaña **Diseñar** (y «Diseñar proxy» en el menú de cada carta) crea t
 - **Los cambios sin guardar** nunca se pierden en silencio: pasar a otra carta (lista, flechas o `Alt+←/→`) o salir de la pestaña pregunta «¿Descartar los cambios?» con un tercer botón, **Guardar y continuar**, que guarda la carta y luego hace el movimiento.
 - **Los avisos bajo la carta** se ordenan en tres niveles, cada uno con su contador: errores (algo no cabe o falta una letra o un símbolo), avisos (el marco o el texto se degradan) e información (sin texto oficial en ese idioma, o reglas editadas a mano). Abre un nivel para ver su lista.
 - **La línea de tipo** se puede editar en cada idioma. Si el campo queda vacío, vuelve a la línea en inglés.
-- **El japonés, el coreano y el chino** necesitan letras aparte (Noto Sans, unos 10–18 MB cada una). Se bajan la primera vez que eliges uno de esos idiomas de diseño; hasta entonces la carta enseña el aviso «Faltan las letras de {idioma}» con un botón «Bajar las letras».
+- **El japonés, el coreano y el chino** necesitan letras aparte (Noto Sans, unos 10–18 MB cada una). Se bajan la primera vez que eliges uno de esos idiomas de diseño; hasta entonces la carta enseña el aviso «Faltan las letras de {language}» con un botón «Bajar las letras».
 - **Ilustración** de Scryfall, subida, pegada o recortada de otra carta, con zoom, encuadre y rotación (arrastrar es instantáneo: la ilustración se mueve en pantalla mientras Rust renderiza después la carta exacta).
 - **Marcos y estilos** de un pack de marcos, con color, corona de legendaria y caja de reglas automáticos o manuales. La caja de reglas puede adaptar su altura al texto (útil en fichas con poco texto o ninguno) o quedarse fija; es un ajuste fino, «Altura según el texto», para cualquier marco y para toda la colección o una sola carta. El color de tinte propio de la caja de reglas tiene su deslizador de opacidad. Los ajustes finos incluyen también el **tamaño de los símbolos de maná**: si son más pequeños, dejan más sitio al título. Además del pack de la casa están los **marcos de imagen «Original»** (Card Conjurer M15 para los estilos despejado, extendido y clásico, todos con las mismas barras de mármol y la caja de reglas de pergamino), que se descargan al usarlos por primera vez en lugar de incluirse. Si una actualización necesita imágenes de marco nuevas, la app las baja sola al arrancar.
 - **Letras libres** descargables desde dentro de la app (clásicas/medievales/de fantasía para títulos, muy legibles para reglas, y una letra pixelada), y control por colección de cuánto se condensan el título y la línea de tipo.
@@ -275,9 +275,9 @@ La pestaña **Diseñar** (y «Diseñar proxy» en el menú de cada carta) crea t
 - Casi todas las maquetaciones de Magic: planeswalkers, sagas, clases, cases, niveles, aventuras, partidas, Secuelas, flip, doble cara, batallas, meld, mazmorras, cartas grandes. Las **mazmorras** se pintan como un plano, igual que las impresas (sin ilustración ni línea de tipo; salas pegadas con paredes y puertas). Su texto va en inglés, porque Scryfall no tiene mazmorras en otros idiomas, salvo que escribas tú las reglas. La mitad de abajo de una **Secuela** va girada como en las impresas (su título a lo largo del borde derecho de la carta) y lleva su propia ilustración: en la pestaña Arte, elige «Parte 2» arriba (el mismo selector que el de encima de la vista previa) y súbela, pégala o recórtala ahí; el arrastre y la rueda sobre la vista previa la mueven en directo como cualquier otra. En las partidas, Fusionar, Habitaciones y Secuelas, el arte de Scryfall («Arte de Scryfall», y «Diseñar el deck») da a cada mitad solo su ilustración, recortada de la única imagen de Scryfall que trae las dos.
 - **Diseñar todo el mazo** de una vez (un borrador por carta, para revisar) y **exportar PNG** a 300/600/900 PPP en los idiomas que marques (de fábrica, el idioma de diseño del deck), cada uno en su carpeta con su código (`es/`, `en/`, `fr/`…). Los idiomas que las cartas aún no tienen se bajan antes.
 
-![El editor de cartas](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/editor-de-cartas.jpg)
+![El editor de cartas](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/card-editor.jpg)
 
-![La misma carta en inglés](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/editor-en-ingles.jpg)
+![La misma carta en inglés](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/editor-in-english.jpg)
 
 Véanse [Visión general del diseñador](Visión-general-del-diseñador), [Interfaz del diseñador](Interfaz-del-diseñador) y [Motor del diseñador](Motor-del-diseñador).
 
@@ -298,7 +298,7 @@ La pestaña **Jugar** es una mesa de cocina para probar un deck en solitario. No
 
 **Amigos y mensajes.** «Con amigos…» (y el botón de personas de la barra de arriba) abre «Amigos». La primera vez explica qué se manda al servidor de Tapete y pide que lo aceptes; antes no se manda nada, y todo lo demás de la app funciona sin ello. Después tienes tu código de amigo (`TAP-XXXX-XXXX`), su enlace y un QR que abre cualquier cámara de móvil; añade a alguien con su código o su enlace (en el móvil puedes leer su QR). Los mensajes van cifrados de extremo a extremo: el servidor solo guarda bytes que no puede leer y los borra al entregarlos. Mientras eres anfitrión de una partida en red que no ha empezado, «Invitar a tu partida» le manda el código a tu amigo; él pulsa «Unirse». Cada amigo tiene un número de seguridad: comparadlo en persona y márcalo como verificado; si su clave cambia, la app te avisa. Puedes quitar o bloquear a alguien, denunciarlo, pedir un código nuevo y dejar el servicio (y, si quieres, borrar tus datos del servidor y de este equipo). Ver [Amigos y mensajes](Amigos-y-mensajes).
 
-![Cuatro jugadores en una mesa: cada tablero con el color de su jugador](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/mesa-rejilla.jpg)
+![Cuatro jugadores en una mesa: cada tablero con el color de su jugador](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/table-grid.jpg)
 
 **Quién empieza.** Si no lo eliges tú, mientras se prepara la mesa gira una ruleta con los nombres de todos y se para en el jugador que empieza. Si alguien perdió la partida anterior de un encuentro, empieza esa persona y no hay ruleta. Durante la partida, la barra dice de quién es el turno («Tu turno» en red), el tablero de ese jugador lleva un aro del color de la app, sale un aviso al cambiar de turno y una bandera marca toda la partida a quien empezó. La ruleta se apaga en Ajustes › «Mesa de juego».
 
@@ -316,20 +316,21 @@ Ajustes › «Mesa de juego» ajusta el tamaño de las cartas, la vista grande, 
 
 ## Ajustes
 
-El engranaje abre un diálogo (`src/features/settings/settings-dialog.tsx`, `SettingsDialog`) con seis tarjetas, de arriba abajo:
+El engranaje abre un diálogo (`src/features/settings/settings-dialog.tsx`, `SettingsDialog`) con siete tarjetas, de arriba abajo:
 
 | Sección | Componente | Qué hace |
 |---|---|---|
-| Idioma | `SettingsDialog` | Un desplegable con los 15 idiomas de la interfaz, cada uno con su bandera y su nombre propio (`SelectorIdioma`). Se recuerda en la clave de almacenamiento del navegador `proxybuilder.lang` (`language-provider.tsx`). Por defecto, inglés. Solo cambia la interfaz, no el idioma de las impresiones ni el de las cartas diseñadas. |
-| Actualizaciones | `settings/actualizaciones.tsx` (`Actualizaciones`) | «Buscar ahora»; un interruptor para buscar y descargar versiones nuevas automáticamente (activado de fábrica; preferencia `actualizarSola` de `ui-store`); muestra notas, progreso y «Reiniciar y actualizar». En una copia que no viene de un instalador (por ejemplo `pnpm tauri dev`) dice que las actualizaciones solo están disponibles en la app instalada. Véase [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas). |
-| Nombres en otros idiomas | `settings/nombres-idiomas.tsx` (`NombresIdiomas`) | Descarga (el tamaño se muestra en el botón) un índice de nombres de cartas en todos los idiomas, derivado de MTGJSON, a una base de datos SQLite local, para que los nombres en otros idiomas se resuelvan sin conexión. Se puede actualizar o quitar. |
+| Idioma | `SettingsDialog` | Un desplegable con los 15 idiomas de la interfaz, cada uno con su bandera y su nombre propio (`LanguagePicker`). Se recuerda en la clave de almacenamiento del navegador `proxybuilder.lang` (`language-provider.tsx`). Por defecto, inglés. Solo cambia la interfaz, no el idioma de las impresiones ni el de las cartas diseñadas. |
+| Actualizaciones | `settings/updates.tsx` (`Updates`) | «Buscar ahora»; un interruptor para buscar y descargar versiones nuevas automáticamente (activado de fábrica; preferencia `autoUpdate` de `ui-store`); muestra notas, progreso y «Reiniciar y actualizar». En una copia que no viene de un instalador (por ejemplo `pnpm tauri dev`) dice que las actualizaciones solo están disponibles en la app instalada. Véase [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas). |
+| Nombres en otros idiomas | `settings/language-names.tsx` (`LanguageNames`) | Descarga (el tamaño se muestra en el botón) un índice de nombres de cartas en todos los idiomas, derivado de MTGJSON, a una base de datos SQLite local, para que los nombres en otros idiomas se resuelvan sin conexión. Se puede actualizar o quitar. |
 | Apariencia | `settings/appearance.tsx` (`Appearance`) | Claro/oscuro/sistema; tamaño de la interfaz; scroll suave; estilo de superficie (Plano, Zeus relieve 3D, Hera cristal flotante) con filigrana opcional; fondo (liso o degradado) para el estilo Plano; material de las tarjetas (sólido, cristal, mate con grano); efectos (desenfoque, grano, intensidad de la sombra, si se incluyen los paneles laterales); tema de color (más de cuarenta incluidos). |
-| Mesa de juego | `settings/mesa.tsx` (`AjustesMesa`) | Jugar: ofrecer el bono de auras y equipos al adjuntarlos, ver la vida del fantasma, mantener pulsado para abrir el menú de la carta. Tablero: tamaño de las cartas del campo, tamaño de la vista grande, panel de estado, efecto 3D y cuánto se nota (cuatro niveles). Rendimiento: calidad de las imágenes, dados y monedas, reducir animaciones, sombras, contador de fotogramas, «Modo rendimiento». Véase [Mesa de juego](Mesa-de-juego). |
-| Almacenamiento | `settings/almacenamiento.tsx` (`Almacenamiento`) | Lo que ocupa la caché de miniaturas, con «Limpiar caché de miniaturas» (se vuelven a generar al verlas; las imágenes de los mazos no se tocan), y «Liberar espacio» (imágenes que ya no usa ningún mazo). |
+| Mesa de juego | `settings/table.tsx` (`TableSettings`) | Jugar: ofrecer el bono de auras y equipos al adjuntarlos, ver la vida del fantasma, mantener pulsado para abrir el menú de la carta. Tablero: tamaño de las cartas del campo, tamaño de la vista grande, panel de estado, efecto 3D y cuánto se nota (cuatro niveles). Rendimiento: calidad de las imágenes, dados y monedas, reducir animaciones, sombras, contador de fotogramas, «Modo rendimiento». Véase [Mesa de juego](Mesa-de-juego). |
+| Packs de marcos | `settings/frame-packs.tsx` (`FramePackSettings`) | Los packs de marcos descargables (los «Original» y los del repositorio de packs, como Balatro), cada uno con su botón de descarga, y el contenido extra de los ya bajados. Es su sitio fijo en cualquier formato. Véase [Packs de marcos](Packs-de-marcos). |
+| Almacenamiento | `settings/storage.tsx` (`StorageSettings`) | Lo que ocupa la caché de miniaturas, con «Limpiar caché de miniaturas» (se vuelven a generar al verlas; las imágenes de los mazos no se tocan), y «Liberar espacio» (imágenes que ya no usa ningún mazo). |
 
-**«Más temas…»** en Apariencia abre `settings/temas-tweakcn.tsx`, con la galería de la comunidad de tweakcn dentro: abre ahí un tema, pulsa su botón de compartir y pega en cualquier parte del diálogo (Ctrl+V), o pega en el campo cualquier enlace o id de un tema de tweakcn, y Rust (`src-tauri/src/temas.rs`) lo descarga, lo convierte a CSS y descarga sus Google Fonts a la carpeta de datos de la app. Los temas instalados se añaden a la lista de temas al arrancar. Véase [Temas y skins](Temas-y-skins).
+**«Más temas…»** en Apariencia abre `settings/tweakcn-themes.tsx`, con la galería de la comunidad de tweakcn dentro: abre ahí un tema, pulsa su botón de compartir y pega en cualquier parte del diálogo (Ctrl+V), o pega en el campo cualquier enlace o id de un tema de tweakcn, y Rust (`src-tauri/src/themes.rs`) lo descarga, lo convierte a CSS y descarga sus Google Fonts a la carpeta de datos de la app. Los temas instalados se añaden a la lista de temas al arrancar. Véase [Temas y skins](Temas-y-skins).
 
-![Ajustes](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/ajustes.jpg)
+![Ajustes](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/settings.jpg)
 
 Las mismas dos acciones están también en el panel de la lista (limpiar la caché) y en la biblioteca (liberar espacio): vaciar la caché nunca hace perder las imágenes de los mazos (véase [Almacenamiento y blobs](Almacenamiento-y-blobs)).
 
@@ -337,7 +338,7 @@ Las mismas dos acciones están también en el panel de la lista (limpiar la cach
 
 Tapete también funciona en móviles y tabletas Android. Es la misma app con los mismos mazos, reorganizada para una pantalla táctil; todo lo de esta guía vale, con los gestos de abajo en lugar del ratón. La referencia con los porqués es [Móvil](Móvil).
 
-![Hojas en un móvil](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/presentacion/movil/hojas.jpg)
+![Hojas en un móvil](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/mobile/sheets.jpg)
 
 ### Instalar
 
@@ -375,7 +376,7 @@ La primera vez que salen hojas, el zoom ajusta una hoja al ancho de la pantalla.
 - Importar y exportar usan el selector de ficheros de Android. Un PDF partido en varios ficheros, o las imágenes PNG, salen en un solo **ZIP**.
 - Tras exportar, **Compartir** manda el fichero a otra app (un visor de PDF, mensajes, un servicio de impresión). **Abrir con** un `.pbdeck` desde tu app de ficheros lo importa, preguntando antes cómo.
 - Para pasar un deck a otro aparato, usa **Enviar / Recibir** en la Biblioteca o **Compartir…** en el menú de un deck: véase [Pasar decks](Pasar-decks).
-- No se puede pegar una imagen del portapapeles ni soltar ficheros sobre la app; usa «Añadir imágenes».
+- No se puede pegar una imagen del portapapeles ni soltar ficheros sobre la app; usa «Subir cartas».
 - Los PDF grandes necesitan memoria: la app avisa antes de un PDF que quizá no quepa. Bajar la calidad a JPEG 90 ayuda.
 
 ## Dónde viven tus datos
@@ -384,15 +385,17 @@ La app usa las carpetas por aplicación estándar del sistema operativo para el 
 
 | Carpeta | Contenido | ¿Se puede borrar? |
 |---|---|---|
-| Carpeta de datos de la app | `library.db` (SQLite: mazos, etiquetas, presets, ajustes), `blobs/` (imágenes de los mazos por SHA-256), letras (también las de japonés, coreano y chino que se bajan), packs, temas instalados, modelos de OCR, `partidas/actual.json.gz` (la partida en curso), `partidas/imagenes/` (las imágenes que necesitan las repeticiones de tus partidas terminadas) | No: los mazos dependen de `blobs/` |
+| Carpeta de datos de la app | `library.db` (SQLite: mazos, etiquetas, presets, ajustes), `blobs/` (imágenes de los mazos por SHA-256), letras (también las de japonés, coreano y chino que se bajan), packs, temas instalados, modelos de OCR, `games/current.json.gz` (la partida en curso), `games/images/` (las imágenes que necesitan las repeticiones de tus partidas terminadas) | No: los mazos dependen de `blobs/` |
 | Carpeta de caché de la app | `renders/` (miniaturas y derivados), `mesa/` (las imágenes de las cartas de la mesa de juego), catálogo de nombres de Scryfall | Sí: se reconstruye |
 | Carpeta de registros de la app | `proxy-builder.log` (se registra cada petición de red, lo que permite comprobar que un mazo guardado no descarga nada) | Sí |
+
+Al actualizar desde la 4.1 se renombran las carpetas y los ficheros de datos de la app que tenían nombres en español (como la partida en curso y las imágenes de las repeticiones) y se guarda una copia de la base de datos de antes, `library.db.before-v13`; las carpetas de caché conservan su nombre. Véase [Almacenamiento y blobs](Almacenamiento-y-blobs).
 
 Los mazos son locales y privados. Para llevar un mazo de un ordenador a otro: exporta el `.pbdeck` desde la biblioteca o desde el menú de exportación e impórtalo en la otra máquina, o pásalo directamente con **Enviar / Recibir** ([Pasar decks](Pasar-decks)). Véase [Almacenamiento y blobs](Almacenamiento-y-blobs).
 
 ## Atajos de teclado y ratón
 
-Sacados del código (`features/preview/preview-pane.tsx`, `features/shell/use-deck-inicial.ts`, `features/library/library-screen.tsx`, `features/disenar/disenar-screen.tsx`, `features/tutorial/tutorial.tsx`, `features/mesa/atajos.ts`):
+Sacados del código (`features/preview/preview-pane.tsx`, `features/shell/use-initial-deck.ts`, `features/library/library-screen.tsx`, `features/design/design-screen.tsx`, `features/tutorial/tutorial.tsx`, `features/table/shortcuts.ts`):
 
 | Dónde | Teclas |
 |---|---|
@@ -409,7 +412,7 @@ En macOS la tecla Comando hace de Ctrl (el código comprueba `metaKey`). El text
 ## Solución de problemas
 
 - **Una carta dice «no encontrada»**: comprueba el nombre; prueba la búsqueda de cartas («Añadir carta») o un ajuste de idioma distinto. La casilla conserva un aviso hasta que se arregla.
-- **Scryfall va en el navegador pero no en la app**: el error dice ahora el porqué. «No se ha podido conectar con el servidor…» es que la app no llegó (cortafuegos, antivirus o un proxy; se usa el proxy del sistema de Windows y macOS). «El servidor ha rechazado la petición (error 403)…» es que el Cloudflare de Scryfall rechazó esa red: suele ser una VPN, un proxy o una conexión bloqueada o marcada; prueba con otra red. Las líneas que empiezan por `red:` en `proxy-builder.log` (en Windows, `%LOCALAPPDATA%\com.estigio.proxybuilder\logs\`) llevan el detalle entero.
+- **Scryfall va en el navegador pero no en la app**: el error dice ahora el porqué. «No se ha podido conectar con el servidor…» es que la app no llegó (cortafuegos, antivirus o un proxy; se usa el proxy del sistema de Windows y macOS). «El servidor ha rechazado la petición (error 403)…» es que el Cloudflare de Scryfall rechazó esa red: suele ser una VPN, un proxy o una conexión bloqueada o marcada; prueba con otra red. Las líneas `network:` de `proxy-builder.log` (en Windows, `%LOCALAPPDATA%\com.estigio.proxybuilder\logs\`) llevan el detalle entero.
 - **En Android, «Instalar» abre una pantalla de ajustes**: Android necesita que permitas a Tapete instalar apps; permítelo, vuelve y toca **Instalar** otra vez.
 - **La actualización dice que no es compatible**: estás ejecutando una compilación que no viene de un instalador (compilación de desarrollo) o un binario suelto.
 - **La actualización pide contraseña en Linux**: es lo esperado con `.deb`/`.rpm` (se instalan con `pkexec`).

@@ -22,12 +22,14 @@ Tus decks, partidas, identidad y ajustes siguen igual: una actualización desde 
 | El identificador `com.estigio.proxybuilder` y las carpetas de datos que salen de él | Android trataría la app nueva como otra distinta (no se instala encima y desinstalar borra la biblioteca); en escritorio cambiaría la carpeta de datos y los decks y la identidad parecerían perdidos |
 | Las claves de firma del actualizador y del APK | Nadie recibiría más actualizaciones |
 | Los protocolos de red (`proxy-builder/mesa/1`, `proxy-builder/img/1`, `proxy-builder/deck/1`) y los códigos `PB1-` / `PBD1-` | Una 3.x y una 4.x no podrían jugar juntas ni pasarse decks |
-| La extensión `.pbdeck` y el formato de su manifiesto; el tipo del fichero de identidad | Los decks e identidades ya compartidos o exportados no se abrirían |
+| La extensión `.pbdeck` y el nombre del formato de su manifiesto; el tipo del fichero de identidad | Los decks e identidades ya compartidos o exportados no se abrirían |
 | Los enlaces `proxybuilder://` (`tapete://` se añadió al lado) | Los enlaces ya enviados dejarían de abrir la app |
 | Las claves `proxybuilder.*` de `localStorage` | Cada persona perdería tema, idioma y preferencias |
 | Nombres de crates y paquete, las variables `PB_*` de depuración, el alias del Android Keystore que sella la identidad y la ruta del repositorio de packs de marcos | Nada visible, solo ruido, o (el alias del Keystore) una identidad que no se podría abrir nunca más |
 
 Los instaladores se ocupan de la copia vieja: el `.deb` y el `.rpm` declaran que sustituyen a `proxy-builder`, y el instalador de Windows desinstala en silencio el «Proxy Builder» viejo (conservando los datos). Los detalles y las salvedades, en [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas).
+
+La 4.2 pasó del español al inglés los nombres de dentro de los datos, los ficheros y los mensajes, y sigue leyendo todo lo que escribió la 4.1; lo que la 4.2 escribe o envía, la 4.1 no puede leerlo (véase [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)). Los nombres de la tabla de arriba no cambiaron.
 
 ## Por qué
 

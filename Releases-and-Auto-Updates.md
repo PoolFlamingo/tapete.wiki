@@ -2,7 +2,7 @@
 
 **English** · [Español](Versiones-y-actualizaciones-automáticas)
 
-How a version is cut (`pnpm release`), what the `release` workflow builds (desktop installers and the Android APK), how they are signed, and how the installed app finds, downloads and installs a newer version. The updater lives in Rust (`src-tauri/src/actualizar.rs`, `commands/actualizar.rs`); the frontend only drives it and shows progress.
+How a version is cut (`pnpm release`), what the `release` workflow builds (desktop installers and the Android APK), how they are signed, and how the installed app finds, downloads and installs a newer version. The updater lives in Rust (`src-tauri/src/updater.rs`, `commands/updater.rs`); the frontend only drives it and shows progress.
 
 ## Overview
 
@@ -36,31 +36,31 @@ Key decisions and why:
 
 ## The release script
 
-`scripts/release.mjs` (run as `pnpm release <patch|minor|major|X.Y.Z> [options]`, needs `git` and an authenticated `gh`). Options (parsed by `leerArgs` in `scripts/release-notas.mjs`):
+`scripts/release.mjs` (run as `pnpm release <patch|minor|major|X.Y.Z> [options]`, needs `git` and an authenticated `gh`). Options (parsed by `readArgs` in `scripts/release-notes.mjs`):
 
 | Option | Effect |
 |---|---|
 | `--dry` | Run the checks and print what would happen; problems become warnings instead of aborting |
-| `--publicar` | Publish the draft without asking |
-| `--notas "text"` | Release notes inline |
-| `--notas-fichero PATH` | Release notes from a Markdown file |
-| `--sin-notas` | Only the fixed text |
+| `--publish` | Publish the draft without asking |
+| `--notes "text"` | Release notes inline |
+| `--notes-file PATH` | Release notes from a Markdown file |
+| `--no-notes` | Only the fixed text |
 
-Only one of the three notes options may be given. With none, the script writes a template to `tmp/release-notas-v<version>.md` (the template is a comment containing the commit list since the last tag) and opens `$VISUAL`, `$EDITOR`, `nano`/`vi`, or `notepad` on Windows; empty notes abort before anything is touched.
+Only one of the three notes options may be given. With none, the script writes a template to `tmp/release-notes-v<version>.md` (the template is a comment containing the commit list since the last tag) and opens `$VISUAL`, `$EDITOR`, `nano`/`vi`, or `notepad` on Windows; empty notes abort before anything is touched.
 
 Steps, in order:
 
 1. **Checks**: `gh auth status`; the four version locations agree; the new version differs and is `X.Y.Z`; branch is `main`; working tree clean; no commits behind or ahead of `origin/main`; tag `vX.Y.Z` and a GitHub release of that tag do not exist.
 2. **Notes** (as above).
-3. **Bump the version** in four places: `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` (the `proxy-builder` package entry). `versionActual()` refuses to start if they disagree.
+3. **Bump the version** in four places: `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` (the `proxy-builder` package entry). `currentVersion()` refuses to start if they disagree.
 4. **Commit `Version X.Y.Z` and push `main`.**
 5. **Wait for the CI run** of that commit (`ci.yml`) and fail if it fails (`gh run watch --exit-status`, output streamed so the terminal does not look hung).
-6. **Dispatch `release.yml`** on `main` and wait (roughly ten minutes). If the run fails, `esperarEjecucion` (with `toleraAndroid`) reads its jobs (`gh run view --json jobs`) and classifies them with `fallosDeRelease` (`scripts/release-notas.mjs`, pure and tested: failed, cancelled or timed-out jobs, split into the one named `android` and the desktop ones). **If only `android` failed** (typically the `ANDROID_KEY_*` secrets are missing) it warns and carries on **without the APK**: `latest.json` gets no `android-aarch64` entry, so phones do not see this version, and a loose `.apk` left in the draft should be deleted before publishing. **If any desktop job failed** it stops as before, naming those jobs. Why: the desktop installers are the main release and should not wait for the phone; a release with a broken desktop build must never go out.
+6. **Dispatch `release.yml`** on `main` and wait (roughly ten minutes). If the run fails, `waitForRun` (with `tolerateAndroid`) reads its jobs (`gh run view --json jobs`) and classifies them with `releaseFailures` (`scripts/release-notes.mjs`, pure and tested: failed, cancelled or timed-out jobs, split into the one named `android` and the desktop ones). **If only `android` failed** (typically the `ANDROID_KEY_*` secrets are missing) it warns and carries on **without the APK**: `latest.json` gets no `android-aarch64` entry, so phones do not see this version, and a loose `.apk` left in the draft should be deleted before publishing. **If any desktop job failed** it stops as before, naming those jobs. Why: the desktop installers are the main release and should not wait for the phone; a release with a broken desktop build must never go out.
 7. **Validate the draft**: it must be a draft, its `targetCommitish` must equal the pushed commit, if the `android` job passed it must contain the APK (`Tapete_<version>_android-arm64.apk`) and its `.sig` (otherwise the `ANDROID_KEY_*` secrets are probably missing) and a `latest.json` asset (otherwise the signing secret is probably missing).
-8. **Put the notes** on the draft (`componer(notas)` appends the fixed text) and **rewrite `latest.json`**: its `notes` with the real notes (`notasDelActualizador`) and, when the `android` job passed, the Android entry (`conAndroid`: key `android-aarch64`, the download URL of the APK in this release and the contents of its `.sig`), then re-upload it with `--clobber`. The workflow's own `latest.json` carries the fixed text, which means nothing inside the app.
-9. **Ask to publish** (`s`/`si`/`y`/`yes`), or publish directly with `--publicar`. Publishing: `gh release edit vX --draft=false --latest`, which creates the tag. If you decline, the script prints the command to publish later.
+8. **Put the notes** on the draft (`compose(notes)` appends the fixed text) and **rewrite `latest.json`**: its `notes` with the real notes (`updaterNotes`) and, when the `android` job passed, the Android entry (`withAndroid`: key `android-aarch64`, the download URL of the APK in this release and the contents of its `.sig`), then re-upload it with `--clobber`. The workflow's own `latest.json` carries the fixed text, which means nothing inside the app.
+9. **Ask to publish** (`s`/`si`/`sí`/`y`/`yes`), or publish directly with `--publish`. Publishing: `gh release edit vX --draft=false --latest`, which creates the tag. If you decline, the script prints the command to publish later.
 
-Helpers in `scripts/release-notas.mjs` (unit-tested by `scripts/__tests__/release-notas.test.mjs`, which needs neither git nor gh): `leerArgs`, `limpiarNotas` (strips `<!-- -->` comments and collapses blank lines), `plantilla`, `componer` (notes plus `TEXTO_FIJO`, the text `release.yml` also sets), `notasDelActualizador` (throws if the JSON is not for the expected version or has no `platforms`), `nombreApk(version)` (the APK name; it must match the name `release.yml` gives the APK, because the `android-aarch64` URL in `latest.json` is built from it) and `conAndroid(json, version, repo, firma)` (throws if the JSON is not that version's or the signature is empty or not base64; leaves everything already there untouched).
+Helpers in `scripts/release-notes.mjs` (unit-tested by `scripts/__tests__/release-notes.test.mjs`, which needs neither git nor gh): `readArgs`, `cleanNotes` (strips `<!-- -->` comments and collapses blank lines), `template`, `compose` (notes plus `FIXED_TEXT`, the text `release.yml` also sets), `updaterNotes` (throws if the JSON is not for the expected version or has no `platforms`), `apkName(version)` (the APK name; it must match the name `release.yml` gives the APK, because the `android-aarch64` URL in `latest.json` is built from it) and `withAndroid(json, version, repo, signature)` (throws if the JSON is not that version's or the signature is empty or not base64; leaves everything already there untouched).
 
 Resuming a cut release: **Inferred:** because every step after the push is a separate `gh` operation, an interrupted release can be finished by hand from the draft (`gh release edit`, uploading a corrected `latest.json`); the script has no resume flag. The lockfile must be in the same commit as the `packageManager` change, per the repository's release practice.
 
@@ -77,7 +77,7 @@ Release notes are written in English ("What's changed since X").
 | `macos-latest` with `--target aarch64-apple-darwin` | Apple Silicon `.app` bundle (and DMG) |
 | `macos-latest` with `--target x86_64-apple-darwin` | Intel `.app` bundle (and DMG) |
 
-`tauri-apps/tauri-action@v0` builds each leg and uploads to a **draft** release named `Tapete v__VERSION__` (body: the fixed text "Instaladores de Tapete (https://tapete.zodhub.app). Sin firma de código: ver el README.", the same string as `TEXTO_FIJO`) with tag `v__VERSION__`. Environment: `GITHUB_TOKEN`, `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (the key has no password; the secret may be empty). Without the private key secret `tauri build` fails, because `bundle.createUpdaterArtifacts` is `true`.
+`tauri-apps/tauri-action@v0` builds each leg and uploads to a **draft** release named `Tapete v__VERSION__` (body: the fixed text "Tapete installers (https://tapete.zodhub.app). No code signing: see the README.", the same string as `FIXED_TEXT`) with tag `v__VERSION__`. Environment: `GITHUB_TOKEN`, `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (the key has no password; the secret may be empty). Without the private key secret `tauri build` fails, because `bundle.createUpdaterArtifacts` is `true`.
 
 ### The Android APK
 
@@ -98,7 +98,7 @@ With `createUpdaterArtifacts`, each installer gets a minisign `.sig` file, and t
 
 ### From Proxy Builder to Tapete (4.0.0)
 
-From 4.0.0 the visible name of the app is **Tapete**: `productName` and the window titles (`tauri.conf.json`, `tauri.android.conf.json`), the Android `app_name` (`res/values/strings.xml`), `index.html`, the strings of the interface that name the app, the release title and text, the APK file name, the PDF metadata, the `.pbdeck` filter name in file dialogs, the exported identity file name (`identidad-tapete.json`) and the HTTP User-Agent (`tls::AGENTE`, see [Rust-App-Layer](Rust-App-Layer)).
+From 4.0.0 the visible name of the app is **Tapete**: `productName` and the window titles (`tauri.conf.json`, `tauri.android.conf.json`), the Android `app_name` (`res/values/strings.xml`), `index.html`, the strings of the interface that name the app, the release title and text, the APK file name, the PDF metadata, the `.pbdeck` filter name in file dialogs, the exported identity file name (`tapete-identity.json`) and the HTTP User-Agent (`tls::USER_AGENT`, see [Rust-App-Layer](Rust-App-Layer)).
 
 The **technical identity does not change**, on purpose: it is what keeps an installed copy updating over itself and finding its data.
 
@@ -106,8 +106,8 @@ The **technical identity does not change**, on purpose: it is what keeps an inst
 |---|---|
 | `identifier` `com.estigio.proxybuilder` | The data folders, the Android application id and the Windows registry keys derive from it; changing it would start every user with an empty library, and Android would refuse to install the APK over the old one |
 | Data folders, log file `proxy-builder.log`, `localStorage` keys `proxybuilder.*` | Same data for the old and the new name |
-| ALPN `proxy-builder/*/1`, codes `PB1-` / `PBD1-` | A 3.x and a 4.0 copy keep playing and passing decks to each other |
-| `.pbdeck` and its manifest format; identity file type `proxy-builder-identidad` | Files written by older versions still open, and older versions still open new files |
+| ALPN `proxy-builder/*/1`, codes `PB1-` / `PBD1-` | A 3.x and a 4.0 copy keep playing and passing decks to each other; codes made by one version still read in another |
+| `.pbdeck` and its manifest format name; identity file type `proxy-builder-identidad` | Files written by older versions still open (4.2 changed the names inside them, see "The English names of 4.2") |
 | `proxybuilder://` links (still accepted; the app now shares the web links `https://tapete.zodhub.app/join/…`, and `tapete://` is accepted since 3.6.0) | Links already sent keep opening the app, and a 3.5 or earlier copy only understands `proxybuilder://` |
 | Crate and package names, executable `proxy-builder`, packs repository `proxy-builder-packs`, Android Keystore alias | Internal names nobody sees; the Keystore alias seals the identity key, and a new alias could not open it |
 
@@ -123,6 +123,28 @@ Because `productName` changes, the installers would otherwise leave **two apps**
 
 These installer rules have not yet been tried on real systems; the first 4.0.0 install on each one is the test.
 
+## The English names of 4.2
+
+4.2 moved the names the app stores and sends from Spanish to English. Updating over 4.1.1 keeps everything:
+
+- The database is renamed by migrations 0013 and 0014, after a copy is made as `library.db.before-v13` ([Storage and Blobs](Storage-and-Blobs)). 4.1 cannot open the renamed database; going back means restoring that copy.
+- The data folders are moved to English names, and the identity folder `identidad/` to `identity/` only after the copy is proven to give the same key ([Storage and Blobs](Storage-and-Blobs)).
+- The `localStorage` preferences are rewritten as each screen reads them ([State Stores](State-Stores)).
+
+What travels between devices is written in English from 4.2 on and read in both spellings, so what 4.1 sends is still read, but **4.1 cannot read what 4.2 sends**:
+
+| Format | 4.1 | 4.2 |
+|---|---|---|
+| `.pbdeck` manifest (`package.rs` `VERSION`) | 2 | 3 ([Deck Package Format](Deck-Package-Format)) |
+| Exported identity file (`net/identity.rs`) | 1 | 2 |
+| Deck transfer (`transfer/protocol.rs` `VERSION`) | 1 | 2; a version 1 sender is told the versions do not match ([Deck Sharing](Deck-Sharing)) |
+| Network game (`net/protocol.rs` `PROTOCOL`) | 9 | 10; an older guest is refused with a rejection written as it can read it ([Online Play](Online-Play)) |
+| Action catalogue (`CATALOG_VERSION`) | 8 | 9 ([Game Engine](Game-Engine)) |
+| Friend messages | Spanish names | English names, 4.1 ones still read ([Friends and Messages](Friends-and-Messages)) |
+| Frame pack format (`PACK_VERSION`) | 3 | 4; packs of versions 1 to 3 are still read ([Frame Packs](Frame-Packs)) |
+
+So every device a person plays or shares with should update, and the compatibility tests keep the reading side from breaking ([Testing and CI](Testing-and-CI)).
+
 ## Signing model
 
 - A **private minisign key** signs every bundle at build time. It lives only on the maintainer's machine and in the repository secret `TAURI_SIGNING_PRIVATE_KEY`.
@@ -130,7 +152,7 @@ These installer rules have not yet been tried on real systems; the first 4.0.0 i
 - **Consequence:** if the private key is lost, installed versions will reject every future update, because they only trust that public key. Treat it as irreplaceable and back it up.
 - **The Android signing key is a second, separate secret** and just as irreplaceable. Android only installs an update if it is signed with the same key as the installed app; with another key the install fails (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`) and the only way out is uninstalling, which deletes the app's data (the library). It lives in a keystore kept by the maintainer outside the repository and in the repository secrets `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` and `ANDROID_KEY_BASE64`. Never replace it; keep copies in two places. The APK therefore carries two signatures with different jobs: Android's (who may update it) and the updater's minisign `.sig` (a second barrier checked by the app before handing the file to the system).
 - `requireSignedVersion: true` makes the signature embed the version (written by `tauri build`). An attacker therefore cannot announce a newer version while serving an older signed package.
-- The Rust test `la_configuracion_del_actualizador_es_valida` (`src-tauri/src/actualizar.rs`) pins these settings, see [Testing and CI](Testing-and-CI).
+- The Rust test `updater_configuration_is_valid` (`src-tauri/src/updater.rs`) pins these settings, see [Testing and CI](Testing-and-CI).
 
 ## Updater configuration
 
@@ -145,105 +167,105 @@ From `src-tauri/tauri.conf.json`:
 | `plugins.updater.windows.installMode` | `passive` |
 | `bundle.android.minSdkVersion` (`tauri.android.conf.json`) | `26` |
 
-**Two endpoints, in this order.** The repository is going to be renamed for the app's new name (Tapete). The updater plugin tries the endpoints in order and moves to the next one when a URL answers with an error status, so: before the rename the new URL gives 404 and the old one answers; after the rename the new one answers directly (and the old one would still work, because GitHub redirects a renamed repository). Either way the copies installed today reach the versions published under the new name. The test `la_configuracion_del_actualizador_es_valida` pins both URLs in this order. `PAGINA_DE_RELEASES` (`actualizar.rs`, opened by `update_open_release`) keeps the old repository URL on purpose: it is a page in the browser, not a download, and GitHub's redirect covers it.
+**Two endpoints, in this order.** The repository is going to be renamed for the app's new name (Tapete). The updater plugin tries the endpoints in order and moves to the next one when a URL answers with an error status, so: before the rename the new URL gives 404 and the old one answers; after the rename the new one answers directly (and the old one would still work, because GitHub redirects a renamed repository). Either way the copies installed today reach the versions published under the new name. The test `updater_configuration_is_valid` pins both URLs in this order. `RELEASES_PAGE` (`updater.rs`, opened by `update_open_release`) keeps the old repository URL on purpose: it is a page in the browser, not a download, and GitHub's redirect covers it.
 
-The plugin is registered in `src-tauri/src/lib.rs` (`tauri_plugin_updater::Builder::new().build()`) and the `Actualizador` state is `.manage`d there. It is **not** exposed to the webview: `src-tauri/capabilities/default.json` has no updater permission, so the page cannot call the plugin, only the four app commands. This follows the rule that all network work is done by Rust ([Architecture](Architecture)).
+The plugin is registered in `src-tauri/src/lib.rs` (`tauri_plugin_updater::Builder::new().build()`) and the `AppUpdater` state is `.manage`d there. It is **not** exposed to the webview: `src-tauri/capabilities/default.json` has no updater permission, so the page cannot call the plugin, only the four app commands. This follows the rule that all network work is done by Rust ([Architecture](Architecture)).
 
 ## Rust side
 
-### Module `src-tauri/src/actualizar.rs`
+### Module `src-tauri/src/updater.rs`
 
 | Item | Role |
 |---|---|
-| `Actualizador` | Managed state: `Mutex<Option<Pendiente>>`, where `Pendiente { update: Update, paquete: Option<Paquete> }` holds the found update and, once downloaded, the package: `Paquete::Memoria(Vec<u8>)` on desktop (kept in memory until installed) or `Paquete::Apk(PathBuf)` on Android (the APK written in `app_cache_dir/actualizacion/`: it weighs tens of MB and the system installer reads it from a file) |
-| `estado(app)` → `ActualizacionEstado { soportada, actual, instalaElSistema }` | `soportada()` is `!cfg!(debug_assertions) && (bundle_type().is_some() || es_android())`: false in dev builds and for binaries that do not come from an installer (Android has no bundle type: the APK is its only package). `instalaElSistema` is true on Android: the system installer asks for confirmation and relaunches the app, there is no "restart" |
-| `buscar(app, estado)` → `Option<ActualizacionInfo>` | Builds the updater (with an `on_before_exit` hook that saves the window state), on Android sets the target `android-<arch>` (`std::env::consts::ARCH`, so `android-aarch64`), calls `check()`, stores the pending update; when already up to date on Android it deletes a previously downloaded APK. Returns `ErrorCode::Unsupported` if unsupported. `ActualizacionInfo { version, actual, notas, fecha, pide_permiso }`; `pide_permiso` is true when the bundle type is `Deb` or `Rpm` |
-| `bajar(estado, cache, version, al_avanzar)` | Downloads the package for that exact version (`Actualizador::update(version)` returns `NotFound` if a later check replaced it) while reporting `(hecho, total)`; the plugin verifies the signature during download. On Android the bytes are then written to `app_cache_dir/actualizacion/Tapete_<version>.apk` (`ruta_apk`) after emptying that folder (only one APK fits) |
-| `instalar(app, estado, version)` | Takes the package, runs `update.install` inside `spawn_blocking` (a `.deb`/`.rpm` install waits for the `pkexec` password), restores the pending update on failure so the user can retry (e.g. cancelled password), and on success calls `app.request_restart()` so exit events run and the window-state plugin saves the window |
-| `instalar_android` (private) | Android's `instalar`: looks for the downloaded APK of that version, **checks the minisign signature again** (`update.verify`) and hands it to `android::instalar_apk`. No restart. The package stays if the person cancels the system installer, so they can press Install again. If the system does not yet let the app install packages, the plugin opens the "install unknown apps" setting of the app and Rust answers `Unsupported` with `motivo: instalar_permiso`: the person allows it, comes back and presses Install again |
+| `AppUpdater` | Managed state: `Mutex<Option<PendingUpdate>>`, where `PendingUpdate { update: Update, downloaded: Option<DownloadedPackage> }` holds the found update and, once downloaded, the package: `DownloadedPackage::Memory(Vec<u8>)` on desktop (kept in memory until installed) or `DownloadedPackage::Apk(PathBuf)` on Android (the APK written in `app_cache_dir/actualizacion/`: it weighs tens of MB and the system installer reads it from a file) |
+| `current_state(app)` → `UpdateStatus { supported, current, systemInstalls }` | `supported()` is `!cfg!(debug_assertions) && (bundle_type().is_some() || is_android())`: false in dev builds and for binaries that do not come from an installer (Android has no bundle type: the APK is its only package). `systemInstalls` is true on Android: the system installer asks for confirmation and relaunches the app, there is no "restart" |
+| `search(app, state)` → `Option<UpdateInfo>` | Builds the updater (with an `on_before_exit` hook that saves the window state), on Android sets the target `android-<arch>` (`std::env::consts::ARCH`, so `android-aarch64`), calls `check()`, stores the pending update; when already up to date on Android it deletes a previously downloaded APK. Returns `ErrorCode::Unsupported` if unsupported. `UpdateInfo { version, current, notes, date, needs_permission }`; `needs_permission` is true when the bundle type is `Deb` or `Rpm` |
+| `download(state, cache, version, on_progress)` | Downloads the package for that exact version (`AppUpdater::update(version)` returns `NotFound` if a later check replaced it) while reporting `(done, total)`; the plugin verifies the signature during download. On Android the bytes are then written to `app_cache_dir/actualizacion/Tapete_<version>.apk` (`apk_path`) after emptying that folder (only one APK fits) |
+| `install(app, state, version)` | Takes the package, runs `update.install` inside `spawn_blocking` (a `.deb`/`.rpm` install waits for the `pkexec` password), restores the pending update on failure so the user can retry (e.g. cancelled password), and on success calls `app.request_restart()` so exit events run and the window-state plugin saves the window |
+| `install_android` (private) | Android's `install`: looks for the downloaded APK of that version, **checks the minisign signature again** (`update.verify`) and hands it to `android::install_apk`. No restart. The package stays if the person cancels the system installer, so they can press Install again. If the system does not yet let the app install packages, the plugin opens the "install unknown apps" setting of the app and Rust answers `Unsupported` with `reason: install_permission`: the person allows it, comes back and presses Install again |
 | `error(e)` | Maps plugin errors: network errors to `Network`; `ReleaseNotFound`/`TargetNotFound`/`TargetsNotFound` to `NotFound` (no `latest.json` on the latest release, or no package for this installer type); `AuthenticationFailed` to `Cancelled`; `Io` to `Io`; the rest to `Internal` |
 
-Install method per installer type: the module documents that it downloads the package of the installer the app was installed with (`.deb`, `.rpm`, AppImage, NSIS, MSI or `.app`) and verifies its signature. `.deb`/`.rpm` are installed through `pkexec` (system password prompt; `pide_permiso`), and on Windows the installer closes the app itself and relaunches it (hence the `on_before_exit` window-state save). **Inferred:** AppImage and macOS `.app` are replaced in place by `tauri-plugin-updater`; the exact mechanics live inside that plugin, not in this repository. On Android the plugin looks up and downloads (with the signature checked) but does not install: that is the system installer's job, as above.
+Install method per installer type: the module documents that it downloads the package of the installer the app was installed with (`.deb`, `.rpm`, AppImage, NSIS, MSI or `.app`) and verifies its signature. `.deb`/`.rpm` are installed through `pkexec` (system password prompt; `needs_permission`), and on Windows the installer closes the app itself and relaunches it (hence the `on_before_exit` window-state save). **Inferred:** AppImage and macOS `.app` are replaced in place by `tauri-plugin-updater`; the exact mechanics live inside that plugin, not in this repository. On Android the plugin looks up and downloads (with the signature checked) but does not install: that is the system installer's job, as above.
 
-### Testing the updater in an emulator: `actualizar-local`
+### Testing the updater in an emulator: `local-update`
 
-The only Cargo feature of the app crate. With it, the updater reads the `latest.json` at the URL in `PB_ACTUALIZAR_URL` (at run time or, failing that, the value present when compiling) instead of GitHub's, so an emulator (x86_64, hence the `android-x86_64` target) can update from a file served on the development machine. 🛑 It is never turned on by default, by CI, by the workflow or by `package.json`: a test (`la_feature_de_pruebas_no_se_activa_nunca_sola`) reads `Cargo.toml`, `ci.yml`, `release.yml`, `package.json` and `tauri.conf.json` and fails if the feature or a `default = [` appears. Without it an update URL cannot be changed in a release build.
+The only Cargo feature of the app crate. With it, the updater reads the `latest.json` at the URL in `PB_ACTUALIZAR_URL` (at run time or, failing that, the value present when compiling) instead of GitHub's, so an emulator (x86_64, hence the `android-x86_64` target) can update from a file served on the development machine. 🛑 It is never turned on by default, by CI, by the workflow or by `package.json`: a test (`test_feature_is_never_on_by_default`) reads `Cargo.toml`, `ci.yml`, `release.yml`, `package.json` and `tauri.conf.json` and fails if the feature or a `default = [` appears. Without it an update URL cannot be changed in a release build.
 
-### Commands `src-tauri/src/commands/actualizar.rs`
+### Commands `src-tauri/src/commands/updater.rs`
 
 | Command | Behaviour |
 |---|---|
-| `update_status` | Returns `ActualizacionEstado` |
-| `update_check` | Returns `Option<ActualizacionInfo>` |
-| `update_download(version)` | Emits `update://progress` with `ActualizacionProgressEvent { hecho, total }` (`total` is 0 when the server does not say) |
-| `update_install(version)` | **Busy guards**, both before doing anything. First the game: if `AppState::hay_partida()` (a session in `AppState.mesa`, even if the user is on another tab) it returns `Busy` with `params.motivo = "partida"`, which `src/lib/errores.ts` (`MOTIVOS.Busy.partida`) shows as «Hay una partida abierta: termínala o sal de la mesa para actualizar.». Then `AppState::ocupado()`: true while any `TrabajoEnMarcha` guard from `AppState::trabajo()` is alive (export, resolving a list, OCR batch, design batch, downloads, game preparation; see `commands/export.rs`, `cards.rs`, `identify.rs`, `diseno.rs`, `fuentes.rs`, `mesa.rs`, `red.rs`) or a game is open; that `Busy` has no `motivo` and shows the general «Hay un trabajo en marcha; espera a que termine.». Test `con_partida_la_app_esta_ocupada`. Why: restarting in the middle of a PDF export would lose it, and in the middle of a game would close it under the player (it is saved, but the session ends) |
+| `update_status` | Returns `UpdateStatus` |
+| `update_check` | Returns `Option<UpdateInfo>` |
+| `update_download(version)` | Emits `update://progress` with `UpdateProgressEvent { done, total }` (`total` is 0 when the server does not say) |
+| `update_install(version)` | **Busy guards**, both before doing anything. First the game: if `AppState::has_game()` (a session in `AppState.table`, even if the user is on another tab) it returns `Busy` with `params.reason = "game_open"`, which `src/lib/errors.ts` (`REASONS.Busy.game_open`) shows as "A game is open: finish it or leave the table to update.". Then `AppState::is_busy()`: true while any `RunningJob` guard from `AppState::start_job()` is alive (export, resolving a list, OCR batch, design batch, downloads, game preparation; see `commands/export.rs`, `cards.rs`, `identify.rs`, `design.rs`, `sources.rs`, `table.rs`, `net.rs`) or a game is open; that `Busy` has no `reason` and shows the general "A job is running; wait for it to finish.". Test `app_is_busy_with_a_game`. Why: restarting in the middle of a PDF export would lose it, and in the middle of a game would close it under the player (it is saved, but the session ends) |
 
-The four commands are registered in `src-tauri/src/lib.rs` and typed in `src/lib/ipc.ts` (`update_status`, `update_check`, `update_download`, `update_install`; event `update://progress`). `ActualizacionInfo`, `ActualizacionEstado` and `ActualizacionProgressEvent` are exported to `src/bindings/` by ts-rs.
+The four commands are registered in `src-tauri/src/lib.rs` and typed in `src/lib/ipc.ts` (`update_status`, `update_check`, `update_download`, `update_install`; event `update://progress`). `UpdateInfo`, `UpdateStatus` and `UpdateProgressEvent` are exported to `src/bindings/` by ts-rs.
 
 ## Frontend side
 
 ```mermaid
 stateDiagram-v2
-    [*] --> inactiva
-    inactiva --> buscando: buscar()
-    buscando --> alDia: no update
-    buscando --> disponible: found
-    buscando --> inactiva: error (no info)
-    disponible --> bajando: bajar()
-    bajando --> lista: package downloaded
-    bajando --> disponible: error
-    lista --> instalando: instalar()
-    instalando --> lista: error (retry)
-    instalando --> [*]: app restarts
+    [*] --> idle
+    idle --> checking: search()
+    checking --> upToDate: no update
+    checking --> available: found
+    checking --> idle: error (no info)
+    available --> downloading: download()
+    downloading --> ready: package downloaded
+    downloading --> available: error
+    ready --> installing: install()
+    installing --> ready: error (retry)
+    installing --> [*]: app restarts
 ```
 
-(`alDia` is the step `"al-dia"`.)
+(`upToDate` is the step `"up-to-date"`.)
 
-### `src/stores/actualizacion-store.ts` (`useActualizacion`)
+### `src/stores/update-store.ts` (`useUpdate`)
 
-State: `soportada: boolean | null`, `actual`, `paso` (`"inactiva" | "buscando" | "al-dia" | "disponible" | "bajando" | "lista" | "instalando"`), `info`, `progreso` (0-100 or `null`), `error` (a raw `AppError`, translated by `mensaje`).
+State: `supported: boolean | null`, `current`, `step` (`"idle" | "checking" | "up-to-date" | "available" | "downloading" | "ready" | "installing"`), `info`, `progress` (0-100 or `null`), `error` (a raw `AppError`, translated by `message`).
 
 | Action | Details |
 |---|---|
-| `iniciar()` | Asks `update_status` once and caches; any failure means unsupported |
-| `buscar()` | No-op while busy (`buscando`, `bajando`, `instalando`); if already `lista`, returns the info without searching again (a downloaded package is kept until restart); otherwise calls `update_check` |
-| `bajar()` | Only from `disponible`. Subscribes to `update://progress` **before** calling `update_download`, converts to a percentage, and unsubscribes in `finally` |
-| `instalar()` | Only from `lista`. Calls `guardarAhora()` (flush the deck autosave) **then** `update_install`. With the table open it only sets `alSalirDeLaMesa` and returns (see "Updating with a game open" below). If it returns after `update_install`, it failed: the step returns to `lista` and the error is thrown. On success the app restarts and this never returns |
+| `start()` | Asks `update_status` once and caches; any failure means unsupported |
+| `search()` | No-op while busy (`checking`, `downloading`, `installing`); if already `ready`, returns the info without searching again (a downloaded package is kept until restart); otherwise calls `update_check` |
+| `download()` | Only from `available`. Subscribes to `update://progress` **before** calling `update_download`, converts to a percentage, and unsubscribes in `finally` |
+| `install()` | Only from `ready`. Calls `saveNow()` (flush the deck autosave) **then** `update_install`. With the table open it only sets `onLeaveTable` and returns (see "Updating with a game open" below). If it returns after `update_install`, it failed: the step returns to `ready` and the error is thrown. On success the app restarts and this never returns |
 
-### `src/features/shell/actualizacion-automatica.tsx`
+### `src/features/shell/auto-update.tsx`
 
 | Export | Behaviour |
 |---|---|
-| `useActualizacionAutomatica()` | Mounted once in `src/App.tsx`. If the `actualizarSola` preference is on (default `true`, in `ui-store`), waits 8 s after start (`PRIMERA_MS`, so the app is fully up), then runs a round (`iniciar`, `buscar`, `bajar`) and repeats every 6 h (`CADA_MS`). No network or no release means silence |
-| `useAvisosActualizacion()` | Mounted once in `App`. Subscribes to the store and shows a toast with id `actualizacion`: a loading toast with the percentage while downloading, a persistent success toast with a "Reiniciar" action when ready (text differs when a password will be asked), and an error toast if the download fails. Works for automatic and manual downloads |
-| `BotonActualizar()` | Top-bar button visible only when a version is `lista` or `instalando` |
-| `PuntoActualizacion()` | Dot on the Settings button: amber and pulsing while downloading, accent colour when ready |
-| `useAvisoAjustes()` | Tooltip text for the Settings button |
+| `useAutoUpdate()` | Mounted once in `src/App.tsx`. If the `autoUpdate` preference is on (default `true`, in `ui-store`), waits 8 s after start (`FIRST_CHECK_MS`, so the app is fully up), then runs a round (`start`, `search`, `download`) and repeats every 6 h (`CHECK_EVERY_MS`). No network or no release means silence |
+| `useUpdateNotices()` | Mounted once in `App`. Subscribes to the store and shows a toast with id `update`: a loading toast with the percentage while downloading, a persistent success toast with a "Restart" action when ready (text differs when a password will be asked), and an error toast if the download fails. Works for automatic and manual downloads |
+| `UpdateButton()` | Top-bar button visible only when a version is `ready` or `installing` |
+| `UpdateDot()` | Dot on the Settings button: amber and pulsing while downloading, accent colour when ready |
+| `useSettingsNotice()` | Tooltip text for the Settings button |
 
 ### Android
 
-The same store and screens serve Android, with `instalaElSistema` changing the words and one step: "Install" instead of "Restart" (toast action, Settings button), and no restart, so after `update_install` returns the step goes back to `lista` (the system installer is on screen; if the person cancels it they can press Install again). The first time, `Unsupported` with `instalar_permiso` shows its own sentence ("Android needs your permission to install the update: its setting has been opened. Allow installing apps from Proxy Builder, come back and press Install again"). Installing with the game table open still waits until the table is left (see below); Rust also answers `Busy` there.
+The same store and screens serve Android, with `systemInstalls` changing the words and one step: "Install" instead of "Restart" (toast action, Settings button), and no restart, so after `update_install` returns the step goes back to `ready` (the system installer is on screen; if the person cancels it they can press Install again). The first time, `Unsupported` with `install_permission` shows its own sentence ("Android needs your permission to install the update: its setting has been opened. Allow installing apps from Tapete, come back and tap "Install" again"). Installing with the game table open still waits until the table is left (see below); Rust also answers `Busy` there.
 
 The flow, end to end: check (the target `android-aarch64` of `latest.json`) → download to `app_cache_dir/actualizacion/` with the minisign signature checked → Install → signature checked again → system installer (after the "install unknown apps" setting the first time) → Android verifies that the signing key and a higher `versionCode` match → the app is replaced and relaunched. Android requires the same signing key and a larger `versionCode`; the minisign signature is a second barrier. Library, lists, history and network identity survive an update (they live in the app's data folder).
 
 ### Interaction with closing the window
 
-Closing the window while an update is `bajando` or `instalando` asks for confirmation (`ConfirmarCierre`, reason "An update is being downloaded or installed."; an update that is only available or already `lista` does not count). In the other direction, the close guard does not block updating: "Restart and update" saves the deck itself and restarts from Rust with `request_restart`, which does not go through the window close request. Inferred: from Tauri's behaviour; not exercised end to end. See [Settings and Shell](Settings-and-Shell).
+Closing the window while an update is `downloading` or `installing` asks for confirmation (`ConfirmClose`, reason "An update is being downloaded or installed."; an update that is only available or already `ready` does not count). In the other direction, the close guard does not block updating: "Restart and update" saves the deck itself and restarts from Rust with `request_restart`, which does not go through the window close request. Inferred: from Tauri's behaviour; not exercised end to end. See [Settings and Shell](Settings-and-Shell).
 
 ### Updating with a game open
 
 The install does not refuse and give up: it waits for the player to leave the table and then runs by itself.
 
-- `instalar()` does not call `update_install` while the table is open (`useMesa.activa`): it sets `alSalirDeLaMesa` and returns, with no error and no restart. `useAvisosActualizacion` toasts «Se instalará al salir de la mesa.» and `BotonActualizar` stays disabled, with that same text as its tooltip. The same happens when the screen did not know about the game and Rust refuses with `Busy` `motivo: partida`: the store takes that refusal as «wait» (`esperaALaPartida`), not as a failure.
-- When the table closes (`useMesa.activa` goes from true to false: `salir()` in `features/mesa/conexion.ts` after `mesa_salir`, both «Dejarla para luego» and «Terminarla», or the host closing the game for a guest), the same hook calls `instalar()` again: it saves the deck, installs and restarts. If that fails it is toasted like any other install error.
+- `install()` does not call `update_install` while the table is open (`useTable.isActive`): it sets `onLeaveTable` and returns, with no error and no restart. `useUpdateNotices` toasts "It will be installed when you leave the table." and `UpdateButton` stays disabled, with that same text as its tooltip. The same happens when the screen did not know about the game and Rust refuses with `Busy` `reason: game_open`: the store takes that refusal as «wait» (`waitsForGame`), not as a failure.
+- When the table closes (`useTable.isActive` goes from true to false: `leave()` in `features/table/connection.ts` after `table_leave`, both "Save it for later" and "End it", or the host closing the game for a guest), the same hook calls `install()` again: it saves the deck, installs and restarts. If that fails it is toasted like any other install error.
 - Checking and downloading are not blocked: with auto-update on, the new version is downloaded during the game and only the install waits.
-- The Rust guard stays as a safety net (`update_install` still returns `Busy` with `motivo: partida`, test `con_partida_la_app_esta_ocupada`): the app never restarts under a game, even if the screen asked at the wrong time.
-- A replay opened from the history also lives in `AppState.mesa`, so it also holds the install back. Watching an online game as a spectator lives in `AppState.mirada`, which `hay_partida()` does not look at, so it does not.
+- The Rust guard stays as a safety net (`update_install` still returns `Busy` with `reason: game_open`, test `app_is_busy_with_a_game`): the app never restarts under a game, even if the screen asked at the wrong time.
+- A replay opened from the history also lives in `AppState.table`, so it also holds the install back. Watching an online game as a spectator lives in `AppState.spectator`, which `has_game()` does not look at, so it does not.
 - Inferred: a game that has just ended but is still on the table keeps the install waiting, because the table only closes when the player leaves it.
 
-### `src/features/settings/actualizaciones.tsx`
+### `src/features/settings/updates.tsx`
 
-`Actualizaciones` (card in the Settings dialog): "Buscar ahora" (manual check; if `actualizarSola` is on it also downloads), the auto-update switch, a status line, "Descargar la X" when `disponible`, "Reiniciar y actualizar" when `lista`, a progress bar, the translated error, and the release notes in a `ScrollArea`. If `soportada === false` it explains that updates exist only in the installed app. `ReiniciarParaActualizar` repeats the restart button in the dialog header. Tested by `src/stores/__tests__/actualizacion-store.test.ts`.
+`Updates` (card in the Settings dialog): "Check now" (manual check; if `autoUpdate` is on it also downloads), the auto-update switch, a status line, "Download {version}" when `available`, "Restart and update" when `ready`, a progress bar, the translated error, and the release notes in a `ScrollArea`. If `supported === false` it explains that updates exist only in the installed app. `RestartToUpdate` repeats the restart button in the dialog header. Tested by `src/stores/__tests__/update-store.test.ts`.
 
 ## Operational checklist and gotchas
 
@@ -253,8 +275,8 @@ The install does not refuse and give up: it waits for the player to leave the ta
 | `latest.json` missing from the draft | Secrets `TAURI_SIGNING_PRIVATE_KEY` absent or the build failed; `release.mjs` aborts at step 7 |
 | Draft not published | Installed apps see nothing (GitHub "latest" ignores drafts) |
 | Update on Linux packages | `.deb`/`.rpm` need `pkexec` and show the password prompt on restart |
-| Updating during an export or with a game open | `update_install` returns `Busy` (with a game, `motivo: partida` and its own message); with the table open the screen does not even ask: the install waits and runs when the player leaves the table (see "Updating with a game open" above, [Game Table](Game-Table)) |
-| Dev builds | `soportada` is false; Settings says updates are available only in the installed app |
+| Updating during an export or with a game open | `update_install` returns `Busy` (with a game, `reason: game_open` and its own message); with the table open the screen does not even ask: the install waits and runs when the player leaves the table (see "Updating with a game open" above, [Game Table](Game-Table)) |
+| Dev builds | `supported` is false; Settings says updates are available only in the installed app |
 | Changing the key or endpoint | Breaks all installed copies; the guard test fails first |
 | Four version files | Keep them in sync; only `release.mjs` should change them |
 | Files in the draft | 19 expected (17 before Android); `release.mjs` aborts if the APK or its `.sig` is missing |

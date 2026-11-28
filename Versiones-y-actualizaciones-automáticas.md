@@ -2,7 +2,7 @@
 
 [English](Releases-and-Auto-Updates) · **Español**
 
-Cómo se saca una versión (`pnpm release`), qué construye el workflow `release` (los instaladores de escritorio y el APK de Android), cómo se firman y cómo la app instalada encuentra, descarga e instala una versión más nueva. El actualizador vive en Rust (`src-tauri/src/actualizar.rs`, `commands/actualizar.rs`); el frontend solo lo maneja y muestra el progreso.
+Cómo se saca una versión (`pnpm release`), qué construye el workflow `release` (los instaladores de escritorio y el APK de Android), cómo se firman y cómo la app instalada encuentra, descarga e instala una versión más nueva. El actualizador vive en Rust (`src-tauri/src/updater.rs`, `commands/updater.rs`); el frontend solo lo maneja y muestra el progreso.
 
 ## Visión general
 
@@ -18,8 +18,8 @@ sequenceDiagram
     GH-->>S: ci.yml en verde para ese commit
     S->>GH: lanza release.yml
     GH-->>GH: construye y firma los instaladores, los sube al borrador vX con latest.json
-    GH-->>GH: trabajo android (tras los de escritorio): APK firmado y su .sig al mismo borrador
-    S->>GH: pone las notas en el borrador y en latest.json, y añade la entrada android-aarch64
+    GH-->>GH: start_job android (tras los de desktop): APK firmado y su .sig al mismo borrador
+    S->>GH: pone las notas en el borrador y en latest.json, y añade la entry android-aarch64
     M->>S: confirma la publicación
     S->>GH: gh release edit --draft=false --latest (crea la etiqueta vX)
     A->>GH: GET releases/latest/download/latest.json
@@ -36,31 +36,31 @@ Decisiones clave y su motivo:
 
 ## El script de versiones
 
-`scripts/release.mjs` (se ejecuta como `pnpm release <patch|minor|major|X.Y.Z> [opciones]`, necesita `git` y un `gh` autenticado). Opciones (las analiza `leerArgs` en `scripts/release-notas.mjs`):
+`scripts/release.mjs` (se ejecuta como `pnpm release <patch|minor|major|X.Y.Z> [opciones]`, necesita `git` y un `gh` autenticado). Opciones (las analiza `readArgs` en `scripts/release-notes.mjs`):
 
 | Opción | Efecto |
 |---|---|
 | `--dry` | Ejecuta las comprobaciones e imprime lo que pasaría; los problemas se convierten en avisos en vez de abortar |
-| `--publicar` | Publica el borrador sin preguntar |
-| `--notas "texto"` | Notas de la versión en línea |
-| `--notas-fichero RUTA` | Notas de la versión desde un fichero Markdown |
-| `--sin-notas` | Solo el texto fijo |
+| `--publish` | Publica el borrador sin preguntar |
+| `--notes "texto"` | Notas de la versión en línea |
+| `--notes-file RUTA` | Notas de la versión desde un fichero Markdown |
+| `--no-notes` | Solo el texto fijo |
 
-Solo se puede dar una de las tres opciones de notas. Sin ninguna, el script escribe una plantilla en `tmp/release-notas-v<versión>.md` (la plantilla es un comentario con la lista de commits desde la última etiqueta) y abre `$VISUAL`, `$EDITOR`, `nano`/`vi`, o `notepad` en Windows; unas notas vacías abortan antes de tocar nada.
+Solo se puede dar una de las tres opciones de notas. Sin ninguna, el script escribe una plantilla en `tmp/release-notes-v<versión>.md` (la plantilla es un comentario con la lista de commits desde la última etiqueta) y abre `$VISUAL`, `$EDITOR`, `nano`/`vi`, o `notepad` en Windows; unas notas vacías abortan antes de tocar nada.
 
 Pasos, en orden:
 
 1. **Comprobaciones**: `gh auth status`; las cuatro ubicaciones de la versión coinciden; la versión nueva es distinta y tiene la forma `X.Y.Z`; la rama es `main`; el árbol de trabajo está limpio; ningún commit por detrás ni por delante de `origin/main`; no existen la etiqueta `vX.Y.Z` ni una release de GitHub con esa etiqueta.
 2. **Notas** (como arriba).
-3. **Subir la versión** en cuatro sitios: `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` (la entrada del paquete `proxy-builder`). `versionActual()` se niega a empezar si no coinciden.
+3. **Subir la versión** en cuatro sitios: `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` (la entrada del paquete `proxy-builder`). `currentVersion()` se niega a empezar si no coinciden.
 4. **Commit `Version X.Y.Z` y push de `main`.**
 5. **Esperar a la ejecución de CI** de ese commit (`ci.yml`) y fallar si falla (`gh run watch --exit-status`, con la salida en directo para que la terminal no parezca colgada).
-6. **Lanzar `release.yml`** sobre `main` y esperar (unos diez minutos). Si la ejecución falla, `esperarEjecucion` (con `toleraAndroid`) lee sus trabajos (`gh run view --json jobs`) y los clasifica con `fallosDeRelease` (`scripts/release-notas.mjs`, pura y con tests: los trabajos fallidos, cancelados o que agotaron el tiempo, separados en el que se llama `android` y los de escritorio). **Si solo falló `android`** (lo típico: faltan los secretos `ANDROID_KEY_*`) avisa y sigue **sin el APK**: `latest.json` no lleva la entrada `android-aarch64`, así que los móviles no ven esta versión, y un `.apk` suelto que quede en el borrador hay que borrarlo antes de publicar. **Si falló alguno de escritorio**, corta como antes y dice cuáles. Por qué: los instaladores de escritorio son la versión principal y no tienen que esperar al móvil; una versión con el escritorio roto nunca debe salir.
+6. **Lanzar `release.yml`** sobre `main` y esperar (unos diez minutos). Si la ejecución falla, `waitForRun` (con `tolerateAndroid`) lee sus trabajos (`gh run view --json jobs`) y los clasifica con `releaseFailures` (`scripts/release-notes.mjs`, pura y con tests: los trabajos fallidos, cancelados o que agotaron el tiempo, separados en el que se llama `android` y los de escritorio). **Si solo falló `android`** (lo típico: faltan los secretos `ANDROID_KEY_*`) avisa y sigue **sin el APK**: `latest.json` no lleva la entrada `android-aarch64`, así que los móviles no ven esta versión, y un `.apk` suelto que quede en el borrador hay que borrarlo antes de publicar. **Si falló alguno de escritorio**, corta como antes y dice cuáles. Por qué: los instaladores de escritorio son la versión principal y no tienen que esperar al móvil; una versión con el escritorio roto nunca debe salir.
 7. **Validar el borrador**: debe ser un borrador, su `targetCommitish` debe ser igual al commit enviado si el trabajo `android` salió bien, debe contener el APK (`Tapete_<versión>_android-arm64.apk`) y su `.sig` (si no, probablemente faltan los secretos `ANDROID_KEY_*`) y un recurso `latest.json` (si no, probablemente falta el secreto de firma).
-8. **Poner las notas** en el borrador (`componer(notas)` añade el texto fijo) y **reescribir `latest.json`**: sus `notes` con las notas reales (`notasDelActualizador`) y, si el trabajo `android` salió bien, la entrada de Android (`conAndroid`: clave `android-aarch64`, la URL de descarga del APK de esta versión y el contenido de su `.sig`), y volver a subirlo con `--clobber`. El `latest.json` del propio workflow lleva el texto fijo, que no significa nada dentro de la app.
-9. **Preguntar si publicar** (`s`/`si`/`y`/`yes`), o publicar directamente con `--publicar`. Publicar: `gh release edit vX --draft=false --latest`, lo que crea la etiqueta. Si lo rechazas, el script imprime el comando para publicar más tarde.
+8. **Poner las notas** en el borrador (`compose(notes)` añade el texto fijo) y **reescribir `latest.json`**: sus `notes` con las notas reales (`updaterNotes`) y, si el trabajo `android` salió bien, la entrada de Android (`withAndroid`: clave `android-aarch64`, la URL de descarga del APK de esta versión y el contenido de su `.sig`), y volver a subirlo con `--clobber`. El `latest.json` del propio workflow lleva el texto fijo, que no significa nada dentro de la app.
+9. **Preguntar si publicar** (`s`/`si`/`y`/`yes`), o publicar directamente con `--publish`. Publicar: `gh release edit vX --draft=false --latest`, lo que crea la etiqueta. Si lo rechazas, el script imprime el comando para publicar más tarde.
 
-Ayudantes en `scripts/release-notas.mjs` (con tests unitarios en `scripts/__tests__/release-notas.test.mjs`, que no necesitan ni git ni gh): `leerArgs`, `limpiarNotas` (quita los comentarios `<!-- -->` y colapsa las líneas en blanco), `plantilla`, `componer` (las notas más `TEXTO_FIJO`, el texto que también pone `release.yml`), `notasDelActualizador` (lanza una excepción si el JSON no es de la versión esperada o no tiene `platforms`), `nombreApk(version)` (el nombre del APK; tiene que coincidir con el que le pone `release.yml`, porque la URL de `android-aarch64` en `latest.json` sale de él) y `conAndroid(json, version, repo, firma)` (lanza una excepción si el JSON no es el de esa versión o la firma está vacía o no es base64; no toca nada de lo que ya hay).
+Ayudantes en `scripts/release-notes.mjs` (con tests unitarios en `scripts/__tests__/release-notes.test.mjs`, que no necesitan ni git ni gh): `readArgs`, `cleanNotes` (quita los comentarios `<!-- -->` y colapsa las líneas en blanco), `template`, `compose` (las notas más `FIXED_TEXT`, el texto que también pone `release.yml`), `updaterNotes` (lanza una excepción si el JSON no es de la versión esperada o no tiene `platforms`), `apkName(version)` (el nombre del APK; tiene que coincidir con el que le pone `release.yml`, porque la URL de `android-aarch64` en `latest.json` sale de él) y `withAndroid(json, version, repo, signature)` (lanza una excepción si el JSON no es el de esa versión o la firma está vacía o no es base64; no toca nada de lo que ya hay).
 
 Retomar una versión a medias: **Deducido:** como cada paso posterior al push es una operación `gh` separada, una versión interrumpida se puede terminar a mano desde el borrador (`gh release edit`, subiendo un `latest.json` corregido); el script no tiene una opción para retomar. El lockfile debe ir en el mismo commit que el cambio de `packageManager`, según la práctica de releases del repositorio.
 
@@ -77,7 +77,7 @@ Las notas de la versión se escriben en inglés («What's changed since X»).
 | `macos-latest` con `--target aarch64-apple-darwin` | Paquete `.app` para Apple Silicon (y DMG) |
 | `macos-latest` con `--target x86_64-apple-darwin` | Paquete `.app` para Intel (y DMG) |
 
-`tauri-apps/tauri-action@v0` construye cada entrada y la sube a una release **borrador** llamada `Tapete v__VERSION__` (texto: el fijo «Instaladores de Tapete (https://tapete.zodhub.app). Sin firma de código: ver el README.», la misma cadena que `TEXTO_FIJO`) con la etiqueta `v__VERSION__`. Entorno: `GITHUB_TOKEN`, `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (la clave no tiene contraseña; el secreto puede estar vacío). Sin el secreto de la clave privada `tauri build` falla, porque `bundle.createUpdaterArtifacts` es `true`.
+`tauri-apps/tauri-action@v0` construye cada entrada y la sube a una release **borrador** llamada `Tapete v__VERSION__` (texto: el fijo «Tapete installers (https://tapete.zodhub.app). No code signing: see the README.», la misma cadena que `FIXED_TEXT`) con la etiqueta `v__VERSION__`. Entorno: `GITHUB_TOKEN`, `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (la clave no tiene contraseña; el secreto puede estar vacío). Sin el secreto de la clave privada `tauri build` falla, porque `bundle.createUpdaterArtifacts` es `true`.
 
 ### El APK de Android
 
@@ -98,7 +98,7 @@ Con `createUpdaterArtifacts`, cada instalador recibe un fichero `.sig` de minisi
 
 ### De Proxy Builder a Tapete (4.0.0)
 
-Desde la 4.0.0 el nombre visible de la app es **Tapete**: `productName` y los títulos de ventana (`tauri.conf.json`, `tauri.android.conf.json`), el `app_name` de Android (`res/values/strings.xml`), `index.html`, las cadenas de la interfaz que nombran la app, el título y el texto de la release, el nombre del APK, los metadatos del PDF, el nombre del filtro `.pbdeck` en los diálogos de ficheros, el nombre del fichero de identidad exportado (`identidad-tapete.json`) y el User-Agent de HTTP (`tls::AGENTE`, véase [Capa de aplicación Rust](Capa-de-aplicación-Rust)).
+Desde la 4.0.0 el nombre visible de la app es **Tapete**: `productName` y los títulos de ventana (`tauri.conf.json`, `tauri.android.conf.json`), el `app_name` de Android (`res/values/strings.xml`), `index.html`, las cadenas de la interfaz que nombran la app, el título y el texto de la release, el nombre del APK, los metadatos del PDF, el nombre del filtro `.pbdeck` en los diálogos de ficheros, el nombre del fichero de identidad exportado (`tapete-identity.json`) y el User-Agent de HTTP (`tls::USER_AGENT`, véase [Capa de aplicación Rust](Capa-de-aplicación-Rust)).
 
 La **identidad técnica no cambia**, a propósito: es lo que hace que una copia instalada se siga actualizando encima de sí misma y encuentre sus datos.
 
@@ -106,8 +106,8 @@ La **identidad técnica no cambia**, a propósito: es lo que hace que una copia 
 |---|---|
 | `identifier` `com.estigio.proxybuilder` | De él salen las carpetas de datos, el id de aplicación de Android y las claves del registro de Windows; cambiarlo dejaría a todos con la biblioteca vacía, y Android no instalaría el APK encima del viejo |
 | Carpetas de datos, fichero de log `proxy-builder.log`, claves de `localStorage` `proxybuilder.*` | Los mismos datos con el nombre viejo y con el nuevo |
-| ALPN `proxy-builder/*/1`, códigos `PB1-` / `PBD1-` | Una copia 3.x y una 4.0 siguen jugando y pasándose decks |
-| `.pbdeck` y el formato de su manifiesto; tipo del fichero de identidad `proxy-builder-identidad` | Los ficheros de versiones anteriores se siguen abriendo, y las versiones anteriores abren los nuevos |
+| ALPN `proxy-builder/*/1`, códigos `PB1-` / `PBD1-` | Una copia 3.x y una 4.0 siguen jugando y pasándose decks; los códigos de una versión valen en la otra |
+| `.pbdeck` y el nombre del formato de su manifiesto; tipo del fichero de identidad `proxy-builder-identidad` | Los ficheros de versiones anteriores se siguen abriendo (la 4.2 cambió los nombres de dentro, véase «Los nombres en inglés de la 4.2») |
 | Enlaces `proxybuilder://` (se siguen aceptando; la app ahora comparte los de la web, `https://tapete.zodhub.app/join/…`, y `tapete://` se acepta desde la 3.6.0) | Los enlaces ya enviados siguen abriendo la app, y una copia 3.5 o anterior solo entiende `proxybuilder://` |
 | Nombres de crates y paquetes, ejecutable `proxy-builder`, repositorio de packs `proxy-builder-packs`, alias del Android Keystore | Nombres internos que nadie ve; el alias del Keystore sella la clave de la identidad, y con otro no se podría abrir |
 
@@ -123,6 +123,28 @@ Como cambia `productName`, los instaladores dejarían si no **dos apps** instala
 
 Estas reglas de los instaladores aún no se han probado en sistemas reales; la primera instalación de la 4.0.0 en cada uno es la prueba.
 
+## Los nombres en inglés de la 4.2
+
+La 4.2 pasó del español al inglés los nombres que la app guarda y envía. Actualizar sobre la 4.1.1 lo conserva todo:
+
+- Las migraciones 0013 y 0014 renombran la base de datos, tras copiarla como `library.db.before-v13` ([Almacenamiento y blobs](Almacenamiento-y-blobs)). La 4.1 no puede abrir la base de datos renombrada; volver atrás es restaurar esa copia.
+- Las carpetas de datos se mueven a nombres en inglés, y la carpeta de identidad `identidad/` a `identity/` solo cuando se ha demostrado que la copia da la misma clave ([Almacenamiento y blobs](Almacenamiento-y-blobs)).
+- Las preferencias de `localStorage` se reescriben a medida que cada pantalla las lee ([Stores de estado](Stores-de-estado)).
+
+Lo que viaja entre equipos se escribe en inglés desde la 4.2 y se lee en las dos grafías, así que lo que envía la 4.1 se sigue leyendo, pero **la 4.1 no puede leer lo que envía la 4.2**:
+
+| Formato | 4.1 | 4.2 |
+|---|---|---|
+| Manifiesto del `.pbdeck` (`VERSION` de `package.rs`) | 2 | 3 ([Formato del paquete de mazo](Formato-del-paquete-de-mazo)) |
+| Fichero de identidad exportada (`net/identity.rs`) | 1 | 2 |
+| Pasar decks (`VERSION` de `transfer/protocol.rs`) | 1 | 2; a un emisor de la versión 1 se le dice que las versiones no coinciden ([Pasar decks](Pasar-decks)) |
+| Partida en red (`PROTOCOL` de `net/protocol.rs`) | 9 | 10; a un invitado anterior se le rechaza con un mensaje escrito como él puede leerlo ([Juego en línea](Juego-en-línea)) |
+| Catálogo de acciones (`CATALOG_VERSION`) | 8 | 9 ([Motor de la mesa](Motor-de-la-mesa)) |
+| Mensajes entre amigos | Nombres en español | Nombres en inglés; los de la 4.1 se siguen leyendo ([Amigos y mensajes](Amigos-y-mensajes)) |
+| Formato de los packs de marcos (`PACK_VERSION`) | 3 | 4; los de las versiones 1 a 3 se siguen leyendo ([Packs de marcos](Packs-de-marcos)) |
+
+Así que cada equipo con el que se juega o se comparte debe actualizar, y los tests de compatibilidad impiden que se rompa el lado que lee ([Tests y CI](Tests-y-CI)).
+
 ## Modelo de firma
 
 - Una **clave privada minisign** firma cada paquete en el momento de construirlo. Vive solo en la máquina del mantenedor y en el secreto del repositorio `TAURI_SIGNING_PRIVATE_KEY`.
@@ -130,7 +152,7 @@ Estas reglas de los instaladores aún no se han probado en sistemas reales; la p
 - **Consecuencia:** si se pierde la clave privada, las versiones instaladas rechazarán todas las actualizaciones futuras, porque solo confían en esa clave pública. Trátala como irremplazable y haz una copia de seguridad.
 - **La clave de firma de Android es un segundo secreto, aparte, y igual de insustituible.** Android solo instala una actualización si va firmada con la misma clave que la app instalada; con otra clave la instalación falla (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`) y la única salida es desinstalar, lo que borra los datos de la app (la biblioteca). Vive en un almacén de claves que guarda el mantenedor fuera del repositorio y en los secretos del repositorio `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` y `ANDROID_KEY_BASE64`. No se sustituye nunca; hay que guardar copias en dos sitios. El APK lleva así dos firmas con trabajos distintos: la de Android (quién puede actualizarlo) y el `.sig` de minisign del actualizador (una segunda barrera que comprueba la app antes de dar el fichero al sistema).
 - `requireSignedVersion: true` hace que la firma incluya la versión (lo escribe `tauri build`). Así, un atacante no puede anunciar una versión más nueva sirviendo un paquete firmado más antiguo.
-- El test de Rust `la_configuracion_del_actualizador_es_valida` (`src-tauri/src/actualizar.rs`) fija estos ajustes, véase [Tests y CI](Tests-y-CI).
+- El test de Rust `updater_configuration_is_valid` (`src-tauri/src/updater.rs`) fija estos ajustes, véase [Tests y CI](Tests-y-CI).
 
 ## Configuración del actualizador
 
@@ -145,105 +167,105 @@ De `src-tauri/tauri.conf.json`:
 | `plugins.updater.windows.installMode` | `passive` |
 | `bundle.android.minSdkVersion` (`tauri.android.conf.json`) | `26` |
 
-**Dos endpoints, en este orden.** El repositorio se va a renombrar con el nombre nuevo de la app (Tapete). El plugin del actualizador prueba los endpoints por orden y pasa al siguiente cuando una URL responde con un estado de error, así que: antes del renombrado la URL nueva da 404 y responde la vieja; después, responde directamente la nueva (y la vieja seguiría valiendo, porque GitHub redirige un repositorio renombrado). En los dos casos, las copias instaladas hoy llegan a las versiones que se publiquen con el nombre nuevo. El test `la_configuracion_del_actualizador_es_valida` fija las dos URL en este orden. `PAGINA_DE_RELEASES` (`actualizar.rs`, la abre `update_open_release`) se queda a propósito con la URL del repositorio viejo: es una página en el navegador, no una descarga, y la redirección de GitHub la cubre.
+**Dos endpoints, en este orden.** El repositorio se va a renombrar con el nombre nuevo de la app (Tapete). El plugin del actualizador prueba los endpoints por orden y pasa al siguiente cuando una URL responde con un estado de error, así que: antes del renombrado la URL nueva da 404 y responde la vieja; después, responde directamente la nueva (y la vieja seguiría valiendo, porque GitHub redirige un repositorio renombrado). En los dos casos, las copias instaladas hoy llegan a las versiones que se publiquen con el nombre nuevo. El test `updater_configuration_is_valid` fija las dos URL en este orden. `RELEASES_PAGE` (`updater.rs`, la abre `update_open_release`) se queda a propósito con la URL del repositorio viejo: es una página en el navegador, no una descarga, y la redirección de GitHub la cubre.
 
-El plugin se registra en `src-tauri/src/lib.rs` (`tauri_plugin_updater::Builder::new().build()`) y el estado `Actualizador` se gestiona (`.manage`) ahí. **No** se expone al webview: `src-tauri/capabilities/default.json` no tiene permiso del actualizador, así que la página no puede llamar al plugin, solo a los cuatro comandos de la app. Esto sigue la regla de que todo el trabajo de red lo hace Rust ([Arquitectura](Arquitectura)).
+El plugin se registra en `src-tauri/src/lib.rs` (`tauri_plugin_updater::Builder::new().build()`) y el estado `AppUpdater` se gestiona (`.manage`) ahí. **No** se expone al webview: `src-tauri/capabilities/default.json` no tiene permiso del actualizador, así que la página no puede llamar al plugin, solo a los cuatro comandos de la app. Esto sigue la regla de que todo el trabajo de red lo hace Rust ([Arquitectura](Arquitectura)).
 
 ## Lado de Rust
 
-### Módulo `src-tauri/src/actualizar.rs`
+### Módulo `src-tauri/src/updater.rs`
 
 | Elemento | Papel |
 |---|---|
-| `Actualizador` | Estado gestionado: `Mutex<Option<Pendiente>>`, donde `Pendiente { update: Update, paquete: Option<Paquete> }` guarda la actualización encontrada y, una vez descargado, el paquete: `Paquete::Memoria(Vec<u8>)` en escritorio (en memoria hasta instalarlo) o `Paquete::Apk(PathBuf)` en Android (el APK escrito en `app_cache_dir/actualizacion/`: pesa decenas de MB y el instalador del sistema lo lee de un fichero) |
-| `estado(app)` → `ActualizacionEstado { soportada, actual, instalaElSistema }` | `soportada()` es `!cfg!(debug_assertions) && (bundle_type().is_some() || es_android())`: false en compilaciones de desarrollo y en binarios que no vienen de un instalador (Android no tiene tipo de paquete: el APK es su único paquete). `instalaElSistema` es true en Android: el instalador del sistema pide confirmar y relanza la app, no hay «reiniciar» |
-| `buscar(app, estado)` → `Option<ActualizacionInfo>` | Construye el actualizador (con un hook `on_before_exit` que guarda el estado de la ventana), en Android pone el objetivo `android-<arq>` (`std::env::consts::ARCH`, es decir `android-aarch64`), llama a `check()`, guarda la actualización pendiente; si en Android ya está al día, borra un APK bajado antes. Devuelve `ErrorCode::Unsupported` si no es compatible. `ActualizacionInfo { version, actual, notas, fecha, pide_permiso }`; `pide_permiso` es true cuando el tipo de paquete es `Deb` o `Rpm` |
-| `bajar(estado, cache, version, al_avanzar)` | Descarga el paquete de esa versión exacta (`Actualizador::update(version)` devuelve `NotFound` si una comprobación posterior la sustituyó) informando de `(hecho, total)`; el plugin verifica la firma durante la descarga. En Android los bytes se escriben luego en `app_cache_dir/actualizacion/Tapete_<versión>.apk` (`ruta_apk`), tras vaciar esa carpeta (solo cabe un APK) |
-| `instalar(app, estado, version)` | Toma el paquete, ejecuta `update.install` dentro de `spawn_blocking` (la instalación de un `.deb`/`.rpm` espera la contraseña de `pkexec`), restaura la actualización pendiente si falla para que el usuario pueda reintentar (p. ej. contraseña cancelada) y, si tiene éxito, llama a `app.request_restart()` para que se ejecuten los eventos de salida y el plugin window-state guarde la ventana |
-| `instalar_android` (privada) | El `instalar` de Android: busca el APK bajado de esa versión, **vuelve a comprobar la firma minisign** (`update.verify`) y se lo da a `android::instalar_apk`. Sin reinicio. El paquete se queda si la persona cancela el instalador del sistema, para poder pulsar Instalar otra vez. Si el sistema aún no deja a la app instalar paquetes, el plugin abre el ajuste de «instalar apps desconocidas» de la app y Rust contesta `Unsupported` con `motivo: instalar_permiso`: la persona lo permite, vuelve y pulsa Instalar otra vez |
+| `AppUpdater` | Estado gestionado: `Mutex<Option<PendingUpdate>>`, donde `PendingUpdate { update: Update, downloaded: Option<DownloadedPackage> }` guarda la actualización encontrada y, una vez descargado, el paquete: `DownloadedPackage::Memory(Vec<u8>)` en escritorio (en memoria hasta instalarlo) o `DownloadedPackage::Apk(PathBuf)` en Android (el APK escrito en `app_cache_dir/actualizacion/`: pesa decenas de MB y el instalador del sistema lo lee de un fichero) |
+| `current_state(app)` → `UpdateStatus { supported, current, systemInstalls }` | `supported()` es `!cfg!(debug_assertions) && (bundle_type().is_some() || is_android())`: false en compilaciones de desarrollo y en binarios que no vienen de un instalador (Android no tiene tipo de paquete: el APK es su único paquete). `systemInstalls` es true en Android: el instalador del sistema pide confirmar y relanza la app, no hay «reiniciar» |
+| `search(app, state)` → `Option<UpdateInfo>` | Construye el actualizador (con un hook `on_before_exit` que guarda el estado de la ventana), en Android pone el objetivo `android-<arq>` (`std::env::consts::ARCH`, es decir `android-aarch64`), llama a `check()`, guarda la actualización pendiente; si en Android ya está al día, borra un APK bajado antes. Devuelve `ErrorCode::Unsupported` si no es compatible. `UpdateInfo { version, current, notes, date, needs_permission }`; `needs_permission` es true cuando el tipo de paquete es `Deb` o `Rpm` |
+| `download(state, cache, version, on_progress)` | Descarga el paquete de esa versión exacta (`AppUpdater::update(version)` devuelve `NotFound` si una comprobación posterior la sustituyó) informando de `(done, total)`; el plugin verifica la firma durante la descarga. En Android los bytes se escriben luego en `app_cache_dir/actualizacion/Tapete_<versión>.apk` (`apk_path`), tras vaciar esa carpeta (solo cabe un APK) |
+| `install(app, state, version)` | Toma el paquete, ejecuta `update.install` dentro de `spawn_blocking` (la instalación de un `.deb`/`.rpm` espera la contraseña de `pkexec`), restaura la actualización pendiente si falla para que el usuario pueda reintentar (p. ej. contraseña cancelada) y, si tiene éxito, llama a `app.request_restart()` para que se ejecuten los eventos de salida y el plugin window-state guarde la ventana |
+| `install_android` (privada) | El `install` de Android: busca el APK bajado de esa versión, **vuelve a comprobar la firma minisign** (`update.verify`) y se lo da a `android::install_apk`. Sin reinicio. El paquete se queda si la persona cancela el instalador del sistema, para poder pulsar Instalar otra vez. Si el sistema aún no deja a la app instalar paquetes, el plugin abre el ajuste de «instalar apps desconocidas» de la app y Rust contesta `Unsupported` con `reason: install_permission`: la persona lo permite, vuelve y pulsa Instalar otra vez |
 | `error(e)` | Traduce los errores del plugin: los de red a `Network`; `ReleaseNotFound`/`TargetNotFound`/`TargetsNotFound` a `NotFound` (no hay `latest.json` en la última release, o no hay paquete para este tipo de instalador); `AuthenticationFailed` a `Cancelled`; `Io` a `Io`; el resto a `Internal` |
 
-Método de instalación por tipo de instalador: el módulo documenta que descarga el paquete del instalador con el que se instaló la app (`.deb`, `.rpm`, AppImage, NSIS, MSI o `.app`) y verifica su firma. Los `.deb`/`.rpm` se instalan mediante `pkexec` (aviso de contraseña del sistema; `pide_permiso`), y en Windows el instalador cierra la app por sí mismo y la relanza (de ahí el guardado del estado de la ventana en `on_before_exit`). **Deducido:** AppImage y el `.app` de macOS los sustituye `tauri-plugin-updater` en el sitio; la mecánica exacta vive dentro de ese plugin, no en este repositorio. En Android el plugin busca y descarga (con la firma comprobada) pero no instala: eso es cosa del instalador del sistema, como se ha dicho.
+Método de instalación por tipo de instalador: el módulo documenta que descarga el paquete del instalador con el que se instaló la app (`.deb`, `.rpm`, AppImage, NSIS, MSI o `.app`) y verifica su firma. Los `.deb`/`.rpm` se instalan mediante `pkexec` (aviso de contraseña del sistema; `needs_permission`), y en Windows el instalador cierra la app por sí mismo y la relanza (de ahí el guardado del estado de la ventana en `on_before_exit`). **Deducido:** AppImage y el `.app` de macOS los sustituye `tauri-plugin-updater` en el sitio; la mecánica exacta vive dentro de ese plugin, no en este repositorio. En Android el plugin busca y descarga (con la firma comprobada) pero no instala: eso es cosa del instalador del sistema, como se ha dicho.
 
-### Probar el actualizador en un emulador: `actualizar-local`
+### Probar el actualizador en un emulador: `local-update`
 
-La única feature de Cargo del crate de la app. Con ella, el actualizador lee el `latest.json` de la URL de `PB_ACTUALIZAR_URL` (en ejecución o, si falta, el valor que había al compilar) en vez del de GitHub, de modo que un emulador (x86_64, de ahí el objetivo `android-x86_64`) puede actualizarse desde un fichero servido en la máquina de desarrollo. 🛑 Nunca se activa por defecto, ni en el CI, ni en el workflow, ni en `package.json`: un test (`la_feature_de_pruebas_no_se_activa_nunca_sola`) lee `Cargo.toml`, `ci.yml`, `release.yml`, `package.json` y `tauri.conf.json` y falla si aparece la feature o un `default = [`. Sin ella no se puede cambiar la URL de actualizaciones en una compilación de release.
+La única feature de Cargo del crate de la app. Con ella, el actualizador lee el `latest.json` de la URL de `PB_ACTUALIZAR_URL` (en ejecución o, si falta, el valor que había al compilar) en vez del de GitHub, de modo que un emulador (x86_64, de ahí el objetivo `android-x86_64`) puede actualizarse desde un fichero servido en la máquina de desarrollo. 🛑 Nunca se activa por defecto, ni en el CI, ni en el workflow, ni en `package.json`: un test (`test_feature_is_never_on_by_default`) lee `Cargo.toml`, `ci.yml`, `release.yml`, `package.json` y `tauri.conf.json` y falla si aparece la feature o un `default = [`. Sin ella no se puede cambiar la URL de actualizaciones en una compilación de release.
 
-### Comandos `src-tauri/src/commands/actualizar.rs`
+### Comandos `src-tauri/src/commands/updater.rs`
 
 | Comando | Comportamiento |
 |---|---|
-| `update_status` | Devuelve `ActualizacionEstado` |
-| `update_check` | Devuelve `Option<ActualizacionInfo>` |
-| `update_download(version)` | Emite `update://progress` con `ActualizacionProgressEvent { hecho, total }` (`total` es 0 cuando el servidor no lo dice) |
-| `update_install(version)` | **Guardas de ocupado**, las dos antes de hacer nada. Primero la partida: si `AppState::hay_partida()` (hay una sesión en `AppState.mesa`, aunque se esté en otra pestaña) devuelve `Busy` con `params.motivo = "partida"`, que `src/lib/errores.ts` (`MOTIVOS.Busy.partida`) enseña como «Hay una partida abierta: termínala o sal de la mesa para actualizar.». Después `AppState::ocupado()`: true mientras esté vivo cualquier guarda `TrabajoEnMarcha` de `AppState::trabajo()` (exportar, resolver una lista, lote de OCR, lote de diseño, descargas, preparar una partida; véanse `commands/export.rs`, `cards.rs`, `identify.rs`, `diseno.rs`, `fuentes.rs`, `mesa.rs`, `red.rs`) o hay una partida abierta; ese `Busy` no lleva `motivo` y sale con el general «Hay un trabajo en marcha; espera a que termine.». Test `con_partida_la_app_esta_ocupada`. Motivo: reiniciar en mitad de una exportación de PDF la perdería, y en mitad de una partida la cerraría bajo quien juega (queda guardada, pero la sesión se acaba) |
+| `update_status` | Devuelve `UpdateStatus` |
+| `update_check` | Devuelve `Option<UpdateInfo>` |
+| `update_download(version)` | Emite `update://progress` con `UpdateProgressEvent { done, total }` (`total` es 0 cuando el servidor no lo dice) |
+| `update_install(version)` | **Guardas de ocupado**, las dos antes de hacer nada. Primero la partida: si `AppState::has_game()` (hay una sesión en `AppState.table`, aunque se esté en otra pestaña) devuelve `Busy` con `params.reason = "game_open"`, que `src/lib/errors.ts` (`REASONS.Busy.game_open`) enseña como «Hay una partida abierta: termínala o sal de la mesa para actualizar.». Después `AppState::is_busy()`: true mientras esté vivo cualquier guarda `RunningJob` de `AppState::start_job()` (exportar, resolver una lista, lote de OCR, lote de diseño, descargas, preparar una partida; véanse `commands/export.rs`, `cards.rs`, `identify.rs`, `design.rs`, `sources.rs`, `table.rs`, `net.rs`) o hay una partida abierta; ese `Busy` no lleva `reason` y sale con el general «Hay un trabajo en marcha; espera a que termine.». Test `app_is_busy_with_a_game`. Motivo: reiniciar en mitad de una exportación de PDF la perdería, y en mitad de una partida la cerraría bajo quien juega (queda guardada, pero la sesión se acaba) |
 
-Los cuatro comandos están registrados en `src-tauri/src/lib.rs` y tipados en `src/lib/ipc.ts` (`update_status`, `update_check`, `update_download`, `update_install`; evento `update://progress`). `ActualizacionInfo`, `ActualizacionEstado` y `ActualizacionProgressEvent` los exporta ts-rs a `src/bindings/`.
+Los cuatro comandos están registrados en `src-tauri/src/lib.rs` y tipados en `src/lib/ipc.ts` (`update_status`, `update_check`, `update_download`, `update_install`; evento `update://progress`). `UpdateInfo`, `UpdateStatus` y `UpdateProgressEvent` los exporta ts-rs a `src/bindings/`.
 
 ## Lado del frontend
 
 ```mermaid
 stateDiagram-v2
-    [*] --> inactiva
-    inactiva --> buscando: buscar()
-    buscando --> alDia: sin actualización
-    buscando --> disponible: encontrada
-    buscando --> inactiva: error (sin información)
-    disponible --> bajando: bajar()
-    bajando --> lista: paquete descargado
-    bajando --> disponible: error
-    lista --> instalando: instalar()
-    instalando --> lista: error (reintentar)
-    instalando --> [*]: la app se reinicia
+    [*] --> idle
+    idle --> checking: search()
+    checking --> upToDate: sin actualización
+    checking --> available: encontrada
+    checking --> idle: error (sin información)
+    available --> downloading: download()
+    downloading --> ready: paquete descargado
+    downloading --> available: error
+    ready --> installing: install()
+    installing --> ready: error (reintentar)
+    installing --> [*]: la app se reinicia
 ```
 
-(`alDia` es el paso `"al-dia"`.)
+(`upToDate` es el paso `"up-to-date"`.)
 
-### `src/stores/actualizacion-store.ts` (`useActualizacion`)
+### `src/stores/update-store.ts` (`useUpdate`)
 
-Estado: `soportada: boolean | null`, `actual`, `paso` (`"inactiva" | "buscando" | "al-dia" | "disponible" | "bajando" | "lista" | "instalando"`), `info`, `progreso` (0-100 o `null`), `error` (un `AppError` en bruto, traducido por `mensaje`).
+Estado: `supported: boolean | null`, `current`, `step` (`"idle" | "checking" | "up-to-date" | "available" | "downloading" | "ready" | "installing"`), `info`, `progress` (0-100 o `null`), `error` (un `AppError` en bruto, traducido por `message`).
 
 | Acción | Detalles |
 |---|---|
-| `iniciar()` | Pregunta una vez a `update_status` y lo guarda; cualquier fallo significa no compatible |
-| `buscar()` | No hace nada mientras está ocupado (`buscando`, `bajando`, `instalando`); si ya está `lista`, devuelve la información sin volver a buscar (un paquete descargado se conserva hasta el reinicio); si no, llama a `update_check` |
-| `bajar()` | Solo desde `disponible`. Se suscribe a `update://progress` **antes** de llamar a `update_download`, lo convierte en porcentaje y se desuscribe en `finally` |
-| `instalar()` | Solo desde `lista`. Llama a `guardarAhora()` (vuelca el autoguardado del mazo) **y luego** a `update_install`. Con la mesa abierta solo pone `alSalirDeLaMesa` y vuelve (véase «Actualizar con una partida abierta» más abajo). Si vuelve después de `update_install`, falló: el paso regresa a `lista` y se lanza el error. Si tiene éxito la app se reinicia y esto nunca vuelve |
+| `start()` | Pregunta una vez a `update_status` y lo guarda; cualquier fallo significa no compatible |
+| `search()` | No hace nada mientras está ocupado (`checking`, `downloading`, `installing`); si ya está `ready`, devuelve la información sin volver a buscar (un paquete descargado se conserva hasta el reinicio); si no, llama a `update_check` |
+| `download()` | Solo desde `available`. Se suscribe a `update://progress` **antes** de llamar a `update_download`, lo convierte en porcentaje y se desuscribe en `finally` |
+| `install()` | Solo desde `ready`. Llama a `saveNow()` (vuelca el autoguardado del mazo) **y luego** a `update_install`. Con la mesa abierta solo pone `onLeaveTable` y vuelve (véase «Actualizar con una partida abierta» más abajo). Si vuelve después de `update_install`, falló: el paso regresa a `ready` y se lanza el error. Si tiene éxito la app se reinicia y esto nunca vuelve |
 
-### `src/features/shell/actualizacion-automatica.tsx`
+### `src/features/shell/auto-update.tsx`
 
 | Export | Comportamiento |
 |---|---|
-| `useActualizacionAutomatica()` | Se monta una vez en `src/App.tsx`. Si la preferencia `actualizarSola` está activada (por defecto `true`, en `ui-store`), espera 8 s tras el arranque (`PRIMERA_MS`, para que la app esté del todo levantada), luego ejecuta una ronda (`iniciar`, `buscar`, `bajar`) y se repite cada 6 h (`CADA_MS`). Sin red o sin release, silencio |
-| `useAvisosActualizacion()` | Se monta una vez en `App`. Se suscribe al store y muestra un toast con id `actualizacion`: un toast de carga con el porcentaje mientras descarga, un toast de éxito persistente con una acción «Reiniciar» cuando está lista (el texto cambia cuando se va a pedir contraseña) y un toast de error si falla la descarga. Funciona tanto con descargas automáticas como manuales |
-| `BotonActualizar()` | Botón de la barra superior visible solo cuando una versión está `lista` o `instalando` |
-| `PuntoActualizacion()` | Puntito en el botón de Ajustes: ámbar y pulsante mientras descarga, color de acento cuando está lista |
-| `useAvisoAjustes()` | Texto del tooltip del botón de Ajustes |
+| `useAutoUpdate()` | Se monta una vez en `src/App.tsx`. Si la preferencia `autoUpdate` está activada (por defecto `true`, en `ui-store`), espera 8 s tras el arranque (`FIRST_CHECK_MS`, para que la app esté del todo levantada), luego ejecuta una ronda (`start`, `search`, `download`) y se repite cada 6 h (`CHECK_EVERY_MS`). Sin red o sin release, silencio |
+| `useUpdateNotices()` | Se monta una vez en `App`. Se suscribe al store y muestra un toast con id `update`: un toast de carga con el porcentaje mientras descarga, un toast de éxito persistente con una acción «Reiniciar» cuando está lista (el texto cambia cuando se va a pedir contraseña) y un toast de error si falla la descarga. Funciona tanto con descargas automáticas como manuales |
+| `UpdateButton()` | Botón de la barra superior visible solo cuando una versión está `ready` o `installing` |
+| `UpdateDot()` | Puntito en el botón de Ajustes: ámbar y pulsante mientras descarga, color de acento cuando está lista |
+| `useSettingsNotice()` | Texto del tooltip del botón de Ajustes |
 
 ### Android
 
-El mismo store y las mismas pantallas sirven para Android, con `instalaElSistema` cambiando las palabras y un paso: «Instalar» en vez de «Reiniciar» (acción del aviso, botón de Ajustes) y sin reinicio, así que cuando `update_install` vuelve el paso regresa a `lista` (el instalador del sistema está en pantalla; si la persona lo cancela puede pulsar Instalar otra vez). La primera vez, `Unsupported` con `instalar_permiso` enseña su frase propia («Android necesita tu permiso para instalar la actualización: se ha abierto su ajuste. Permite instalar apps desde Proxy Builder, vuelve y pulsa «Instalar» otra vez.»). Instalar con la mesa abierta sigue esperando a que se salga de la mesa (véase abajo); Rust también contesta `Busy` allí.
+El mismo store y las mismas pantallas sirven para Android, con `systemInstalls` cambiando las palabras y un paso: «Instalar» en vez de «Reiniciar» (acción del aviso, botón de Ajustes) y sin reinicio, así que cuando `update_install` vuelve el paso regresa a `ready` (el instalador del sistema está en pantalla; si la persona lo cancela puede pulsar Instalar otra vez). La primera vez, `Unsupported` con `install_permission` enseña su frase propia («Android necesita tu permiso para instalar la actualización: se ha abierto su ajuste. Permite instalar apps desde Tapete, vuelve y pulsa «Instalar» otra vez.»). Instalar con la mesa abierta sigue esperando a que se salga de la mesa (véase abajo); Rust también contesta `Busy` allí.
 
 El flujo, de punta a punta: comprobar (el objetivo `android-aarch64` de `latest.json`) → bajar a `app_cache_dir/actualizacion/` con la firma minisign comprobada → Instalar → firma comprobada otra vez → instalador del sistema (tras el ajuste de «instalar apps desconocidas» la primera vez) → Android verifica que la clave de firma coincide y que el `versionCode` es mayor → la app se sustituye y se relanza. Android exige la misma clave de firma y un `versionCode` mayor; la firma de minisign es una segunda barrera. La biblioteca, las listas, el historial y la identidad de red sobreviven a una actualización (viven en la carpeta de datos de la app).
 
 ### Interacción con el cierre de la ventana
 
-Cerrar la ventana mientras una actualización está `bajando` o `instalando` pide confirmación (`ConfirmarCierre`, razón «Se está descargando o instalando una actualización.»; una actualización solo disponible o ya `lista` no cuenta). En sentido contrario, la guarda de cierre no bloquea actualizar: «Reiniciar y actualizar» guarda el mazo por su cuenta y reinicia desde Rust con `request_restart`, que no pasa por la petición de cierre de la ventana. Deducido: del comportamiento de Tauri; no se ha probado de extremo a extremo. Véase [Ajustes y shell](Ajustes-y-shell).
+Cerrar la ventana mientras una actualización está `downloading` o `installing` pide confirmación (`ConfirmClose`, razón «Se está descargando o instalando una actualización.»; una actualización solo disponible o ya `ready` no cuenta). En sentido contrario, la guarda de cierre no bloquea actualizar: «Reiniciar y actualizar» guarda el mazo por su cuenta y reinicia desde Rust con `request_restart`, que no pasa por la petición de cierre de la ventana. Deducido: del comportamiento de Tauri; no se ha probado de extremo a extremo. Véase [Ajustes y shell](Ajustes-y-shell).
 
 ### Actualizar con una partida abierta
 
 La instalación no se rechaza sin más: espera a que quien juega salga de la mesa y entonces se hace sola.
 
-- `instalar()` no llama a `update_install` mientras la mesa está abierta (`useMesa.activa`): pone `alSalirDeLaMesa` y vuelve, sin error y sin reiniciar. `useAvisosActualizacion` enseña el toast «Se instalará al salir de la mesa.» y `BotonActualizar` queda desactivado, con ese mismo texto de ayuda. Lo mismo pasa si la pantalla no sabía de la partida y Rust rechaza con `Busy` `motivo: partida`: el store toma ese rechazo como «espera» (`esperaALaPartida`), no como un fallo.
-- Cuando se cierra la mesa (`useMesa.activa` pasa de verdadero a falso: `salir()` en `features/mesa/conexion.ts` tras `mesa_salir`, tanto «Dejarla para luego» como «Terminarla», o que el anfitrión cierre la partida para un invitado), el mismo gancho vuelve a llamar a `instalar()`: guarda el mazo, instala y reinicia. Si eso falla, se enseña en un toast como cualquier error de instalación.
+- `install()` no llama a `update_install` mientras la mesa está abierta (`useTable.isActive`): pone `onLeaveTable` y vuelve, sin error y sin reiniciar. `useUpdateNotices` enseña el toast «Se instalará al salir de la mesa.» y `UpdateButton` queda desactivado, con ese mismo texto de ayuda. Lo mismo pasa si la pantalla no sabía de la partida y Rust rechaza con `Busy` `reason: game_open`: el store toma ese rechazo como «espera» (`waitsForGame`), no como un fallo.
+- Cuando se cierra la mesa (`useTable.isActive` pasa de verdadero a falso: `leave()` en `features/table/connection.ts` tras `table_leave`, tanto «Dejarla para luego» como «Terminarla», o que el anfitrión cierre la partida para un invitado), el mismo gancho vuelve a llamar a `install()`: guarda el mazo, instala y reinicia. Si eso falla, se enseña en un toast como cualquier error de instalación.
 - Buscar y bajar no se bloquean: con la actualización automática encendida, la versión nueva se baja durante la partida y solo la instalación espera.
-- La guarda de Rust se queda como red de seguridad (`update_install` sigue devolviendo `Busy` con `motivo: partida`, test `con_partida_la_app_esta_ocupada`): la app nunca se reinicia bajo una partida, aunque la pantalla lo pida a destiempo.
-- Una repetición abierta desde el historial también vive en `AppState.mesa`, así que también retiene la instalación. Mirar una partida en red como espectador vive en `AppState.mirada`, que `hay_partida()` no mira, así que no la retiene.
+- La guarda de Rust se queda como red de seguridad (`update_install` sigue devolviendo `Busy` con `reason: game_open`, test `app_is_busy_with_a_game`): la app nunca se reinicia bajo una partida, aunque la pantalla lo pida a destiempo.
+- Una repetición abierta desde el historial también vive en `AppState.table`, así que también retiene la instalación. Mirar una partida en red como espectador vive en `AppState.spectator`, que `has_game()` no mira, así que no la retiene.
 - Deducido: una partida que acaba de terminar pero sigue en la mesa mantiene la instalación en espera, porque la mesa solo se cierra cuando quien juega sale de ella.
 
-### `src/features/settings/actualizaciones.tsx`
+### `src/features/settings/updates.tsx`
 
-`Actualizaciones` (tarjeta del diálogo de Ajustes): «Buscar ahora» (comprobación manual; si `actualizarSola` está activada también descarga), el interruptor de actualización automática, una línea de estado, «Descargar la X» cuando está `disponible`, «Reiniciar y actualizar» cuando está `lista`, una barra de progreso, el error traducido y las notas de la versión en un `ScrollArea`. Si `soportada === false` explica que las actualizaciones solo existen en la app instalada. `ReiniciarParaActualizar` repite el botón de reinicio en la cabecera del diálogo. Probado por `src/stores/__tests__/actualizacion-store.test.ts`.
+`Updates` (tarjeta del diálogo de Ajustes): «Buscar ahora» (comprobación manual; si `autoUpdate` está activada también descarga), el interruptor de actualización automática, una línea de estado, «Descargar la X» cuando está `available`, «Reiniciar y actualizar» cuando está `ready`, una barra de progreso, el error traducido y las notas de la versión en un `ScrollArea`. Si `supported === false` explica que las actualizaciones solo existen en la app instalada. `RestartToUpdate` repite el botón de reinicio en la cabecera del diálogo. Probado por `src/stores/__tests__/update-store.test.ts`.
 
 ## Lista de comprobación operativa y trampas conocidas
 
@@ -253,8 +275,8 @@ La instalación no se rechaza sin más: espera a que quien juega salga de la mes
 | Falta `latest.json` en el borrador | Falta el secreto `TAURI_SIGNING_PRIVATE_KEY` o falló la compilación; `release.mjs` aborta en el paso 7 |
 | Borrador sin publicar | Las apps instaladas no ven nada (el «latest» de GitHub ignora los borradores) |
 | Actualizar con paquetes de Linux | `.deb`/`.rpm` necesitan `pkexec` y muestran el aviso de contraseña al reiniciar |
-| Actualizar durante una exportación o con una partida abierta | `update_install` devuelve `Busy` (con partida, `motivo: partida` y su mensaje propio); con la mesa abierta la pantalla ni lo pide: la instalación espera y se hace al salir de la mesa (véase «Actualizar con una partida abierta» más arriba, [Mesa de juego](Mesa-de-juego)) |
-| Compilaciones de desarrollo | `soportada` es false; Ajustes dice que las actualizaciones solo están disponibles en la app instalada |
+| Actualizar durante una exportación o con una partida abierta | `update_install` devuelve `Busy` (con partida, `reason: game_open` y su mensaje propio); con la mesa abierta la pantalla ni lo pide: la instalación espera y se hace al salir de la mesa (véase «Actualizar con una partida abierta» más arriba, [Mesa de juego](Mesa-de-juego)) |
+| Compilaciones de desarrollo | `supported` es false; Ajustes dice que las actualizaciones solo están disponibles en la app instalada |
 | Cambiar la clave o el endpoint | Rompe todas las copias instaladas; el test de guarda falla primero |
 | Cuatro ficheros de versión | Mantenlos sincronizados; solo `release.mjs` debería cambiarlos |
 | Ficheros en el borrador | Se esperan 19 (17 antes de Android); `release.mjs` aborta si falta el APK o su `.sig` |

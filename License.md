@@ -18,7 +18,7 @@ The identifier is the same in every manifest, so packaging tools and dependency 
 |---|---|
 | `LICENSE` | Full text |
 | `package.json` | `license` |
-| `src-tauri/Cargo.toml`, `src-tauri/crates/mesa/Cargo.toml`, `src-tauri/crates/proxy-core/Cargo.toml`, `src-tauri/plugins/android-extra/Cargo.toml` | `license` |
+| `src-tauri/Cargo.toml`, `src-tauri/crates/table_engine/Cargo.toml`, `src-tauri/crates/proxy-core/Cargo.toml`, `src-tauri/plugins/android-extra/Cargo.toml` | `license` |
 | `src-tauri/tauri.conf.json` | `bundle.license` |
 | `README.md`, `README.es.md` | «License» / «Licencia» section, before the credits |
 

@@ -28,17 +28,17 @@ classDiagram
         locked: bool
         meta: CardMeta
         design: Option~CardDesign~
-        marca: Option~MarcaCarta~
+        mark: Option~CardMarker~
     }
     class CardSource {
         <<enum kind>>
         Scryfall scryfallId
         Token scryfallId
-        Custom scryfallId? externa?
+        Custom scryfallId? external?
         Blank
     }
-    class RefExterna {
-        fuente: FuenteCarta
+    class ExternalRef {
+        source: CardSourceKind
         id: String
     }
     class FaceImage {
@@ -76,10 +76,10 @@ classDiagram
     DeckCard *-- CardEdits
     DeckCard *-- CardMeta
     DeckCard o-- "0..1" CardDesign : design
-    CardSource o-- RefExterna : Custom.externa
+    CardSource o-- ExternalRef : Custom.external
 ```
 
-`CardDesign` belongs to the card designer (`src-tauri/crates/proxy-core/src/diseno/modelo.rs`) and is documented in [Designer-Engine](Designer-Engine).
+`CardDesign` belongs to the card designer (`src-tauri/crates/proxy-core/src/design/model.rs`) and is documented in [Designer-Engine](Designer-Engine).
 
 ## `Deck`
 
@@ -103,10 +103,10 @@ classDiagram
 |---|---|
 | `Scryfall { scryfall_id }` | A concrete Scryfall printing. |
 | `Token { scryfall_id }` | A token added from another card's `all_parts`. |
-| `Custom { scryfall_id?, externa? }` | An image supplied by the user (or downloaded from an external source). `scryfall_id` optionally links it to the real Scryfall card it represents (used for card info and [Statistics](Statistics)); the image stays the user's own. `externa` (`RefExterna { fuente: FuenteCarta, id }`) links to a card from a non-Scryfall source; today the only `FuenteCarta` is `Cockatrice` (tokens Scryfall lacks, see [External-Sources](External-Sources)). |
+| `Custom { scryfall_id?, external? }` | An image supplied by the user (or downloaded from an external source). `scryfall_id` optionally links it to the real Scryfall card it represents (used for card info and [Statistics](Statistics)); the image stays the user's own. `external` (`ExternalRef { source: CardSourceKind, id }`) links to a card from a non-Scryfall source; today the only `CardSourceKind` is `Cockatrice` (tokens Scryfall lacks, see [External-Sources](External-Sources)). |
 | `Blank` | An empty slot (what "+ Add page" leaves behind). |
 
-Decision: `externa` is an optional field on `Custom`, not a new enum variant. Why: an older app that does not know the field still deserializes the card, and simply sees a plain custom card (serde ignores unknown fields), so older versions keep opening those decks.
+Decision: `external` is an optional field on `Custom`, not a new enum variant. Why: an older app that does not know the field still deserializes the card, and simply sees a plain custom card (serde ignores unknown fields), so older versions keep opening those decks.
 
 ### Images: `FaceImage` and `ImageOrigin`
 
@@ -142,42 +142,42 @@ A pinned card: "Auto sort" and "Reapply language" skip it.
 
 Optional `CardDesign` from the card designer (2.0). `skip_serializing_if = "Option::is_none"` keeps v1 JSON byte-identical for cards that have none.
 
-## Marks (`marca`) and what counts as "in the deck"
+## Marks (`mark`) and what counts as "in the deck"
 
-`marca: Option<MarcaCarta>` is a fixed tag for organising the deck. It does **not** change what is printed (a marked card still goes to the PDF). It changes what *counts*.
+`mark: Option<CardMarker>` is a fixed tag for organising the deck. It does **not** change what is printed (a marked card still goes to the PDF). It changes what *counts*.
 
-| `MarcaCarta` | UI name | Counts toward deck size / copies / stats? |
+| `CardMarker` | UI name | Counts toward deck size / copies / stats? |
 |---|---|---|
 | (none) | unmarked | Yes. |
-| `Variante` | design variant | Only one copy per card name counts, and only if no unmarked copy of that name exists. |
-| `Opcional` | optional | No. |
-| `Banquillo` | sideboard | No (but exported to the sideboard section). |
-| `Copia` | copy (acts as a token) | No. A real card used as the token of a Clone or a shapeshifter: in the game table it goes to the **tokens** («Las de tu deck»), not to the library, and it is not a candidate for a play list (`mesa::preparar::secciones_de_mesa`, `candidatas_de_lista`). The automatic detection (`es_ficha`) only knows Scryfall tokens, so this is how a real card is told to be one. Older versions of the app cannot open a deck that has this mark. |
+| `Variant` | design variant | Only one copy per card name counts, and only if no unmarked copy of that name exists. |
+| `Optional` | optional | No. |
+| `Sideboard` | sideboard | No (but exported to the sideboard section). |
+| `Copies` | copy (acts as a token) | No. A real card used as the token of a Clone or a shapeshifter: in the game table it goes to the **tokens** («From your deck»), not to the library, and it is not a candidate for a play list (`table::prepare::table_sections`, `list_candidates`). The automatic detection (`is_token`) only knows Scryfall tokens, so this is how a real card is told to be one. Older versions of the app cannot open a deck that has this mark. |
 
-`proxy_core::model::cuentan(cards) -> (Vec<&DeckCard>, Apartadas)` is the single place where that rule is implemented. Names are compared trimmed and lowercased. `Apartadas { variantes, opcionales, banquillo, copias }` reports how many copies were left out (`total()`), surfaced to the screen as `DeckStats.setAside`. Callers:
+`proxy_core::model::counted(cards) -> (Vec<&DeckCard>, SetAside)` is the single place where that rule is implemented. Names are compared trimmed and lowercased. `SetAside { variants, optional_ones, sideboard, copies }` reports how many copies were left out (`total()`), surfaced to the screen as `DeckStats.setAside`. Callers:
 
-- `src-tauri/src/commands/stats.rs` (`calcular`): statistics only look at counted cards.
-- `src-tauri/crates/proxy-core/src/decklist/exportar.rs` (`juntar`): the exported list skips non-counted cards, except `Banquillo`, which goes to the sideboard block. Tokens and blanks are never written (`va_en_la_lista`); a `Custom` card linked to an `externa` source counts as a token.
+- `src-tauri/src/commands/stats.rs` (`compute`): statistics only look at counted cards.
+- `src-tauri/crates/proxy-core/src/decklist/export_list.rs` (`merge`): the exported list skips non-counted cards, except `Sideboard`, which goes to the sideboard block. Tokens and blanks are never written (`goes_in_list`); a `Custom` card linked to an `external` source counts as a token.
 
-Test: `las_marcadas_no_cuentan` in `model.rs`.
+Test: `marked_cards_do_not_count` in `model.rs`.
 
 ### Sections
 
-`Deck` has no section field. Sections come from the decklist parser (`proxy_core::decklist::Section`: `Main`, `Commander`, `Sideboard`, `Companion`, `Maybeboard`, `Tokens`, see [Decklist-Parsing](Decklist-Parsing)). When the list is resolved (`src-tauri/src/scryfall/resolve.rs`), only two sections turn into marks: `Sideboard` becomes `Banquillo` and `Maybeboard` (if included) becomes `Opcional`; the rest get no mark. When exporting, sections are re-derived by name from `decklist_text` (`secciones_de` / `seccion_de` in `exportar.rs`), so renaming a card in the deck without editing the list can lose its section: **Inferred** from the name-based lookup; read `exportar.rs` before relying on it.
+`Deck` has no section field. Sections come from the decklist parser (`proxy_core::decklist::Section`: `Main`, `Commander`, `Sideboard`, `Companion`, `Maybeboard`, `Tokens`, see [Decklist-Parsing](Decklist-Parsing)). When the list is resolved (`src-tauri/src/scryfall/resolve.rs`), only two sections turn into marks: `Sideboard` becomes `Sideboard` and `Maybeboard` (if included) becomes `Optional`; the rest get no mark. When exporting, sections are re-derived by name from `decklist_text` (`sections_of` / `section_of` in `export_list.rs`), so renaming a card in the deck without editing the list can lose its section: **Inferred** from the name-based lookup; read `export_list.rs` before relying on it.
 
 ### Copies
 
-Resolving a list line with quantity N creates N `DeckCard`s with fresh uuids (`resolve.rs`: `for _ in 0..l.qty`). "Copies of a card" is therefore a count over `cards` filtered by `cuentan`, not a stored number.
+Resolving a list line with quantity N creates N `DeckCard`s with fresh uuids (`resolve.rs`: `for _ in 0..l.qty`). "Copies of a card" is therefore a count over `cards` filtered by `counted`, not a stored number.
 
 ## Card size and print settings
 
-`PrintSettings` (everything that decides how the paper comes out) is stored inside the deck as `Deck.settings`, serialized into `decks.settings_json`. The same type is what [Layout-Engine](Layout-Engine) and [Imaging-and-PDF](Imaging-and-PDF) consume, and what the export panel edits through `useDeck.setAjustes` (see [State-Stores](State-Stores)). Named, reusable copies of print settings or row offsets live separately as presets (`store::presets`, table `presets`, kinds `frontOffsets`, `backOffsets`, `print`; UI in `src/features/export/presets.tsx`).
+`PrintSettings` (everything that decides how the paper comes out) is stored inside the deck as `Deck.settings`, serialized into `decks.settings_json`. The same type is what [Layout-Engine](Layout-Engine) and [Imaging-and-PDF](Imaging-and-PDF) consume, and what the export panel edits through `useDeck.setSettings` (see [State-Stores](State-Stores)). Named, reusable copies of print settings or row offsets live separately as presets (`store::presets`, table `presets`, kinds `frontOffsets`, `backOffsets`, `print`; UI in `src/features/export/presets.tsx`).
 
 | Field | Type / default | Notes |
 |---|---|---|
 | `paper` | `PaperFormat`, `A4` | `A3 A4 A5 Letter Legal Tabloid Photo4x6 Photo5x7 Photo8x10 Photo8x12` (`paper.rs`). |
 | `landscape` | `false` | |
-| `card_size` | `CardSize::MTG` 63x88 mm | Alternatives `CardSize::POKER` 63.5x88.9 mm (2.5x3.5 in) and `CardSize::FUNDA` 65x90 mm, which fills a sleeve exactly (see [Export](Export#card-sizes)). |
+| `card_size` | `CardSize::MTG` 63x88 mm | Alternatives `CardSize::POKER` 63.5x88.9 mm (2.5x3.5 in) and `CardSize::SLEEVE` 65x90 mm, which fills a sleeve exactly (see [Export](Export#card-sizes)). |
 | `min_margin_mm` | 5.0 | |
 | `gap_mm` | 2.0 | White gap between cards, as fabricard; each card keeps its exact 63x88 size and bleed does not cover the gap. |
 | `bleed_mm` | 0.0 | Bleed is available but off by default. |
@@ -199,12 +199,12 @@ Resolving a list line with quantity N creates N `DeckCard`s with fresh uuids (`r
 Invariants worth knowing:
 
 - Decision: `RowOffsets.back` is expressed **in the front face's frame** and indexed by the *front* row (what you see holding the sheet up to the light from the front). `layout::plan` applies it before mirroring. Missing rows are 0 (`front_row`, `back_row`).
-- Decision: the defaults (2 mm gap, 0 bleed, guides off, fill corners off, 600 dpi, JPEG 95) are asserted by `los_ajustes_por_defecto_son_los_de_fabricard`. Change them there and in the test together.
-- Decision: the card is stretched into the exact slot and only cropped when the aspect ratio differs by more than 15 percent (`MAX_ESTIRADO`, in `imaging::frame`). That is an imaging rule, not a model field.
+- Decision: the defaults (2 mm gap, 0 bleed, guides off, fill corners off, 600 dpi, JPEG 95) are asserted by `default_settings_match_fabricard`. Change them there and in the test together.
+- Decision: the card is stretched into the exact slot and only cropped when the aspect ratio differs by more than 15 percent (`MAX_STRETCH`, in `imaging::frame`). That is an imaging rule, not a model field.
 
 ## Serialization
 
-- All structs/enums use `#[serde(rename_all = "camelCase")]`; internally tagged enums use `tag = "kind"` (`CardSource`, `BackSpec`). Unit enums serialize as camelCase strings (`"dpi600"`, `"off"`). Tests `los_campos_van_en_camel_case` and `el_origen_de_una_carta_viaja_etiquetado`.
+- All structs/enums use `#[serde(rename_all = "camelCase")]`; internally tagged enums use `tag = "kind"` (`CardSource`, `BackSpec`). Unit enums serialize as camelCase strings (`"dpi600"`, `"off"`). Tests `fields_are_camel_case` and `card_origin_travels_tagged`.
 - `ts-rs` mirrors this: where serde renames a field explicitly (`scryfallId`), the code adds `#[ts(rename = ...)]` and `#[ts(optional)]` for `Option` fields that are skipped when `None`.
 - The database stores each card as one `card_json` string and the settings as `settings_json` (see [Storage-and-Blobs](Storage-and-Blobs)). The `.pbdeck` package embeds the whole `Deck` as JSON in `manifest.json` (see [Deck-Package-Format](Deck-Package-Format)).
 
@@ -212,25 +212,26 @@ Invariants worth knowing:
 
 - `DECK_SCHEMA_VERSION = 2`. Version 2 added `DeckCard.design`. Decision: the constant was bumped because a 1.x app that opened and re-saved a v2 deck would silently drop the designs (serde ignores the unknown `design` field and the resave omits it).
 - `store::decks::save` always writes the current `DECK_SCHEMA_VERSION` into `decks.schema_version`; `store::decks::open` returns the stored value. I found no code that rejects a deck by `schema_version` when opening from the database; only package import checks a version (`package::VERSION`, see [Deck-Package-Format](Deck-Package-Format)).
-- Newer-field strategy (read this before adding a field): old data must still deserialize, so a new field must be `Option<T>` with `#[serde(default, skip_serializing_if = "Option::is_none")]` (as `design`, `marca`, `image_lang`, `Custom.externa`) or carry `#[serde(default)]` (as `fill_corners`, `design_lang`, `big_cards_back`). `skip_serializing_if` also keeps unchanged cards byte-identical on resave. The vast majority of `PrintSettings` fields have **no** serde default, so adding a required field there would make every stored deck fail to open (`ErrorCode::Db`, `de_json` in `store/decks.rs`).
-- Older app opening a newer deck: unknown fields are ignored (no `deny_unknown_fields` anywhere in `src-tauri`), so new optional data (marks, links, designs) is dropped on the next save by the older app. A new *enum variant or value* an old app does not know (for example a new `ImageOrigin`) is a hard deserialize error instead. Hence `externa` was not made a variant.
-- `CardDesign` has its own `version` (`VERSION_DISENO = 1`, `diseno/modelo.rs`).
+- Newer-field strategy (read this before adding a field): old data must still deserialize, so a new field must be `Option<T>` with `#[serde(default, skip_serializing_if = "Option::is_none")]` (as `design`, `mark`, `image_lang`, `Custom.external`) or carry `#[serde(default)]` (as `fill_corners`, `design_lang`, `big_cards_back`). `skip_serializing_if` also keeps unchanged cards byte-identical on resave. The vast majority of `PrintSettings` fields have **no** serde default, so adding a required field there would make every stored deck fail to open (`ErrorCode::Db`, `from_json` in `store/decks.rs`).
+- Older app opening a newer deck: unknown fields are ignored (no `deny_unknown_fields` anywhere in `src-tauri`), so new optional data (marks, links, designs) is dropped on the next save by the older app. A new *enum variant or value* an old app does not know (for example a new `ImageOrigin`) is a hard deserialize error instead. Hence `external` was not made a variant.
+- `CardDesign` has its own `version` (`DESIGN_VERSION = 1`, `design/model.rs`).
+- **English names since 4.2.** Cards and settings are written with English names (`mark`, `external`, `ExternalRef.source`, `variant`/`optional`/`sideboard`/`copies`…). The JSON already stored in the database columns is not rewritten: the code reads both spellings through serde aliases, so everything 4.1 wrote is still read. The tables and columns themselves were renamed by migrations 0013 (`0013_english_names.sql`) and 0014 (`0014_english_settings.sql`, the setting keys); before 0013 runs, the database 4.1 left is copied to `library.db.before-v13` next to it, because 4.1 cannot open a renamed one (`store/db.rs`; see [Storage-and-Blobs](Storage-and-Blobs)).
 
 ## Where the model is created and changed
 
 | Where | What |
 |---|---|
 | `src-tauri/src/store/decks.rs` | `create`, `open`, `save`, `duplicate` (new ids, shared images). |
-| `src-tauri/src/scryfall/resolve.rs` | Builds `DeckCard`s from a parsed list (`hacer`, copies in list order, tokens last). |
+| `src-tauri/src/scryfall/resolve.rs` | Builds `DeckCard`s from a parsed list (`make_card`, copies in list order, tokens last). |
 | `src/stores/deck-store.ts` | The open deck in the screen, history and autosave (see [Storage-and-Blobs](Storage-and-Blobs)). |
 | `src/bindings/Deck.ts`, `DeckCard.ts`, `PrintSettings.ts`... | Generated types. |
 
 ## Where to start when extending
 
 1. Add the field in `model.rs` with the serde attributes above, add `#[ts(optional)]` if relevant, run `pnpm bindings`.
-2. If it references images, make `store::decks::refs_del_deck` / `package::blobs_del_deck` aware of it (otherwise garbage collection can delete the image, see [Storage-and-Blobs](Storage-and-Blobs)).
-3. If it changes counting, change `cuentan` and its test, and check `commands/stats.rs` and `decklist/exportar.rs`.
-4. Update every `DeckCard { ... }` literal the compiler flags (tests in `store/`, `package.rs`, `exportar.rs`, `resolve.rs`).
+2. If it references images, make `store::decks::deck_refs` / `package::deck_blobs` aware of it (otherwise garbage collection can delete the image, see [Storage-and-Blobs](Storage-and-Blobs)).
+3. If it changes counting, change `counted` and its test, and check `commands/stats.rs` and `decklist/export_list.rs`.
+4. Update every `DeckCard { ... }` literal the compiler flags (tests in `store/`, `package.rs`, `export_list.rs`, `resolve.rs`).
 
 ## See also
 

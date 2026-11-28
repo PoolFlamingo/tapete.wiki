@@ -22,12 +22,14 @@ Your decks, games, identity and settings carry over: an update from 3.x finds ev
 | The application identifier `com.estigio.proxybuilder` and the data folders that come from it | Android would treat the new app as a different one (no update in place, and uninstalling deletes the library); on desktop the data folder would change and decks and identity would look lost |
 | The signing keys of the updater and of the APK | Nobody would receive more updates |
 | The network protocols (`proxy-builder/mesa/1`, `proxy-builder/img/1`, `proxy-builder/deck/1`) and the `PB1-` / `PBD1-` codes | A 3.x and a 4.x copy could not play together or pass decks to each other |
-| The `.pbdeck` extension and its manifest format; the identity file type | Decks and identities already shared or exported would not open |
+| The `.pbdeck` extension and its manifest format name; the identity file type | Decks and identities already shared or exported would not open |
 | The `proxybuilder://` links (`tapete://` was added beside them) | Links already sent would stop opening the app |
 | The `localStorage` keys `proxybuilder.*` | Everyone would lose theme, language and preferences |
 | Crate and package names, the `PB_*` debug variables, the Android Keystore alias that seals the identity, and the path of the frame packs repository | Nothing visible, only noise, or (the Keystore alias) an identity that could never be opened again |
 
 The installers take care of the old copy: the `.deb` and `.rpm` declare that they replace `proxy-builder`, and the Windows installer silently uninstalls the old «Proxy Builder» (keeping the data). Details and caveats in [Releases and Auto-Updates](Releases-and-Auto-Updates).
+
+4.2 moved the names inside the data, the files and the messages from Spanish to English, still reading everything 4.1 wrote; what 4.2 writes or sends, 4.1 cannot read (see [Releases and Auto-Updates](Releases-and-Auto-Updates)). The names in the table above did not change.
 
 ## Why
 

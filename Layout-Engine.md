@@ -24,16 +24,16 @@ flowchart LR
 
 Consequences:
 
-- The screen only multiplies millimetres by a scale (`escala = zoom * PX_POR_MM`, in `src/features/preview/preview-pane.tsx`). There is no layout code in TypeScript.
+- The screen only multiplies millimetres by a scale (`scale = zoom * PX_PER_MM`, in `src/features/preview/preview-pane.tsx`). There is no layout code in TypeScript.
 - The PDF converts millimetres to PDF points with `units::mm_to_pt` (1 pt = 1/72 inch); `units.rs` is the only place that converts units.
-- A test in `compose.rs` (`cada_imagen_cae_donde_dice_el_plan`) re-reads the written PDF content stream and checks that each image lands where the plan says, for simplex, duplex and landscape duplex.
+- A test in `compose.rs` (`each_image_lands_where_the_plan_says`) re-reads the written PDF content stream and checks that each image lands where the plan says, for simplex, duplex and landscape duplex.
 
 ## Units and paper
 
 | Item | File | Notes |
 |---|---|---|
-| `MM_POR_PULGADA`, `mm_to_pt`, `mm_to_px`, `css_px_to_pt` | `units.rs` | Everything in the core is `f64` millimetres. `mm_to_px` rounds to the nearest pixel. `css_px_to_pt` (1 px = 0.75 pt) is used for the cut-guide stroke width, which the UI expresses in CSS px. |
-| `PaperFormat` | `paper.rs` | `A3, A4, A5, Letter, Legal, Tabloid, Photo4x6, Photo5x7, Photo8x10, Photo8x12`. `size_mm()` is always portrait (width < height); `oriented_mm(landscape)` swaps. `PaperFormat::TODOS` is the order offered in the UI. |
+| `MM_PER_INCH`, `mm_to_pt`, `mm_to_px`, `css_px_to_pt` | `units.rs` | Everything in the core is `f64` millimetres. `mm_to_px` rounds to the nearest pixel. `css_px_to_pt` (1 px = 0.75 pt) is used for the cut-guide stroke width, which the UI expresses in CSS px. |
+| `PaperFormat` | `paper.rs` | `A3, A4, A5, Letter, Legal, Tabloid, Photo4x6, Photo5x7, Photo8x10, Photo8x12`. `size_mm()` is always portrait (width < height); `oriented_mm(landscape)` swaps. `PaperFormat::ALL` is the order offered in the UI. |
 
 ## Data model (`plan.rs`, `grid.rs`)
 
@@ -43,7 +43,7 @@ All types derive `TS` and are exported to `src/bindings/` (see [IPC and Error Ha
 |---|---|---|
 | `RectMm` (`grid.rs`) | `x, y, w, h` | Rectangle in mm, origin top-left. |
 | `Grid` (`grid.rs`) | `cols, rows, originX, originY, marginMm` | Cards per page and the top-left corner of the first card. `marginMm` is the effective margin used to count cards. `capacity()` = cols x rows. |
-| `Slot` | `index, row, col, cardId, face, image, applyEdits, trim, bleed, bleedFullMm, sello` | One occupied cell on one page. |
+| `Slot` | `index, row, col, cardId, face, image, applyEdits, trim, bleed, bleedFullMm, seal` | One occupied cell on one page. |
 | `SlotFace` | `front`, `dfcFace`, `back` | Which face of the card the cell shows: the front, the second face of a double-faced card placed as its own card, or the back on a back sheet. |
 | `Page` | `index, sheet, side, widthMm, heightMm, slots, guides, big` | One PDF page. `index` is the PDF page number, `sheet` the physical sheet (front and back of one sheet share it). `side` is `SheetSide::Front` or `Back`. |
 | `LineMm` | `x1, y1, x2, y2` | A cut-guide segment. |
@@ -55,7 +55,7 @@ Slot field details:
 - `index` is the position among the front cells of the page (row by row, left to right). `row` is always the FRONT row, also on back sheets, so row offsets and back thumbnails can be matched to the front.
 - `image` is `None` for a blank slot, a pending image, or a missing back.
 - `trim` is the cut rectangle. `bleed` is how far the image is actually painted (trim plus the clipped bleed). `bleedFullMm` is the full bleed the rendered image carries on each side (the image is always rendered with the full bleed on all four sides; the plan only says how much of it survives, see [Imaging and PDF](Imaging-and-PDF)).
-- `sello` is the language of the Tapete stamp of the cell (`DesignLang`), decided once in `items()` with `sello::idioma_de_carta(card, settings.designLang)` and copied to every face and back of the card. The sheet thumbnail and the PDF both read it, so the screen never decides the language ([The Card Stamp](The-Card-Stamp)).
+- `seal` is the language of the Tapete stamp of the cell (`DesignLang`), decided once in `items()` with `seal::card_language(card, settings.designLang)` and copied to every face and back of the card. The sheet thumbnail and the PDF both read it, so the screen never decides the language ([The Card Stamp](The-Card-Stamp)).
 - `applyEdits` is true only for front faces. The "other face" of a double-faced card and backs never receive the card's retouches (`edits`).
 
 `PagePlan.cells` holds the un-offset trims of every front cell. The preview uses it to draw the empty cells of the last page. `bigGrid`/`bigCells` are the same for the large-card sheets.
@@ -64,13 +64,13 @@ Slot field details:
 
 Entry point: `plan(deck: &Deck) -> Result<PagePlan, LayoutError>`.
 
-1. **Paper and card size.** `(ancho, alto) = settings.paper.oriented_mm(settings.landscape)`; card size is `settings.cardSize` (63 x 88 mm by default; 63.5 x 88.9 and 65 x 90 mm as alternatives; all three are constants of `CardSize` in `model.rs`, see [Export](Export#card-sizes)).
+1. **Paper and card size.** `(width, height) = settings.paper.oriented_mm(settings.landscape)`; card size is `settings.cardSize` (63 x 88 mm by default; 63.5 x 88.9 and 65 x 90 mm as alternatives; all three are constants of `CardSize` in `model.rs`, see [Export](Export#card-sizes)).
 2. **Grid** (`grid::grid`). Effective margin `m = max(minMarginMm, bleedMm)` so the outer bleed always fits on the paper. Cards per axis: `floor((paper - 2m + gap) / (card + gap) + EPS)`. `EPS = 1e-9` prevents losing a column to floating point error (the comment in `grid.rs` cites 215.9 - 2*5 + 2 divided by 65). The grid is centred on the page. Zero columns or rows gives `LayoutError::CardDoesNotFit`; non-positive card size or negative gap/margin/bleed gives `LayoutError::InvalidSettings`. A4 portrait with defaults is 3 x 3 with origin (8.5, 14.5), and still 3 x 3 with 65 x 90 mm cards; A4 landscape is 4 x 2 (tests in `grid.rs`). US Letter portrait with 65 x 90 mm cards and the defaults is only 3 x 2 (`(279.4 - 10 + 2) / 92 = 2.95`); three rows need `minMarginMm + gapMm <= 4.7`.
 3. **Items** (`items`). Builds the sequence of front cells from `deck.cards` following the double-faced-card rules below. Also collects warnings.
-4. **Split** into normal and large cards (`es_grande`), and `paginar` each group into sheets of `grid.capacity()` cells.
+4. **Split** into normal and large cards (`is_large`), and `paginate` each group into sheets of `grid.capacity()` cells.
 5. **Large cards** (see below) get their own grid computed with the same paper, margin, gap and bleed.
 
-`paginar` per sheet: for each item it places the front slot at its grid cell plus the row's front offset, then (if duplex) the back slot, then builds guides, then pushes a `Front` page and, in duplex, a `Back` page right after (sequence F1, B1, F2, B2...).
+`paginate` per sheet: for each item it places the front slot at its grid cell plus the row's front offset, then (if duplex) the back slot, then builds guides, then pushes a `Front` page and, in duplex, a `Back` page right after (sequence F1, B1, F2, B2...).
 
 ### Double-faced cards and duplex: truth table
 
@@ -91,30 +91,30 @@ Back resolution: `BackSpec::Custom` wins, otherwise the deck's `defaultBack`. In
 
 After each front sheet comes its back sheet. The back cell is always the front cell mirrored horizontally (`x' = W - x - w`, same row), in portrait and in landscape, and the back image is **never rotated**: every back comes out upright in the PDF, as if the front were seen through the paper. There is no short-edge mode (an earlier one rotated the back page 180 degrees, which left every back upside down in the PDF); `Duplex` is `Off` or `LongEdge`, and the saved value `shortEdge` of old decks and `.pbdeck` files is read as `LongEdge`. In the printer dialog, flip on the edge that mirrors left to right (long edge for portrait sheets).
 
-The tests `el_dorso_nunca_se_gira_ni_en_vertical_ni_en_apaisado`, `borde_corto_de_un_deck_antiguo_se_lee_como_borde_largo` and `el_espejo_aplicado_dos_veces_vuelve_al_sitio` cover it.
+The tests `back_is_never_rotated`, `old_short_edge_reads_as_long_edge` and `mirroring_twice_returns_to_place` cover it.
 
 ### Row offsets (printer alignment)
 
 `PrintSettings.rowOffsets` (`RowOffsets { front: Vec<Offset>, back: Vec<Offset> }`, `Offset { xMm, yMm }`) shifts whole rows. Missing rows are 0 (`front_row`/`back_row`).
 
-Decision: back offsets are expressed in the FRONT frame and indexed by the FRONT row (what you see holding the sheet up to the light from the front). `paginar` adds them BEFORE the mirror (`pre = base + back offset`, then mirrors `pre`). Why: a user measuring the calibration sheet reads deviations in the front frame; converting per orientation is the engine's job, not the user's. Tests: `el_desplazamiento_del_dorso_se_mide_desde_el_frente`, `el_desplazamiento_del_frente_mueve_solo_su_fila`. See [Export](Export) for the alignment UI and the calibration sheet.
+Decision: back offsets are expressed in the FRONT frame and indexed by the FRONT row (what you see holding the sheet up to the light from the front). `paginate` adds them BEFORE the mirror (`pre = base + back offset`, then mirrors `pre`). Why: a user measuring the calibration sheet reads deviations in the front frame; converting per orientation is the engine's job, not the user's. Tests: `back_offset_is_measured_from_front`, `front_offset_moves_only_its_row`. See [Export](Export) for the alignment UI and the calibration sheet.
 
 ### Gap and bleed
 
 - `gapMm` (default 2 mm) is blank space between cards, so each card keeps its exact 63 x 88 mm size (good for sleeves) and bleed does not cover the gap.
-- `bleedMm` (default 0). Per side of each cell (`lados_de_sangrado`): the full bleed towards the outside of the grid, `min(bleed, gap/2)` towards a neighbouring card, so two adjacent bleeds touch without overlapping (`dos_sangrados_contiguos_se_tocan_sin_pisarse`, `sin_hueco_no_hay_sangrado_interior`).
-- `ampliar` clamps the bleed rectangle to the page, so no bleed ever leaves the paper (`ningun_sangrado_sale_del_papel_en_ningun_formato`).
+- `bleedMm` (default 0). Per side of each cell (`bleed_sides`): the full bleed towards the outside of the grid, `min(bleed, gap/2)` towards a neighbouring card, so two adjacent bleeds touch without overlapping (`adjacent_bleeds_touch_without_overlap`, `without_gap_no_inner_bleed`).
+- `enlarge` clamps the bleed rectangle to the page, so no bleed ever leaves the paper (`no_bleed_leaves_the_paper_in_any_format`).
 - `bleedOnBacks` (default on): if off, back slots get zero bleed on all sides (`bleedFullMm = 0`). When mirrored, the left/right (or top/bottom) bleed sides are swapped so the outer side stays the outer side.
 
 ### Cut guides
 
-`guias(...)` produces `LineMm` segments in the margins, only when `cutGuides.enabled` and `lengthMm > 0`. Vertical ticks sit above the first row and below the last row at each card's left and right edge; horizontal ticks sit left and right of each row at its top and bottom edge, so they follow row offsets. `offsetMm` is the distance from the card edge, `lengthMm` the tick length; everything is clamped to the page. Guides are only on front pages: on a back sheet, held to the light, they would be confused with the front's marks (comment in `paginar`; test `las_guias_solo_van_en_el_frente_y_dentro_del_papel`). Colour and width (`widthPx`, CSS px) are drawn by the consumers, not by the plan.
+`guides(...)` produces `LineMm` segments in the margins, only when `cutGuides.enabled` and `lengthMm > 0`. Vertical ticks sit above the first row and below the last row at each card's left and right edge; horizontal ticks sit left and right of each row at its top and bottom edge, so they follow row offsets. `offsetMm` is the distance from the card edge, `lengthMm` the tick length; everything is clamped to the page. Guides are only on front pages: on a back sheet, held to the light, they would be confused with the front's marks (comment in `paginate`; test `guides_only_on_front_and_inside_paper`). Colour and width (`widthPx`, CSS px) are drawn by the consumers, not by the plan.
 
 ### Large cards (Planechase planes, schemes, Vanguard)
 
-`es_grande(card)` is true only for designed cards (`card.design`) whose `oversized` flag is set and whose layout `Maquetacion::es_grande()` (`Maquetacion::Plano`, `Plan`, `Vanguard`; Inferred: Planechase planes and Archenemy schemes; see [Designer Composition](Designer-Composition)). A Scryfall plane without a design prints at normal size.
+`is_large(card)` is true only for designed cards (`card.design`) whose `oversized` flag is set and whose layout `CardLayout::is_large()` (`CardLayout::Plane`, `Scheme`, `Vanguard`; Inferred: Planechase planes and Archenemy schemes; see [Designer Composition](Designer-Composition)). A Scryfall plane without a design prints at normal size.
 
-Large cards are partitioned out and laid out last, on their own sheets (`Page.big = true`), with a second `Grid` computed for `maquetacion::medida_grande()` = 88.9 x 127 mm (3.5 x 5 in) using the same paper, margin, gap and bleed, stored in `PagePlan.bigGrid`/`bigCells`. If that grid does not fit the paper, normal cards still print and `PlanWarning::BigCardsDoNotFit` is raised. A large card without its own back gets the deck back only if `settings.bigCardsBack` is on; otherwise it has no back slot (blank back), because large-card backs are different from normal-card backs. Tests: `las_cartas_grandes_van_al_final_en_sus_hojas`, `sin_cartas_grandes_el_plan_no_cambia`, `si_las_grandes_no_caben_las_normales_salen`.
+Large cards are partitioned out and laid out last, on their own sheets (`Page.big = true`), with a second `Grid` computed for `layout_engine::large_size_mm()` = 88.9 x 127 mm (3.5 x 5 in) using the same paper, margin, gap and bleed, stored in `PagePlan.bigGrid`/`bigCells`. If that grid does not fit the paper, normal cards still print and `PlanWarning::BigCardsDoNotFit` is raised. A large card without its own back gets the deck back only if `settings.bigCardsBack` is on; otherwise it has no back slot (blank back), because large-card backs are different from normal-card backs. Tests: `big_cards_go_last_on_their_own_sheets`, `without_big_cards_plan_is_unchanged`, `normal_cards_print_even_if_big_do_not_fit`.
 
 ## Auto arrange (`arrange.rs`)
 
@@ -125,7 +125,7 @@ Large cards are partitioned out and laid out last, on their own sheets (`Page.bi
 - Double-faced cards go after single-faced ones, still grouped.
 - Locked cards never move: each keeps its position index if it still fits; if the deck became shorter than the position, it goes at the end in its original order.
 
-Wrapped by `commands/layout.rs` `arrange_cards`; the UI side is `autoOrdenar` in `src/features/preview/acciones-carta.ts`, which calls Rust and then replaces the card order in the deck store (so it autosaves and is undoable). Tests are in `arrange.rs`.
+Wrapped by `commands/layout.rs` `arrange_cards`; the UI side is `autoArrange` in `src/features/preview/card-actions.ts`, which calls Rust and then replaces the card order in the deck store (so it autosaves and is undoable). Tests are in `arrange.rs`.
 
 ## IPC surface
 
@@ -136,11 +136,11 @@ Wrapped by `commands/layout.rs` `arrange_cards`; the UI side is `autoOrdenar` in
 | `compute_page_plan` | `(deck: Deck) -> AppResult<PagePlan>` | Pure; takes the whole deck from the screen. |
 | `arrange_cards` | `(cards: Vec<DeckCard>) -> Vec<String>` | New order of ids. |
 
-`LayoutError` maps to `AppError { code: InvalidInput, params: { motivo: "card_does_not_fit" | "invalid_settings" } }` (`impl From<LayoutError> for AppError` in `src-tauri/src/error.rs`).
+`LayoutError` maps to `AppError { code: InvalidInput, params: { reason: "card_does_not_fit" | "invalid_settings" } }` (`impl From<LayoutError> for AppError` in `src-tauri/src/error.rs`).
 
 ## Screen side: `plan-store.ts`
 
-`usePlan` holds `{ plan, error, deDeck }`. `iniciarPlan(retardoMs = 100)` subscribes to the deck store:
+`usePlan` holds `{ plan, error, deDeck }`. `startPlan(delayMs = 100)` subscribes to the deck store:
 
 - A different deck id, or no deck, is requested with no delay.
 - Changes to `cards`, `settings` or `defaultBack` are debounced by 100 ms (a burst of edits asks Rust once). Renaming the deck does not recompute.
@@ -160,8 +160,8 @@ Tests: `src/stores/__tests__/plan-store.test.ts` (immediate first request, singl
 
 ## Where to start when extending
 
-- New paper size: add to `PaperFormat`, `TODOS` and `size_mm`, regenerate bindings (`pnpm bindings`), add a label in `src/features/export/export-panel.tsx`.
-- New placement rule: change `items()` or `paginar()` and add a test in the `plan.rs` test module; check `pdf/compose.rs` tests still pass.
+- New paper size: add to `PaperFormat`, `ALL` and `size_mm`, regenerate bindings (`pnpm bindings`), add a label in `src/features/export/export-panel.tsx`.
+- New placement rule: change `items()` or `paginate()` and add a test in the `plan.rs` test module; check `pdf/compose.rs` tests still pass.
 
 ## See also
 

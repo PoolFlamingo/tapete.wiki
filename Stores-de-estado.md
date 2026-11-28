@@ -241,7 +241,7 @@ Reglas: nunca recalcula lo que decide Rust (quién ve qué, posiciones); los sel
 
 Regla práctica: lo que dependa de un mazo va en el mazo (Rust); lo que sea una comodidad por máquina va en `localStorage` envuelto en `try/catch`; lo que Rust necesite recordar entre sesiones (último mazo, últimas carpetas) va en `app_settings`.
 
-Las claves de `localStorage` conservan para siempre sus nombres `proxybuilder.*`, pero los nombres de campo y los valores de dentro están en inglés desde la 4.2. Cada store pasa lo que ha leído por `src/lib/stored-prefs.ts`, que renombra lo que escribió la 4.1 (`src/lib/__tests__/compat-4.1/preferences.test.ts`).
+Las claves de `localStorage` conservan para siempre sus nombres `proxybuilder.*`, pero los nombres de campo y los valores de dentro están en inglés desde la 4.1.2. Cada store pasa lo que ha leído por `src/lib/stored-prefs.ts`, que renombra lo que escribió la 4.1 (`src/lib/__tests__/compat-4.1/preferences.test.ts`).
 
 ## Tests que protegen los stores
 

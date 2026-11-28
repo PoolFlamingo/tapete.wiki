@@ -2,7 +2,7 @@
 
 **English** · [Español](Glosario)
 
-Domain and project terms used across the wiki. The code is in English. The Spanish word given next to some terms is the one the code, the data on disk and the formats used up to 4.1 (4.2 renamed them and still reads the old names), and the one the Spanish interface and wiki pages use.
+Domain and project terms used across the wiki. The code is in English. The Spanish word given next to some terms is the one the code, the data on disk and the formats used up to 4.1 (4.1.2 renamed them and still reads the old names), and the one the Spanish interface and wiki pages use.
 
 ## Magic and printing terms
 

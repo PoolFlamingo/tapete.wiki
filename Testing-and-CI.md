@@ -129,15 +129,15 @@ Design points:
 
 Adding languages must not change what Spanish and English designs already are, on disk or on screen. Three tests pin that down:
 
-- `design::effective::tests::spanish_and_english_fingerprints_are_unchanged`: fixed render fingerprints for Spanish and English. If they changed, every existing designed card would be re-rendered (they changed once, with the English names of 4.2, so designed cards were repainted once).
-- `design::model::tests::old_design_rewrites_with_only_new_names`: `tests/compatibility/design-2.5.9.json` is read and written back **byte for byte but for the names that changed in 4.2** (so nothing else of an older design is rewritten).
+- `design::effective::tests::spanish_and_english_fingerprints_are_unchanged`: fixed render fingerprints for Spanish and English. If they changed, every existing designed card would be re-rendered (they changed once, with the English names of 4.1.2, so designed cards were repainted once).
+- `design::model::tests::old_design_rewrites_with_only_new_names`: `tests/compatibility/design-2.5.9.json` is read and written back **byte for byte but for the names that changed in 4.1.2** (so nothing else of an older design is rewritten).
 - In the same module, `other_language_saves_after_es_and_en_and_old_version_reads_it`: a design with another language keeps `es` and `en` first, an older two-field struct still reads it, and an unknown language key is ignored.
 
 See [Designer Engine](Designer-Engine) for `ByLang` and the fingerprint.
 
 ### Data written by 4.1
 
-Tapete 4.2 moved the stored and exchanged names from Spanish to English, and these tests prove that an installation of 4.1.1 keeps everything and that what it sends is still read. Their fixtures were written by code that still used the 4.1.1 names and are **never regenerated**: a newer version writes other names, and rewriting them would throw the proof away. Rust identifiers do not change when stored names do, so anything that stops being read (and silently takes its default) shows up as a difference against the `expected/` files.
+Tapete 4.1.2 moved the stored and exchanged names from Spanish to English, and these tests prove that an installation of 4.1.1 keeps everything and that what it sends is still read. Their fixtures were written by code that still used the 4.1.1 names and are **never regenerated**: a newer version writes other names, and rewriting them would throw the proof away. Rust identifiers do not change when stored names do, so anything that stops being read (and silently takes its default) shows up as a difference against the `expected/` files.
 
 | Test | What it reads |
 |---|---|

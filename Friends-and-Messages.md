@@ -73,7 +73,7 @@ Each message is `crypto_box` (X25519 + XSalsa20-Poly1305, libsodium's box) betwe
 [version = 1][nonce: 24 bytes][box]
 ```
 
-sent as standard base64 in `ciphertext`. Inside the box is a small JSON `Letter`: `{ "type": "text", "text": … }` or `{ "type": "invitation", "code": … }`, plus `sentAt` (milliseconds, sender's clock). Tapete 4.1 wrote these with Spanish names (`tipo`, `texto`, `invitacion`, `codigo`, `enviado`): they are still read. The reverse does not work: a 4.1 app cannot open a 4.2 message (it logs it, skips it and still acknowledges it). Text is limited to 2000 characters (`MAX_TEXT_LENGTH`, the same `MAX_MESSAGE` on screen) and the encrypted message to 4096 bytes (`MAX_CIPHERTEXT`, the server's `maxMessageBytes`). `encryption::open` returns `None` for a wrong version, a tampered box or a message from another key; the sync loop logs and skips it.
+sent as standard base64 in `ciphertext`. Inside the box is a small JSON `Letter`: `{ "type": "text", "text": … }` or `{ "type": "invitation", "code": … }`, plus `sentAt` (milliseconds, sender's clock). Tapete 4.1 wrote these with Spanish names (`tipo`, `texto`, `invitacion`, `codigo`, `enviado`): they are still read. The reverse does not work: a 4.1 app cannot open a 4.1.2 message (it logs it, skips it and still acknowledges it). Text is limited to 2000 characters (`MAX_TEXT_LENGTH`, the same `MAX_MESSAGE` on screen) and the encrypted message to 4096 bytes (`MAX_CIPHERTEXT`, the server's `maxMessageBytes`). `encryption::open` returns `None` for a wrong version, a tampered box or a message from another key; the sync loop logs and skips it.
 
 ### What it does not protect
 

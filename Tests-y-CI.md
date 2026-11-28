@@ -129,15 +129,15 @@ Puntos de diseño:
 
 Añadir idiomas no puede cambiar lo que ya son los diseños en español e inglés, ni en disco ni en pantalla. Lo fijan tres tests:
 
-- `design::effective::tests::spanish_and_english_fingerprints_are_unchanged`: huellas de render fijas en español e inglés. Si cambiaran, se volverían a pintar todas las cartas diseñadas (cambiaron una vez, con los nombres en inglés de la 4.2, así que las cartas diseñadas se repintaron una vez).
-- `design::model::tests::old_design_rewrites_with_only_new_names`: `tests/compatibility/design-2.5.9.json` se lee y se vuelve a escribir **idéntico byte a byte salvo los nombres que cambiaron en la 4.2** (así no se reescribe nada más de un diseño de antes).
+- `design::effective::tests::spanish_and_english_fingerprints_are_unchanged`: huellas de render fijas en español e inglés. Si cambiaran, se volverían a pintar todas las cartas diseñadas (cambiaron una vez, con los nombres en inglés de la 4.1.2, así que las cartas diseñadas se repintaron una vez).
+- `design::model::tests::old_design_rewrites_with_only_new_names`: `tests/compatibility/design-2.5.9.json` se lee y se vuelve a escribir **idéntico byte a byte salvo los nombres que cambiaron en la 4.1.2** (así no se reescribe nada más de un diseño de antes).
 - En el mismo módulo, `other_language_saves_after_es_and_en_and_old_version_reads_it`: un diseño con otro idioma deja `es` y `en` primero, una estructura antigua de dos campos lo sigue leyendo y una clave de un idioma desconocido se ignora.
 
 Véase [Motor del diseñador](Motor-del-diseñador) para `ByLang` y la huella.
 
 ### Datos escritos por la 4.1
 
-Tapete 4.2 pasó del español al inglés los nombres que se guardan y se intercambian, y estos tests demuestran que una instalación de la 4.1.1 lo conserva todo y que lo que envía se sigue leyendo. Sus ficheros de prueba los escribió código que aún usaba los nombres de la 4.1.1 y **nunca se regeneran**: una versión nueva escribe otros nombres, y reescribirlos tiraría la prueba. Los identificadores de Rust no cambian cuando cambian los nombres guardados, así que cualquier cosa que deje de leerse (y tome en silencio su valor por defecto) sale como diferencia contra los ficheros `expected/`.
+Tapete 4.1.2 pasó del español al inglés los nombres que se guardan y se intercambian, y estos tests demuestran que una instalación de la 4.1.1 lo conserva todo y que lo que envía se sigue leyendo. Sus ficheros de prueba los escribió código que aún usaba los nombres de la 4.1.1 y **nunca se regeneran**: una versión nueva escribe otros nombres, y reescribirlos tiraría la prueba. Los identificadores de Rust no cambian cuando cambian los nombres guardados, así que cualquier cosa que deje de leerse (y tome en silencio su valor por defecto) sale como diferencia contra los ficheros `expected/`.
 
 | Test | Qué lee |
 |---|---|

@@ -49,7 +49,7 @@ There are three ways, all ending in the same protocol:
 
 ALPN `proxy-builder/deck/1` (the version is in the ALPN) on **the same iroh node as the game** (see [Online Play](Online-Play)). One bidirectional stream per exchange. Frames are a `u32` big-endian length plus JSON, as in the game protocol; after a `Package` frame come exactly `size` raw bytes of the `.pbdeck`, with no frame.
 
-The messages are the enums `ToReceiver` and `ToSender`, tagged `type`. The protocol version is `VERSION = 2` (`protocol.rs`): in 4.2 every message got English names, and the ALPN stayed. The 4.1 names are still read through serde aliases. A version 1 sender is rejected with `OLD_VERSION_REJECTION`, the rejection `version` written with the old names, so that it says the versions do not match instead of failing in a confusing way. A version 1 receiver cannot read a version 2 `Hello` and drops the connection.
+The messages are the enums `ToReceiver` and `ToSender`, tagged `type`. The protocol version is `VERSION = 2` (`protocol.rs`): in 4.1.2 every message got English names, and the ALPN stayed. The 4.1 names are still read through serde aliases. A version 1 sender is rejected with `OLD_VERSION_REJECTION`, the rejection `version` written with the old names, so that it says the versions do not match instead of failing in a confusing way. A version 1 receiver cannot read a version 2 `Hello` and drops the connection.
 
 ```mermaid
 sequenceDiagram

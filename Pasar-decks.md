@@ -49,7 +49,7 @@ Hay tres caminos, todos acaban en el mismo protocolo:
 
 ALPN `proxy-builder/deck/1` (la versión va en el ALPN) en **el mismo nodo de iroh que la partida** (ver [Juego en línea](Juego-en-línea)). Un stream bidireccional por intercambio. Las tramas son un `u32` big-endian de longitud más JSON, como en el protocolo de la mesa; después de una trama `Package` van exactamente `size` bytes del `.pbdeck`, sin trama.
 
-Los mensajes son los enums `ToReceiver` y `ToSender`, con la etiqueta `type`. La versión del protocolo es `VERSION = 2` (`protocol.rs`): en la 4.2 todos los mensajes tomaron nombres en inglés, y el ALPN se quedó igual. Los nombres de la 4.1 se siguen leyendo con alias de serde. A un emisor de la versión 1 se le rechaza con `OLD_VERSION_REJECTION`, el rechazo `version` escrito con los nombres antiguos, para que diga que las versiones no coinciden en vez de fallar de forma confusa. Un receptor de la versión 1 no puede leer un `Hello` de la versión 2 y corta la conexión.
+Los mensajes son los enums `ToReceiver` y `ToSender`, con la etiqueta `type`. La versión del protocolo es `VERSION = 2` (`protocol.rs`): en la 4.1.2 todos los mensajes tomaron nombres en inglés, y el ALPN se quedó igual. Los nombres de la 4.1 se siguen leyendo con alias de serde. A un emisor de la versión 1 se le rechaza con `OLD_VERSION_REJECTION`, el rechazo `version` escrito con los nombres antiguos, para que diga que las versiones no coinciden en vez de fallar de forma confusa. Un receptor de la versión 1 no puede leer un `Hello` de la versión 2 y corta la conexión.
 
 ```mermaid
 sequenceDiagram

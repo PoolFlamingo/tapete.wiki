@@ -241,7 +241,7 @@ Rules: it never recomputes what Rust decides (who sees what, positions); selecto
 
 Rule of thumb: anything a deck depends on goes in the deck (Rust); anything that is a per-machine convenience goes in `localStorage` wrapped in `try/catch`; anything Rust needs to remember across sessions (last deck, last folders) goes in `app_settings`.
 
-The `localStorage` keys keep their `proxybuilder.*` names for good, but the field names and values inside are English since 4.2. Each store passes what it parsed through `src/lib/stored-prefs.ts`, which renames what 4.1 wrote (`src/lib/__tests__/compat-4.1/preferences.test.ts`).
+The `localStorage` keys keep their `proxybuilder.*` names for good, but the field names and values inside are English since 4.1.2. Each store passes what it parsed through `src/lib/stored-prefs.ts`, which renames what 4.1 wrote (`src/lib/__tests__/compat-4.1/preferences.test.ts`).
 
 ## Tests that guard the stores
 

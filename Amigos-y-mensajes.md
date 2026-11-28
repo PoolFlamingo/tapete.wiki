@@ -73,7 +73,7 @@ Cada mensaje es un `crypto_box` (X25519 + XSalsa20-Poly1305, la caja de libsodiu
 [versión = 1][nonce: 24 bytes][caja]
 ```
 
-y viajan en base64 estándar en `ciphertext`. Dentro de la caja va un JSON pequeño, `Letter`: `{ "type": "text", "text": … }` o `{ "type": "invitation", "code": … }`, y `sentAt` (milisegundos, reloj de quien lo manda). Tapete 4.1 los escribía con nombres en español (`tipo`, `texto`, `invitacion`, `codigo`, `enviado`): se siguen leyendo. Al revés no funciona: una app 4.1 no puede abrir un mensaje de la 4.2 (lo apunta en el log, lo salta y aun así lo confirma). El texto tiene un límite de 2000 caracteres (`MAX_TEXT_LENGTH`, el mismo `MAX_MESSAGE` en pantalla) y el mensaje cifrado de 4096 bytes (`MAX_CIPHERTEXT`, el `maxMessageBytes` del servidor). `encryption::open` devuelve `None` con otra versión, una caja alterada o un mensaje de otra clave; el bucle lo apunta en el log y lo salta.
+y viajan en base64 estándar en `ciphertext`. Dentro de la caja va un JSON pequeño, `Letter`: `{ "type": "text", "text": … }` o `{ "type": "invitation", "code": … }`, y `sentAt` (milisegundos, reloj de quien lo manda). Tapete 4.1 los escribía con nombres en español (`tipo`, `texto`, `invitacion`, `codigo`, `enviado`): se siguen leyendo. Al revés no funciona: una app 4.1 no puede abrir un mensaje de la 4.1.2 (lo apunta en el log, lo salta y aun así lo confirma). El texto tiene un límite de 2000 caracteres (`MAX_TEXT_LENGTH`, el mismo `MAX_MESSAGE` en pantalla) y el mensaje cifrado de 4096 bytes (`MAX_CIPHERTEXT`, el `maxMessageBytes` del servidor). `encryption::open` devuelve `None` con otra versión, una caja alterada o un mensaje de otra clave; el bucle lo apunta en el log y lo salta.
 
 ### Lo que no protege
 

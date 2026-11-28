@@ -29,7 +29,7 @@ Your decks, games, identity and settings carry over: an update from 3.x finds ev
 
 The installers take care of the old copy: the `.deb` and `.rpm` declare that they replace `proxy-builder`, and the Windows installer silently uninstalls the old «Proxy Builder» (keeping the data). Details and caveats in [Releases and Auto-Updates](Releases-and-Auto-Updates).
 
-4.2 moved the names inside the data, the files and the messages from Spanish to English, still reading everything 4.1 wrote; what 4.2 writes or sends, 4.1 cannot read (see [Releases and Auto-Updates](Releases-and-Auto-Updates)). The names in the table above did not change.
+4.1.2 moved the names inside the data, the files and the messages from Spanish to English, still reading everything 4.1 wrote; what 4.1.2 writes or sends, 4.1 cannot read (see [Releases and Auto-Updates](Releases-and-Auto-Updates)). The names in the table above did not change.
 
 ## Why
 

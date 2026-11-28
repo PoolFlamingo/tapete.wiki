@@ -57,7 +57,7 @@ Short example of the shape (abridged):
 |---|---|
 | 1 | Deck + images. |
 | 2 | Designer data (`DeckCard.design`) and the collections they use. |
-| 3 | English names in the manifest and in the deck it carries (4.2): `collections`, `library` and the library's fields. Versions 1 and 2 are still read, through serde aliases of the old names (`colecciones`, `biblioteca`, `etiquetas`, `nombre`, `icono`, `notas`, `idioma`, `clase`, `listas`, `linaje`, `actualizado`, `portada`, `optimizado`); an earlier app rejects a version 3 package. |
+| 3 | English names in the manifest and in the deck it carries (4.1.2): `collections`, `library` and the library's fields. Versions 1 and 2 are still read, through serde aliases of the old names (`colecciones`, `biblioteca`, `etiquetas`, `nombre`, `icono`, `notas`, `idioma`, `clase`, `listas`, `linaje`, `actualizado`, `portada`, `optimizado`); an earlier app rejects a version 3 package. |
 
 The library data (`library`, called `biblioteca` before version 3: tags, notes, and later the language override, the game lists, the lineage, its time and the cover) was added **without** bumping `version`: it is optional, and serde ignores unknown fields in older apps, which simply do not see it. The same pattern is used for later `Deck` fields (see [Deck-Model](Deck-Model)).
 
@@ -66,7 +66,7 @@ Import rules, in order (`package::import`, that is `import_with` with the defaul
 1. A ZIP that cannot be read is `InvalidInput` (`reason = zip`); an IO error is `Io`.
 2. No `manifest.json`, or one that does not deserialize into `Manifest`: `InvalidInput`, `reason = manifest`. Note the parse happens while scanning entries, **before** the version check, so a package from a future app whose `deck` JSON no longer fits the current types reports `manifest`, not "unsupported". **Inferred** from the order in the code.
 3. `format != "proxy-builder-deck"`: `InvalidInput`, `reason = format`.
-4. `version > VERSION`: `Unsupported` with `params.version`. This is how a 1.x app rejects a v2 package (it would otherwise lose the designs on its next save), and how an app older than 4.2 rejects a v3 one.
+4. `version > VERSION`: `Unsupported` with `params.version`. This is how a 1.x app rejects a v2 package (it would otherwise lose the designs on its next save), and how an app older than 4.1.2 rejects a v3 one.
 5. A package with a lower version imports normally; missing newer fields take their serde defaults.
 
 The package `version` is independent of `DECK_SCHEMA_VERSION` (3 and 2 now). The deck's own `schema_version` inside the manifest is not checked on import; `decks::save` stamps the current value.

@@ -57,7 +57,7 @@ Ejemplo breve de la forma (abreviado):
 |---|---|
 | 1 | Mazo + imágenes. |
 | 2 | Datos del diseñador (`DeckCard.design`) y las colecciones que usan. |
-| 3 | Nombres en inglés en el manifiesto y en el mazo que lleva (4.2): `collections`, `library` y los campos de la biblioteca. Las versiones 1 y 2 se siguen leyendo, con alias de serde de los nombres antiguos (`colecciones`, `biblioteca`, `etiquetas`, `nombre`, `icono`, `notas`, `idioma`, `clase`, `listas`, `linaje`, `actualizado`, `portada`, `optimizado`); una app anterior rechaza un paquete de la versión 3. |
+| 3 | Nombres en inglés en el manifiesto y en el mazo que lleva (4.1.2): `collections`, `library` y los campos de la biblioteca. Las versiones 1 y 2 se siguen leyendo, con alias de serde de los nombres antiguos (`colecciones`, `biblioteca`, `etiquetas`, `nombre`, `icono`, `notas`, `idioma`, `clase`, `listas`, `linaje`, `actualizado`, `portada`, `optimizado`); una app anterior rechaza un paquete de la versión 3. |
 
 Los datos de la biblioteca (`library`, llamado `biblioteca` antes de la versión 3: etiquetas, notas y, más tarde, la anulación de idioma, las listas para jugar, el linaje, su hora y la portada) se añadieron **sin subir** `version`: son opcionales, y serde ignora los campos desconocidos en las apps antiguas, que simplemente no los ven. El mismo patrón se usa para campos posteriores de `Deck` (véase [Modelo del mazo](Modelo-del-mazo)).
 
@@ -66,7 +66,7 @@ Reglas de importación, en orden (`package::import`, es decir `import_with` con 
 1. Un ZIP que no se puede leer es `InvalidInput` (`reason = zip`); un error de E/S es `Io`.
 2. Sin `manifest.json`, o con uno que no se deserializa a `Manifest`: `InvalidInput`, `reason = manifest`. Ten en cuenta que el análisis ocurre mientras se recorren las entradas, **antes** de comprobar la versión, así que un paquete de una app futura cuyo JSON de `deck` ya no encaja con los tipos actuales informa de `manifest`, no de «no admitido». **Deducido** del orden del código.
 3. `format != "proxy-builder-deck"`: `InvalidInput`, `reason = format`.
-4. `version > VERSION`: `Unsupported` con `params.version`. Así es como una app 1.x rechaza un paquete v2 (si no, perdería los diseños en su siguiente guardado), y como una app anterior a la 4.2 rechaza uno v3.
+4. `version > VERSION`: `Unsupported` con `params.version`. Así es como una app 1.x rechaza un paquete v2 (si no, perdería los diseños en su siguiente guardado), y como una app anterior a la 4.1.2 rechaza uno v3.
 5. Un paquete con una versión menor se importa con normalidad; los campos nuevos que faltan toman sus valores serde por defecto.
 
 La `version` del paquete es independiente de `DECK_SCHEMA_VERSION` (ahora valen 3 y 2). El `schema_version` del propio mazo dentro del manifiesto no se comprueba al importar; `decks::save` estampa el valor actual.

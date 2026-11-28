@@ -107,7 +107,7 @@ La **identidad técnica no cambia**, a propósito: es lo que hace que una copia 
 | `identifier` `com.estigio.proxybuilder` | De él salen las carpetas de datos, el id de aplicación de Android y las claves del registro de Windows; cambiarlo dejaría a todos con la biblioteca vacía, y Android no instalaría el APK encima del viejo |
 | Carpetas de datos, fichero de log `proxy-builder.log`, claves de `localStorage` `proxybuilder.*` | Los mismos datos con el nombre viejo y con el nuevo |
 | ALPN `proxy-builder/*/1`, códigos `PB1-` / `PBD1-` | Una copia 3.x y una 4.0 siguen jugando y pasándose decks; los códigos de una versión valen en la otra |
-| `.pbdeck` y el nombre del formato de su manifiesto; tipo del fichero de identidad `proxy-builder-identidad` | Los ficheros de versiones anteriores se siguen abriendo (la 4.2 cambió los nombres de dentro, véase «Los nombres en inglés de la 4.2») |
+| `.pbdeck` y el nombre del formato de su manifiesto; tipo del fichero de identidad `proxy-builder-identidad` | Los ficheros de versiones anteriores se siguen abriendo (la 4.1.2 cambió los nombres de dentro, véase «Los nombres en inglés de la 4.1.2») |
 | Enlaces `proxybuilder://` (se siguen aceptando; la app ahora comparte los de la web, `https://tapete.zodhub.app/join/…`, y `tapete://` se acepta desde la 3.6.0) | Los enlaces ya enviados siguen abriendo la app, y una copia 3.5 o anterior solo entiende `proxybuilder://` |
 | Nombres de crates y paquetes, ejecutable `proxy-builder`, repositorio de packs `proxy-builder-packs`, alias del Android Keystore | Nombres internos que nadie ve; el alias del Keystore sella la clave de la identidad, y con otro no se podría abrir |
 
@@ -123,17 +123,17 @@ Como cambia `productName`, los instaladores dejarían si no **dos apps** instala
 
 Estas reglas de los instaladores aún no se han probado en sistemas reales; la primera instalación de la 4.0.0 en cada uno es la prueba.
 
-## Los nombres en inglés de la 4.2
+## Los nombres en inglés de la 4.1.2
 
-La 4.2 pasó del español al inglés los nombres que la app guarda y envía. Actualizar sobre la 4.1.1 lo conserva todo:
+La 4.1.2 pasó del español al inglés los nombres que la app guarda y envía. Actualizar sobre la 4.1.1 lo conserva todo:
 
 - Las migraciones 0013 y 0014 renombran la base de datos, tras copiarla como `library.db.before-v13` ([Almacenamiento y blobs](Almacenamiento-y-blobs)). La 4.1 no puede abrir la base de datos renombrada; volver atrás es restaurar esa copia.
 - Las carpetas de datos se mueven a nombres en inglés, y la carpeta de identidad `identidad/` a `identity/` solo cuando se ha demostrado que la copia da la misma clave ([Almacenamiento y blobs](Almacenamiento-y-blobs)).
 - Las preferencias de `localStorage` se reescriben a medida que cada pantalla las lee ([Stores de estado](Stores-de-estado)).
 
-Lo que viaja entre equipos se escribe en inglés desde la 4.2 y se lee en las dos grafías, así que lo que envía la 4.1 se sigue leyendo, pero **la 4.1 no puede leer lo que envía la 4.2**:
+Lo que viaja entre equipos se escribe en inglés desde la 4.1.2 y se lee en las dos grafías, así que lo que envía la 4.1 se sigue leyendo, pero **la 4.1 no puede leer lo que envía la 4.1.2**:
 
-| Formato | 4.1 | 4.2 |
+| Formato | 4.1 | 4.1.2 |
 |---|---|---|
 | Manifiesto del `.pbdeck` (`VERSION` de `package.rs`) | 2 | 3 ([Formato del paquete de mazo](Formato-del-paquete-de-mazo)) |
 | Fichero de identidad exportada (`net/identity.rs`) | 1 | 2 |

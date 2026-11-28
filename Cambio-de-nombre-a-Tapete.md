@@ -29,7 +29,7 @@ Tus decks, partidas, identidad y ajustes siguen igual: una actualización desde 
 
 Los instaladores se ocupan de la copia vieja: el `.deb` y el `.rpm` declaran que sustituyen a `proxy-builder`, y el instalador de Windows desinstala en silencio el «Proxy Builder» viejo (conservando los datos). Los detalles y las salvedades, en [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas).
 
-La 4.2 pasó del español al inglés los nombres de dentro de los datos, los ficheros y los mensajes, y sigue leyendo todo lo que escribió la 4.1; lo que la 4.2 escribe o envía, la 4.1 no puede leerlo (véase [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)). Los nombres de la tabla de arriba no cambiaron.
+La 4.1.2 pasó del español al inglés los nombres de dentro de los datos, los ficheros y los mensajes, y sigue leyendo todo lo que escribió la 4.1; lo que la 4.1.2 escribe o envía, la 4.1 no puede leerlo (véase [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)). Los nombres de la tabla de arriba no cambiaron.
 
 ## Por qué
 

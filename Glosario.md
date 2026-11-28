@@ -2,7 +2,7 @@
 
 [English](Glossary) · **Español**
 
-Términos del dominio y del proyecto usados en toda la wiki. El código está en inglés. La palabra en español que acompaña a algunos términos es la que usaban hasta la 4.1 el código, los datos en disco y los formatos (la 4.2 los renombró y sigue leyendo los antiguos), y la que usan la interfaz en español y las páginas españolas del wiki; entre comillas invertidas van los nombres de ahora.
+Términos del dominio y del proyecto usados en toda la wiki. El código está en inglés. La palabra en español que acompaña a algunos términos es la que usaban hasta la 4.1 el código, los datos en disco y los formatos (la 4.1.2 los renombró y sigue leyendo los antiguos), y la que usan la interfaz en español y las páginas españolas del wiki; entre comillas invertidas van los nombres de ahora.
 
 ## Términos de Magic y de impresión
 

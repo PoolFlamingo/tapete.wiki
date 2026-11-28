@@ -107,7 +107,7 @@ The **technical identity does not change**, on purpose: it is what keeps an inst
 | `identifier` `com.estigio.proxybuilder` | The data folders, the Android application id and the Windows registry keys derive from it; changing it would start every user with an empty library, and Android would refuse to install the APK over the old one |
 | Data folders, log file `proxy-builder.log`, `localStorage` keys `proxybuilder.*` | Same data for the old and the new name |
 | ALPN `proxy-builder/*/1`, codes `PB1-` / `PBD1-` | A 3.x and a 4.0 copy keep playing and passing decks to each other; codes made by one version still read in another |
-| `.pbdeck` and its manifest format name; identity file type `proxy-builder-identidad` | Files written by older versions still open (4.2 changed the names inside them, see "The English names of 4.2") |
+| `.pbdeck` and its manifest format name; identity file type `proxy-builder-identidad` | Files written by older versions still open (4.1.2 changed the names inside them, see "The English names of 4.1.2") |
 | `proxybuilder://` links (still accepted; the app now shares the web links `https://tapete.zodhub.app/join/…`, and `tapete://` is accepted since 3.6.0) | Links already sent keep opening the app, and a 3.5 or earlier copy only understands `proxybuilder://` |
 | Crate and package names, executable `proxy-builder`, packs repository `proxy-builder-packs`, Android Keystore alias | Internal names nobody sees; the Keystore alias seals the identity key, and a new alias could not open it |
 
@@ -123,17 +123,17 @@ Because `productName` changes, the installers would otherwise leave **two apps**
 
 These installer rules have not yet been tried on real systems; the first 4.0.0 install on each one is the test.
 
-## The English names of 4.2
+## The English names of 4.1.2
 
-4.2 moved the names the app stores and sends from Spanish to English. Updating over 4.1.1 keeps everything:
+4.1.2 moved the names the app stores and sends from Spanish to English. Updating over 4.1.1 keeps everything:
 
 - The database is renamed by migrations 0013 and 0014, after a copy is made as `library.db.before-v13` ([Storage and Blobs](Storage-and-Blobs)). 4.1 cannot open the renamed database; going back means restoring that copy.
 - The data folders are moved to English names, and the identity folder `identidad/` to `identity/` only after the copy is proven to give the same key ([Storage and Blobs](Storage-and-Blobs)).
 - The `localStorage` preferences are rewritten as each screen reads them ([State Stores](State-Stores)).
 
-What travels between devices is written in English from 4.2 on and read in both spellings, so what 4.1 sends is still read, but **4.1 cannot read what 4.2 sends**:
+What travels between devices is written in English from 4.1.2 on and read in both spellings, so what 4.1 sends is still read, but **4.1 cannot read what 4.1.2 sends**:
 
-| Format | 4.1 | 4.2 |
+| Format | 4.1 | 4.1.2 |
 |---|---|---|
 | `.pbdeck` manifest (`package.rs` `VERSION`) | 2 | 3 ([Deck Package Format](Deck-Package-Format)) |
 | Exported identity file (`net/identity.rs`) | 1 | 2 |

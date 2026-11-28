@@ -220,7 +220,7 @@ El servidor de amigos de Tapete es un proyecto aparte ([Amigos y mensajes](Amigo
 
 | Test | Comprueba |
 |---|---|
-| `friends/signature.rs` `server_vectors_match` | `vectors/signature-v1.json` (formato `tapete-firma-v1`): en cada caso válido la app monta la misma cadena canónica y la misma firma ed25519; los no válidos (`bad_signature`, `bad_key`) tampoco se verifican con `verify_strict` |
+| `friends/signature.rs` `server_vectors_match` | `vectors/signature-v1.json` (formato `tapete-signature-v1`): en cada caso válido la app monta la misma cadena canónica y la misma firma ed25519; los no válidos (`bad_signature`, `bad_key`) tampoco se verifican con `verify_strict` |
 | `friends/encryption.rs` `encryption_key_vectors_match` | `vectors/encryption-key-v1.json`: la derivación HKDF de la clave X25519 y su firma, byte a byte |
 | `friends/encryption.rs` (los demás) | Cerrar y abrir un mensaje, uno alterado o ajeno no se abre, los límites de tamaño, el número de seguridad es el mismo en los dos lados |
 | `friends/notifications.rs` `notification_has_nickname_never_text` | El aviso lleva el apodo y nunca el mensaje |

@@ -220,7 +220,7 @@ The Tapete friends server is a separate project ([Friends and Messages](Friends-
 
 | Test | Checks |
 |---|---|
-| `friends/signature.rs` `server_vectors_match` | `vectors/signature-v1.json` (format `tapete-firma-v1`): for each valid case the app builds the same canonical string and the same ed25519 signature; the invalid cases (`bad_signature`, `bad_key`) do not verify with `verify_strict` either |
+| `friends/signature.rs` `server_vectors_match` | `vectors/signature-v1.json` (format `tapete-signature-v1`): for each valid case the app builds the same canonical string and the same ed25519 signature; the invalid cases (`bad_signature`, `bad_key`) do not verify with `verify_strict` either |
 | `friends/encryption.rs` `encryption_key_vectors_match` | `vectors/encryption-key-v1.json`: the HKDF derivation of the X25519 key and its signature, byte for byte |
 | `friends/encryption.rs` (other tests) | Seal and open a message, a tampered or foreign one does not open, the size limits, the safety number is the same from both sides |
 | `friends/notifications.rs` `notification_has_nickname_never_text` | A notification body has the nickname and never the message |

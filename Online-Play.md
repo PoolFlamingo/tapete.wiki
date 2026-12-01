@@ -185,7 +185,7 @@ Tapete has its own relay: `OWN_RELAY` (`net/node.rs`) is `https://relay.tapete.z
 
 - **n0's are the fallback.** If ours does not answer (down, or the name not resolving yet), iroh keeps n0's and nobody is cut off.
 - **Older versions keep playing with newer ones.** A device's address carries its home relay URL, and iroh can reach a device through a relay that is not in its own list, so an app that does not know ours still reaches one that uses it.
-- **To test ours alone:** `/ping` must answer 200, and in debug `PB_RELAY=https://relay.tapete.zodhub.app` forces it with no n0 behind; a game by direct code between two devices on different networks proves it.
+- **To test ours alone:** `/ping` must answer 200, and in debug `PB_RELAY=https://relay.tapete.zodhub.app` forces it with no n0 behind; a game by direct code between two devices on different networks proves it. Without two devices, the ignored test `net::node::tests::own_relay_carries_a_game` (`cargo test --lib own_relay_carries_a_game -- --ignored`) brings up two nodes with no IP transport and only our relay, and sends data from one to the other: it can only get through the relay.
 
 The friends server is a separate project and plays no part in the game.
 

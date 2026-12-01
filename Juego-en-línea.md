@@ -185,7 +185,7 @@ Tapete tiene relé propio: `OWN_RELAY` (`net/node.rs`) es `https://relay.tapete.
 
 - **Los de n0 son el respaldo.** Si el nuestro no responde (caído, o con el nombre aún sin resolver), iroh se queda con los de n0 y nadie se queda sin conexión.
 - **Las versiones antiguas siguen jugando con las nuevas.** La dirección de un aparato lleva la URL de su relé y iroh puede llegar a un aparato por un relé que no está en su propia lista, así que una app que no conoce el nuestro llega igualmente a una que lo usa.
-- **Para probar solo el nuestro:** `/ping` tiene que contestar 200, y en debug `PB_RELAY=https://relay.tapete.zodhub.app` lo fuerza sin los de n0 detrás; lo demuestra una partida por código directo entre dos aparatos en redes distintas.
+- **Para probar solo el nuestro:** `/ping` tiene que contestar 200, y en debug `PB_RELAY=https://relay.tapete.zodhub.app` lo fuerza sin los de n0 detrás; lo demuestra una partida por código directo entre dos aparatos en redes distintas. Sin dos aparatos, el test ignorado `net::node::tests::own_relay_carries_a_game` (`cargo test --lib own_relay_carries_a_game -- --ignored`) levanta dos nodos sin transporte IP y solo con nuestro relé, y manda datos de uno a otro: solo pueden pasar por el relé.
 
 El servidor de amigos es un proyecto aparte y no interviene en la partida.
 

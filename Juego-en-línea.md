@@ -21,7 +21,7 @@ flowchart LR
     H -- "eventos + huella cada 50" --> G2
     H -- "vista de espectador + parches" --> S
   end
-  R["relé de iroh<br/>(los de n0, o propio + n0)"]
+  R["relé de iroh<br/>(propio + los de n0)"]
   H <-. "solo sin camino directo" .-> R
   G1 <-. "solo sin camino directo" .-> R
 ```
@@ -59,7 +59,7 @@ Los límites del diseño, dichos claramente:
 
 Quién hace `accept` en el nodo se decide para que nunca haya más de un bucle: mientras hay un anfitrión de código directo (`host::handle`) abierto, su bucle es el único y manda las conexiones `deck/1` a `Table::handle_deck` (`transfer::handle`, que no toca la partida); antes llama a `transfer::yield_node(ep.id())` y guarda la guardia mientras viva. El resto del tiempo, `transfer/` tiene su propio bucle, **solo mientras «Recibir» está abierto** (cerrarlo o cancelarlo llama a `transfer::unregister`), así que con «Recibir» cerrado nada de `transfer/` atiende el nodo y nunca corta una conexión de la partida. Si ese bucle propio recibe una conexión de otro ALPN con una partida en red abierta (`Net::busy`), la retiene 10 s sin contestar (`HOLD_FOR` en `transfer/mod.rs`) en vez de cerrarla: puede ser un jugador que busca anfitrión nuevo (`net/succession.rs`, más abajo), que tomaría el cierre por «aquí no hay nadie»; retenida, abandona ese intento y vuelve a probar, ya contra el bucle del propio anfitrión. Dos bucles en un mismo endpoint se repartirían las conexiones al azar. Recibir un deck durante una partida no la corta (test `transferring_a_deck_does_not_cut_the_game`).
 
-Relés: `Relay::N0` (los públicos de n0), `Relay::OwnAndN0(url)` (producción cuando haya dominio: `OWN_RELAY` **y**, detrás, los de n0, de modo que iroh se queda con el mejor y un relé propio caído no deja a nadie sin conexión; `map_with_n0`), `Relay::Own(url)` (en debug, `PB_RELAY=<url>`, solo ese) o `Relay::None` (red local, pruebas). Mientras `OWN_RELAY` sea `None`, se usan solo los de n0. Los certificados del relé se comprueban con las raíces de la plataforma, elegidas en un solo sitio, `src-tauri/src/tls.rs` (`tls::iroh()`), compartido con los clientes de reqwest (también el del servidor de amigos): en escritorio, el verificador del sistema (`CaTlsConfig::system()`); en móvil, los certificados de Mozilla incrustados en la app (`CaTlsConfig::embedded()`), porque el verificador del sistema entra en pánico en Android sin su parte de Kotlin. Un test impide que nadie construya un cliente o un `CaTlsConfig` fuera de ese fichero. En debug, `PB_RELAY` lo cambia (`none` o una URL).
+Relés: `Relay::N0` (los públicos de n0), `Relay::OwnAndN0(url)` (producción: `OWN_RELAY` **y**, detrás, los de n0, de modo que iroh se queda con el mejor y un relé propio caído no deja a nadie sin conexión; `map_with_n0`), `Relay::Own(url)` (en debug, `PB_RELAY=<url>`, solo ese) o `Relay::None` (red local, pruebas). **Nuestro relé solo hace de relé.** No hace descubrimiento de direcciones por QUIC: no tiene puerto UDP ni certificado propios (el TLS lo pone el proxy que tiene delante), así que entra en el mapa como `RelayConfig::new(url, None)` (`own_config`). `RelayConfig::from(url)` o `RelayMode::custom([url])` activarían ese descubrimiento y cada cliente lo intentaría contra el nuestro y fallaría; lo hacen los de n0, que van detrás. Los tests comprueban los dos mapas (`own_relay_has_no_quic_address_discovery`). Los certificados del relé se comprueban con las raíces de la plataforma, elegidas en un solo sitio, `src-tauri/src/tls.rs` (`tls::iroh()`), compartido con los clientes de reqwest (también el del servidor de amigos): en escritorio, el verificador del sistema (`CaTlsConfig::system()`); en móvil, los certificados de Mozilla incrustados en la app (`CaTlsConfig::embedded()`), porque el verificador del sistema entra en pánico en Android sin su parte de Kotlin. Un test impide que nadie construya un cliente o un `CaTlsConfig` fuera de ese fichero. En debug, `PB_RELAY` lo cambia (`none` o una URL).
 
 ## El protocolo de la partida (`net/protocol.rs`)
 
@@ -181,7 +181,13 @@ La partida es la misma en Android; lo que cambia es lo que la rodea (la parte t�
 
 ## Despliegue
 
-Para jugar en red no hay nada que desplegar: las partidas usan los relés públicos de n0 mientras `OWN_RELAY` (`net/node.rs`) sea `None`. Más adelante se puede añadir un `iroh-relay` propio poniendo esa constante; la app usa entonces el propio **y** los de n0 detrás (`Relay::OwnAndN0`). El servidor de amigos es un proyecto aparte y no interviene en la partida.
+Tapete tiene relé propio: `OWN_RELAY` (`net/node.rs`) es `https://relay.tapete.zodhub.app`, un `iroh-relay` detrás de un proxy TLS (el mismo relé sirve también a otro proyecto con su propio nombre). La app usa el nuestro **y**, detrás, los relés públicos de n0 (`Relay::OwnAndN0`), así que:
+
+- **Los de n0 son el respaldo.** Si el nuestro no responde (caído, o con el nombre aún sin resolver), iroh se queda con los de n0 y nadie se queda sin conexión.
+- **Las versiones antiguas siguen jugando con las nuevas.** La dirección de un aparato lleva la URL de su relé y iroh puede llegar a un aparato por un relé que no está en su propia lista, así que una app que no conoce el nuestro llega igualmente a una que lo usa.
+- **Para probar solo el nuestro:** `/ping` tiene que contestar 200, y en debug `PB_RELAY=https://relay.tapete.zodhub.app` lo fuerza sin los de n0 detrás; lo demuestra una partida por código directo entre dos aparatos en redes distintas.
+
+El servidor de amigos es un proyecto aparte y no interviene en la partida.
 
 ## Varias instancias en un equipo
 

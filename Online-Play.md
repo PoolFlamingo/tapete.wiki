@@ -21,7 +21,7 @@ flowchart LR
     H -- "events + hash every 50" --> G2
     H -- "spectator view + patches" --> S
   end
-  R["iroh relay<br/>(n0's, or own + n0's)"]
+  R["iroh relay<br/>(own + n0's)"]
   H <-. "only if no direct path" .-> R
   G1 <-. "only if no direct path" .-> R
 ```
@@ -59,7 +59,7 @@ Limits of the design, said plainly:
 
 Who `accept`s on the node is decided so there is never more than one loop: while a direct-code host (`host::handle`) is open, its loop is the only one and sends `deck/1` connections to `Table::handle_deck` (`transfer::handle`, which does not touch the game); it calls `transfer::yield_node(ep.id())` first and keeps the guard while it lives. The rest of the time `transfer/` has its own loop, **only while «Receive» is open** (closing or cancelling it calls `transfer::unregister`), so with «Receive» closed nothing of `transfer/` accepts on the node and a game connection is never cut by it. If that own loop gets a connection of another ALPN while an online game is open (`Net::busy`), it holds it for 10 s without answering (`HOLD_FOR` in `transfer/mod.rs`) instead of closing it: it may be a player looking for a new host (`net/succession.rs`, below), who would read a close as «nobody here»; held, they give up that attempt and retry, by then against the host's own loop. Two loops on one endpoint would split the incoming connections at random. Receiving a deck during a game does not cut it (test `transferring_a_deck_does_not_cut_the_game`).
 
-Relays: `Relay::N0` (n0's public relays), `Relay::OwnAndN0(url)` (production once there is a domain: `OWN_RELAY` **and**, behind it, n0's relays, so iroh keeps the best one and a dead own relay does not cut anyone off; `map_with_n0`), `Relay::Own(url)` (debug `PB_RELAY=<url>`, only that one) or `Relay::None` (LAN/tests). While `OWN_RELAY` is `None`, n0's alone are used. Relay certificates are checked with the roots of the platform, chosen in one place, `src-tauri/src/tls.rs` (`tls::iroh()`), shared with the reqwest clients (including the friends server's): on desktop the system's verifier (`CaTlsConfig::system()`), on mobile the Mozilla roots embedded in the app (`CaTlsConfig::embedded()`), because the system verifier panics on Android without its Kotlin half. A test keeps anyone else from building a client or a `CaTlsConfig` outside that file. In debug, `PB_RELAY` overrides it (`none` or a URL).
+Relays: `Relay::N0` (n0's public relays), `Relay::OwnAndN0(url)` (production: `OWN_RELAY` **and**, behind it, n0's relays, so iroh keeps the best one and a dead own relay does not cut anyone off; `map_with_n0`), `Relay::Own(url)` (debug `PB_RELAY=<url>`, only that one) or `Relay::None` (LAN/tests). **Our relay only relays.** It does no QUIC address discovery: it has no UDP port nor certificate of its own (TLS is put by the proxy in front of it), so it enters the map as `RelayConfig::new(url, None)` (`own_config`). `RelayConfig::from(url)` or `RelayMode::custom([url])` would turn that discovery on and every client would try it against ours and fail; n0's relays, behind it, do it. Tests check both maps (`own_relay_has_no_quic_address_discovery`). Relay certificates are checked with the roots of the platform, chosen in one place, `src-tauri/src/tls.rs` (`tls::iroh()`), shared with the reqwest clients (including the friends server's): on desktop the system's verifier (`CaTlsConfig::system()`), on mobile the Mozilla roots embedded in the app (`CaTlsConfig::embedded()`), because the system verifier panics on Android without its Kotlin half. A test keeps anyone else from building a client or a `CaTlsConfig` outside that file. In debug, `PB_RELAY` overrides it (`none` or a URL).
 
 ## The game protocol (`net/protocol.rs`)
 
@@ -181,7 +181,13 @@ The game is the same on Android; what changes is around it (the touch side of th
 
 ## Deployment
 
-Nothing has to be deployed for online play: games use n0's public relays while `OWN_RELAY` (`net/node.rs`) is `None`. An own `iroh-relay` can be added later by setting that constant; the app then uses it **and** n0's behind it (`Relay::OwnAndN0`). The friends server is a separate project and plays no part in the game.
+Tapete has its own relay: `OWN_RELAY` (`net/node.rs`) is `https://relay.tapete.zodhub.app`, an `iroh-relay` behind a TLS proxy (the same relay also serves another project under its own name). The app uses it **and** n0's public relays behind it (`Relay::OwnAndN0`), so:
+
+- **n0's are the fallback.** If ours does not answer (down, or the name not resolving yet), iroh keeps n0's and nobody is cut off.
+- **Older versions keep playing with newer ones.** A device's address carries its home relay URL, and iroh can reach a device through a relay that is not in its own list, so an app that does not know ours still reaches one that uses it.
+- **To test ours alone:** `/ping` must answer 200, and in debug `PB_RELAY=https://relay.tapete.zodhub.app` forces it with no n0 behind; a game by direct code between two devices on different networks proves it.
+
+The friends server is a separate project and plays no part in the game.
 
 ## Several instances on one machine
 

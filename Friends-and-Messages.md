@@ -81,6 +81,7 @@ Stated plainly, as the code comment does:
 
 - **No forward secrecy.** The box key is static per pair. Whoever steals a device's identity can decrypt any old message they recorded.
 - **Metadata is visible to the server:** who is friends with whom, who writes to whom and when, message sizes, and «last seen». Never what is said.
+- **The country, not the IP.** On each `hello` and `sync` the server looks the connection's IP up in a local GeoIP database and keeps only the country code of the player, for a globe of players per country in its admin panel (counts only). The IP is never stored, the app sends nothing new for it, and friends never see the country. Details in the server's `docs/decisions.md`; the attribution and the explanation are on its privacy page, which the consent screen links to.
 
 Messages are deleted from the server as soon as the recipient acknowledges them, and expire there after 30 days. A recipient can have at most 500 uncollected messages (`recipient_inbox_full`).
 

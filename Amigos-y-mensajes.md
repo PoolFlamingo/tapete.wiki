@@ -81,6 +81,7 @@ Dicho tal cual, como lo dice el comentario del código:
 
 - **No hay secreto hacia delante.** La clave de la caja es fija para cada pareja. Quien robe la identidad de un equipo puede descifrar los mensajes viejos que haya guardado.
 - **El servidor ve los metadatos:** quién es amigo de quién, quién escribe a quién y cuándo, el tamaño de los mensajes y la última conexión. Nunca lo que se dice.
+- **El país, no la IP.** En cada `hello` y `sync` el servidor busca la IP de la conexión en una base GeoIP local y guarda solo el código del país del jugador, para un globo de jugadores por país en su panel de administración (solo recuentos). La IP no se guarda nunca, la app no envía nada nuevo para ello y los amigos no ven el país. Los detalles, en el `docs/decisions.md` del servidor; la atribución y la explicación están en su página de privacidad, que enlaza la pantalla de consentimiento.
 
 Los mensajes se borran del servidor en cuanto el destinatario los confirma, y allí caducan a los 30 días. Un destinatario puede tener como mucho 500 mensajes sin recoger (`recipient_inbox_full`).
 

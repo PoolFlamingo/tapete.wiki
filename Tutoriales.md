@@ -2,7 +2,7 @@
 
 [English](Tutorials) · **Español**
 
-Cada una de las cinco pantallas (Deck, Diseñar, Biblioteca, Buscar, Jugar) tiene un recorrido guiado corto: oscurece la ventana menos una zona, la rodea y la explica en una tarjeta a su lado, paso a paso. Se abre solo la primera vez que el usuario entra en una pantalla y el botón de ayuda de la barra superior lo repite. Es solo de la pantalla (`src/features/tutorial/`): ni comandos de Rust, ni red, ni nada guardado en el deck.
+Cada una de las cinco pantallas (Jugar, Biblioteca, Deck, Diseñar, Buscar) tiene un recorrido guiado corto: oscurece la ventana menos una zona, la rodea y la explica en una tarjeta a su lado, paso a paso. Se abre solo la primera vez que el usuario entra en una pantalla y el botón de ayuda de la barra superior lo repite. Es solo de la pantalla (`src/features/tutorial/`): ni comandos de Rust, ni red, ni nada guardado en el deck.
 
 ## Ficheros
 
@@ -22,8 +22,7 @@ Un paso señala una zona con un **ancla**: el valor de un atributo `data-tutoria
 
 | Pantalla (`View`) | Ancla | Título | Elemento (fichero) |
 |---|---|---|---|
-| `deck` | ninguna | Te damos la bienvenida a Tapete | |
-| | `tabs` | Cinco pantallas | el `ToggleGroup` de vistas (`shell/app-shell.tsx`) |
+| `deck` | ninguna | La pantalla del deck | |
 | | `deck-name` | El nombre del deck | el campo `DeckName` (`shell/app-shell.tsx`) |
 | | `list-box` | La lista de cartas | el panel del editor de la lista (`decklist/decklist-panel.tsx`) |
 | | `list-options` | Importar y opciones | el panel de opciones (`decklist/decklist-panel.tsx`) |
@@ -40,7 +39,9 @@ Un paso señala una zona con un **ancla**: el valor de un atributo `data-tutoria
 | | `design-issues` | Avisos | `Issues` (`design/issues.tsx`) |
 | | `design-form` | Lo que se puede cambiar | las `Tabs` del formulario (`design/form.tsx`) |
 | | `design-footer` | Guardar | el pie para guardar (`design/design-screen.tsx`) |
-| `library` | ninguna | La biblioteca | |
+| `library` | ninguna | Te damos la bienvenida a Tapete | |
+| | `tabs` | Cinco pantallas | el `ToggleGroup` de vistas (`shell/app-shell.tsx`) |
+| | ninguna | La biblioteca | |
 | | `library-bar` | Buscar y ordenar | `Toolbar` (`library/toolbar.tsx`) |
 | | `library-actions` | Nuevo, importar y espacio | su hueco de acciones (`library/toolbar.tsx`) |
 | | `library-sidebar` | Etiquetas y favoritos | `Sidebar` (`library/sidebar.tsx`) |

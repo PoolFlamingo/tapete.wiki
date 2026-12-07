@@ -2,7 +2,7 @@
 
 **English** · [Español](Tutoriales)
 
-Each of the five screens (Deck, Design, Library, Search, Play) has a short guided tour: it darkens the window except one area, outlines that area and explains it in a card beside it, step by step. It opens by itself the first time the user enters a screen and the help button in the top bar replays it. It is pure frontend (`src/features/tutorial/`): no Rust command, no network, nothing stored in the deck.
+Each of the five screens (Play, Library, Deck, Design, Search) has a short guided tour: it darkens the window except one area, outlines that area and explains it in a card beside it, step by step. It opens by itself the first time the user enters a screen and the help button in the top bar replays it. It is pure frontend (`src/features/tutorial/`): no Rust command, no network, nothing stored in the deck.
 
 ## Files
 
@@ -22,8 +22,7 @@ A step points at an area through an **anchor**: the value of a `data-tutorial` a
 
 | Screen (`View`) | Anchor | Title (English UI) | Element (file) |
 |---|---|---|---|
-| `deck` | none | Welcome to Tapete | |
-| | `tabs` | Five screens | the view `ToggleGroup` (`shell/app-shell.tsx`) |
+| `deck` | none | The deck screen | |
 | | `deck-name` | The deck's name | `DeckName` input (`shell/app-shell.tsx`) |
 | | `list-box` | The card list | list editor panel (`decklist/decklist-panel.tsx`) |
 | | `list-options` | Import and options | options panel (`decklist/decklist-panel.tsx`) |
@@ -40,7 +39,9 @@ A step points at an area through an **anchor**: the value of a `data-tutorial` a
 | | `design-issues` | Warnings | `Issues` (`design/issues.tsx`) |
 | | `design-form` | What you can change | the form `Tabs` (`design/form.tsx`) |
 | | `design-footer` | Save | save footer (`design/design-screen.tsx`) |
-| `library` | none | The library | |
+| `library` | none | Welcome to Tapete | |
+| | `tabs` | Five screens | the view `ToggleGroup` (`shell/app-shell.tsx`) |
+| | none | The library | |
 | | `library-bar` | Search and sort | `Toolbar` (`library/toolbar.tsx`) |
 | | `library-actions` | New, import and space | its actions slot (`library/toolbar.tsx`) |
 | | `library-sidebar` | Tags and favourites | `Sidebar` (`library/sidebar.tsx`) |

@@ -337,7 +337,7 @@ Everything below is relative to the platform's `app_data_dir` or `app_cache_dir`
 | `perfiles/<name>/` | A whole separate data directory for a debug instance (`PB_PERFIL`; never in release) | `net/profile.rs` | Yes. |
 | `cjk-fonts/<code>.ttf`, `cjk-fonts/Noto-CJK-OFL.txt` | Noto Sans JP/KR/SC/TC for designed cards in Japanese, Korean and Chinese (`ja`, `ko`, `zhs`, `zht`; about 10–18 MB each) and their OFL licence, downloaded the first time a deck uses one of those design languages | `design/cjk_fonts.rs`, `design/resources.rs` (`save_cjk`, `read_cjk`) | Yes (re-downloaded and SHA-256 checked when the language is chosen again; meanwhile those cards show the missing-fonts warning). |
 | `icons/chosen.json` | The Iconify icons the user chose for something stored (a tag icon), with their SVG data, so they show offline | `icons.rs` | Yes, but chosen icons need the network again to show. |
-| `app-icon/` | Linux only: the PNGs of the app icon in the theme's colours that the desktop shortcuts point to (4.1 kept them in `icono/`; the old files stay and the shortcuts are repointed) | `app_icon.rs` | Yes (painted again when the theme changes). |
+| `app-icon/` | Linux and Windows: the PNGs (Linux) or `.ico` files (Windows) of the app icon in the theme's colours that the shortcuts point to (4.1 kept them in `icono/`; the old files stay and the shortcuts are repointed) | `app_icon.rs` | Yes (painted again when the theme changes). |
 
 ### `app_cache_dir`
 

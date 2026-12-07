@@ -29,7 +29,7 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `src-tauri/src/store/` (`db`, `decks`, `blobs`, `collections`, `tags`, `game_lists`, `games`, `lineage`, `friends`, `presets`, `settings`, `migrations/0001…0014`) | SQLite persistence and blob store | [Storage-and-Blobs](Storage-and-Blobs) |
 | `src-tauri/src/data_folders.rs` | The names of the folders and files under `app_data_dir`; moves the 4.1 ones | [Storage-and-Blobs](Storage-and-Blobs) |
 | `src-tauri/src/compat_4_1.rs`, `src-tauri/tests/compat-4.1/` | Tests that an installation of 4.1.1 keeps everything and what it sends is still read | [Testing-and-CI](Testing-and-CI) |
-| `src-tauri/src/app_icon.rs` | The app icon in the theme colour | [Settings-and-Shell](Settings-and-Shell) |
+| `src-tauri/src/app_icon.rs`, `app_icon/{win,mac}.rs` | The app icon in the theme colour (window, Linux theme and launchers, Windows shortcuts, macOS Dock and bundle) | [Settings-and-Shell](Settings-and-Shell) |
 | `src-tauri/src/package.rs` | `.pbdeck` import/export (with game lists) | [Deck-Package-Format](Deck-Package-Format) |
 | `src-tauri/src/optimize.rs` | Optimizing deck images in place (and the dialog `src/features/library/free-space-dialog.tsx`) | [Storage-and-Blobs](Storage-and-Blobs) |
 | `src-tauri/src/library.rs` | Offline deck details for the library | [Deck-Library](Deck-Library) |

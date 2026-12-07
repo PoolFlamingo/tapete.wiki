@@ -337,7 +337,7 @@ Todo lo que sigue es relativo al `app_data_dir` o `app_cache_dir` de la platafor
 | `perfiles/<nombre>/` | Otra carpeta de datos entera para una instancia de debug (`PB_PERFIL`; nunca en release) | `net/profile.rs` | Sí. |
 | `cjk-fonts/<código>.ttf`, `cjk-fonts/Noto-CJK-OFL.txt` | Noto Sans JP/KR/SC/TC para las cartas diseñadas en japonés, coreano y chino (`ja`, `ko`, `zhs`, `zht`; unos 10–18 MB cada una) y su licencia OFL, bajadas la primera vez que un deck usa uno de esos idiomas de diseño | `design/cjk_fonts.rs`, `design/resources.rs` (`save_cjk`, `read_cjk`) | Sí (se vuelven a bajar y se comprueba su SHA-256 al elegir otra vez el idioma; mientras, esas cartas enseñan el aviso de que faltan letras). |
 | `icons/chosen.json` | Los iconos de Iconify que la persona eligió para algo guardado (el icono de una etiqueta), con sus datos SVG, para verlos sin red | `icons.rs` | Sí, pero los iconos elegidos vuelven a necesitar la red para verse. |
-| `app-icon/` | Solo Linux: los PNG del icono de la app con los colores del tema a los que apuntan los accesos del escritorio (la 4.1 los guardaba en `icono/`; los antiguos se quedan y los accesos se reapuntan) | `app_icon.rs` | Sí (se vuelven a pintar al cambiar de tema). |
+| `app-icon/` | Linux y Windows: los PNG (Linux) o los `.ico` (Windows) del icono de la app con los colores del tema a los que apuntan los accesos (la 4.1 los guardaba en `icono/`; los antiguos se quedan y los accesos se reapuntan) | `app_icon.rs` | Sí (se vuelven a pintar al cambiar de tema). |
 
 ### `app_cache_dir`
 

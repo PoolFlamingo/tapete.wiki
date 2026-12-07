@@ -29,7 +29,7 @@ Dónde vive cada área del repositorio y qué página de la wiki la documenta. L
 | `src-tauri/src/store/` (`db`, `decks`, `blobs`, `collections`, `tags`, `game_lists`, `games`, `lineage`, `friends`, `presets`, `settings`, `migrations/0001…0014`) | Persistencia SQLite y almacén de blobs | [Almacenamiento y blobs](Almacenamiento-y-blobs) |
 | `src-tauri/src/data_folders.rs` | Los nombres de las carpetas y ficheros de `app_data_dir`; mueve los de la 4.1 | [Almacenamiento y blobs](Almacenamiento-y-blobs) |
 | `src-tauri/src/compat_4_1.rs`, `src-tauri/tests/compat-4.1/` | Tests de que una instalación de la 4.1.1 lo conserva todo y de que lo que envía se sigue leyendo | [Tests y CI](Tests-y-CI) |
-| `src-tauri/src/app_icon.rs` | El icono de la app con el color del tema | [Ajustes y shell](Ajustes-y-shell) |
+| `src-tauri/src/app_icon.rs`, `app_icon/{win,mac}.rs` | El icono de la app con el color del tema (ventana, tema y lanzadores de Linux, accesos de Windows, Dock y paquete de macOS) | [Ajustes y shell](Ajustes-y-shell) |
 | `src-tauri/src/package.rs` | Importación/exportación de `.pbdeck` (con las listas para jugar) | [Formato del paquete de mazo](Formato-del-paquete-de-mazo) |
 | `src-tauri/src/optimize.rs` | Optimizar las imágenes de los decks en el propio equipo (y el diálogo `src/features/library/free-space-dialog.tsx`) | [Almacenamiento y blobs](Almacenamiento-y-blobs) |
 | `src-tauri/src/library.rs` | Detalles de los mazos sin conexión para la biblioteca | [Biblioteca de mazos](Biblioteca-de-mazos) |

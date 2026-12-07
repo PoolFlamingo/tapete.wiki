@@ -154,6 +154,7 @@ flowchart LR
 ## Ejecutar y probar la ventana en la nube o sin pantalla
 
 - WebKitGTK es el webview en Linux; el comportamiento del scroll y de las animaciones hay que verificarlo ahí, no solo en Chrome.
+- Con el driver propietario de NVIDIA, la propia app pone `WEBKIT_SKIA_ENABLE_CPU_RENDERING=1` al arrancar (`webkit_env.rs`, véase [Capa de aplicación Rust](Capa-de-aplicación-Rust)); ponle antes cualquier otro valor para anularlo. Si la ventana se congela, `coredumpctl list WebKitWebProces` y `coredumpctl info <pid>` muestran dónde estaba atascado el proceso web (WebKit lo aborta unos minutos después de que desaparezca el proceso de la app).
 - En una máquina sin GPU, arranca la app bajo una pantalla virtual: `Xvfb :99` y ejecútala con `WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1`. Sin estas variables, las animaciones de entrada de los diálogos no avanzan en una pantalla sin GPU, así que los diálogos quedan invisibles pero abiertos y se tragan los clics. Los escritorios reales no las necesitan.
 - La ventana arranca oculta con fondo oscuro (`tauri.conf.json`: `visible: false`, `backgroundColor`); la app la muestra cuando la página ha cargado (`on_page_load` en `src-tauri/src/lib.rs`). El plugin window-state no persiste la visibilidad (`StateFlags::all() & !StateFlags::VISIBLE`).
 - Las actualizaciones solo funcionan en una compilación instalada: `supported()` en `src-tauri/src/updater.rs` es false bajo `debug_assertions` (así que nunca en `pnpm tauri dev`).

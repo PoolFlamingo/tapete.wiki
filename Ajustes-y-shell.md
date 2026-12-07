@@ -104,7 +104,8 @@ Decisiones e invariantes:
 
 ```mermaid
 flowchart TD
-    A["Petición de cierre"] --> B{"¿Diálogo ya abierto?"}
+    A["Petición de cierre"] --> S["app_close_seen: la pantalla está viva"]
+    S --> B{"¿Diálogo ya abierto?"}
     B -->|"sí"| C["preventDefault, nada más"]
     B -->|"no"| D["saveNow(): vuelca el mazo"]
     D --> E["pendingItems(unsavedDeck) en lib/close-guard.ts"]
@@ -118,6 +119,7 @@ flowchart TD
 
 Decisiones e invariantes:
 
+- 🛑 **La ventana siempre se cierra, aunque la pantalla esté colgada.** Con un escuchante de JavaScript en `onCloseRequested`, Tauri deja el cierre en manos de la pantalla, así que una vista web que dejaba de responder (un bloqueo dentro del driver de la GPU, véase [Capa de aplicación Rust](Capa-de-aplicación-Rust)) dejaba una ventana que nada podía cerrar, ni siquiera el gestor de ventanas. Lo primero que hace el manejador, antes de guardar o preguntar nada, es llamar a `app_close_seen`. Rust arranca un vigilante en cada `WindowEvent::CloseRequested` (`lifecycle.rs`): si no llega respuesta en `CLOSE_GRACE` (4 s), guarda él la partida (esperando como mucho `SAVE_LIMIT`, 3 s, por si lo atascado es la partida), llama a `app.exit(0)` y, si el bucle de eventos tampoco sale en 3 s, termina el proceso. Una pantalla que respondió y luego muestra el diálogo «¿Cerrar Tapete?» nunca se cierra a espaldas de la persona. Lo que se pierde en un cierre forzado: los cambios del mazo de menos de 800 ms (el autoguardado) y, en red, el aviso de traspaso del anfitrión (los demás notan la ausencia como tras un corte).
 - **Primero se vuelca el mazo.** El autoguardado espera 800 ms tras el último cambio ([Stores de estado](Stores-de-estado)), así que un cambio hecho justo antes de cerrar se perdía. `saveNow()` corre en cada petición de cierre; si lanza, «No se ha podido guardar el deck: se perderán sus últimos cambios.» pasa a ser una razón más para preguntar (`pendingItems(true)`).
 - **Razones** (`src/lib/close-guard.ts`, `pendingItems()` / `hasPendingWork()`; cada una es un campo de `PendingWork` y el diálogo lista solo las que se cumplen): un trabajo largo (`useJob.current`, con el texto de su fase: resolver, exportar, idioma), una actualización bajando o instalando (`useUpdate.step` es `downloading` o `installing`; una actualización solo disponible o ya lista no cuenta), un diálogo abierto con un proceso en marcha o texto sin guardar (`lib/open-dialogs.ts`, más abajo), la carta que se diseña con cambios sin guardar (`useEditing.pending`), el mazo que no se pudo guardar y una partida abierta en la mesa (`useTable.isActive`, motivo «Hay una partida en la mesa: se guarda y podrás seguirla al volver.»).
 - **La partida se guarda en cada petición de cierre.** Justo después de guardar el mazo, el manejador llama a `save()` de `src/features/table/connection.ts` (`table_save`), y «Cerrar igualmente» lo vuelve a llamar antes de `destroy()`. Una partida abierta sigue contando como razón para que quien juega sepa que la tendrá esperando en «Jugar» ([Mesa de juego](Mesa-de-juego)).

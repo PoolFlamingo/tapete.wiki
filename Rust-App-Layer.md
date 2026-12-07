@@ -234,7 +234,8 @@ Other platform dependencies: `gtk` on Linux and `arboard` elsewhere, both for re
 | `icons.rs` | Iconify icons for the icon picker (catalogue cached in `app_cache_dir/iconos/`, chosen icons in `app_data_dir/icons/chosen.json`, SVG sanitising) | [Icons](Icons) |
 | `updater.rs` | Updater wrapper (desktop installers and the Android APK) | [Releases and Auto Updates](Releases-and-Auto-Updates) |
 | `tls.rs` | The TLS of each platform, the only place that creates an HTTP client or a verifier | this page, "Android and the mobile layer" |
-| `lifecycle.rs` | Android lifecycle: save when leaving, reconnect when back | this page |
+| `lifecycle.rs` | Android lifecycle (save when leaving, reconnect when back) and, on desktop, the close watchdog | this page |
+| `webkit_env.rs` | WebKitGTK's environment before it starts: with the NVIDIA driver, Skia paints on the CPU | this page |
 | `android.rs` and `plugins/android-extra/` | The contract with the Kotlin plugin: share, install an APK, screen, multicast, names, files opened from outside | this page |
 | `file_access.rs`, `open_file.rs`, `commands/file_access.rs` | Chosen files as paths or `content://`; opening a `.pbdeck` from another app; sharing | [IPC and Error Handling](IPC-and-Error-Handling#paths-and-content-uris), [Export](Export) |
 | `transfer/` (`discover`, `receive`, `send`, `images`, `protocol`, `types`), `store/lineage.rs` and `commands/transfer.rs` | Moving decks between devices over the shared iroh node; the deck lineage table | [Deck Sharing](Deck-Sharing) |
@@ -254,7 +255,7 @@ flowchart LR
     C --> A["android.rs"]
     A -- "register_android_plugin" --> K["plugins/android-extra (Kotlin)"]
     K -- "Channel: file opened from outside" --> AB["open_file.rs"]
-    W["WindowEvent::Suspended / Resumed"] --> CI["lifecycle.rs"]
+    W["WindowEvent::Suspended / Resumed / CloseRequested"] --> CI["lifecycle.rs"]
     CI -- "lifecycle://pause, lifecycle://resume" --> S
     CI --> M["save game / network_change()"]
     T["tls.rs"] --> H["HTTP clients (updater, friends server…), iroh"]
@@ -278,6 +279,14 @@ A phone does not say it is about to freeze or kill the process (on Android 14 an
 - `WindowEvent::Suspended`: saves the open game if anything is unsaved (`commands::table::save_if_due`) and emits `lifecycle://pause`; the screen (`src/lib/lifecycle.ts`) saves the deck and the card being designed.
 - `WindowEvent::Resumed`: emits `lifecycle://resume` and tells the iroh node the network may have changed (`net.network_changed()`, i.e. `Endpoint::network_change()`), because Android does not tell native code about network changes. An online game reconnects as it would after a cut.
 - Never call `iroh::dns::install_android_jni_context`: `tao` already initialises the Android context, and initialising it twice panics.
+
+On desktop the same function watches the close: `WindowEvent::CloseRequested` starts a thread that waits `CLOSE_GRACE` (4 s) for the screen's `app_close_seen`. `CloseWatch` counts the requests and the last one answered (any answer counts for every request made before it). Without an answer it is a hung web view: `force_close` saves the game from Rust in another thread (`save_if_due(state, true)`, waiting at most `SAVE_LIMIT`, because if the game's own lock were stuck the save would never return), calls `app.exit(0)` and, after `EXIT_LIMIT` (3 s), `std::process::exit(0)`. Why it lives in Rust: the screen's close handler is the very thing that cannot run when the web view is frozen ([Settings and Shell](Settings-and-Shell)).
+
+### `webkit_env.rs`: WebKitGTK with the NVIDIA driver
+
+With the proprietary NVIDIA driver (580 on an RTX 40), WebKitGTK 2.52 painting with Skia on the GPU froze the web view for good, within minutes at the table. Every core dump (`coredumpctl info <pid of WebKitWebProcess>`) showed the same thing: the web process's main thread spinning inside `libnvidia-eglcore` (`clock_gettime` in a loop) while the compositor thread waited for a lock of `libnvidia-glsi`; the app's own process stayed idle. It is two GL contexts of the same process fighting inside the driver, not a loop in JavaScript.
+
+`webkit_env::prepare()`, the first line of `run()` (before WebKit and before any other thread: `set_var` is not safe with threads reading the environment), sets `WEBKIT_SKIA_ENABLE_CPU_RENDERING=1` when `/proc/driver/nvidia/version` exists (the NVIDIA kernel module, also the `-open` one; never with nouveau or Mesa) and the person has not set the variable. Skia then paints on the CPU with its own threads and only the compositor uses GL: transforms, the table's 3D effect and the WebGL dice keep their acceleration. Other platforms and other GPUs are not touched. If a freeze comes back, the core dump of `WebKitWebProcess` says whether it is still the driver.
 
 ### `android.rs` and `plugins/android-extra/`
 

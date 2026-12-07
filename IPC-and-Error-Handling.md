@@ -47,6 +47,7 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 | `ping_error` | Always fails with `InvalidInput`; proves errors cross the bridge and translate. |
 | `app_platform` | `Platform` (`desktop`, `android` or `ios`, from `cfg!(target_os)`): the screen asks it once (`src/lib/platform.ts`) to decide touch behaviour and what to hide on a phone ("Show in folder", for instance). |
 | `app_exit` | `app.exit(0)`: the Android Back button on the library has no "close", so the screen asks twice ("Press again to exit") and then calls this, after saving its own state. |
+| `app_close_seen` | The screen received the window's close request and is alive (`confirm-close.tsx` calls it first thing). Without it, `lifecycle.rs` closes the app by itself after 4 s ([Settings and Shell](Settings-and-Shell)). |
 | `app_fullscreen(enabled)` | Hides or shows Android's system bars. The screen no longer calls it: the activity keeps the app full screen all the time ([Mobile](Mobile)). On desktop it does nothing (`Unsupported` from `android.rs` is taken as "nothing to do" by `without_bars_is_ok`; any other error is returned). |
 | `app_icon(colors)` | The app icon with the theme's colours (`app_icon.rs`): the screen sends them every time the theme changes (`src/lib/live-icon.ts`). |
 | `app_share_text(text)` | Shares a text (a game code or invitation link) with another phone app. The plugin only shares files, so the text goes into `invitation.txt` in the cache and is shared as `text/plain`. `Unsupported` outside Android: the screen only offers it there. |

@@ -104,7 +104,8 @@ Decisions and invariants:
 
 ```mermaid
 flowchart TD
-    A["Close requested"] --> B{"Dialog already open?"}
+    A["Close requested"] --> S["app_close_seen: the screen is alive"]
+    S --> B{"Dialog already open?"}
     B -->|"yes"| C["preventDefault, nothing else"]
     B -->|"no"| D["saveNow(): flush the deck"]
     D --> E["pendingItems(unsavedDeck) in lib/close-guard.ts"]
@@ -118,6 +119,7 @@ flowchart TD
 
 Decisions and invariants:
 
+- 🛑 **The window always closes, even with the screen hung.** With a JavaScript `onCloseRequested` listener Tauri leaves the close to the screen, so a web view that stopped answering (a freeze inside the GPU driver, see [Rust App Layer](Rust-App-Layer)) used to leave a window that nothing could close, not even the window manager. The first thing the handler does, before saving or asking anything, is call `app_close_seen`. Rust starts a watchdog on every `WindowEvent::CloseRequested` (`lifecycle.rs`): if no answer arrives within `CLOSE_GRACE` (4 s) it saves the game itself (waiting at most `SAVE_LIMIT`, 3 s, in case what is stuck is the game), calls `app.exit(0)` and, if the event loop does not exit within 3 s either, ends the process. A screen that answered and then shows the "Close Tapete?" dialog is never closed under the person's feet. What is lost in a forced close: deck changes younger than the 800 ms autosave and, online, the host handover notice (the others notice the absence as after a cut).
 - **The deck is flushed first.** Autosave waits 800 ms after the last change ([State Stores](State-Stores)), so a change made right before closing used to be lost. `saveNow()` runs on every close request; if it throws, "the deck could not be saved" becomes one more reason to ask (`pendingItems(true)`).
 - **Reasons** (`src/lib/close-guard.ts`, `pendingItems()` / `hasPendingWork()`; each is a field of `PendingWork`, and the dialog lists only those that apply): a long job (`useJob.current`, with its phase text: resolve, export, design language), an update downloading or installing (`useUpdate.step` is `downloading` or `installing`; an update that is merely available or ready does not count), an open dialog with a running process or unsaved typing (`lib/open-dialogs.ts`, below), the card being designed with unsaved changes (`useEditing.pending`), the deck failing to save, and a game open on the table (`useTable.isActive`, reason "There's a game on the table: it will be saved and you can resume it when you come back.").
 - **The game is saved on every close request.** Right after flushing the deck, the handler calls `save()` of `src/features/table/connection.ts` (`table_save`), and "Close anyway" calls it again before `destroy()`. An open game still counts as a reason so the user knows it will be waiting in "Play" ([Game Table](Game-Table)).

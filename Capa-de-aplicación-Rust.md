@@ -234,7 +234,8 @@ Otras dependencias de plataforma: `gtk` en Linux y `arboard` en el resto, ambas 
 | `icons.rs` | Iconos de Iconify del selector de iconos (catálogo en caché en `app_cache_dir/iconos/`, elegidos en `app_data_dir/icons/chosen.json`, limpieza del SVG) | [Iconos](Iconos) |
 | `updater.rs` | Envoltorio del actualizador (instaladores de escritorio y el APK de Android) | [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas) |
 | `tls.rs` | El TLS de cada plataforma, el único sitio que crea un cliente HTTP o un verificador | esta página, «Android y la capa móvil» |
-| `lifecycle.rs` | Ciclo de vida de Android: guardar al irse, reconectar al volver | esta página |
+| `lifecycle.rs` | Ciclo de vida de Android (guardar al irse, reconectar al volver) y, en escritorio, el vigilante del cierre | esta página |
+| `webkit_env.rs` | El entorno de WebKitGTK antes de arrancar: con el driver de NVIDIA, Skia pinta en la CPU | esta página |
 | `android.rs` y `plugins/android-extra/` | El contrato con el plugin de Kotlin: compartir, instalar un APK, pantalla, multicast, nombres, ficheros abiertos desde fuera | esta página |
 | `file_access.rs`, `open_file.rs`, `commands/file_access.rs` | Ficheros elegidos como ruta o `content://`; abrir un `.pbdeck` desde otra app; compartir | [IPC y manejo de errores](IPC-y-manejo-de-errores), [Exportación](Exportación) |
 | `transfer/` (`discover`, `receive`, `send`, `images`, `protocol`, `types`), `store/lineage.rs` y `commands/transfer.rs` | Pasar decks entre equipos por el nodo de iroh compartido; la tabla del linaje de los decks | [Pasar decks](Pasar-decks) |
@@ -254,7 +255,7 @@ flowchart LR
     C --> A["android.rs"]
     A -- "register_android_plugin" --> K["plugins/android-extra (Kotlin)"]
     K -- "Channel: fichero abierto desde fuera" --> AB["open_file.rs"]
-    W["WindowEvent::Suspended / Resumed"] --> CI["lifecycle.rs"]
+    W["WindowEvent::Suspended / Resumed / CloseRequested"] --> CI["lifecycle.rs"]
     CI -- "lifecycle://pause, lifecycle://resume" --> S
     CI --> M["guardar la partida / network_change()"]
     T["tls.rs"] --> H["clientes HTTP (actualizador, servidor de amigos…), iroh"]
@@ -278,6 +279,14 @@ Un móvil no avisa de que va a congelar o matar el proceso (en Android 14 y post
 - `WindowEvent::Suspended`: guarda la partida abierta si hay algo sin guardar (`commands::table::save_if_due`) y emite `lifecycle://pause`; la pantalla (`src/lib/lifecycle.ts`) guarda el deck y la carta que se diseña.
 - `WindowEvent::Resumed`: emite `lifecycle://resume` y avisa al nodo de iroh de que la red puede haber cambiado (`net.network_changed()`, es decir, `Endpoint::network_change()`), porque Android no avisa al código nativo de los cambios de red. Una partida en red reconecta como tras un corte.
 - Nunca se llama a `iroh::dns::install_android_jni_context`: `tao` ya inicializa el contexto de Android y hacerlo dos veces entra en pánico.
+
+En escritorio la misma función vigila el cierre: `WindowEvent::CloseRequested` arranca un hilo que espera `CLOSE_GRACE` (4 s) al `app_close_seen` de la pantalla. `CloseWatch` cuenta las peticiones y la última respondida (cualquier respuesta vale para todas las peticiones anteriores). Sin respuesta es una vista web colgada: `force_close` guarda la partida desde Rust en otro hilo (`save_if_due(state, true)`, esperando como mucho `SAVE_LIMIT`, porque si el cerrojo de la propia partida estuviera atascado el guardado no volvería nunca), llama a `app.exit(0)` y, pasado `EXIT_LIMIT` (3 s), a `std::process::exit(0)`. Por qué vive en Rust: el manejador de cierre de la pantalla es justo lo que no puede correr con la vista web congelada ([Ajustes y shell](Ajustes-y-shell)).
+
+### `webkit_env.rs`: WebKitGTK con el driver de NVIDIA
+
+Con el driver propietario de NVIDIA (580 en una RTX 40), WebKitGTK 2.52 pintando con Skia en la GPU congelaba la vista web para siempre, en pocos minutos de mesa. Todos los volcados (`coredumpctl info <pid de WebKitWebProcess>`) mostraban lo mismo: el hilo principal del proceso web girando dentro de `libnvidia-eglcore` (`clock_gettime` en bucle) mientras el hilo del compositor esperaba un cerrojo de `libnvidia-glsi`; el proceso de la app seguía en reposo. Son dos contextos GL del mismo proceso peleándose dentro del driver, no un bucle en JavaScript.
+
+`webkit_env::prepare()`, la primera línea de `run()` (antes de WebKit y de cualquier otro hilo: `set_var` no es seguro con hilos leyendo el entorno), pone `WEBKIT_SKIA_ENABLE_CPU_RENDERING=1` cuando existe `/proc/driver/nvidia/version` (el módulo del kernel de NVIDIA, también el `-open`; nunca con nouveau o Mesa) y la persona no ha puesto ya la variable. Skia pinta entonces en la CPU con sus propios hilos y solo el compositor usa GL: las transformaciones, el efecto 3D de la mesa y los dados WebGL siguen acelerados. Otras plataformas y otras GPU no se tocan. Si vuelve una congelación, el volcado de `WebKitWebProcess` dice si sigue siendo el driver.
 
 ### `android.rs` y `plugins/android-extra/`
 

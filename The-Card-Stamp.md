@@ -2,7 +2,7 @@
 
 **English** · [Español](El-sello-de-las-cartas)
 
-Every card that leaves the app on paper or as an image file carries a small line, «Tapete · Not for sale», in the card's own language, and every PDF sheet carries «Made with Tapete · Not for sale» in its margin, in the app's language. The stamp **cannot be turned off**. All of it lives in `proxy-core::seal` (`src-tauri/crates/proxy-core/src/seal.rs`) and `proxy-core::pdf::seal` (`src-tauri/crates/proxy-core/src/pdf/seal.rs`); the app only decides where to ask for it.
+Every card that leaves the app on paper or as an image file carries a small line, «Tapete · Not for sale», in the card's own language, and every PDF sheet carries «Made with Tapete · Not for sale» in its margin, in the app's language. The stamp **cannot be turned off**; only **its look** can be chosen (size, weight, position and pill, see [Its look](#its-look-sealstyle)). All of it lives in `proxy-core::seal` (`src-tauri/crates/proxy-core/src/seal.rs`) and `proxy-core::pdf::seal` (`src-tauri/crates/proxy-core/src/pdf/seal.rs`); the app only decides where to ask for it.
 
 ## Why it exists
 
@@ -12,7 +12,7 @@ Every card that leaves the app on paper or as an image file carries a small line
 
 ### Why it cannot be turned off
 
-A switch would defeat the point: the cards that most need the mark are exactly the ones whose maker would switch it off. There is no setting, no field in `PrintSettings` and no parameter in `export_pdf` or `card_export_image` that skips it; in `commands/export.rs` every slot that has an image gets a `SlotSeal` (comment: «The seal cannot be turned off»), and the tests check that each card and each sheet has its text.
+A switch would defeat the point: the cards that most need the mark are exactly the ones whose maker would switch it off. There is no setting, no field in `PrintSettings` and no parameter in `export_pdf` or `card_export_image` that skips it (`PrintSettings.seal` only changes how it looks, and keeps it on the card's border and above a minimum size); in `commands/export.rs` every slot that has an image gets a `SlotSeal` (comment: «The seal cannot be turned off»), and the tests check that each card and each sheet has its text.
 
 ### What it does not protect against
 
@@ -35,8 +35,8 @@ Whoever edits the PDF or the image with another program can remove it: in the PD
 |---|---|---|---|
 | PDF export | Yes, on every slot with an image (fronts, backs, large cards) plus the sheet line | **Vector text over the card image** | `pdf::seal::draw_seal`, `draw_sheet_line`, called from `pdf::compose` |
 | Sheet thumbnails in the preview | Yes | Painted into the thumbnail pixels | `slot-view.tsx` sends `PreviewParams.seal = slot.seal`; `render.rs` `thumbnail_spec` sets `RenderSpec.seal` |
-| One card saved as an image (right-click → «Export image») | Yes | Painted | `commands/card_image.rs` `generate` calls `seal::paint` |
-| PNG export of designed cards | Yes, in each exported language | Painted | `design/png.rs` `export_png` calls `seal::paint(&mut image, t.lang)` |
+| One card saved as an image (right-click → «Export image») | Yes | Painted | `commands/card_image.rs` `generate` calls `seal::paint_styled` with the deck's look |
+| PNG export of designed cards | Yes, in each exported language | Painted | `design/png.rs` `export_png` calls `seal::paint_styled(&mut image, t.lang, Origin::Design, seal)` |
 | Calibration sheet | No (it has no cards) | | `PdfMeta.sheet = None` in `pdf/calibration.rs` |
 | Game table, card designer, lists, variant grids, other thumbnails | **Never** | | `table/setup.rs` and every other `RenderSpec` set `seal: None`; only `SlotView` puts `seal` in `PreviewParams` |
 
@@ -64,9 +64,11 @@ Centred in the bottom strip, **below** the artist and copyright line: printed ca
 - **Bottom-left corner:** on borderless and full-art cards that is where the collector number, set code and artist go; the stamp would cover them.
 - **Top:** the title bar and the crowns of legendary or special frames reach the top edge.
 
+They are still not where the automatic place looks. Since the look can be chosen, whoever prefers a corner, the top or a side picks it as a fixed place, knowing what it may cover there.
+
 ### Size and candidate places (`SPOTS`)
 
-`SIZE = 0.0205` is the em size as a fraction of the card height: 1.80 mm (about 5.1 pt) on an 88 mm card, the size of the copyright text on printed cards. `SPOTS` lists four candidate places, in order of preference, each a `Position { scale, base, rightward }` (scale over `SIZE`, baseline as a fraction of the height from the bottom edge):
+`SIZE = 0.0205` is the em size as a fraction of the card height: 1.80 mm (about 5.1 pt) on an 88 mm card, the size of the copyright text on printed cards. `SPOTS` lists four candidate places, in order of preference, each a `Position { scale, base, align, side }` (scale over `SIZE`; `base`, the baseline as a fraction of the height from the edge; `align`, centred or against one end; `side`, the edge, the bottom for all of these):
 
 | # | `scale` | `base` | Note |
 |---|---|---|---|
@@ -79,7 +81,7 @@ The lower places exist because the custom frames of the designer and of frame pa
 
 ### Own images and designed cards (`Origin`)
 
-The places above are for an **own image** (or a Scryfall one), whose footer is unknown: it keeps exactly that behaviour (`Origin::Custom`, what `place` does). A **designed card** (from the editor: its sheet slot, the PDF, the PNG export and «Save as image» of a designed face) is placed with `place_as(img, line, Origin::Design)`, because its footer is known: the first line carries only the number and rarity on the left, the second the artist and the rights. It tries, in order, for each of these places first centred and then pressed to the right margin (`Position.rightward`, `UPPER_FOOTER_RIGHT` for the first line, right edge at 87.5 % of the width):
+The places above are for an **own image** (or a Scryfall one), whose footer is unknown: it keeps exactly that behaviour (`Origin::Custom`, what `place` does). A **designed card** (from the editor: its sheet slot, the PDF, the PNG export and «Save as image» of a designed face) is placed with `place_as(img, line, Origin::Design)`, because its footer is known: the first line carries only the number and rarity on the left, the second the artist and the rights. It tries, in order, for each of these places first centred and then pressed to the right margin (`Position.align = Align::End`, `UPPER_FOOTER_RIGHT` for the first line, right edge at 87.5 % of the width):
 
 1. `UPPER_FOOTER` (scale 0.90, baseline 0.0505): on the **first footer line**, level with «0016  R», above the artist and copyright line and below the frame line.
 2. The four `SPOTS` at the bottom.
@@ -93,7 +95,26 @@ The factory footer puts the artist at the centre-left of both lines and has the 
 - The **first place whose background is plain** (luminance standard deviation ≤ `FLAT`, 14 on 0–255) wins, and the stamp goes there alone (`Backdrop::Band`), in white or black, whichever has more contrast with that background. Against a plain background the better of the two always gives at least 4.58:1, above the 4.5:1 that WCAG AA asks of small text.
 - If **no place is plain** (borderless or full-art cards, where the artwork reaches the edge), the place with the least variation is used with a **semi-transparent dark pill** behind white text (`Backdrop::Pill`, `PILL_OPACITY = 0.62`, chosen so white text keeps at least 4.5:1 over any background).
 
-The result is a `Placement { spot, background }`, and `Placement::color()` gives the text colour.
+The result is a `Placement { spot, background, weight }`, and `Placement::color()` gives the text colour. `spot.scale` already carries the chosen size, so whoever draws it needs nothing else.
+
+## Its look (`SealStyle`)
+
+The look is chosen in the export panel («Tapete seal», `export-panel.tsx`) and saved in `PrintSettings.seal` (`seal::SealStyle`), so it goes with the deck, its undo history and its print presets. Decks and presets of earlier versions read the factory look (`#[serde(default)]`).
+
+| Field | Values | Factory | What it does |
+|---|---|---|---|
+| `size` | percent, `MIN_SIZE`–`MAX_SIZE` (80–150) | 100 | Multiplies every `Position.scale` (`SealStyle::factor`, which also clamps whatever is outside the range). |
+| `weight` | `Normal`, `Thin` | `Normal` | Montserrat at `wght` 600 or 400 (`THIN_WEIGHT`). The CJK subsets have a single weight and stay at 600. |
+| `position` | `Auto`, `BottomLeft`, `BottomCenter`, `BottomRight`, `TopLeft`, `TopCenter`, `TopRight`, `Left`, `Right` | `Auto` | `Auto` is the search described above. Any other is a fixed place (`SealPosition::spot`): there and nowhere else, with white or black text by contrast, or the pill if the background is not plain. |
+| `pill` | bool | false | Always on the dark pill, even over a plain border. |
+
+What the look never does, on purpose: **it never removes or hides the stamp**. The size has a floor (80 %, about 4.1 pt, the smallest of `SPOTS`), the colour is still chosen by contrast (a fixed colour could vanish on a matching border) and every fixed place is on an **edge** of the card, never towards the middle, where it would cover the art or the rules.
+
+### Edges and the seal's own frame
+
+`Position.side` (`Side::Bottom`, `Top`, `Left`, `Right`) is the edge; `Position.align` (`Align::Start`, `Center`, `End`) where along it. At the top the baseline is measured so that the top of the letters sits `TOP_GAP` (0.9 % of the height) from the edge, mirroring the gap below the descenders at the bottom. On the sides the stamp is **vertical**, with the foot of the letters towards the outside: on the left it reads downwards, on the right upwards. The em is always taken from the card's height, so the stamp is the same size on every edge.
+
+`rect` works in the **seal's own frame**: the card turned so that its edge is at the bottom, where the line is always horizontal (at the top and bottom it is the card's own frame). `Rect::to_card(u, v)` takes a point of that frame to the card, `Rect::transform()` gives the same thing as an affine matrix (tiny-skia's `from_row` order), and `ink_on_card` / `box_on_card` give the boxes already turned. So the background test looks at the right pixels on every edge, `seal::draw` paints the line horizontally in a small canvas and blends each pixel into its turned place on the card, and `pdf::seal::draw_seal` pushes that transform before drawing the same glyphs and pill. One calculation, as before, for every edge.
 
 ### One calculation for screen and paper
 
@@ -103,7 +124,7 @@ As with `PagePlan` ([Layout Engine](Layout-Engine)), there is a single geometry:
 - `rect(line, width, height, spot)` returns, in whatever unit the caller uses (pixels for an image, points for the PDF), the em size, the text origin and baseline, the pill rectangle and the ink rectangle. Everything is a fraction of the card size, so a 244 px thumbnail and a 900 dpi print put the stamp in the same relative place.
 - `paint(img, lang)` (images) and `pdf::seal::draw_seal` (PDF) draw the same `TextLine` in the same `Rect`; the pill is the same `pill()` path (`Stroke` list) in both.
 
-For the PDF, the placement is decided while preparing each image: `seal::placements(bytes, width_mm, bleed_mm, langs)` decodes the prepared image, crops its bleed and runs `place` once per language. The same image can appear in slots of different languages, and the text width changes where it fits, so `RenderOrder.languages` in `commands/export.rs` collects the languages per image key. If no placement was computed for a slot, the export falls back to `SPOTS[0]` with a pill, the safe choice on any background.
+For the PDF, the placement is decided while preparing each image: `seal::placements(bytes, width_mm, bleed_mm, langs, origin, style)` decodes the prepared image, crops its bleed and runs `place_styled` once per language with the deck's `PrintSettings.seal`. The same image can appear in slots of different languages, and the text width changes where it fits, so `RenderOrder.languages` in `commands/export.rs` collects the languages per image key. If no placement was computed for a slot, the export falls back to `SPOTS[0]` with a pill, the safe choice on any background.
 
 `place` always looks at the card at the same size: before measuring, it scales the image to `LOOK_WIDTH` (400 px wide, `Triangle` filter), whatever resolution it receives. A thumbnail (146–745 px) and a print image (300–900 dpi) therefore measure the same pixels and choose the same place and background, even when a background is right at the plain threshold. Why: it is the same rule as the one geometry for screen and paper; the preview must show the stamp exactly where it will print, and measuring at each resolution would let small differences in detail push the two to different choices.
 
@@ -127,7 +148,7 @@ The sheet line uses the interface language: `exportTo` (`src/features/export/act
 
 | Languages | Font | Why |
 |---|---|---|
-| Latin and Cyrillic (11 languages) | Montserrat, the variable font already bundled in `assets/fonts/Montserrat-Variable.ttf`, at weight `WEIGHT = 600` | The default instance of the variable font is weight 100, far too thin for 5 pt on paper. `location` sets `wght` to 600 for metrics and outlines, and the PDF embeds it with `Font::new_variable(.., [("wght", 600)])`. |
+| Latin and Cyrillic (11 languages) | Montserrat, the variable font already bundled in `assets/fonts/Montserrat-Variable.ttf`, at weight `WEIGHT = 600` (or `THIN_WEIGHT = 400` with the thin look) | The default instance of the variable font is weight 100, far too thin for 5 pt on paper; 300 is also lost on paper, so the thin look stops at 400. `location` sets `wght` for metrics and outlines (`TextLine.weight` carries it), and the PDF embeds one instance per weight used with `Font::new_variable(.., [("wght", w)])` (`pdf::seal::Fonts` keys them by language and weight). |
 | Japanese, Korean, Simplified and Traditional Chinese | `assets/seal/seal-{ja,ko,zhs,zht}.ttf`: subsets of Noto Sans JP/KR/SC/TC, already at weight 600, about 7 KB each | Montserrat has no CJK glyphs, and the full Noto CJK fonts (10–18 MB each) are downloaded separately and only on demand (`cjk_fonts.rs`). The stamp must work always, so tiny subsets with only the characters of the stamp texts are compiled into the app. |
 
 `scripts/seal-fonts.py` makes the subsets with fontTools: it downloads the same pinned Noto files as `src-tauri/assets/cjk-fonts.json` (fixed commit of google/fonts, SHA-256 checked), instances them at weight 600, keeps only the characters of the `card` and `sheet` texts of that language and writes `seal-<lang>.ttf` plus `Noto-CJK-LICENSE.txt` (OFL). The output is reproducible. Usage is in its header:
@@ -145,6 +166,7 @@ python3 -m venv /tmp/ft && /tmp/ft/bin/pip install fonttools==4.55.3
 - With `seal` set, `passthrough()` is false (the pixels change), and `render_rgba` / `render_from_image` paint the stamp on the card at its trim size **before** the bleed is added, so it never falls in what is cut off.
 - Designs do not change their fingerprint (`fingerprint`): the stamp is painted after the designer engine, onto the finished image, and is not part of the effective design, so design previews and caches are untouched.
 - `PreviewParams.seal` is optional (`#[ts(optional)]`, `serde(default)`), so older `/r/` URLs still parse.
+- The look goes in `RenderSpec.seal_style` with `skip_serializing_if = "SealStyle::is_factory"`: the factory look keeps every existing key, and another look gets its own thumbnails. The sheet thumbnail receives it in `PreviewParams.seal_style` (`slot-view.tsx` sends `settings.seal`); `card_image.rs` uses the deck's `PrintSettings.seal`, and the PNG export of designs receives it as a parameter of `design_export_png` (the deck's, from `png-dialog.tsx`).
 
 ## Flow
 
@@ -178,6 +200,12 @@ flowchart TD
 | `over_art_goes_in_a_pill` | `seal.rs` | A busy background gets the pill. |
 | `low_footer_finds_a_lower_spot` | `seal.rs` | A line of text where the usual place is pushes the stamp to a lower place that does not touch it. |
 | `painting_changes_only_the_seal_strip` | `seal.rs` | Painting changes only pixels inside the stamp box (Spanish, Japanese, Russian). |
+| `the_factory_look_is_the_default_and_is_not_written` | `seal.rs` | An empty `SealStyle` reads as the factory one and the size is always clamped to 80–150 %. |
+| `every_fixed_spot_stays_on_its_edge_at_every_size` | `seal.rs` | Every fixed place, language, weight and size (80, 100, 150 %): on the card, within the outer 8 % of its edge, vertical on the sides and horizontal at the top and bottom. |
+| `size_and_weight_change_the_line` | `seal.rs` | The thin weight narrows the Latin line and leaves the CJK one as it is; the size scales the em. |
+| `a_fixed_spot_and_the_pill_are_kept` | `seal.rs` | A fixed place is kept, with contrast on a plain border and the pill over the art; `pill` forces the pill. |
+| `on_the_sides_only_that_strip_changes` | `seal.rs` | Painted on a side, only that side's strip changes, centred along the edge. |
+| `the_frame_turns_the_same_for_box_and_transform` | `seal.rs` | `Rect::to_card` and `Rect::transform` agree on every edge. |
 | `bleed_image_placement_matches_the_card` | `seal.rs` | `placements` crops the bleed before looking. |
 | `same_input_gives_same_pixels` | `seal.rs` | Deterministic painting. |
 | `thumbnail_and_pdf_choose_the_same` | `seal.rs` | Thumbnails at 146, 244, 488 and 745 px of a 1488 px card choose the same placement as the full card. |
@@ -191,7 +219,7 @@ flowchart TD
 ## Where to start when extending
 
 - Changing a text: edit `texts.json`; if it is a `ja`, `ko`, `zhs` or `zht` text, re-run `scripts/seal-fonts.py` and commit the new subsets.
-- Changing the size or places: `SIZE` and `SPOTS` in `seal.rs`; keep `fits_a_card_without_squeezing_and_far_from_cut` passing. Because placement is computed from fractions of the card, screen and PDF follow automatically.
+- Changing the size or places: `SIZE` and `SPOTS` in `seal.rs`; keep `fits_a_card_without_squeezing_and_far_from_cut` passing. A new fixed place is a `SealPosition` variant and its `spot()`; keep `every_fixed_spot_stays_on_its_edge_at_every_size` passing. Because placement is computed from fractions of the card, screen and PDF follow automatically.
 - A new output that writes card images for people to keep or print must stamp them (`seal::paint` on the trimmed card, or `RenderSpec.seal`); a new working view must not.
 
 ## See also

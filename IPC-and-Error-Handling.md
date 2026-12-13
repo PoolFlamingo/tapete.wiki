@@ -252,7 +252,7 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 | `table_list_cards` | The deck's eligible copies with their data (`ListCard`, from Scryfall or the design) for the editor. |
 | `table_list_check` | `ListWarning[]` of a list for a format (only warnings or blocking ones, see [Game Table](Game-Table)). |
 | `table_list_save` / `table_list_delete` | Save (create or replace; returns it with its id) or delete a game list. `table_start` refuses a deck that needs a list and has none (`InvalidInput`, `reason: missing_list`) or a list that is not valid (`reason: list`). |
-| `table_playmat_get` / `table_playmat_set` / `table_playmat_settings` | The mat of a deck (`deck: null` = the general one): read, set or remove, change only veil and blur. |
+| `table_playmat_get` / `table_playmat_set` / `table_playmat_settings` | The mat of a deck (`deck: null` = the general one): read, set or remove, change only veil and blur. Both setting commands take `look: PlaymatLook` (`veil`, `blur`, `veilRadius`, `blurRadius`), clamped by Rust. |
 | `table_playmat_in_game` | With a game open, takes the deck's current mat (its own or the general one) into the game with `Action::ChangePlaymat`, so the other players see it; nothing if there is no game or it did not change. Veil and blur do not travel. |
 | `table_dice_get` / `table_dice_set` / `table_dice_image` | The look of the player's dice and coin (`DiceLookView`): read, save (colours checked), set or remove the image of their own. |
 

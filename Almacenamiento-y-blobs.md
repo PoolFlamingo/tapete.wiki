@@ -273,7 +273,7 @@ Se accede mediante `store/settings.rs` (`get`, `set`, upsert) y, desde la pantal
 | `generic_back_blob` | `BlobStore::generic_back` | Hash del reverso genérico; lo protege de la recolección. |
 | `blob_refs_v1` | `decks::backfill_refs` | Marca que `blob_refs` ya se rellenó. |
 | `import_folder`, `export_folder` | `commands/folders.rs` | Última carpeta usada por los diálogos de fichero de importar / exportar (se guardan por separado). |
-| `table.playmat.<id del deck>`, `table.playmat` | `table/playmat.rs` | El tapete de la mesa de juego de un deck, o el general: JSON `{ blob, veil, blur }`. La clave del deck se borra en `decks::delete`. |
+| `table.playmat.<id del deck>`, `table.playmat` | `table/playmat.rs` | El tapete de la mesa de juego de un deck, o el general: JSON `{ blob, veil, blur, veilRadius, blurRadius }` (los radios valen 100 si faltan, como en los tapetes guardados antes de que existieran). La clave del deck se borra en `decks::delete`. |
 | `table.dice` | `table/dice.rs` | El aspecto de los dados y la moneda del jugador (`DiceLook`, JSON). |
 | `net.nickname`, `net.avatar` | `net/identity.rs` | El nombre del equipo al pasar decks (vacío: el del sistema, `transfer::device_name`) y la huella del blob del avatar. |
 | `friends.active`, `friends.cursor`, `friends.hello`, `friends.code` | `friends/` | Amigos: si la persona aceptó usar el servidor (`"1"`), el cursor de `sync`, la huella del último `hello` y el código de amigo de este equipo. Los tres últimos se vacían al salir o al importar otra identidad ([Amigos y mensajes](Amigos-y-mensajes)). |

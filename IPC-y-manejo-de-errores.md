@@ -252,7 +252,7 @@ Los ficheros están bajo `src-tauri/src/commands/`. «Trabajo» significa que el
 | `table_list_cards` | Las copias elegibles del deck con sus datos (`ListCard`, de Scryfall o del diseño) para el editor. |
 | `table_list_check` | Los `ListWarning[]` de una lista para un formato (avisos o que impiden, véase [Mesa de juego](Mesa-de-juego)). |
 | `table_list_save` / `table_list_delete` | Guarda (crea o sustituye; la devuelve con su id) o borra una lista para jugar. `table_start` rechaza un deck que necesita lista y no la tiene (`InvalidInput`, `reason: missing_list`) o una lista que no vale (`reason: list`). |
-| `table_playmat_get` / `table_playmat_set` / `table_playmat_settings` | El tapete de un deck (`deck: null` = el general): leerlo, ponerlo o quitarlo, cambiar solo el velo y el desenfoque. |
+| `table_playmat_get` / `table_playmat_set` / `table_playmat_settings` | El tapete de un deck (`deck: null` = el general): leerlo, ponerlo o quitarlo, cambiar solo el velo y el desenfoque. Los dos comandos que lo cambian reciben `look: PlaymatLook` (`veil`, `blur`, `veilRadius`, `blurRadius`), que Rust mete en su rango. |
 | `table_playmat_in_game` | Con una partida abierta, lleva a ella el tapete que tiene ahora el deck (el suyo o el general) con `Action::ChangePlaymat`, para que lo vean los demás jugadores; nada si no hay partida o no cambió. El velo y el desenfoque no viajan. |
 | `table_dice_get` / `table_dice_set` / `table_dice_image` | El aspecto de los dados y la moneda del jugador (`DiceLookView`): leerlo, guardarlo (con los colores comprobados), poner o quitar la imagen propia. |
 

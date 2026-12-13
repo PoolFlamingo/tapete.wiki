@@ -273,7 +273,7 @@ Accessed through `store/settings.rs` (`get`, `set`, upsert) and, from the screen
 | `generic_back_blob` | `BlobStore::generic_back` | Hash of the generic back; protects it from GC. |
 | `blob_refs_v1` | `decks::backfill_refs` | Marks that `blob_refs` was backfilled. |
 | `import_folder`, `export_folder` | `commands/folders.rs` | Last folder used by import / export file dialogs (kept separately). |
-| `table.playmat.<deck id>`, `table.playmat` | `table/playmat.rs` | The game table mat of a deck, or the general one: JSON `{ blob, veil, blur }`. The deck key is removed in `decks::delete`. |
+| `table.playmat.<deck id>`, `table.playmat` | `table/playmat.rs` | The game table mat of a deck, or the general one: JSON `{ blob, veil, blur, veilRadius, blurRadius }` (the radii default to 100 when missing, as in mats saved before them). The deck key is removed in `decks::delete`. |
 | `table.dice` | `table/dice.rs` | The look of the player's dice and coin (`DiceLook`, JSON). |
 | `net.nickname`, `net.avatar` | `net/identity.rs` | The device's name when passing decks (empty: the system's, `transfer::device_name`) and the avatar blob hash. |
 | `friends.active`, `friends.cursor`, `friends.hello`, `friends.code` | `friends/` | Friends: whether the person accepted using the server (`"1"`), the `sync` cursor, the fingerprint of the last `hello` and this device's friend code. The last three are emptied on leaving or importing another identity ([Friends and Messages](Friends-and-Messages)). |

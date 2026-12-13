@@ -28,7 +28,7 @@ Decisión: la lógica de los botones vive en `actions.ts`, fuera de los componen
 `DecklistPanel` es un `ResizablePanelGroup` vertical (`react-resizable-panels`, con la disposición guardada en `localStorage` bajo `proxybuilder.panel-lista`) con dos paneles:
 
 1. `list`: el cuadro de texto `ListEditor`. El usuario puede ajustar su altura con el tirador.
-2. `options`: una franja fija (contador de líneas, «Cargar lista», «Añadir», casilla «Añadir tokens automáticamente», «Detectar fichas») y, debajo, un `ScrollArea` compartido con tres `DetailSection`es plegables: «Importar desde URL», «Imágenes propias», «Opciones».
+2. `options`: una franja fija (contador de líneas, «Cargar lista», «Añadir», casilla «Añadir tokens automáticamente», «Detectar fichas») y, debajo, un `ScrollArea` compartido con cuatro `FieldSection` plegables: «Importar desde URL», «Imágenes propias», «Listas para jugar» (solo con un deck abierto) y «Opciones». «Listas para jugar» enseña las listas del deck con `GameListRows` (`features/table/lists/game-lists.tsx`): cada una abre el editor de la mesa, «Nueva lista para jugar…» crea una, y se relee cada vez que se ha guardado el deck; véase [Mesa de juego](Mesa-de-juego).
 
 Botones de la cabecera: «Sets» (abre el [Explorador de sets](Explorador-de-sets) con `useUi.getState().open({ kind: "sets" })`), «Ejemplo» (`setWithoutHistory({ decklistText: EXAMPLE })`), «Limpiar» (vacía solo el cuadro de texto; las cartas del mazo no se tocan).
 

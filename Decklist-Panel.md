@@ -28,7 +28,7 @@ Decision: the button logic lives in `actions.ts`, outside the components. Why: t
 `DecklistPanel` is a vertical `ResizablePanelGroup` (`react-resizable-panels`, layout persisted in `localStorage` under `proxybuilder.panel-lista`) with two panels:
 
 1. `list`: the `ListEditor` text box. Its height is user-adjustable through the handle.
-2. `options`: a fixed strip (line count, "Load list", "Add", "Add tokens automatically" checkbox, "Detect tokens") and, below it, a shared `ScrollArea` with four collapsible `FieldSection`s: "Import from URL", "Custom images", "Game lists" (only with a deck open) and "Options". "Game lists" shows the deck's game lists through `GameListRows` (`features/table/lists/game-lists.tsx`): each one opens the editor of the table, "New game list…" makes one, and it is reread whenever the deck has been saved; see [Game Table](Game-Table).
+2. `options`: a fixed strip (line count, "Load list", "Add", "Add tokens automatically" checkbox, "Detect tokens") and, below it, a shared `ScrollArea` with four collapsible `FieldSection`s: "Import from URL", "Custom images", "Game lists" (only with a deck open) and "Options". "Game lists" shows the deck's game lists through `GameListRows` (`features/table/lists/game-lists.tsx`): each one opens the editor of the table (the total price beside it opens the price breakdown), "New game list…" makes one, and it is reread whenever the deck has been saved; see [Game Table](Game-Table).
 
 Header buttons: "Sets" (opens the [Set Browser](Set-Browser) via `useUi.getState().open({ kind: "sets" })`), "Example" (`setWithoutHistory({ decklistText: EXAMPLE })`), "Clear" (empties only the text box; the deck's cards are untouched).
 

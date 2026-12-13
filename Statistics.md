@@ -12,8 +12,8 @@ Source: `src-tauri/crates/proxy-core/src/stats/` (`mod.rs`, `roles.rs`, `mana.rs
 
 ```mermaid
 flowchart LR
-    UI["StatsDialog (7 tabs)"] -->|"call deck_stats(cards, kind)"| CMD["commands/stats.rs: compute"]
-    CMD --> CU["model::counted(cards)"]
+    UI["StatsDialog (7 tabs)"] -->|"call deck_stats(cards, kind, list)"| CMD["commands/stats.rs: compute / compute_list"]
+    CMD --> CU["whole deck: model::counted(cards); a list: in_list(cards, list)"]
     CU --> CACHE["scryfall cache (SQLite)"]
     CACHE -->|"missing / older than 24 h / no oracle text"| NET["/cards/collection, 75 per batch"]
     CMD --> IN["Vec<StatInput>"]
@@ -42,19 +42,28 @@ Boundary rule (Decision): the core (`proxy-core`) has no Tauri, no network, no d
 
 Entry points:
 
-- `deck_stats(cards: Vec<DeckCard>, kind: Option<DeckKind>) -> AppResult<DeckStats>` (async Tauri command; uses the real Scryfall client).
+- `deck_stats(cards: Vec<DeckCard>, kind: Option<DeckKind>, list: Option<GameList>) -> AppResult<DeckStats>` (async Tauri command; uses the real Scryfall client). Without `list`, `compute`; with it, `compute_list` (see [One game list](#one-game-list)).
+- `deck_list_prices(deck: String, lists: Vec<GameList>) -> AppResult<Vec<ListPrices>>`: the price of each list over the saved deck, in the same order (game list rows and editor).
 - `compute_offline(db, cards)` (crate-visible): same computation with `Offline`, a `CardApi` whose every call fails with `Network`, so only the cache is used. The deck library (`library.rs` `details_of`) uses this to compute colours, price and so on without network and quickly ([Deck Library](Deck-Library)).
 - `compute(db, api, cards, kind)` is generic over `CardApi` so tests inject a fake Scryfall.
 
-Steps in `compute`:
+`compute` and `compute_list` share two stages: `card_data(db, api, cards)` gathers the Scryfall data and English prices (steps 2 to 5) and `count(cards, data, kind, set_aside)` builds the input and calls the core (steps 6 and 7). Steps:
 
-1. `counted(cards)`.
+1. `counted(cards)` (a list uses `in_list` instead).
 2. For each counted card that links to a Scryfall card (`scryfall_id_of`: `Scryfall` and `Token` sources, and `Custom` with a `scryfallId`; blanks and unlinked customs have none), look it up in the cache (`scryfall::cache::read`). A cached card is "fresh" if fetched less than 24 h ago (`PRICES_TTL_MS`) AND `keywords.is_some()` (a marker that the entry was stored after the app started keeping oracle text; older entries are refetched). Stale or missing ids go into a request list; stale data is still used meanwhile.
 3. Request the list through `/cards/collection` in batches of 75 (`PER_BATCH`), saving results back to the cache. On any error (offline) the loop stops with a warning log and the stats are computed from what the cache has: the dialog never fails because of the network.
 4. **English price fallback.** Scryfall gives no prices to non-English printings. For each non-English card with neither EUR nor USD (foil prices count, see below) and a known set, look up the English printing with the same set and collector number (`cache::read_printing(set, number, "en")`, fresh within 24 h, otherwise requested by `Identifier::SetNumber`). `stat_input()` then uses the English printing's prices only when the card itself has none (test `own_price_wins_over_english`).
 5. Price choice (`prices()`): `eur` else `eur_foil`, `usd` else `usd_foil` (some printings exist only in foil).
 6. Build one `StatInput` per counted card that is not a blank: from the Scryfall card (`stat_input()`: colours from the card or its first face, `full_text()` as oracle text, `cost()` as mana cost of the front face, power/toughness fallback to the first face, `game_changer`, legalities...). Tokens: `Token` source, or a linked card whose type line starts with `Token`, or a custom card from an external source with a token type line. Cards without Scryfall data become an empty `StatInput` with only `id`, `name` and `is_token`: counted as "unknown".
 7. `stats(&stat_input, kind)`; then set `set_aside`.
+
+## One game list
+
+The statistics can be of one of the deck's game lists ([Game Table](Game-Table)) instead of the whole deck, to see how that particular build performs.
+
+- **What counts** (`in_list`): exactly the copies the list names, commanders included, **whatever their mark** (variant, optional, sideboard): the list is what is played, so `counted` does not apply and `setAside` stays at zero. The exception is a copy marked as «copy» (it acts as a token at the table and does not go with the list). Ids that are no longer in the deck are ignored. Tokens cannot be in a list, so a list has none.
+- **Kind**: a list with a commander is Commander (`detectedKind` too), even if it is half made and far from 100; a format chosen by hand still rules. Without a commander it is deduced from the list's cards (`deduce`).
+- **Prices** (`list_prices`): `card_data` runs once over the union of all the lists, so Scryfall is asked once however many there are, then each list is counted on its own. `ListPrices { prices, cards, unknownCards }` is what the list rows, the list editor (over the current, unsaved selection) and the price breakdown need; `unknownCards` are the copies without Scryfall data, which are not in the total.
 
 ## The core: `stats()` (`proxy-core/src/stats/mod.rs`)
 
@@ -108,7 +117,7 @@ Hypergeometric distribution with log-binomials (`ln_comb`). `exact_one(total, su
 
 ## Screen: `src/features/stats/`
 
-`StatsDialog` (`stats-dialog.tsx`) opens when `useUi.dialog?.kind === "stats"` (button in the preview toolbar, disabled for an empty deck). On open (and whenever the deck's cards or the chosen kind change) it calls `deck_stats` with the card list from the deck store; a `isCurrent` flag discards late answers. It shows a spinner (and keeps showing the previous result while refreshing), a deck-kind selector ("Automatic: <detected>", Commander 100, Constructed 60, Limited 40), and a EUR/USD toggle that only affects display. If `deck_stats` fails, the error is shown with «Retry», which repeats the call (an `attempt` counter in the effect's dependencies) instead of forcing the dialog to be closed and opened again.
+`StatsDialog` (`stats-dialog.tsx`) opens when `useUi.dialog?.kind === "stats"` (button in the preview toolbar, disabled for an empty deck). On open (and whenever the deck's cards or the chosen kind change) it calls `deck_stats` with the card list from the deck store; a `isCurrent` flag discards late answers. It shows a spinner (and keeps showing the previous result while refreshing), a deck-kind selector ("Automatic: <detected>", Commander 100, Constructed 60, Limited 40), and a EUR/USD toggle that only affects display (`CurrencyToggle`; the choice is `useCurrency` in `currency.ts`, remembered in `localStorage` as `proxybuilder.currency` and shared with the game list prices). When the deck has game lists there is one more selector, before the format one: «Whole deck» (the default every time the dialog opens) or one of the lists, which is passed to `deck_stats` as `list`; every tab is then about that list. If `deck_stats` fails, the error is shown with «Retry», which repeats the call (an `attempt` counter in the effect's dependencies) instead of forcing the dialog to be closed and opened again.
 
 | Tab | File | Shows |
 |---|---|---|
@@ -117,7 +126,7 @@ Hypergeometric distribution with log-binomials (`ln_comb`). `exact_one(total, su
 | Types | `types.tsx` | Types, rarity, creatures (average power/toughness, power histogram), subtypes, keywords, sets and date range |
 | Functions | `roles.tsx` | Count per function with expandable card lists |
 | Probabilities | `probabilities.tsx` | Opening-hand land distribution, land drops by turn, draw calculator (function or card, play/draw, turn) |
-| Prices | `prices.tsx` | Total, average, most expensive, without price, by type, price buckets, card table sorted by total price |
+| Prices | `prices.tsx` | Total, average, most expensive, without price, by type, price buckets, card table sorted by total price (`PriceList`, also the game lists' price breakdown) |
 | Legality | `legality.tsx` | Per-format legality with offenders, construction problems, Commander bracket details |
 
 Shared pieces are in `parts.tsx` (`StatFigure`, `FilterBlock`, `FriendList`, `CardList`). Prices are formatted by `currencyFormat(lang, currency)` (`texts.ts`) and the release dates in `types.tsx` by `toLocaleDateString`, both with `localeOf(lang)` (`src/lib/languages.ts`), so they follow the interface language. `CardList` and the price table have a "select these cards in the deck" button: `selectInDeck(ids, text)` selects those copies in the preview, closes the dialog and announces it (this is why `CardCount`/`CardPrice` carry copy `ids`). `texts.ts` holds the display names and colours (`COLORS`, `TYPES`, `RARITIES`, `ROLES`, `DECK_KIND_NAMES`, `BRACKETS`, `currencyFormat`) and all strings go through `t()`; Rust returns keys, never prose. Screenshots: `docs/screenshots/en/stats-{summary,roles,odds,prices}.jpg`.
@@ -125,7 +134,7 @@ Shared pieces are in `parts.tsx` (`StatFigure`, `FilterBlock`, `FriendList`, `Ca
 ## Tests
 
 - Core: `stats/mod.rs` tests (`counts_curve_colors_types_and_price`, `deck_odds`, `deck_kind_and_its_problems`, `bracket_level`, `karsten_lands`, `the_main_type`, `empty_deck_is_legal_nowhere`), `roles.rs` (`ramp`, `draw_removal_and_wipe`, `tutors_and_the_rest`, `cases_from_a_real_deck`, `every_pattern_compiles`, `unlimited_copies`), `probability.rs` (`the_hypergeometric`, `grows_with_views`, `more_cards_than_there_are`), `mana.rs` (`reads_the_symbols`).
-- App: `commands/stats.rs` tests with a fake Scryfall (`requests_only_stale_cards_at_once`, `old_prices_and_old_cache_are_refetched`, `offline_counts_from_cache`, `over_75_cards_go_in_batches`, `a_priceless_printing_uses_the_english_price`, `tokens_custom_cards_and_gaps`, `marked_cards_do_not_count_for_deck`, `an_empty_deck_requests_nothing`).
+- App: `commands/stats.rs` tests with a fake Scryfall (`requests_only_stale_cards_at_once`, `old_prices_and_old_cache_are_refetched`, `offline_counts_from_cache`, `over_75_cards_go_in_batches`, `a_priceless_printing_uses_the_english_price`, `tokens_custom_cards_and_gaps`, `marked_cards_do_not_count_for_deck`, `an_empty_deck_requests_nothing`, `a_list_counts_exactly_its_cards_marked_or_not`, `several_list_prices_ask_scryfall_once`).
 - Frontend: `src/features/stats/__tests__/texts.test.ts`.
 
 ## Where to start when extending
@@ -139,6 +148,7 @@ Shared pieces are in `parts.tsx` (`StatFigure`, `FilterBlock`, `FriendList`, `Ca
 - [Scryfall Integration](Scryfall-Integration)
 - [Deck Model](Deck-Model)
 - [Deck Library](Deck-Library)
+- [Game Table](Game-Table)
 - [Export](Export)
 - [Live Preview](Live-Preview)
 - [Internationalization](Internationalization)

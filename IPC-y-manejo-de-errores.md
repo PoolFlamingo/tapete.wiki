@@ -158,7 +158,8 @@ Los ficheros están bajo `src-tauri/src/commands/`. «Trabajo» significa que el
 
 | Comando | Función |
 |---|---|
-| `deck_stats` | `DeckStats` para unas cartas y un `DeckKind` opcional; pide a `/cards/collection` de Scryfall los datos que faltan o están caducados (más de 24 h). |
+| `deck_stats` | `DeckStats` para unas cartas y un `DeckKind` opcional, del deck entero o de una `GameList`; pide a `/cards/collection` de Scryfall los datos que faltan o están caducados (más de 24 h). |
+| `deck_list_prices` | `Vec<ListPrices>`: el precio de cada `GameList` que se le pasa sobre un deck guardado, en el mismo orden; pregunta a Scryfall una sola vez para todas. |
 
 **Identificar y vincular cartas propias** (`identify.rs`; véase [Identificación de cartas y OCR](Identificación-de-cartas-y-OCR))
 

@@ -12,8 +12,8 @@ Código fuente: `src-tauri/crates/proxy-core/src/stats/` (`mod.rs`, `roles.rs`, 
 
 ```mermaid
 flowchart LR
-    UI["StatsDialog (7 pestañas)"] -->|"llama a deck_stats(cards, kind)"| CMD["commands/stats.rs: compute"]
-    CMD --> CU["model::counted(cards)"]
+    UI["StatsDialog (7 pestañas)"] -->|"llama a deck_stats(cards, kind, list)"| CMD["commands/stats.rs: compute / compute_list"]
+    CMD --> CU["deck entero: model::counted(cards); una lista: in_list(cards, list)"]
     CU --> CACHE["caché de Scryfall (SQLite)"]
     CACHE -->|"falta / más de 24 h / sin texto de reglas"| NET["/cards/collection, 75 por lote"]
     CMD --> IN["Vec<StatInput>"]
@@ -42,19 +42,28 @@ Regla de frontera (Decisión): el core (`proxy-core`) no tiene Tauri, ni red, ni
 
 Puntos de entrada:
 
-- `deck_stats(cards: Vec<DeckCard>, kind: Option<DeckKind>) -> AppResult<DeckStats>` (comando de Tauri asíncrono; usa el cliente real de Scryfall).
+- `deck_stats(cards: Vec<DeckCard>, kind: Option<DeckKind>, list: Option<GameList>) -> AppResult<DeckStats>` (comando de Tauri asíncrono; usa el cliente real de Scryfall). Sin `list`, `compute`; con ella, `compute_list` (ver [Una lista para jugar](#una-lista-para-jugar)).
+- `deck_list_prices(deck: String, lists: Vec<GameList>) -> AppResult<Vec<ListPrices>>`: el precio de cada lista sobre el deck guardado, en el mismo orden (filas de las listas y su editor).
 - `compute_offline(db, cards)` (visible en el crate): el mismo cálculo con `Offline`, un `CardApi` cuyas llamadas fallan todas con `Network`, de modo que solo se usa la caché. La biblioteca de mazos (`details_of` de `library.rs`) lo usa para calcular colores, precio, etc. sin red y deprisa ([Biblioteca de mazos](Biblioteca-de-mazos)).
 - `compute(db, api, cards, kind)` es genérica sobre `CardApi` para que los tests inyecten un Scryfall falso.
 
-Pasos de `compute`:
+`compute` y `compute_list` comparten dos fases: `card_data(db, api, cards)` reúne los datos de Scryfall y los precios en inglés (pasos 2 a 5) y `count(cards, data, kind, set_aside)` monta la entrada y llama al core (pasos 6 y 7). Pasos:
 
-1. `counted(cards)`.
+1. `counted(cards)` (una lista usa `in_list`).
 2. Para cada carta contada que enlaza con una carta de Scryfall (`scryfall_id_of`: las fuentes `Scryfall` y `Token`, y `Custom` con un `scryfallId`; las cartas en blanco y las propias sin vincular no lo tienen), la busca en la caché (`scryfall::cache::read`). Una carta cacheada está «fresca» si se descargó hace menos de 24 h (`PRICES_TTL_MS`) Y `keywords.is_some()` (una señal de que la entrada se guardó después de que la app empezara a conservar el texto de reglas; las entradas más antiguas se vuelven a pedir). Los ids caducados o ausentes van a una lista de peticiones; mientras tanto se siguen usando los datos caducados.
 3. Pide la lista por `/cards/collection` en lotes de 75 (`PER_BATCH`), guardando los resultados de vuelta en la caché. Ante cualquier error (sin conexión) el bucle se detiene con un log de aviso y las estadísticas se calculan con lo que tiene la caché: el diálogo nunca falla por culpa de la red.
 4. **Precio alternativo inglés.** Scryfall no da precios a las impresiones que no están en inglés. Para cada carta que no esté en inglés y no tenga ni EUR ni USD (los precios foil cuentan, véase más abajo) y tenga un set conocido, busca la impresión inglesa con el mismo set y número de coleccionista (`cache::read_printing(set, number, "en")`, fresca dentro de 24 h, si no se pide por `Identifier::SetNumber`). Entonces `stat_input()` usa los precios de la impresión inglesa solo cuando la propia carta no tiene ninguno (test `own_price_wins_over_english`).
 5. Elección del precio (`prices()`): `eur` y si no `eur_foil`, `usd` y si no `usd_foil` (algunas impresiones existen solo en foil).
 6. Construye un `StatInput` por cada carta contada que no sea en blanco: a partir de la carta de Scryfall (`stat_input()`: colores de la carta o de su primera cara, `full_text()` como texto de reglas, `cost()` como coste de maná de la cara frontal, poder/resistencia con la primera cara como alternativa, `game_changer`, legalidades...). Fichas: la fuente `Token`, o una carta vinculada cuya línea de tipo empieza por `Token`, o una carta propia de una fuente externa con una línea de tipo de ficha. Las cartas sin datos de Scryfall se convierten en un `StatInput` vacío con solo `id`, `name` e `is_token`: se cuentan como «desconocidas».
 7. `stats(&stat_input, kind)`; después se rellena `set_aside`.
+
+## Una lista para jugar
+
+Las estadísticas pueden ser de una de las listas para jugar del deck ([Mesa de juego](Mesa-de-juego)) en vez del deck entero, para ver cómo rinde esa versión concreta.
+
+- **Qué cuenta** (`in_list`): exactamente las copias que nombra la lista, comandantes incluidos, **tengan la marca que tengan** (variante, opcional, banquillo): la lista es lo que se juega, así que no se aplica `counted` y `setAside` queda a cero. La excepción es una copia marcada como «copia» (en la mesa hace de ficha y no va con la lista). Los ids que ya no están en el deck se ignoran. Una ficha no puede estar en una lista, así que una lista no tiene ninguna.
+- **Clase de deck**: una lista con comandante es Commander (también `detectedKind`), aunque esté a medias y lejos de las 100; el formato elegido a mano sigue mandando. Sin comandante se deduce de las cartas de la lista (`deduce`).
+- **Precios** (`list_prices`): `card_data` se ejecuta una sola vez sobre la unión de todas las listas, así a Scryfall se le pregunta una vez haya las que haya, y luego cada lista se cuenta aparte. `ListPrices { prices, cards, unknownCards }` es lo que necesitan las filas de las listas, el editor (sobre la selección actual, sin guardar) y el desglose de precios; `unknownCards` son las copias sin datos de Scryfall, que no están en el total.
 
 ## El core: `stats()` (`proxy-core/src/stats/mod.rs`)
 
@@ -108,7 +117,7 @@ Distribución hipergeométrica con log-binomiales (`ln_comb`). `exact_one(total,
 
 ## Pantalla: `src/features/stats/`
 
-`StatsDialog` (`stats-dialog.tsx`) se abre cuando `useUi.dialog?.kind === "stats"` (botón de la barra de herramientas de la vista previa, desactivado con un mazo vacío). Al abrirse (y siempre que cambien las cartas del mazo o la clase elegida) llama a `deck_stats` con la lista de cartas del store del mazo; una bandera `isCurrent` descarta las respuestas tardías. Muestra un spinner (y sigue mostrando el resultado anterior mientras se actualiza), un selector de clase de mazo («Automático: <detectado>», «Commander (100)», «Construido (60)», «Limitado (40)») y un interruptor EUR/USD que solo afecta a la visualización. Si `deck_stats` falla, se enseña el error con «Reintentar», que repite la llamada (un contador `attempt` en las dependencias del efecto) en vez de obligar a cerrar y abrir el diálogo.
+`StatsDialog` (`stats-dialog.tsx`) se abre cuando `useUi.dialog?.kind === "stats"` (botón de la barra de herramientas de la vista previa, desactivado con un mazo vacío). Al abrirse (y siempre que cambien las cartas del mazo o la clase elegida) llama a `deck_stats` con la lista de cartas del store del mazo; una bandera `isCurrent` descarta las respuestas tardías. Muestra un spinner (y sigue mostrando el resultado anterior mientras se actualiza), un selector de clase de mazo («Automático: <detectado>», «Commander (100)», «Construido (60)», «Limitado (40)») y un interruptor EUR/USD que solo afecta a la visualización (`CurrencyToggle`; la elección es `useCurrency` en `currency.ts`, se recuerda en `localStorage` como `proxybuilder.currency` y la comparten los precios de las listas para jugar). Si el deck tiene listas para jugar hay un selector más, antes del de formato: «Ver completo» (lo que viene al abrir el diálogo) o una de las listas, que se pasa a `deck_stats` como `list`; entonces todas las pestañas son de esa lista. Si `deck_stats` falla, se enseña el error con «Reintentar», que repite la llamada (un contador `attempt` en las dependencias del efecto) en vez de obligar a cerrar y abrir el diálogo.
 
 | Pestaña | Fichero | Muestra |
 |---|---|---|
@@ -117,7 +126,7 @@ Distribución hipergeométrica con log-binomiales (`ln_comb`). `exact_one(total,
 | Tipos | `types.tsx` | Tipos, rareza, criaturas (poder/resistencia medios, histograma de poder), subtipos, palabras clave, sets y rango de fechas |
 | Funciones | `roles.tsx` | Recuento por función con listas de cartas desplegables |
 | Probabilidades | `probabilities.tsx` | Distribución de tierras de la mano inicial, jugadas de tierra por turno, calculadora de robo (función o carta, jugando primero/robando primero, turno) |
-| Precios | `prices.tsx` | Total, media, la más cara, sin precio, por tipo, tramos de precio, tabla de cartas ordenada por precio total |
+| Precios | `prices.tsx` | Total, media, la más cara, sin precio, por tipo, tramos de precio, tabla de cartas ordenada por precio total (`PriceList`, también el desglose de precios de las listas para jugar) |
 | Legalidad | `legality.tsx` | Legalidad por formato con infractoras, problemas de construcción, detalles del bracket de Commander |
 
 Las piezas compartidas están en `parts.tsx` (`StatFigure`, `FilterBlock`, `FriendList`, `CardList`). Los precios los formatea `currencyFormat(lang, currency)` (`texts.ts`) y las fechas de salida de `types.tsx`, `toLocaleDateString`, los dos con `localeOf(lang)` (`src/lib/languages.ts`), así que siguen el idioma de la interfaz. `CardList` y la tabla de precios tienen un botón «seleccionar estas cartas en el deck»: `selectInDeck(ids, text)` selecciona esas copias en la vista previa, cierra el diálogo y lo anuncia (por eso `CardCount`/`CardPrice` llevan los `ids` de las copias). `texts.ts` contiene los nombres de visualización y los colores (`COLORS`, `TYPES`, `RARITIES`, `ROLES`, `DECK_KIND_NAMES`, `BRACKETS`, `currencyFormat`) y todas las cadenas pasan por `t()`; Rust devuelve claves, nunca prosa. Capturas: `docs/screenshots/stats-{summary,roles,odds,prices}.jpg`.
@@ -125,7 +134,7 @@ Las piezas compartidas están en `parts.tsx` (`StatFigure`, `FilterBlock`, `Frie
 ## Tests
 
 - Core: tests de `stats/mod.rs` (`counts_curve_colors_types_and_price`, `deck_odds`, `deck_kind_and_its_problems`, `bracket_level`, `karsten_lands`, `the_main_type`, `empty_deck_is_legal_nowhere`), `roles.rs` (`ramp`, `draw_removal_and_wipe`, `tutors_and_the_rest`, `cases_from_a_real_deck`, `every_pattern_compiles`, `unlimited_copies`), `probability.rs` (`the_hypergeometric`, `grows_with_views`, `more_cards_than_there_are`), `mana.rs` (`reads_the_symbols`).
-- App: tests de `commands/stats.rs` con un Scryfall falso (`requests_only_stale_cards_at_once`, `old_prices_and_old_cache_are_refetched`, `offline_counts_from_cache`, `over_75_cards_go_in_batches`, `a_priceless_printing_uses_the_english_price`, `tokens_custom_cards_and_gaps`, `marked_cards_do_not_count_for_deck`, `an_empty_deck_requests_nothing`).
+- App: tests de `commands/stats.rs` con un Scryfall falso (`requests_only_stale_cards_at_once`, `old_prices_and_old_cache_are_refetched`, `offline_counts_from_cache`, `over_75_cards_go_in_batches`, `a_priceless_printing_uses_the_english_price`, `tokens_custom_cards_and_gaps`, `marked_cards_do_not_count_for_deck`, `an_empty_deck_requests_nothing`, `a_list_counts_exactly_its_cards_marked_or_not`, `several_list_prices_ask_scryfall_once`).
 - Frontend: `src/features/stats/__tests__/texts.test.ts`.
 
 ## Por dónde empezar para ampliarlo
@@ -139,6 +148,7 @@ Las piezas compartidas están en `parts.tsx` (`StatFigure`, `FilterBlock`, `Frie
 - [Integración con Scryfall](Integración-con-Scryfall)
 - [Modelo del mazo](Modelo-del-mazo)
 - [Biblioteca de mazos](Biblioteca-de-mazos)
+- [Mesa de juego](Mesa-de-juego)
 - [Exportación](Exportación)
 - [Vista previa en vivo](Vista-previa-en-vivo)
 - [Internacionalización](Internacionalización)

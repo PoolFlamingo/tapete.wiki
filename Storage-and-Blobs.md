@@ -36,7 +36,8 @@ Migrations are `include_str!` SQL files listed in order in `MIGRATIONS` (`store/
 | 12 | `0012_clase_deck.sql` | Column `decks.kind_override` (deck format chosen by hand: `commander`, `constructed`, `limited`; `NULL` means "deduced from the cards"). Separate from `updated_at` like the language ([Deck Library](Deck-Library)). |
 | 13 | `0013_english_names.sql` | Renames the Spanish tables, columns and indexes of 4.1 to English (`deck_listas` to `deck_game_lists`, `partidas`/`partida_decks`/`partida_imagenes` to `games`/`game_decks`/`game_images`, `deck_linaje` to `deck_lineage`, `amigos_mensajes`/`amigos_claves`/`amigos_alias` to `friend_messages`/`friend_keys`/`friend_aliases`), the stored message `kind` and `status` values, and the `blob_refs` owners (`mesa` to `table`, `red` to `net`, `dados` to `dice`). Text a person wrote is never touched. |
 | 14 | `0014_english_settings.sql` | Renames the keys of `app_settings` (see [`app_settings`](#app_settings-keyvalue-in-sqlite)); only the keys change, and a key already written under the new name wins. |
-| 15 | `0015_price_basis.sql` | `scryfall_price_basis`: the price of each card (by oracle id) on its cheapest or most expensive printing, a cache like `scryfall_cards` (see [Statistics](Statistics)). |
+| 15 | `0015_price_basis.sql` | `scryfall_price_basis` as 4.2.6 had it: both currencies in one row per card and basis. Replaced by 16. |
+| 16 | `0016_price_basis_by_currency.sql` | Drops and recreates `scryfall_price_basis`: one row per card (oracle id), printing and currency, with where each price is from; a cache like `scryfall_cards`, so nothing is lost (see [Statistics](Statistics)). |
 
 The files of migrations 1 to 12 are as they shipped, so their rows above name the tables as they were created then; the tables below show the names after migration 13. JSON stored inside columns (`card_json`, `settings_json`, the game records…) is not rewritten: the code reads both spellings.
 

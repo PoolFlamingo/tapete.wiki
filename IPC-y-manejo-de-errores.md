@@ -100,7 +100,8 @@ Los ficheros están bajo `src-tauri/src/commands/`. «Trabajo» significa que el
 | `deck_create` | Mazo nuevo vacío con el reverso genérico de la app. |
 | `deck_open` | Carga un mazo (y lo registra como abierto). |
 | `deck_peek` | Carga un mazo sin registrarlo como abierto (selector de portada). |
-| `deck_details` | Colores, clase, precio, idiomas y formatos de los mazos (todos si `ids` está vacío), a partir de la caché de Scryfall, sin red. |
+| `deck_details` | Colores, clase, precio, idiomas y formatos de los mazos (todos si `ids` está vacío), a partir de la caché de Scryfall, sin red; el precio en la impresión de `basis` (`PriceBasis`, la más barata por defecto). |
+| `deck_prices_warm` | Pide a Scryfall, para la biblioteca, los precios en la impresión de `basis` de las cartas que no tienen ninguno guardado; `true` si llegó algo nuevo. |
 | `deck_save` | Persiste el mazo; devuelve `SaveResult { updatedAt }`. Lo llama el autoguardado. |
 | `deck_rename` / `deck_duplicate` / `deck_delete` | Renombrar un mazo, copiarlo con un nombre nuevo, borrarlo. |
 | `tag_list` / `tag_create` / `tag_update` / `tag_delete` | Etiquetas del usuario (`create` devuelve la etiqueta existente si el nombre ya existe). |
@@ -158,7 +159,7 @@ Los ficheros están bajo `src-tauri/src/commands/`. «Trabajo» significa que el
 
 | Comando | Función |
 |---|---|
-| `deck_stats` | `DeckStats` para unas cartas y un `DeckKind` opcional, del deck entero o de una `GameList`; pide a `/cards/collection` de Scryfall los datos que faltan o están caducados (más de 24 h). |
+| `deck_stats` | `DeckStats` para unas cartas y un `DeckKind` opcional, del deck entero o de una `GameList`; pide a `/cards/collection` de Scryfall los datos que faltan o están caducados (más de 24 h), y a `/cards/search` con `prefer:` los precios en la impresión de `basis` (véase [Estadísticas](Estadísticas)). |
 | `deck_list_prices` | `Vec<ListPrices>`: el precio de cada `GameList` que se le pasa sobre un deck guardado, en el mismo orden; pregunta a Scryfall una sola vez para todas. |
 
 **Identificar y vincular cartas propias** (`identify.rs`; véase [Identificación de cartas y OCR](Identificación-de-cartas-y-OCR))

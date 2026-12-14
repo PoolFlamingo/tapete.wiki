@@ -33,7 +33,7 @@ Where each area of the repository lives and which wiki page documents it. File l
 | `src-tauri/src/package.rs` | `.pbdeck` import/export (with game lists) | [Deck-Package-Format](Deck-Package-Format) |
 | `src-tauri/src/optimize.rs` | Optimizing deck images in place (and the dialog `src/features/library/free-space-dialog.tsx`) | [Storage-and-Blobs](Storage-and-Blobs) |
 | `src-tauri/src/library.rs` | Offline deck details for the library | [Deck-Library](Deck-Library) |
-| `src-tauri/src/scryfall/` (`client`, `rate`, `cache`, `models`, `resolve`, `search_cache`, `tokens`, `auto_tokens`, `names`) | Scryfall client and resolution | [Scryfall-Integration](Scryfall-Integration) |
+| `src-tauri/src/scryfall/` (`client`, `rate`, `cache`, `models`, `resolve`, `search_cache`, `tokens`, `auto_tokens`, `names`, `price_basis`) | Scryfall client and resolution; `price_basis`: prices on the cheapest or most expensive printing | [Scryfall-Integration](Scryfall-Integration), [Statistics](Statistics) |
 | `src-tauri/src/archidekt.rs` | Archidekt deck import | [Decklist-Parsing](Decklist-Parsing) |
 | `src-tauri/src/sources/` (`mod`, `cockatrice`, `mtgio`, `mtgjson`) | Allow-listed external sources | [External-Sources](External-Sources) |
 | `src-tauri/src/ocr.rs`, `src-tauri/src/originals.rs`, `src-tauri/src/commands/identify.rs` | OCR and original-name identification | [Card-Identification-and-OCR](Card-Identification-and-OCR) |

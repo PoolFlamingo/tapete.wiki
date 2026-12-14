@@ -121,7 +121,7 @@ Lo devuelve `deck_details`. Campos y significado:
 | `deckSize`, `lands`, `tokens` | Copias contadas por las estadísticas (las fichas se excluyen de `deckSize`) |
 | `unknown` | Copias sin datos de Scryfall (imágenes propias sin vincular, nada en la caché) |
 | `averageCmc` | Valor de maná medio sin contar las tierras |
-| `priceEur`, `priceUsd` | Total a partir de los precios en caché; `null` cuando ninguna carta tiene ese precio |
+| `priceEur`, `priceUsd` | Total a partir de los precios en caché, con la impresión del `PriceBasis` elegido (la más barata por defecto; ver [Estadísticas](Estadísticas)); `null` cuando ninguna carta tiene ese precio |
 | `designed`, `designedReady` | Cartas con un diseño del editor, y las que tienen estado `Ready` |
 | `custom`, `customLinked` | Cartas con imagen propia, y las vinculadas a Scryfall |
 | `dfc` | Copias de doble cara |
@@ -132,16 +132,18 @@ Lo devuelve `deck_details`. Campos y significado:
 
 Cómo se calcula (`details_of(db, deck)`):
 
-1. `commands::stats::compute_offline(db, &deck.cards)` ejecuta el motor de estadísticas normal con una API `Offline`, de modo que lee solo la caché local de Scryfall y nunca toca la red. Las cartas marcadas como variante/opcional/banquillo se dejan fuera (`proxy_core::model::counted`), exactamente igual que en el diálogo de estadísticas; véase [Estadísticas](Estadísticas).
+1. `commands::stats::compute_offline(db, &deck.cards, basis)` ejecuta el motor de estadísticas normal con una API `Offline`, de modo que lee solo la caché local de Scryfall y nunca toca la red. Las cartas marcadas como variante/opcional/banquillo se dejan fuera (`proxy_core::model::counted`), exactamente igual que en el diálogo de estadísticas; véase [Estadísticas](Estadísticas).
 2. Una sola pasada por las cartas: se saltan las casillas en blanco; una carta diseñada cuenta para `designed` y su idioma es el `settings.design_lang` del mazo; en otro caso el idioma es `deck_card_language(c)`.
 3. Decisión: para una carta con imagen propia (`CardSource::Custom`) el idioma es `meta.imageLang`, **no** `meta.lang`. Motivo: una carta vinculada a la impresión en inglés pero cuya imagen está en español haría que un mazo en español pareciera en inglés. Las cartas propias con idioma de imagen desconocido no cuentan (probado en `counts_custom_languages_and_caches`).
 
 ### Caché en memoria
 
-`DetailsCache` (`AppState.details`, `src-tauri/src/state.rs`) asocia `id de mazo -> (updated_at, DeckDetails)` tras un mutex. `details(db, cache, ids)` lista los mazos (`decks::list`), filtra por `ids` (todos si está vacío) y, para cada mazo, reutiliza la entrada si su `updated_at` coincide con el actual del mazo; en caso contrario abre el mazo, calcula los detalles y los guarda.
+`DetailsCache` (`AppState.details`, `src-tauri/src/state.rs`) asocia `id de mazo -> ((updated_at, basis, generation), DeckDetails)` tras un mutex. `details(db, cache, ids, basis)` lista los mazos (`decks::list`), filtra por `ids` (todos si está vacío) y, para cada mazo, reutiliza la entrada si su clave coincide con la actual; en caso contrario abre el mazo, calcula los detalles y los guarda. `generation` es `price_basis::generation()`, que sube cada vez que se guardan precios en otra impresión, así que elegir otra impresión o recibir esos precios recalcula los detalles.
+
+**Precios en otra impresión, en segundo plano.** `deck_details` nunca toca la red, pero el precio de la impresión más barata (o más cara) tiene que venir de Scryfall. Por eso, tras cargar los detalles, el store llama a `deck_prices_warm(basis)` (`library::warm_prices`): reúne los oracle ids de las cartas de todos los mazos (de la caché de Scryfall) y pide solo los que **no** tienen nada guardado para esa base, 18 por búsqueda; los ya guardados se renuevan al calcular las estadísticas o los precios de las listas. Si guardó algo devuelve `true` y el store vuelve a pedir los detalles. Con `chosen` no hace nada.
 
 Trampas conocidas:
-- La clave es solo `updated_at`. Los cambios en la caché de Scryfall que ocurren sin editar el mazo (por ejemplo, los precios actualizados por el diálogo de estadísticas) no invalidan una entrada; las cifras nuevas aparecen después de guardar el mazo la próxima vez o al reiniciar la app.
+- Los cambios en la caché de Scryfall que ocurren sin editar el mazo (por ejemplo, los precios de la impresión elegida actualizados por el diálogo de estadísticas) no invalidan una entrada; las cifras nuevas aparecen después de guardar el mazo la próxima vez o al reiniciar la app. Los precios en otra impresión sí la invalidan (la generación).
 - La caché vive solo en memoria. La primera carga de la biblioteca tras arrancar calcula todos los mazos; las cargas posteriores son baratas.
 - Las entradas de los mazos borrados nunca se eliminan (no hay código de eliminación en `library.rs`); es inofensivo porque las búsquedas son por id a partir de la lista viva.
 
@@ -150,7 +152,8 @@ Trampas conocidas:
 | Comando | Argumentos | Devuelve | Notas |
 |---|---|---|---|
 | `deck_list` | ninguno | `DeckSummary[]` | |
-| `deck_details` | `ids` (vacío = todos) | `DeckDetails[]` | asíncrono, sin conexión, memoizado |
+| `deck_details` | `ids` (vacío = todos), `basis?` (`PriceBasis`, la más barata si no se da) | `DeckDetails[]` | asíncrono, sin conexión, memoizado |
+| `deck_prices_warm` | `basis?` | `boolean` | Pide a Scryfall los precios en esa impresión de las cartas de la biblioteca que no tienen ninguno guardado; `true` si llegó algo nuevo |
 | `deck_peek` | `id` | `Deck` | Abre un mazo para leerlo (selector de portada) **sin** establecer `opened_at` |
 | `deck_open` | `id` | `Deck` | También llama a `decks::mark_opened` (`opened_at = now`) |
 | `deck_create` | `name` | `Deck` | Mazo vacío con el reverso genérico |
@@ -182,7 +185,7 @@ Reglas de las etiquetas (`tags::clean`): al nombre se le colapsan los espacios e
 
 Contiene `decks` (null hasta cargar), `details` (registro por id), `tags`, `counting`. Acciones:
 
-- `load()`: `saveNow()` (vuelca el autoguardado pendiente del mazo abierto para que la lista esté al día), luego `refresh()` (`deck_list` + `tag_list` en paralelo), luego `deck_details { ids: [] }` para todos los mazos. `counting` es true mientras se calculan los detalles, así la lista aparece de inmediato y los colores/precios se rellenan después.
+- `load()`: `saveNow()` (vuelca el autoguardado pendiente del mazo abierto para que la lista esté al día), luego `refresh()` (`deck_list` + `tag_list` en paralelo), luego `deck_details { ids: [], basis }` para todos los mazos, con `basis` de `usePriceBasis` (la elección compartida con las estadísticas, `features/stats/currency.ts`). `counting` es true mientras se calculan los detalles, así la lista aparece de inmediato y los colores/precios se rellenan después. Después, sin esperar, `deck_prices_warm` y, si trajo precios nuevos (y la base no cambió entretanto), otra vez los detalles. Cambiar la base en cualquier sitio recarga la biblioteca si estaba cargada (un `usePriceBasis.subscribe` en `store.ts`).
 - `refresh()`: solo la lista y las etiquetas.
 - `tag_decks`, `createTag`, `editTag`, `removeTag`, `favorite`, `language`, `notes`, `cover`: llaman a Rust y luego a `refresh()` (los detalles **no** se recalculan, porque ninguna de estas acciones los cambia).
 

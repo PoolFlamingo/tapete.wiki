@@ -12,10 +12,11 @@ Código fuente: `src-tauri/crates/proxy-core/src/stats/` (`mod.rs`, `roles.rs`, 
 
 ```mermaid
 flowchart LR
-    UI["StatsDialog (7 pestañas)"] -->|"llama a deck_stats(cards, kind, list)"| CMD["commands/stats.rs: compute / compute_list"]
+    UI["StatsDialog (7 pestañas)"] -->|"llama a deck_stats(cards, kind, list, basis)"| CMD["commands/stats.rs: compute / compute_list"]
     CMD --> CU["deck entero: model::counted(cards); una lista: in_list(cards, list)"]
     CU --> CACHE["caché de Scryfall (SQLite)"]
     CACHE -->|"falta / más de 24 h / sin texto de reglas"| NET["/cards/collection, 75 por lote"]
+    CMD -->|"impresión más barata / más cara"| PB["scryfall_price_basis; /cards/search prefer:eur-low…, 18 por búsqueda"]
     CMD --> IN["Vec<StatInput>"]
     IN --> CORE["proxy_core::stats::stats()"]
     CORE --> DS["DeckStats"]
@@ -42,20 +43,35 @@ Regla de frontera (Decisión): el core (`proxy-core`) no tiene Tauri, ni red, ni
 
 Puntos de entrada:
 
-- `deck_stats(cards: Vec<DeckCard>, kind: Option<DeckKind>, list: Option<GameList>) -> AppResult<DeckStats>` (comando de Tauri asíncrono; usa el cliente real de Scryfall). Sin `list`, `compute`; con ella, `compute_list` (ver [Una lista para jugar](#una-lista-para-jugar)).
-- `deck_list_prices(deck: String, lists: Vec<GameList>) -> AppResult<Vec<ListPrices>>`: el precio de cada lista sobre el deck guardado, en el mismo orden (filas de las listas y su editor).
-- `compute_offline(db, cards)` (visible en el crate): el mismo cálculo con `Offline`, un `CardApi` cuyas llamadas fallan todas con `Network`, de modo que solo se usa la caché. La biblioteca de mazos (`details_of` de `library.rs`) lo usa para calcular colores, precio, etc. sin red y deprisa ([Biblioteca de mazos](Biblioteca-de-mazos)).
-- `compute(db, api, cards, kind)` es genérica sobre `CardApi` para que los tests inyecten un Scryfall falso.
+- `deck_stats(cards: Vec<DeckCard>, kind: Option<DeckKind>, list: Option<GameList>, basis: Option<PriceBasis>) -> AppResult<DeckStats>` (comando de Tauri asíncrono; usa el cliente real de Scryfall). Sin `list`, `compute`; con ella, `compute_list` (ver [Una lista para jugar](#una-lista-para-jugar)). `basis` es la impresión de la que salen los precios (ver [Con qué impresión se calcula el precio](#con-qué-impresión-se-calcula-el-precio)); sin él, la más barata.
+- `deck_list_prices(deck: String, lists: Vec<GameList>, basis: Option<PriceBasis>) -> AppResult<Vec<ListPrices>>`: el precio de cada lista sobre el deck guardado, en el mismo orden (filas de las listas y su editor).
+- `compute_offline(db, cards, basis)` (visible en el crate): el mismo cálculo con `Offline`, un `CardApi` cuyas llamadas fallan todas con `Network`, de modo que solo se usa la caché. La biblioteca de mazos (`details_of` de `library.rs`) lo usa para calcular colores, precio, etc. sin red y deprisa ([Biblioteca de mazos](Biblioteca-de-mazos)).
+- `compute(db, api, cards, kind, basis)` es genérica sobre `CardApi` para que los tests inyecten un Scryfall falso.
 
-`compute` y `compute_list` comparten dos fases: `card_data(db, api, cards)` reúne los datos de Scryfall y los precios en inglés (pasos 2 a 5) y `count(cards, data, kind, set_aside)` monta la entrada y llama al core (pasos 6 y 7). Pasos:
+`compute` y `compute_list` comparten dos fases: `card_data(db, api, cards, basis)` reúne los datos de Scryfall, los precios en inglés y los precios en la impresión del `PriceBasis` (pasos 2 a 6) y `count(cards, data, kind, set_aside)` monta la entrada y llama al core (pasos 7 y 8). Pasos:
 
 1. `counted(cards)` (una lista usa `in_list`).
 2. Para cada carta contada que enlaza con una carta de Scryfall (`scryfall_id_of`: las fuentes `Scryfall` y `Token`, y `Custom` con un `scryfallId`; las cartas en blanco y las propias sin vincular no lo tienen), la busca en la caché (`scryfall::cache::read`). Una carta cacheada está «fresca» si se descargó hace menos de 24 h (`PRICES_TTL_MS`) Y `keywords.is_some()` (una señal de que la entrada se guardó después de que la app empezara a conservar el texto de reglas; las entradas más antiguas se vuelven a pedir). Los ids caducados o ausentes van a una lista de peticiones; mientras tanto se siguen usando los datos caducados.
 3. Pide la lista por `/cards/collection` en lotes de 75 (`PER_BATCH`), guardando los resultados de vuelta en la caché. Ante cualquier error (sin conexión) el bucle se detiene con un log de aviso y las estadísticas se calculan con lo que tiene la caché: el diálogo nunca falla por culpa de la red.
 4. **Precio alternativo inglés.** Scryfall no da precios a las impresiones que no están en inglés. Para cada carta que no esté en inglés y no tenga ni EUR ni USD (los precios foil cuentan, véase más abajo) y tenga un set conocido, busca la impresión inglesa con el mismo set y número de coleccionista (`cache::read_printing(set, number, "en")`, fresca dentro de 24 h, si no se pide por `Identifier::SetNumber`). Entonces `stat_input()` usa los precios de la impresión inglesa solo cuando la propia carta no tiene ninguno (test `own_price_wins_over_english`).
-5. Elección del precio (`prices()`): `eur` y si no `eur_foil`, `usd` y si no `usd_foil` (algunas impresiones existen solo en foil).
-6. Construye un `StatInput` por cada carta contada que no sea en blanco: a partir de la carta de Scryfall (`stat_input()`: colores de la carta o de su primera cara, `full_text()` como texto de reglas, `cost()` como coste de maná de la cara frontal, poder/resistencia con la primera cara como alternativa, `game_changer`, legalidades...). Fichas: la fuente `Token`, o una carta vinculada cuya línea de tipo empieza por `Token`, o una carta propia de una fuente externa con una línea de tipo de ficha. Las cartas sin datos de Scryfall se convierten en un `StatInput` vacío con solo `id`, `name` e `is_token`: se cuentan como «desconocidas».
-7. `stats(&stat_input, kind)`; después se rellena `set_aside`.
+5. Elección del precio (`price_basis::price_pair()`): `eur` y si no `eur_foil`, `usd` y si no `usd_foil` (algunas impresiones existen solo en foil).
+6. **Precios en otra impresión** (`price_basis::fetch` y luego `read`, por el `oracle_id` de las cartas): véase la sección siguiente. Para cada moneda por separado, `stat_input()` usa ese precio cuando lo hay y, si no, la impresión del deck como en los pasos 4 y 5.
+7. Construye un `StatInput` por cada carta contada que no sea en blanco: a partir de la carta de Scryfall (`stat_input()`: colores de la carta o de su primera cara, `full_text()` como texto de reglas, `cost()` como coste de maná de la cara frontal, poder/resistencia con la primera cara como alternativa, `game_changer`, legalidades...). Fichas: la fuente `Token`, o una carta vinculada cuya línea de tipo empieza por `Token`, o una carta propia de una fuente externa con una línea de tipo de ficha. Las cartas sin datos de Scryfall se convierten en un `StatInput` vacío con solo `id`, `name` e `is_token`: se cuentan como «desconocidas».
+8. `stats(&stat_input, kind)`; después se rellena `set_aside`.
+
+## Con qué impresión se calcula el precio
+
+La impresión que tiene un deck a menudo no es la que alguien compraría: una lista resuelta por nombre recibe la impresión por defecto de Scryfall, que puede ser una promo o una impresión que solo existe en foil. Un caso real: Talon, Gates of Madara en su impresión de `m3c`, solo foil, no tiene precio normal en euros, así que contaba el precio foil (87 €), cuando su impresión más barata cuesta unos 16 €. Por eso **por defecto cada carta se valora con su impresión más barata**, y la persona puede elegir en su lugar la impresión del deck o la más cara.
+
+`PriceBasis` (`src-tauri/src/scryfall/price_basis.rs`, exportado a TS): `cheapest` (el de fábrica), `chosen`, `highest`.
+
+- **Una búsqueda para muchas cartas.** Scryfall elige la impresión él mismo: `/cards/search` con `unique=cards` y `prefer:eur-low` (`usd-low`, `eur-high`, `usd-high`) devuelve una carta por nombre en esa impresión. Las cartas van por oracle id, `(oracleid:a or oracleid:b …)`, 18 por búsqueda (`PER_SEARCH`): Scryfall rechaza una consulta de más de unos 1000 caracteres, con un error engañoso de «paréntesis sin cerrar». Con `include:extras`, para que también se valoren las fichas.
+- **Cada moneda por su lado.** La impresión más barata en euros no tiene por qué ser la más barata en dólares, así que hay una búsqueda por moneda: el precio en euros sale de la impresión `eur-*` y el de dólares de la `usd-*`. El foil sirve de respaldo como en el paso 5 (por eso `highest` cuenta impresiones solo foil y numeradas, que pueden ser carísimas).
+- **Caché.** Lo que vuelve se guarda en la tabla `scryfall_price_basis` (migración 15: `oracle_id`, `basis`, `eur`, `usd`, `fetched_at`; ver [Almacenamiento y blobs](Almacenamiento-y-blobs)) y se renueva a las 24 h como los demás precios. Una carta a la que ninguna impresión da precio se guarda con `NULL` para no volver a buscarla en un día.
+- **Respaldo.** Con `chosen`, sin red y sin nada guardado, con una carta sin `oracle_id` o sin ninguna impresión con precio en esa moneda, se usa la impresión del deck como antes.
+- **Generación.** Cada guardado sube `price_basis::generation()`, que forma parte de la clave de la caché de detalles de la biblioteca ([Biblioteca de mazos](Biblioteca-de-mazos)), así la biblioteca recalcula cuando llegan precios nuevos.
+
+En pantalla la elección es `usePriceBasis` (`features/stats/currency.ts`, recordada en `localStorage` como `proxybuilder.priceBasis`), una sola para las estadísticas, los precios de las listas para jugar y la biblioteca. Se elige con `PriceBasisSelect` (`price-basis-select.tsx`) encima de las cifras de `PriceList`, así que aparece en la pestaña Precios y en el desglose de precios de las listas.
 
 ## Una lista para jugar
 
@@ -134,7 +150,7 @@ Las piezas compartidas están en `parts.tsx` (`StatFigure`, `FilterBlock`, `Frie
 ## Tests
 
 - Core: tests de `stats/mod.rs` (`counts_curve_colors_types_and_price`, `deck_odds`, `deck_kind_and_its_problems`, `bracket_level`, `karsten_lands`, `the_main_type`, `empty_deck_is_legal_nowhere`), `roles.rs` (`ramp`, `draw_removal_and_wipe`, `tutors_and_the_rest`, `cases_from_a_real_deck`, `every_pattern_compiles`, `unlimited_copies`), `probability.rs` (`the_hypergeometric`, `grows_with_views`, `more_cards_than_there_are`), `mana.rs` (`reads_the_symbols`).
-- App: tests de `commands/stats.rs` con un Scryfall falso (`requests_only_stale_cards_at_once`, `old_prices_and_old_cache_are_refetched`, `offline_counts_from_cache`, `over_75_cards_go_in_batches`, `a_priceless_printing_uses_the_english_price`, `tokens_custom_cards_and_gaps`, `marked_cards_do_not_count_for_deck`, `an_empty_deck_requests_nothing`, `a_list_counts_exactly_its_cards_marked_or_not`, `several_list_prices_ask_scryfall_once`).
+- App: tests de `commands/stats.rs` con un Scryfall falso (`requests_only_stale_cards_at_once`, `old_prices_and_old_cache_are_refetched`, `offline_counts_from_cache`, `over_75_cards_go_in_batches`, `a_priceless_printing_uses_the_english_price`, `tokens_custom_cards_and_gaps`, `marked_cards_do_not_count_for_deck`, `an_empty_deck_requests_nothing`, `a_list_counts_exactly_its_cards_marked_or_not`, `several_list_prices_ask_scryfall_once`, `priced_on_the_cheapest_printing_by_default`, `the_chosen_and_the_most_expensive_printing`, `without_a_price_on_any_printing_or_a_network_the_chosen_one`); `scryfall/price_basis.rs` (`the_query_fits_and_picks_the_printing`, `only_oracle_ids_go_into_a_query`).
 - Frontend: `src/features/stats/__tests__/texts.test.ts`.
 
 ## Por dónde empezar para ampliarlo

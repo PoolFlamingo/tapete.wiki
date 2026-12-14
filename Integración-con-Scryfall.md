@@ -19,6 +19,7 @@ Límites: la sintaxis de la lista es [Parseo de la lista del mazo](Parseo-de-la-
 | `src-tauri/src/scryfall/auto_tokens.rs` | Detección de fichas mediante `all_parts` (`tokens_of`, `missing_from_deck`). |
 | `src-tauri/src/scryfall/tokens.rs` | Tabla de tipo de ficha en español -> nombre de ficha en inglés (la usa la identificación por OCR). |
 | `src-tauri/src/scryfall/names.rs` | Catálogo local de todos los nombres de carta y códigos de set (`NameIndex`, `name_index()`, `set_codes()`). |
+| `src-tauri/src/scryfall/price_basis.rs` | `PriceBasis` y los precios de muchas cartas en su impresión más barata o más cara con una sola búsqueda (`prefer:eur-low`…), guardados en `scryfall_price_basis`; véase [Estadísticas](Estadísticas). |
 | `src-tauri/src/commands/cards.rs` | Comandos: `resolve_decklist`, `job_cancel`, `card_autocomplete`, `card_search`, `card_prints`, `card_fetch`, `card_fetch_external`, `deck_tokens_detect`, `sets_list`, `set_cards`, `import_archidekt`. |
 | `src-tauri/src/state.rs` | `AppState.scryfall: Arc<Scryfall>` (un cliente compartido, un limitador de ritmo compartido). |
 
@@ -66,6 +67,7 @@ La app pasa el texto del usuario tal cual a la búsqueda de Scryfall, así que t
 
 | Caché | Dónde | Duración | Propósito |
 |---|---|---|---|
+| Precios en otra impresión | SQLite `scryfall_price_basis`, `price_basis.rs` | 24 h | El precio en euros y en dólares de cada carta (por oracle id) en su impresión más barata o más cara; la biblioteca lo lee sin red. |
 | Resultados de búsqueda | memoria, `SearchCache` de `search_cache.rs` | 1 hora (`SEARCH_TTL`) | Reabrir un diálogo o buscar la misma carta en varias listas no repite la petición. Clave = consulta + parámetros extra + límite. Acotada a `cards_for_memory()` cartas (el 0,25 % de la RAM total / 4 KB por carta, limitado a 5 000..50 000); las entradas más antiguas se expulsan primero, y un resultado mayor que el tope no se almacena. Vida corta a propósito: los resultados pueden acabar en la caché persistente con la marca «ahora», y una entrada longeva haría que precios viejos parecieran recientes. |
 | Datos de carta | tabla SQLite `scryfall_cards` (`id`, `oracle_id`, `name`, `lang`, `set_code`, `collector_number`, `json`, `fetched_at`; índices por nombre+idioma y por set+número+idioma), escrita por `cache::save` | `TTL_MS` = 7 días para los datos de juego; los precios los renueva aparte a las 24 h `commands/stats.rs` | Permite que las estadísticas, «vincular» y el diseñador funcionen sin conexión. La fila guarda el JSON completo de la carta. |
 | Nombres / códigos de set | ficheros en `app_cache_dir` | 7 días | Véase «Catálogo de nombres» más abajo. |

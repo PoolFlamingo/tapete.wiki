@@ -19,6 +19,7 @@ Boundaries: the list syntax is [Decklist-Parsing](Decklist-Parsing); non-Scryfal
 | `src-tauri/src/scryfall/auto_tokens.rs` | Token detection through `all_parts` (`tokens_of`, `missing_from_deck`). |
 | `src-tauri/src/scryfall/tokens.rs` | Spanish token type -> English token name table (used by OCR identification). |
 | `src-tauri/src/scryfall/names.rs` | Local catalogue of all card names and set codes (`NameIndex`, `name_index()`, `set_codes()`). |
+| `src-tauri/src/scryfall/price_basis.rs` | `PriceBasis` and the prices of many cards on their cheapest or most expensive printing with one search (`prefer:eur-low`…), kept in `scryfall_price_basis`; see [Statistics](Statistics). |
 | `src-tauri/src/commands/cards.rs` | Commands: `resolve_decklist`, `job_cancel`, `card_autocomplete`, `card_search`, `card_prints`, `card_fetch`, `card_fetch_external`, `deck_tokens_detect`, `sets_list`, `set_cards`, `import_archidekt`. |
 | `src-tauri/src/state.rs` | `AppState.scryfall: Arc<Scryfall>` (one shared client, one shared rate limiter). |
 
@@ -66,6 +67,7 @@ The app passes the user's text straight to Scryfall's search, so all Scryfall sy
 
 | Cache | Where | Lifetime | Purpose |
 |---|---|---|---|
+| Prices on another printing | SQLite `scryfall_price_basis`, `price_basis.rs` | 24 h | The euro and dollar price of each card (by oracle id) on its cheapest or most expensive printing; read offline by the library. |
 | Search results | memory, `search_cache.rs` `SearchCache` | 1 hour (`SEARCH_TTL`) | Reopening a dialog or searching the same card in several lists does not repeat the request. Key = query + extra params + limit. Capped to `cards_for_memory()` cards (0.25 % of total RAM / 4 KB per card, clamped 5 000..50 000); oldest entries are evicted first, and a result larger than the cap is not stored. Short life on purpose: results may end up in the persistent cache stamped "now", and a long-lived entry would make old prices look fresh. |
 | Card data | SQLite table `scryfall_cards` (`id`, `oracle_id`, `name`, `lang`, `set_code`, `collector_number`, `json`, `fetched_at`; indexes by name+lang and set+number+lang), written by `cache::save` | `TTL_MS` = 7 days for gameplay data; prices are refreshed separately after 24 h by `commands/stats.rs` | Lets statistics, "link" and the designer work offline. The row stores the whole card JSON. |
 | Names / set codes | files in `app_cache_dir` | 7 days | See "Names catalogue" below. |

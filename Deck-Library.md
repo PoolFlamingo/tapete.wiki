@@ -121,7 +121,7 @@ Returned by `deck_details`. Fields and meaning:
 | `deckSize`, `lands`, `tokens` | Copies counted by statistics (tokens excluded from `deckSize`) |
 | `unknown` | Copies without Scryfall data (unlinked own images, nothing in cache) |
 | `averageCmc` | Mean mana value without lands |
-| `priceEur`, `priceUsd` | Total from cached prices; `null` when no card has that price |
+| `priceEur`, `priceUsd` | Total from cached prices, on the printing of the chosen `PriceBasis` (the cheapest by default; see [Statistics](Statistics)); `null` when no card has that price |
 | `designed`, `designedReady` | Cards with an editor design, and those with status `Ready` |
 | `custom`, `customLinked` | Own-image cards, and those linked to Scryfall |
 | `dfc` | Double-faced copies |
@@ -130,18 +130,20 @@ Returned by `deck_details`. Fields and meaning:
 | `bracket` | Minimum Commander bracket the cards allow (2-4), if any |
 | `cardNames` | Unique card names, for "decks containing…" search |
 
-How it is computed (`details_of(db, deck)`):
+How it is computed (`details_of(db, deck, basis)`):
 
-1. `commands::stats::compute_offline(db, &deck.cards)` runs the normal statistics engine with a `Offline` API, so it reads only the local Scryfall cache and never touches the network. Cards marked as variant/optional/sideboard are left out (`proxy_core::model::counted`), exactly as in the statistics dialog; see [Statistics](Statistics).
+1. `commands::stats::compute_offline(db, &deck.cards, basis)` runs the normal statistics engine with a `Offline` API, so it reads only the local Scryfall cache and never touches the network. Cards marked as variant/optional/sideboard are left out (`proxy_core::model::counted`), exactly as in the statistics dialog; see [Statistics](Statistics).
 2. One pass over the cards: blank slots are skipped; a designed card counts toward `designed` and its language is the deck's `settings.design_lang`; otherwise the language is `deck_card_language(c)`.
 3. Decision: for an own-image card (`CardSource::Custom`) the language is `meta.imageLang`, **not** `meta.lang`. Why: a card linked to the English printing but whose image is in Spanish would otherwise make a Spanish deck look English. Own cards with unknown image language do not count (tested in `counts_custom_languages_and_caches`).
 
 ### In-memory cache
 
-`DetailsCache` (`AppState.details`, `src-tauri/src/state.rs`) maps `deck id -> (updated_at, DeckDetails)` behind a mutex. `details(db, cache, ids)` lists the decks (`decks::list`), filters by `ids` (all if empty) and for each deck reuses the entry if its `updated_at` equals the deck's current one; otherwise opens the deck, computes the details and stores them.
+`DetailsCache` (`AppState.details`, `src-tauri/src/state.rs`) maps `deck id -> ((updated_at, basis, generation), DeckDetails)` behind a mutex. `details(db, cache, ids, basis)` lists the decks (`decks::list`), filters by `ids` (all if empty) and for each deck reuses the entry if its key equals the current one; otherwise opens the deck, computes the details and stores them. `generation` is `price_basis::generation()`, bumped each time prices on another printing are saved, so choosing another printing or receiving those prices recomputes the details.
+
+**Prices on another printing, in the background.** `deck_details` never touches the network, but the cheapest (or most expensive) printing's price has to come from Scryfall. So after loading the details the store calls `deck_prices_warm(basis)` (`library::warm_prices`): it gathers the oracle ids of the cards of every deck (from the Scryfall cache) and asks only for those with **nothing** saved for that basis, 18 per search; those already saved are refreshed when the statistics or game list prices are computed. If anything was saved it returns `true` and the store asks for the details again. With `chosen` it does nothing.
 
 Gotchas:
-- The key is only `updated_at`. Changes in the Scryfall cache that happen without editing the deck (for example prices refreshed by the statistics dialog) do not invalidate an entry; the new numbers appear after the deck is next saved or the app restarts.
+- Changes in the Scryfall cache that happen without editing the deck (for example the chosen printing's prices refreshed by the statistics dialog) do not invalidate an entry; the new numbers appear after the deck is next saved or the app restarts. Prices on another printing do invalidate it (the generation).
 - The cache lives only in memory. The first library load after launch computes every deck; later loads are cheap.
 - Entries of deleted decks are never removed (no removal code in `library.rs`); harmless because lookups are by id from the live list.
 
@@ -150,7 +152,8 @@ Gotchas:
 | Command | Args | Returns | Notes |
 |---|---|---|---|
 | `deck_list` | none | `DeckSummary[]` | |
-| `deck_details` | `ids` (empty = all) | `DeckDetails[]` | async, offline, memoised |
+| `deck_details` | `ids` (empty = all), `basis?` (`PriceBasis`, the cheapest if not given) | `DeckDetails[]` | async, offline, memoised |
+| `deck_prices_warm` | `basis?` | `boolean` | Asks Scryfall for the prices on that printing of the library cards that have none saved; `true` if anything new arrived |
 | `deck_peek` | `id` | `Deck` | Opens a deck for reading (cover picker) **without** setting `opened_at` |
 | `deck_open` | `id` | `Deck` | Also calls `decks::mark_opened` (`opened_at = now`) |
 | `deck_create` | `name` | `Deck` | Empty deck with the generic back |
@@ -182,7 +185,7 @@ Tag rules (`tags::clean`): the name has whitespace collapsed and is cut to 40 ch
 
 Holds `decks` (null until loaded), `details` (record by id), `tags`, `counting`. Actions:
 
-- `load()`: `saveNow()` (flush the open deck's pending autosave so the list is current), then `refresh()` (`deck_list` + `tag_list` in parallel), then `deck_details { ids: [] }` for all decks. `counting` is true while the details are computed, so the list appears immediately and colours/prices fill in later.
+- `load()`: `saveNow()` (flush the open deck's pending autosave so the list is current), then `refresh()` (`deck_list` + `tag_list` in parallel), then `deck_details { ids: [], basis }` for all decks, with `basis` from `usePriceBasis` (the choice shared with the statistics, `features/stats/currency.ts`). `counting` is true while the details are computed, so the list appears immediately and colours/prices fill in later. Then, without waiting, `deck_prices_warm` and, if it brought new prices (and the basis did not change meanwhile), the details again. Changing the basis anywhere reloads the library if it was loaded (a `usePriceBasis.subscribe` in `store.ts`).
 - `refresh()`: only the list and tags.
 - `tag_decks`, `createTag`, `editTag`, `removeTag`, `favorite`, `language`, `notes`, `cover`: call Rust, then `refresh()` (details are **not** recomputed, since none of these change them).
 

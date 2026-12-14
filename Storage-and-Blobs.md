@@ -36,6 +36,7 @@ Migrations are `include_str!` SQL files listed in order in `MIGRATIONS` (`store/
 | 12 | `0012_clase_deck.sql` | Column `decks.kind_override` (deck format chosen by hand: `commander`, `constructed`, `limited`; `NULL` means "deduced from the cards"). Separate from `updated_at` like the language ([Deck Library](Deck-Library)). |
 | 13 | `0013_english_names.sql` | Renames the Spanish tables, columns and indexes of 4.1 to English (`deck_listas` to `deck_game_lists`, `partidas`/`partida_decks`/`partida_imagenes` to `games`/`game_decks`/`game_images`, `deck_linaje` to `deck_lineage`, `amigos_mensajes`/`amigos_claves`/`amigos_alias` to `friend_messages`/`friend_keys`/`friend_aliases`), the stored message `kind` and `status` values, and the `blob_refs` owners (`mesa` to `table`, `red` to `net`, `dados` to `dice`). Text a person wrote is never touched. |
 | 14 | `0014_english_settings.sql` | Renames the keys of `app_settings` (see [`app_settings`](#app_settings-keyvalue-in-sqlite)); only the keys change, and a key already written under the new name wins. |
+| 15 | `0015_price_basis.sql` | `scryfall_price_basis`: the price of each card (by oracle id) on its cheapest or most expensive printing, a cache like `scryfall_cards` (see [Statistics](Statistics)). |
 
 The files of migrations 1 to 12 are as they shipped, so their rows above name the tables as they were created then; the tables below show the names after migration 13. JSON stored inside columns (`card_json`, `settings_json`, the game records…) is not rewritten: the code reads both spellings.
 
@@ -140,6 +141,13 @@ erDiagram
         text json
         int fetched_at
     }
+    scryfall_price_basis {
+        text oracle_id PK
+        text basis PK
+        text eur
+        text usd
+        int fetched_at
+    }
     games {
         text id PK
         int started
@@ -178,6 +186,7 @@ Notes on the tables:
 - `decks.default_back_json` is the serialized `FaceImage`; `default_back_blob` is its hash (for the same reason).
 - `presets.kind` is one of `frontOffsets`, `backOffsets`, `print` (`store/presets.rs`, saved by name: same kind and name replaces) or `collection` (`store/collections.rs`, saved **by id** so a rename does not create a second collection; a collection that no longer deserializes, for example from a future version, is skipped by `list`).
 - `scryfall_cards` is a metadata cache (TTL one week, `scryfall/cache.rs`; prices refresh after 24 h). Note that despite being a cache it lives inside `library.db` in `app_data_dir`, because statistics and the library work offline from it (`commands/stats.rs`, `library.rs`).
+- `scryfall_price_basis` (`scryfall/price_basis.rs`) is the same kind of cache: the euro and dollar price of a card on the printing `basis` picks (`cheapest` or `highest`; each currency on its own printing), refreshed after 24 h. `NULL` = no printing has a price in that currency. Deleting its rows loses nothing: they are asked for again.
 - `deck_game_lists` (`store/game_lists.rs`) keeps the game lists of the game table: `commanders` and `cards` are JSON arrays of copy ids of the deck (`DeckCard.id`). They live apart from the deck, like tags, because `decks::save` rewrites the deck on every autosave and would overwrite them; ids no longer in the deck are only warned about when the list is checked. `save` upserts by `(deck_id, id)` (a new id when empty) with the name trimmed and capped at 60 characters.
 - `deck_lineage` (`store/lineage.rs`) says which decks are the same deck on different computers. `lineage` is an id shared by every copy: a new deck takes its own id (`decks::save` inserts the row), a duplicate gets another one, and one imported or received keeps the one it came with. `updated_at` (of this table) is the time (ms) of the version's last save, on the computer where it was made: `decks::save` and `decks::rename` refresh it, and it travels in the `.pbdeck` (`Library.lineage` / `updatedAt` in `package.rs`). A deck with no row (from before the migration, or inserted by hand in a test) counts as having its own id as lineage (`lineage::of`, `lineage::decks_of`). It lives apart from the deck like tags and game lists, and writing it **does not change `updated_at`**.
 - `games` and `game_decks` (`store/games.rs`) are the history of the game table. `log` is the `SavedGame` of the game (the same gzip JSON as the saved game, `table/saved_game.rs`) or `NULL` when whoever saved it never had the whole game (a guest online). `game_decks` has no foreign key to `decks` on purpose: deleting a deck keeps its games, with the deck name written inside the players' JSON. Saving a game with an id that exists replaces it (and its `game_decks`); playing never touches `decks.updated_at`. Each player in the JSON also carries the play list used (`listId`, `listName`, `listCards`; 4.1 wrote `listaId`, `lista`, `cartasLista`, still read), written from `deck_game_lists` when the game is saved; rows saved before that read without them.

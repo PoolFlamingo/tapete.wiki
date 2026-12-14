@@ -43,7 +43,9 @@ Both absent = a plain custom image. Design decisions:
 
 ## Identification pipeline (`identify`)
 
-Input: the image blob hash, an optional *hint* (the file name, or what the user typed), `ocr: bool`, and `typed: bool` ("the hint was typed by a person"). `card_identify` (single dialog) always passes `typed = true`; `identify_batch` passes `false`.
+Input: the image blob hash, an optional *hint* (the file name, or what the user typed), `ocr: bool`, `typed: bool` ("the hint was typed by a person") and the `currency` (`Currency`, `eur` or `usd`: the one chosen for prices, `useCurrency`). `card_identify` (single dialog) always passes `typed = true`; `identify_batch` passes `false`.
+
+**Proposals come on their cheapest printing.** A search by exact name returns one card on Scryfall's default printing, which may be a promo or a foil-only printing; linking to it would price the deck on that printing. So `propose(..., cheapest_in)` adds `prefer:eur-low` (or `prefer:usd-low`) to the exact-name search (`Currency::prefer_cheapest`): the image is custom, so which printing it is linked to only matters for the price. The printing the footer names (`from_footer`) stays as read. [Identify From a Photo](Identify-From-a-Photo) passes `None`: a real card's printing is decided by its art. How the statistics choose the printing to price is in [Statistics](Statistics).
 
 Output `CardIdentify { lines, candidates, best, confidence, footer }`.
 
@@ -80,7 +82,7 @@ Step by step:
 4. **Local name index** (`names::name_index`, no network after the first download): for the hint, `exact` then `at_start`; for the OCR lines, `originals::search` returns real card names found anywhere, split into `certain` (exact hits) and `approximate` (found by similarity). If nothing was found at all, the closest name to the hint becomes an approximate hit (one wrongly typed letter).
 5. **Footer** (`read_footer`): set code, collector number and language, using the set-code index (`set_codes`). If both set and number exist, `card_lang(set, number, "en")` fetches that exact printing as a candidate (`from_footer`).
 6. **Tokens.** If the reading says the card is a token (`OcrReading.token`), `tokens::candidates` turns the type line ("Ficha de criatura - Guerrero") or a one-word title into an English token name from the table in `scryfall/tokens.rs`, and Scryfall is searched with `!"Warrior" t:token include:extras`. Exact-name results go first (so "Dinosaur // Treasure" does not precede "Treasure"). The first token found is remembered as `first_token`.
-7. **Search.** `certain`, `approximate`, then `main_texts` are searched; at most `MAX_TEXTS = 6` distinct normalised texts, stopping at `MAX_CANDIDATES = 12` cards. Each text is looked up as an exact English name (limit 4, with `include:extras -layout:art_series -layout:front_card`), and if that is empty, as a name fragment in any language (`search_multilingual`, limit 6, one result per card).
+7. **Search.** `certain`, `approximate`, then `main_texts` are searched; at most `MAX_TEXTS = 6` distinct normalised texts, stopping at `MAX_CANDIDATES = 12` cards. Each text is looked up as an exact English name (limit 4, with `include:extras -layout:art_series -layout:front_card` and, when linking, `prefer:eur-low`/`prefer:usd-low`), and if that is empty, as a name fragment in any language (`search_multilingual`, limit 6, one result per card).
 8. **No candidates at all.** The text may be a name printed in another language for a card Scryfall has no printing in that language (old Spanish cards). The first two texts (hint, title) go through `sources::english_names` using the footer's language (default `es`), and those English names are searched.
 9. **Typed searches** (`typed`): for each hint, every card with the text anywhere in its name (any language), up to `MAX_TYPED = 700` (four Scryfall pages), ordered by `sort_by_typed`: equal name, then name starting with it, then a word starting with it, then the rest; whole-name matches beat single-face matches ("Treasure" before "Dinosaur // Treasure"). So typing "waste" lists Wastes, Wasteland, Lay Waste...
 10. **Cockatrice tokens** are added as candidates when their name equals something read (`certain`, hint, title), and, for typed searches, when the name merely contains the hint.
@@ -131,8 +133,8 @@ Authors put the English original name in many places: under the title, at the bo
 | Command | Signature | Notes |
 |---|---|---|
 | `ocr_ready` | `() -> bool` | Are the OCR models on disk? |
-| `card_identify` | `(blob, hint?, ocr) -> CardIdentify` | One card; `typed = true`. Downloads models first if `ocr` and missing. |
-| `identify_batch` | `(items: [{blob, hint?}], ocr) -> job_id` | Starts a job. Events: `identify://progress` (`IdentifyProgressEvent { jobId, done, total, blob, result? }`, one per card) and `identify://done` (`IdentifyDoneEvent { jobId, error? }`). Cancelled with `job_cancel`. |
+| `card_identify` | `(blob, hint?, ocr, currency?) -> CardIdentify` | One card; `typed = true`. Downloads models first if `ocr` and missing. |
+| `identify_batch` | `(items: [{blob, hint?}], ocr, currency?) -> job_id` | Starts a job. Events: `identify://progress` (`IdentifyProgressEvent { jobId, done, total, blob, result? }`, one per card) and `identify://done` (`IdentifyDoneEvent { jobId, error? }`). Cancelled with `job_cancel`. |
 | `card_link` | `(scryfall_id) -> CardMeta` | See above. |
 | `card_link_external` | `(source, id) -> CardMeta` | For Cockatrice tokens. |
 

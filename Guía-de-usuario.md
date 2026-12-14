@@ -218,7 +218,7 @@ Un diálogo con pestañas, calculado por completo en Rust (`proxy-core::stats`) 
 - **Curva y colores**: curva de maná por tipo, colores, identidad de color, fichas usadas.
 - **Funciones**: rampa, robo, eliminación, barridos, contrahechizos, buscadores, fichas, deducidas del texto de reglas de cada carta, con un botón para seleccionarlas en el mazo.
 - **Probabilidades**: calculadora de robo hipergeométrica, tierras en la mano inicial, probabilidad de llegar a cada tierra jugando primero o segundo.
-- **Precios**: euros (Cardmarket) o dólares (TCGplayer) de la impresión elegida, por tipo, de más a menos caro. Las impresiones que no están en inglés usan el precio de la impresión inglesa, ya que Scryfall no les da ninguno.
+- **Precios**: euros (Cardmarket) o dólares (TCGplayer), por tipo, de más a menos caro. Por defecto cada carta se valora con su **impresión más barata**, porque la impresión que tiene un mazo suele ser una promo o una que solo existe en foil; el selector de encima de las cifras cambia a la impresión elegida o a la más cara. La elección vale también para los precios de las listas para jugar y para la biblioteca. Con la impresión elegida, las que no están en inglés usan el precio de la impresión inglesa, ya que Scryfall no les da ninguno.
 - **Legalidad** por formato y un bracket de Commander estimado; el formato se detecta o se elige a mano.
 
 Si el deck tiene listas para jugar, un selector arriba elige de qué son las estadísticas: «Ver completo» (lo que viene) o una de las listas, para ver cómo rinde esa versión y cuánto cuesta. Una lista cuenta exactamente las cartas que tiene, marcadas o no.

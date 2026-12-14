@@ -100,7 +100,8 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 | `deck_create` | New empty deck with the app's generic back. |
 | `deck_open` | Loads a deck (and records it as opened). |
 | `deck_peek` | Loads a deck without recording it as opened (cover picker). |
-| `deck_details` | Colors, class, price, languages, formats of decks (all if `ids` is empty), from the Scryfall cache, no network. |
+| `deck_details` | Colors, class, price, languages, formats of decks (all if `ids` is empty), from the Scryfall cache, no network; the price on the printing of `basis` (`PriceBasis`, the cheapest by default). |
+| `deck_prices_warm` | Asks Scryfall, for the library, the prices on the printing of `basis` of the cards that have none saved; `true` if anything new arrived. |
 | `deck_save` | Persists the deck; returns `SaveResult { updatedAt }`. Called by autosave. |
 | `deck_rename` / `deck_duplicate` / `deck_delete` | Rename, copy with a new name, delete a deck. |
 | `tag_list` / `tag_create` / `tag_update` / `tag_delete` | User tags (`create` returns the existing tag if the name exists). |
@@ -158,7 +159,7 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 
 | Command | Purpose |
 |---|---|
-| `deck_stats` | `DeckStats` for cards and an optional `DeckKind`, of the whole deck or of one `GameList`; asks Scryfall `/cards/collection` for missing or stale (over 24 h) data. |
+| `deck_stats` | `DeckStats` for cards and an optional `DeckKind`, of the whole deck or of one `GameList`; asks Scryfall `/cards/collection` for missing or stale (over 24 h) data, and `/cards/search` with `prefer:` for the prices on the printing of `basis` (see [Statistics](Statistics)). |
 | `deck_list_prices` | `Vec<ListPrices>`: the price of each given `GameList` over a saved deck, in the same order; asks Scryfall once for all of them. |
 
 **Identify and link own cards** (`identify.rs`; see [Card Identification and OCR](Card-Identification-and-OCR))

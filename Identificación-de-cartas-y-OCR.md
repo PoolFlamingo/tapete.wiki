@@ -43,7 +43,9 @@ Ambos ausentes = una imagen propia sin más. Decisiones de diseño:
 
 ## Flujo de identificación (`identify`)
 
-Entrada: el hash del blob de la imagen, una *pista* opcional (el nombre del fichero, o lo que escribió el usuario), `ocr: bool` y `typed: bool` («la pista la escribió una persona»). `card_identify` (diálogo individual) siempre pasa `typed = true`; `identify_batch` pasa `false`.
+Entrada: el hash del blob de la imagen, una *pista* opcional (el nombre del fichero, o lo que escribió el usuario), `ocr: bool`, `typed: bool` («la pista la escribió una persona») y la `currency` (`Currency`, `eur` o `usd`: la elegida para los precios, `useCurrency`). `card_identify` (diálogo individual) siempre pasa `typed = true`; `identify_batch` pasa `false`.
+
+**Las propuestas vienen en su impresión más barata.** Una búsqueda por nombre exacto devuelve una carta en la impresión por defecto de Scryfall, que puede ser una promo o una impresión solo foil; vincular con ella valoraría el mazo con esa impresión. Por eso `propose(..., cheapest_in)` añade `prefer:eur-low` (o `prefer:usd-low`) a la búsqueda por nombre exacto (`Currency::prefer_cheapest`): la imagen es propia, así que la impresión con la que se vincula solo importa para el precio. La impresión que nombra el pie (`from_footer`) se queda como se leyó. [Identificar por foto](Identificar-por-foto) pasa `None`: la impresión de una carta real la decide su arte. Cómo eligen las estadísticas la impresión con la que valorar está en [Estadísticas](Estadísticas).
 
 Salida `CardIdentify { lines, candidates, best, confidence, footer }`.
 
@@ -80,7 +82,7 @@ Paso a paso:
 4. **Índice local de nombres** (`names::name_index`, sin red después de la primera descarga): para la pista, `exact` y luego `at_start`; para las líneas del OCR, `originals::search` devuelve nombres de carta reales encontrados en cualquier parte, separados en `certain` (aciertos exactos) y `approximate` (encontrados por similitud). Si no se encontró nada en absoluto, el nombre más cercano a la pista pasa a ser un acierto aproximado (una letra mal escrita).
 5. **Pie** (`read_footer`): código de set, número de coleccionista e idioma, usando el índice de códigos de set (`set_codes`). Si existen set y número, `card_lang(set, number, "en")` obtiene esa impresión exacta como candidata (`from_footer`).
 6. **Fichas.** Si la lectura dice que la carta es una ficha (`OcrReading.token`), `tokens::candidates` convierte la línea de tipo («Ficha de criatura - Guerrero») o un título de una palabra en un nombre de ficha en inglés a partir de la tabla de `scryfall/tokens.rs`, y se busca en Scryfall `!"Warrior" t:token include:extras`. Los resultados de nombre exacto van primero (para que «Dinosaur // Treasure» no preceda a «Treasure»). La primera ficha encontrada se recuerda como `first_token`.
-7. **Búsqueda.** Se buscan `certain`, `approximate` y luego `main_texts`; como máximo `MAX_TEXTS = 6` textos normalizados distintos, parando al llegar a `MAX_CANDIDATES = 12` cartas. Cada texto se busca como nombre exacto en inglés (límite 4, con `include:extras -layout:art_series -layout:front_card`) y, si no da nada, como fragmento de nombre en cualquier idioma (`search_multilingual`, límite 6, un resultado por carta).
+7. **Búsqueda.** Se buscan `certain`, `approximate` y luego `main_texts`; como máximo `MAX_TEXTS = 6` textos normalizados distintos, parando al llegar a `MAX_CANDIDATES = 12` cartas. Cada texto se busca como nombre exacto en inglés (límite 4, con `include:extras -layout:art_series -layout:front_card` y, al vincular, `prefer:eur-low`/`prefer:usd-low`) y, si no da nada, como fragmento de nombre en cualquier idioma (`search_multilingual`, límite 6, un resultado por carta).
 8. **Ninguna candidata.** El texto puede ser un nombre impreso en otro idioma de una carta de la que Scryfall no tiene impresión en ese idioma (cartas antiguas en español). Los dos primeros textos (pista, título) pasan por `sources::english_names` usando el idioma del pie (por defecto `es`), y se buscan esos nombres en inglés.
 9. **Búsquedas escritas** (`typed`): para cada pista, toda carta con el texto en cualquier parte de su nombre (en cualquier idioma), hasta `MAX_TYPED = 700` (cuatro páginas de Scryfall), ordenadas por `sort_by_typed`: nombre igual, luego nombre que empieza por el texto, luego una palabra que empieza por él, luego el resto; las coincidencias con el nombre completo ganan a las coincidencias con una sola cara («Treasure» antes que «Dinosaur // Treasure»). Así, escribir «waste» lista Wastes, Wasteland, Lay Waste...
 10. **Las fichas de Cockatrice** se añaden como candidatas cuando su nombre es igual a algo leído (`certain`, pista, título) y, en las búsquedas escritas, cuando el nombre simplemente contiene la pista.
@@ -131,8 +133,8 @@ Los autores ponen el nombre original en inglés en muchos sitios: bajo el títul
 | Comando | Firma | Notas |
 |---|---|---|
 | `ocr_ready` | `() -> bool` | ¿Están los modelos de OCR en disco? |
-| `card_identify` | `(blob, hint?, ocr) -> CardIdentify` | Una carta; `typed = true`. Descarga primero los modelos si `ocr` y faltan. |
-| `identify_batch` | `(items: [{blob, hint?}], ocr) -> job_id` | Inicia un trabajo. Eventos: `identify://progress` (`IdentifyProgressEvent { jobId, done, total, blob, result? }`, uno por carta) e `identify://done` (`IdentifyDoneEvent { jobId, error? }`). Se cancela con `job_cancel`. |
+| `card_identify` | `(blob, hint?, ocr, currency?) -> CardIdentify` | Una carta; `typed = true`. Descarga primero los modelos si `ocr` y faltan. |
+| `identify_batch` | `(items: [{blob, hint?}], ocr, currency?) -> job_id` | Inicia un trabajo. Eventos: `identify://progress` (`IdentifyProgressEvent { jobId, done, total, blob, result? }`, uno por carta) e `identify://done` (`IdentifyDoneEvent { jobId, error? }`). Se cancela con `job_cancel`. |
 | `card_link` | `(scryfall_id) -> CardMeta` | Véase arriba. |
 | `card_link_external` | `(source, id) -> CardMeta` | Para las fichas de Cockatrice. |
 

@@ -69,9 +69,9 @@ La app pasa el texto del usuario tal cual a la búsqueda de Scryfall, así que t
 
 | Caché | Dónde | Duración | Propósito |
 |---|---|---|---|
-| Precios en otra impresión | SQLite `scryfall_price_basis`, `price_basis.rs` | 24 h | El precio en euros y en dólares de cada carta (por oracle id) en su impresión más barata o más cara; la biblioteca lo lee sin red. |
+| Precios en otra impresión | SQLite `scryfall_price_basis`, `price_basis.rs` | Hasta «Actualizar precios» | El precio en euros y en dólares de cada carta (por oracle id) en su impresión más barata o más cara; la biblioteca lo lee sin red. |
 | Resultados de búsqueda | memoria, `SearchCache` de `search_cache.rs` | 1 hora (`SEARCH_TTL`) | Reabrir un diálogo o buscar la misma carta en varias listas no repite la petición. Clave = consulta + parámetros extra + límite. Acotada a `cards_for_memory()` cartas (el 0,25 % de la RAM total / 4 KB por carta, limitado a 5 000..50 000); las entradas más antiguas se expulsan primero, y un resultado mayor que el tope no se almacena. Vida corta a propósito: los resultados pueden acabar en la caché persistente con la marca «ahora», y una entrada longeva haría que precios viejos parecieran recientes. |
-| Datos de carta | tabla SQLite `scryfall_cards` (`id`, `oracle_id`, `name`, `lang`, `set_code`, `collector_number`, `json`, `fetched_at`; índices por nombre+idioma y por set+número+idioma), escrita por `cache::save` | `TTL_MS` = 7 días para los datos de juego; los precios los renueva aparte a las 24 h `commands/stats.rs` | Permite que las estadísticas, «vincular» y el diseñador funcionen sin conexión. La fila guarda el JSON completo de la carta. |
+| Datos de carta | tabla SQLite `scryfall_cards` (`id`, `oracle_id`, `name`, `lang`, `set_code`, `collector_number`, `json`, `fetched_at`; índices por nombre+idioma y por set+número+idioma), escrita por `cache::save` | `TTL_MS` = 7 días para los datos de juego; los precios nunca se renuevan solos, solo con «Actualizar precios» (`commands/stats.rs`) | Permite que las estadísticas, «vincular» y el diseñador funcionen sin conexión. La fila guarda el JSON completo de la carta. |
 | Nombres / códigos de set | ficheros en `app_cache_dir` | 7 días | Véase «Catálogo de nombres» más abajo. |
 
 `cache::read_printing` encuentra una impresión por set + número + idioma (la de `fetched_at` más reciente). Los campos añadidos a `ScryCard` con el tiempo son `Option`s donde `None` significa «guardada en la caché antes de que la app leyera este campo» (`keywords`, `full_art`, `oversized`); `ScryCard::complete_for_design()` y la comprobación de frescura de las estadísticas los usan para volver a pedir las filas viejas.
@@ -193,5 +193,5 @@ Todo `resolve` devuelve `Err` (y ninguna carta) si falla una petición de colecc
 - [Parseo de la lista del mazo](Parseo-de-la-lista-del-mazo), [Fuentes externas](Fuentes-externas), [Identificación de cartas y OCR](Identificación-de-cartas-y-OCR)
 - [Añadir carta y variantes](Añadir-carta-y-variantes) - los diálogos que usan la búsqueda, las impresiones y el autocompletado.
 - [Almacenamiento y blobs](Almacenamiento-y-blobs) - dónde viven las imágenes descargadas y `scryfall_cards`.
-- [Estadísticas](Estadísticas) - consumidor de la caché de cartas y de la renovación de precios cada 24 h.
+- [Estadísticas](Estadísticas) - consumidor de la caché de cartas; los precios solo se renuevan con «Actualizar precios».
 - [IPC y manejo de errores](IPC-y-manejo-de-errores), [Capa de aplicación Rust](Capa-de-aplicación-Rust)

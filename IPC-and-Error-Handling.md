@@ -159,7 +159,7 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 
 | Command | Purpose |
 |---|---|
-| `deck_stats` | `DeckStats` for cards and an optional `DeckKind`, of the whole deck or of one `GameList`; asks Scryfall `/cards/collection` for missing or stale (over 24 h) data, and queues for the background worker the prices on the printing of `basis`, the `currency` on screen first (see [Statistics](Statistics)). |
+| `deck_stats` | `DeckStats` for cards and an optional `DeckKind`, of the whole deck or of one `GameList`; asks Scryfall `/cards/collection` only for missing data, and queues for the background worker the missing prices on the printing of `prices.basis`, the `prices.currency` on screen first; with `prices.refresh` («Update prices») everything again (see [Statistics](Statistics)). |
 | `deck_list_prices` | `Vec<ListPrices>`: the price of each given `GameList` over a saved deck, in the same order; asks Scryfall once for all of them. |
 
 **Identify and link own cards** (`identify.rs`; see [Card Identification and OCR](Card-Identification-and-OCR))

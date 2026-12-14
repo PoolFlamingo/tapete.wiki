@@ -69,9 +69,9 @@ The app passes the user's text straight to Scryfall's search, so all Scryfall sy
 
 | Cache | Where | Lifetime | Purpose |
 |---|---|---|---|
-| Prices on another printing | SQLite `scryfall_price_basis`, `price_basis.rs` | 24 h | The euro and dollar price of each card (by oracle id) on its cheapest or most expensive printing; read offline by the library. |
+| Prices on another printing | SQLite `scryfall_price_basis`, `price_basis.rs` | Until «Update prices» | The euro and dollar price of each card (by oracle id) on its cheapest or most expensive printing; read offline by the library. |
 | Search results | memory, `search_cache.rs` `SearchCache` | 1 hour (`SEARCH_TTL`) | Reopening a dialog or searching the same card in several lists does not repeat the request. Key = query + extra params + limit. Capped to `cards_for_memory()` cards (0.25 % of total RAM / 4 KB per card, clamped 5 000..50 000); oldest entries are evicted first, and a result larger than the cap is not stored. Short life on purpose: results may end up in the persistent cache stamped "now", and a long-lived entry would make old prices look fresh. |
-| Card data | SQLite table `scryfall_cards` (`id`, `oracle_id`, `name`, `lang`, `set_code`, `collector_number`, `json`, `fetched_at`; indexes by name+lang and set+number+lang), written by `cache::save` | `TTL_MS` = 7 days for gameplay data; prices are refreshed separately after 24 h by `commands/stats.rs` | Lets statistics, "link" and the designer work offline. The row stores the whole card JSON. |
+| Card data | SQLite table `scryfall_cards` (`id`, `oracle_id`, `name`, `lang`, `set_code`, `collector_number`, `json`, `fetched_at`; indexes by name+lang and set+number+lang), written by `cache::save` | `TTL_MS` = 7 days for gameplay data; prices are never refreshed by themselves, only with «Update prices» (`commands/stats.rs`) | Lets statistics, "link" and the designer work offline. The row stores the whole card JSON. |
 | Names / set codes | files in `app_cache_dir` | 7 days | See "Names catalogue" below. |
 
 `cache::read_printing` finds a printing by set + number + language (latest `fetched_at`). Fields added to `ScryCard` over time are `Option`s where `None` means "cached before the app read this field" (`keywords`, `full_art`, `oversized`); `ScryCard::complete_for_design()` and the stats freshness check use them to refetch old rows.
@@ -193,5 +193,5 @@ The whole `resolve` returns `Err` (and no cards) if a collection request or an i
 - [Decklist-Parsing](Decklist-Parsing), [External-Sources](External-Sources), [Card-Identification-and-OCR](Card-Identification-and-OCR)
 - [Add-Card-and-Variants](Add-Card-and-Variants) - the dialogs that use search, prints and autocomplete.
 - [Storage-and-Blobs](Storage-and-Blobs) - where downloaded images and `scryfall_cards` live.
-- [Statistics](Statistics) - consumer of the card cache and the 24 h price refresh.
+- [Statistics](Statistics) - consumer of the card cache; prices are only refreshed with «Update prices».
 - [IPC-and-Error-Handling](IPC-and-Error-Handling), [Rust-App-Layer](Rust-App-Layer)

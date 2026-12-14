@@ -127,7 +127,7 @@ To recognise them the app can run **OCR** locally over the whole card: the title
 
 Three ways to link:
 
-- **One card**: right click, "Link to a card…". The search starts from the file name; "Detect with OCR" reads the card.
+- **One card**: right click, "Link to a card…". The search starts from the file name; "Detect with OCR" reads the card. Cards are always linked on their cheapest playable printing (what it costs to play them); if the OCR reads the set and number in the footer, that printing is kept apart and its price shown as your image's.
 
   ![Linking one card with OCR](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/en/link-one.jpg)
 
@@ -218,7 +218,7 @@ A tabbed dialog, computed entirely in Rust (`proxy-core::stats`) from Scryfall d
 - **Curve and colours**: mana curve by type, colours, colour identity, tokens used.
 - **Functions**: ramp, card draw, removal, sweepers, counterspells, tutors, tokens, deduced from each card's rules text, with a button to select them in the deck.
 - **Probabilities**: hypergeometric draw calculator, lands in the opening hand, probability of hitting each land drop going first or second.
-- **Prices**: euros (Cardmarket) or dollars (TCGplayer), by type, most to least expensive. By default each card is priced on its **cheapest printing**, since the printing a deck has is often a promo or a foil-only one; the selector above the figures switches to the chosen printing or the most expensive one. The choice also applies to the game list prices and the library. On the chosen printing, non-English printings use the English printing's price, since Scryfall gives none.
+- **Prices**: euros (Cardmarket) or dollars (TCGplayer), by type, most to least expensive. By default each card is priced on its **cheapest playable printing**, since the printing a deck has is often a promo or a foil-only one: what counts is what the card costs to play. The selector above the figures switches to the chosen printing or the most expensive one; on the chosen printing, a card whose printing has no price counts with the cheapest one (marked) instead of as 0. Each price shows the set code of its printing and marks such as «Foil only», «Collector printing» (borderless, showcase, promo… priced for its look) or «Your image» (what the printing your custom image shows costs, not in the total). Prices are fetched in the background, a little at a time so Scryfall does not block the app; the figures update as they arrive, even if you close the window and open it again. The choice also applies to the game list prices and the library.
 - **Legality** by format and an estimated Commander bracket; the format is detected or chosen by hand.
 
 If the deck has game lists, a selector at the top chooses what the statistics are about: «Whole deck» (the default) or one of the lists, to see how that build performs and what it costs. A list counts exactly the cards it holds, marked or not.

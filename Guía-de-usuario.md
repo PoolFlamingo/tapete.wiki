@@ -127,7 +127,7 @@ Para reconocerlas, la app puede ejecutar **OCR** en local sobre la carta entera:
 
 Tres formas de vincular:
 
-- **Una carta**: clic derecho, «Vincular con una carta…». La búsqueda parte del nombre del fichero; «Detectar con OCR» lee la carta.
+- **Una carta**: clic derecho, «Vincular con una carta…». La búsqueda parte del nombre del fichero; «Detectar con OCR» lee la carta. Las cartas se vinculan siempre con su impresión jugable más barata (lo que cuesta jugarlas); si el OCR lee el set y el número del pie, esa impresión se guarda aparte y su precio se enseña como el de tu imagen.
 
   ![Vincular una carta con OCR](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/link-one.jpg)
 
@@ -218,7 +218,7 @@ Un diálogo con pestañas, calculado por completo en Rust (`proxy-core::stats`) 
 - **Curva y colores**: curva de maná por tipo, colores, identidad de color, fichas usadas.
 - **Funciones**: rampa, robo, eliminación, barridos, contrahechizos, buscadores, fichas, deducidas del texto de reglas de cada carta, con un botón para seleccionarlas en el mazo.
 - **Probabilidades**: calculadora de robo hipergeométrica, tierras en la mano inicial, probabilidad de llegar a cada tierra jugando primero o segundo.
-- **Precios**: euros (Cardmarket) o dólares (TCGplayer), por tipo, de más a menos caro. Por defecto cada carta se valora con su **impresión más barata**, porque la impresión que tiene un mazo suele ser una promo o una que solo existe en foil; el selector de encima de las cifras cambia a la impresión elegida o a la más cara. La elección vale también para los precios de las listas para jugar y para la biblioteca. Con la impresión elegida, las que no están en inglés usan el precio de la impresión inglesa, ya que Scryfall no les da ninguno.
+- **Precios**: euros (Cardmarket) o dólares (TCGplayer), por tipo, de más a menos caro. Por defecto cada carta se valora con su **impresión jugable más barata**, porque la impresión que tiene un mazo suele ser una promo o una que solo existe en foil: lo que cuenta es lo que cuesta jugar la carta. El selector de encima de las cifras cambia a la impresión elegida o a la más cara; con la impresión elegida, una carta cuya impresión no tiene precio cuenta con la más barata (marcada) en vez de como 0. Cada precio enseña el código del set de su impresión y marcas como «Solo foil», «Impresión de coleccionista» (sin borde, showcase, promo… con precio por su estética) o «Tu imagen» (lo que cuesta la impresión que muestra tu imagen propia, fuera del total). Los precios se piden en segundo plano, poco a poco para que Scryfall no bloquee la app; las cifras se actualizan según llegan, aunque cierres la ventana y la vuelvas a abrir. La elección vale también para los precios de las listas para jugar y para la biblioteca.
 - **Legalidad** por formato y un bracket de Commander estimado; el formato se detecta o se elige a mano.
 
 Si el deck tiene listas para jugar, un selector arriba elige de qué son las estadísticas: «Ver completo» (lo que viene) o una de las listas, para ver cómo rinde esa versión y cuánto cuesta. Una lista cuenta exactamente las cartas que tiene, marcadas o no.

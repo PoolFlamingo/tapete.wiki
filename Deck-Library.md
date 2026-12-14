@@ -140,7 +140,7 @@ How it is computed (`details_of(db, deck, basis)`):
 
 `DetailsCache` (`AppState.details`, `src-tauri/src/state.rs`) maps `deck id -> ((updated_at, basis, generation), DeckDetails)` behind a mutex. `details(db, cache, ids, basis)` lists the decks (`decks::list`), filters by `ids` (all if empty) and for each deck reuses the entry if its key equals the current one; otherwise opens the deck, computes the details and stores them. `generation` is `price_basis::generation()`, bumped each time prices on another printing are saved, so choosing another printing or receiving those prices recomputes the details.
 
-**Prices on another printing, in the background.** `deck_details` never touches the network, but the cheapest (or most expensive) printing's price has to come from Scryfall. So after loading the details the store calls `deck_prices_warm(basis)` (`library::warm_prices`): it gathers the oracle ids of the cards of every deck (from the Scryfall cache) and asks only for those with **nothing** saved for that basis, 18 per search; those already saved are refreshed when the statistics or game list prices are computed. If anything was saved it returns `true` and the store asks for the details again. With `chosen` it does nothing.
+**Prices on another printing, in the background.** `deck_details` never touches the network, but the cheapest (or most expensive) printing's price has to come from Scryfall. So after loading the details the store calls `deck_prices_warm(basis, currency)` (`library::warm_prices`): it gathers the oracle ids of the cards of every deck (from the Scryfall cache) and **queues** ([Statistics](Statistics), the background queue) only those with nothing saved for that basis, the currency on screen first, behind anything a screen asks for; with `chosen`, only the cards whose printing has no price. Those already saved are refreshed when the statistics or game list prices are computed. It returns how many it queued; if any, the store follows `prices://updated` (`followPrices` in `store.ts`) and counts the library again at most every 5 s and once more when the queue empties.
 
 Gotchas:
 - Changes in the Scryfall cache that happen without editing the deck (for example the chosen printing's prices refreshed by the statistics dialog) do not invalidate an entry; the new numbers appear after the deck is next saved or the app restarts. Prices on another printing do invalidate it (the generation).
@@ -153,7 +153,7 @@ Gotchas:
 |---|---|---|---|
 | `deck_list` | none | `DeckSummary[]` | |
 | `deck_details` | `ids` (empty = all), `basis?` (`PriceBasis`, the cheapest if not given) | `DeckDetails[]` | async, offline, memoised |
-| `deck_prices_warm` | `basis?` | `boolean` | Asks Scryfall for the prices on that printing of the library cards that have none saved; `true` if anything new arrived |
+| `deck_prices_warm` | `basis?`, `currency?` | `number` | Queues in the background the prices on that printing of the library cards that have none saved; how many. They arrive with `prices://updated` |
 | `deck_peek` | `id` | `Deck` | Opens a deck for reading (cover picker) **without** setting `opened_at` |
 | `deck_open` | `id` | `Deck` | Also calls `decks::mark_opened` (`opened_at = now`) |
 | `deck_create` | `name` | `Deck` | Empty deck with the generic back |
@@ -185,7 +185,7 @@ Tag rules (`tags::clean`): the name has whitespace collapsed and is cut to 40 ch
 
 Holds `decks` (null until loaded), `details` (record by id), `tags`, `counting`. Actions:
 
-- `load()`: `saveNow()` (flush the open deck's pending autosave so the list is current), then `refresh()` (`deck_list` + `tag_list` in parallel), then `deck_details { ids: [], basis }` for all decks, with `basis` from `usePriceBasis` (the choice shared with the statistics, `features/stats/currency.ts`). `counting` is true while the details are computed, so the list appears immediately and colours/prices fill in later. Then, without waiting, `deck_prices_warm` and, if it brought new prices (and the basis did not change meanwhile), the details again. Changing the basis anywhere reloads the library if it was loaded (a `usePriceBasis.subscribe` in `store.ts`).
+- `load()`: `saveNow()` (flush the open deck's pending autosave so the list is current), then `refresh()` (`deck_list` + `tag_list` in parallel), then `deck_details { ids: [], basis }` for all decks, with `basis` from `usePriceBasis` (the choice shared with the statistics, `features/stats/currency.ts`). `counting` is true while the details are computed, so the list appears immediately and colours/prices fill in later. Then, without waiting, `deck_prices_warm` and, if it queued anything, the details again as the prices arrive. Changing the basis anywhere reloads the library if it was loaded (a `usePriceBasis.subscribe` in `store.ts`).
 - `refresh()`: only the list and tags.
 - `tag_decks`, `createTag`, `editTag`, `removeTag`, `favorite`, `language`, `notes`, `cover`: call Rust, then `refresh()` (details are **not** recomputed, since none of these change them).
 

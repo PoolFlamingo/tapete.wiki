@@ -143,9 +143,12 @@ erDiagram
     }
     scryfall_price_basis {
         text oracle_id PK
-        text basis PK
-        text eur
-        text usd
+        text pick PK
+        text currency PK
+        text price
+        text set_code
+        int foil
+        int collector
         int fetched_at
     }
     partidas {
@@ -186,7 +189,7 @@ Notas sobre las tablas:
 - `decks.default_back_json` es el `FaceImage` serializado; `default_back_blob` es su hash (por la misma razón).
 - `presets.kind` es uno de `frontOffsets`, `backOffsets`, `print` (`store/presets.rs`, se guardan por nombre: mismo tipo y nombre sustituye) o `collection` (`store/collections.rs`, se guarda **por id** para que renombrar no cree una segunda colección; una colección que ya no se deserializa, por ejemplo de una versión futura, la omite `list`).
 - `scryfall_cards` es una caché de metadatos (TTL de una semana, `scryfall/cache.rs`; los precios se refrescan a las 24 h). Ten en cuenta que, aunque es una caché, vive dentro de `library.db` en `app_data_dir`, porque las estadísticas y la biblioteca funcionan sin conexión a partir de ella (`commands/stats.rs`, `library.rs`).
-- `scryfall_price_basis` (`scryfall/price_basis.rs`) es el mismo tipo de caché: el precio en euros y en dólares de una carta en la impresión que elige `basis` (`cheapest` o `highest`; cada moneda en su propia impresión), renovado a las 24 h. `NULL` = ninguna impresión tiene precio en esa moneda. Borrar sus filas no pierde nada: se vuelven a pedir.
+- `scryfall_price_basis` (`scryfall/price_basis.rs`) es el mismo tipo de caché: una fila por carta (oracle id), `pick` (impresión jugable `cheapest` o `highest`) y `currency` (`eur` o `usd`, cada una en su propia impresión), con el `price`, el `set_code` de la impresión, si es el precio `foil` y si es una impresión de `collector`; se renueva a las 24 h. `price` `NULL` = ninguna impresión tiene precio en esa moneda. Borrar sus filas no pierde nada: se vuelven a pedir.
 - `deck_game_lists` (`store/game_lists.rs`) guarda las listas para jugar de la mesa de juego: `commanders` y `cards` son arrays JSON de ids de copias del deck (`DeckCard.id`). Viven aparte del deck, como las etiquetas, porque `decks::save` reescribe el deck en cada autoguardado y las pisaría; los ids que ya no están en el deck solo se avisan al comprobar la lista. `save` inserta o sustituye por `(deck_id, id)` (un id nuevo si viene vacío) con el nombre limpio y cortado a 60 caracteres.
 - `deck_lineage` (`store/lineage.rs`) dice qué decks son el mismo deck en equipos distintos. `lineage` es un id compartido por todas las copias: un deck nuevo toma su propio id (`decks::save` inserta la fila), un duplicado recibe otro, y uno importado o recibido conserva el que traía. `updated_at` (de esta tabla) es la hora (ms) del último guardado de esa versión, en el equipo donde se hizo: la renuevan `decks::save` y `decks::rename`, y viaja en el `.pbdeck` (`Library.lineage` / `updatedAt` en `package.rs`). Un deck sin fila (de antes de la migración, o metido a mano en un test) cuenta con su id como linaje (`lineage::of`, `lineage::decks_of`). Vive aparte del deck como las etiquetas y las listas para jugar, y escribirla **no cambia `updated_at`**.
 - `games` y `game_decks` (`store/games.rs`) son el historial de la mesa de juego. `log` es el `SavedGame` de la partida (el mismo JSON comprimido que la partida guardada, `table/saved_game.rs`) o `NULL` cuando quien la guardó nunca tuvo la partida entera (un invitado en red). `game_decks` no tiene clave foránea a `decks` a propósito: borrar un deck deja sus partidas, con el nombre del deck escrito dentro del JSON de los jugadores. Guardar una partida con un id que ya existe la reemplaza (y a sus `game_decks`); jugar nunca toca `decks.updated_at`. Cada jugador del JSON lleva también la lista para jugar usada (`listId`, `listName`, `listCards`; la 4.1 escribía `listaId`, `lista`, `cartasLista`, que se siguen leyendo), escrita desde `deck_game_lists` al guardar la partida; las filas guardadas antes se leen sin ellos.

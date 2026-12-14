@@ -63,6 +63,7 @@ classDiagram
         langFallback, layout, isDfc
         imageStatus, highres, typeLine
         imageLang?
+        imagePrinting?
     }
     class PrintSettings
     class CardDesign
@@ -132,7 +133,7 @@ Decisión: `external` es un campo opcional de `Custom`, no una variante nueva de
 
 ### `CardMeta`
 
-Datos de visualización y de decisión: `name`, `set`, `collector_number`, `lang`, `lang_fallback` (se pidió un idioma que no existía, así que se quedó en inglés), `layout` (el layout de Scryfall), `is_dfc`, `image_status`, `highres`, `type_line` e `image_lang`. `image_lang` solo tiene sentido en las cartas propias: es el idioma de *la imagen*, que no tiene por qué coincidir con el `lang` de la carta vinculada (una imagen propia en español vinculada a la impresión en inglés). Lo fija quien vincula (el pie leído por el OCR, véase [Identificación de cartas y OCR](Identificación-de-cartas-y-OCR)) o se elige en el editor de cartas.
+Datos de visualización y de decisión: `name`, `set`, `collector_number`, `lang`, `lang_fallback` (se pidió un idioma que no existía, así que se quedó en inglés), `layout` (el layout de Scryfall), `is_dfc`, `image_status`, `highres`, `type_line` e `image_lang`. `image_lang` solo tiene sentido en las cartas propias: es el idioma de *la imagen*, que no tiene por qué coincidir con el `lang` de la carta vinculada (una imagen propia en español vinculada a la impresión en inglés). Lo fija quien vincula (el pie leído por el OCR, véase [Identificación de cartas y OCR](Identificación-de-cartas-y-OCR)) o se elige en el editor de cartas. `image_printing` (opcional, `imagePrinting` en TS) también es solo de las cartas propias vinculadas: el id de Scryfall de la impresión que muestra el pie de la imagen, leído por el OCR al vincular. La carta se vincula con su impresión jugable más barata (lo que cuesta jugarla); el precio de esta solo se enseña aparte, como el de la estética de la imagen (véase [Estadísticas](Estadísticas)).
 
 ### `locked`
 

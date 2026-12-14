@@ -140,7 +140,7 @@ Cómo se calcula (`details_of(db, deck)`):
 
 `DetailsCache` (`AppState.details`, `src-tauri/src/state.rs`) asocia `id de mazo -> ((updated_at, basis, generation), DeckDetails)` tras un mutex. `details(db, cache, ids, basis)` lista los mazos (`decks::list`), filtra por `ids` (todos si está vacío) y, para cada mazo, reutiliza la entrada si su clave coincide con la actual; en caso contrario abre el mazo, calcula los detalles y los guarda. `generation` es `price_basis::generation()`, que sube cada vez que se guardan precios en otra impresión, así que elegir otra impresión o recibir esos precios recalcula los detalles.
 
-**Precios en otra impresión, en segundo plano.** `deck_details` nunca toca la red, pero el precio de la impresión más barata (o más cara) tiene que venir de Scryfall. Por eso, tras cargar los detalles, el store llama a `deck_prices_warm(basis)` (`library::warm_prices`): reúne los oracle ids de las cartas de todos los mazos (de la caché de Scryfall) y pide solo los que **no** tienen nada guardado para esa base, 18 por búsqueda; los ya guardados se renuevan al calcular las estadísticas o los precios de las listas. Si guardó algo devuelve `true` y el store vuelve a pedir los detalles. Con `chosen` no hace nada.
+**Precios en otra impresión, en segundo plano.** `deck_details` nunca toca la red, pero el precio de la impresión más barata (o más cara) tiene que venir de Scryfall. Por eso, tras cargar los detalles, el store llama a `deck_prices_warm(basis, currency)` (`library::warm_prices`): reúne los oracle ids de las cartas de todos los mazos (de la caché de Scryfall) y **encola** ([Estadísticas](Estadísticas), la cola en segundo plano) solo los que no tienen nada guardado para esa base, primero los de la moneda en pantalla, detrás de lo que pida cualquier pantalla; con `chosen`, solo las cartas cuya impresión no tiene precio. Los ya guardados se renuevan al calcular las estadísticas o los precios de las listas. Devuelve cuántas encoló; si alguna, el store sigue `prices://updated` (`followPrices` en `store.ts`) y vuelve a contar la biblioteca como mucho cada 5 s y una vez más cuando la cola se vacía.
 
 Trampas conocidas:
 - Los cambios en la caché de Scryfall que ocurren sin editar el mazo (por ejemplo, los precios de la impresión elegida actualizados por el diálogo de estadísticas) no invalidan una entrada; las cifras nuevas aparecen después de guardar el mazo la próxima vez o al reiniciar la app. Los precios en otra impresión sí la invalidan (la generación).
@@ -153,7 +153,7 @@ Trampas conocidas:
 |---|---|---|---|
 | `deck_list` | ninguno | `DeckSummary[]` | |
 | `deck_details` | `ids` (vacío = todos), `basis?` (`PriceBasis`, la más barata si no se da) | `DeckDetails[]` | asíncrono, sin conexión, memoizado |
-| `deck_prices_warm` | `basis?` | `boolean` | Pide a Scryfall los precios en esa impresión de las cartas de la biblioteca que no tienen ninguno guardado; `true` si llegó algo nuevo |
+| `deck_prices_warm` | `basis?`, `currency?` | `number` | Encola en segundo plano los precios en esa impresión de las cartas de la biblioteca que no tienen ninguno guardado; cuántas. Llegan con `prices://updated` |
 | `deck_peek` | `id` | `Deck` | Abre un mazo para leerlo (selector de portada) **sin** establecer `opened_at` |
 | `deck_open` | `id` | `Deck` | También llama a `decks::mark_opened` (`opened_at = now`) |
 | `deck_create` | `name` | `Deck` | Mazo vacío con el reverso genérico |
@@ -185,7 +185,7 @@ Reglas de las etiquetas (`tags::clean`): al nombre se le colapsan los espacios e
 
 Contiene `decks` (null hasta cargar), `details` (registro por id), `tags`, `counting`. Acciones:
 
-- `load()`: `saveNow()` (vuelca el autoguardado pendiente del mazo abierto para que la lista esté al día), luego `refresh()` (`deck_list` + `tag_list` en paralelo), luego `deck_details { ids: [], basis }` para todos los mazos, con `basis` de `usePriceBasis` (la elección compartida con las estadísticas, `features/stats/currency.ts`). `counting` es true mientras se calculan los detalles, así la lista aparece de inmediato y los colores/precios se rellenan después. Después, sin esperar, `deck_prices_warm` y, si trajo precios nuevos (y la base no cambió entretanto), otra vez los detalles. Cambiar la base en cualquier sitio recarga la biblioteca si estaba cargada (un `usePriceBasis.subscribe` en `store.ts`).
+- `load()`: `saveNow()` (vuelca el autoguardado pendiente del mazo abierto para que la lista esté al día), luego `refresh()` (`deck_list` + `tag_list` en paralelo), luego `deck_details { ids: [], basis }` para todos los mazos, con `basis` de `usePriceBasis` (la elección compartida con las estadísticas, `features/stats/currency.ts`). `counting` es true mientras se calculan los detalles, así la lista aparece de inmediato y los colores/precios se rellenan después. Después, sin esperar, `deck_prices_warm` y, si encoló algo, otra vez los detalles según llegan los precios. Cambiar la base en cualquier sitio recarga la biblioteca si estaba cargada (un `usePriceBasis.subscribe` en `store.ts`).
 - `refresh()`: solo la lista y las etiquetas.
 - `tag_decks`, `createTag`, `editTag`, `removeTag`, `favorite`, `language`, `notes`, `cover`: llaman a Rust y luego a `refresh()` (los detalles **no** se recalculan, porque ninguna de estas acciones los cambia).
 

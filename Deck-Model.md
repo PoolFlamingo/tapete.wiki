@@ -63,6 +63,7 @@ classDiagram
         langFallback, layout, isDfc
         imageStatus, highres, typeLine
         imageLang?
+        imagePrinting?
     }
     class PrintSettings
     class CardDesign
@@ -132,7 +133,7 @@ Decision: `external` is an optional field on `Custom`, not a new enum variant. W
 
 ### `CardMeta`
 
-Display/decision data: `name`, `set`, `collector_number`, `lang`, `lang_fallback` (a language was requested but missing, so it stayed English), `layout` (Scryfall layout), `is_dfc`, `image_status`, `highres`, `type_line`, and `image_lang`. `image_lang` is only meaningful for custom cards: the language of *the image*, which need not match the linked card's `lang` (a Spanish custom image linked to the English printing). It is set by whoever links (the footer read by OCR, see [Card-Identification-and-OCR](Card-Identification-and-OCR)) or chosen in the card editor.
+Display/decision data: `name`, `set`, `collector_number`, `lang`, `lang_fallback` (a language was requested but missing, so it stayed English), `layout` (Scryfall layout), `is_dfc`, `image_status`, `highres`, `type_line`, and `image_lang`. `image_lang` is only meaningful for custom cards: the language of *the image*, which need not match the linked card's `lang` (a Spanish custom image linked to the English printing). It is set by whoever links (the footer read by OCR, see [Card-Identification-and-OCR](Card-Identification-and-OCR)) or chosen in the card editor. `image_printing` (optional, `imagePrinting` in TS) is also only for linked custom cards: the Scryfall id of the printing the image's footer shows, read by OCR when linking. The card is linked on its cheapest playable printing (what it costs to play); this one's price is only shown apart, as the image's look (see [Statistics](Statistics)).
 
 ### `locked`
 

@@ -127,7 +127,7 @@ Lo devuelve `deck_details`. Campos y significado:
 | `dfc` | Copias de doble cara |
 | `langs` | Idiomas por uso, el más usado primero (los empates, por orden alfabético) |
 | `legalFormats` | Formatos en los que todas las cartas son legales |
-| `bracket` | Bracket mínimo de Commander que permiten las cartas (2-4), si lo hay |
+| `bracket` | Bracket mínimo de Commander que permiten las cartas (2-5), si lo hay |
 | `cardNames` | Nombres de carta únicos, para la búsqueda «mazos que contienen…» |
 
 Cómo se calcula (`details_of(db, deck)`):

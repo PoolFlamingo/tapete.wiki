@@ -21,6 +21,7 @@ Boundaries: the list syntax is [Decklist-Parsing](Decklist-Parsing); non-Scryfal
 | `src-tauri/src/scryfall/names.rs` | Local catalogue of all card names and set codes (`NameIndex`, `name_index()`, `set_codes()`). |
 | `src-tauri/src/scryfall/price_basis.rs` | `PriceBasis`, `Currency`, `PLAYABLE` and the prices of many cards on their cheapest or most expensive playable printing with one search (`prefer:eur-low`…), kept in `scryfall_price_basis`; `is_collector`; see [Statistics](Statistics). |
 | `src-tauri/src/scryfall/price_queue.rs` | `PriceQueue`: the one background worker that asks for those prices, by priority, with a pause, waiting after a 429; `prices://updated`. |
+| `src-tauri/src/scryfall/bracket_lists.rs` | `BracketLists`: Game Changers, mass land denial, extra turns and Commander bans, renewed once a week; see [Statistics](Statistics). |
 | `src-tauri/src/commands/cards.rs` | Commands: `resolve_decklist`, `job_cancel`, `card_autocomplete`, `card_search`, `card_prints`, `card_fetch`, `card_fetch_external`, `deck_tokens_detect`, `sets_list`, `set_cards`, `import_archidekt`. |
 | `src-tauri/src/state.rs` | `AppState.scryfall: Arc<Scryfall>` (one shared client, one shared rate limiter). |
 

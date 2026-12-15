@@ -21,6 +21,7 @@ Límites: la sintaxis de la lista es [Parseo de la lista del mazo](Parseo-de-la-
 | `src-tauri/src/scryfall/names.rs` | Catálogo local de todos los nombres de carta y códigos de set (`NameIndex`, `name_index()`, `set_codes()`). |
 | `src-tauri/src/scryfall/price_basis.rs` | `PriceBasis`, `Currency`, `PLAYABLE` y los precios de muchas cartas en su impresión jugable más barata o más cara con una sola búsqueda (`prefer:eur-low`…), guardados en `scryfall_price_basis`; `is_collector`; véase [Estadísticas](Estadísticas). |
 | `src-tauri/src/scryfall/price_queue.rs` | `PriceQueue`: el único trabajador en segundo plano que pide esos precios, por prioridad, con pausa y esperando tras un 429; `prices://updated`. |
+| `src-tauri/src/scryfall/bracket_lists.rs` | `BracketLists`: Game Changers, negación masiva de tierras, turnos extra y prohibidas en Commander, renovadas una vez por semana; véase [Estadísticas](Estadísticas). |
 | `src-tauri/src/commands/cards.rs` | Comandos: `resolve_decklist`, `job_cancel`, `card_autocomplete`, `card_search`, `card_prints`, `card_fetch`, `card_fetch_external`, `deck_tokens_detect`, `sets_list`, `set_cards`, `import_archidekt`. |
 | `src-tauri/src/state.rs` | `AppState.scryfall: Arc<Scryfall>` (un cliente compartido, un limitador de ritmo compartido). |
 

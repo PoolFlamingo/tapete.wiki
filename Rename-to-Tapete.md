@@ -43,7 +43,6 @@ Your decks, games, identity and settings carry over. These names stay for good, 
 | The signing keys of the updater and of the APK | Nobody would receive more updates |
 | The Android Keystore alias that seals the identity, `proxy-builder-identidad` | The sealed identity could never be opened again |
 | The `proxybuilder://` links, accepted beside `tapete://` | Links already sent would stop opening the app |
-| The theme's preferences (`proxybuilder.theme` and the rest) | Nothing: they belong to `theme-provider.tsx`, a read-only file shared with another project |
 
 The installers take care of the old copy: the `.deb` and `.rpm` declare that they replace `proxy-builder`, and the Windows installer silently uninstalls the old «Proxy Builder» (keeping the data). Details and caveats in [Releases and Auto-Updates](Releases-and-Auto-Updates).
 

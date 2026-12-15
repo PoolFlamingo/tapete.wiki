@@ -293,7 +293,7 @@ Accessed through `store/settings.rs` (`get`, `set`, upsert) and, from the screen
 
 Migration 14 renamed the keys 4.1 used: `app.icono` to `app.icon`, `red.vuelta` to `net.rejoin`, `red.apodo` and `red.avatar` to `net.nickname` and `net.avatar`, `amigos.activo`, `amigos.cursor`, `amigos.hola` and `amigos.codigo` to the `friends.*` ones above, `mesa.dados` to `table.dice`, `mesa.tapete` and `mesa.tapete.<deck id>` to `table.playmat` and `table.playmat.<deck id>`, `mesa.sparring.<name>` to `table.sparring.<name>`, `optimizar.descartadas` to `optimize.dismissed`, and `carpeta_importar` and `carpeta_exportar` to `import_folder` and `export_folder`.
 
-Other UI preferences (theme, skin, language, panel sizes, library view) are **not** here; they are `localStorage` keys with the prefix `tapete.` (for example `tapete.lang`, `proxybuilder.theme`, `tapete.preferencias`, `tapete.biblioteca`), see [Settings-and-Shell](Settings-and-Shell) and [Themes-and-Skins](Themes-and-Skins).
+Other UI preferences (theme, skin, language, panel sizes, library view) are **not** here; they are `localStorage` keys with the prefix `tapete.` (for example `tapete.lang`, `tapete.theme`, `tapete.preferencias`, `tapete.biblioteca`), see [Settings-and-Shell](Settings-and-Shell) and [Themes-and-Skins](Themes-and-Skins).
 
 ## Per-deck autosave and undo (`src/stores/deck-store.ts`)
 

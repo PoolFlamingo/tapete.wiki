@@ -215,7 +215,7 @@ Optional download (about the size shown on the button, "Download (about N MB)") 
 
 Documented control by control in [Themes and Skins](Themes-and-Skins) (mode, size 70 to 150 %, smooth scroll, Plano/Zeus/Hera, filigree, background, material, blur/grain/shadow, "Include the side panels", theme grid, "More themes...").
 
-**Smooth scroll** (`proxybuilder.smoothScroll`, default on) mounts `SmoothScroll` (`src/lib/SmoothScroll.ts`) through `SmoothScrollClient`: the wheel animates the native `scrollTop` of the nearest scrollable ancestor. Turning it off destroys the instance.
+**Smooth scroll** (`tapete.smoothScroll`, default on) mounts `SmoothScroll` (`src/lib/SmoothScroll.ts`) through `SmoothScrollClient`: the wheel animates the native `scrollTop` of the nearest scrollable ancestor. Turning it off destroys the instance.
 
 ### Game table section (`TableSettings`)
 
@@ -251,7 +251,7 @@ The toast strings read the current language through a ref (`texts.current = lang
 | Setting | UI location | Stored in |
 |---|---|---|
 | Interface language | Settings | `localStorage` `tapete.lang` |
-| Theme, mode, skin, background, material, blur, noise, shadow, scale, flags, smooth scroll | Settings > Appearance | `localStorage` `proxybuilder.theme` / `.mode` / `.skin` / `.bg` / `.material` / `.blur` / `.noise` / `.shadow` / `.scale` / `.fxSidebar` / `.heraFiligree` / `.smoothScroll` |
+| Theme, mode, skin, background, material, blur, noise, shadow, scale, flags, smooth scroll | Settings > Appearance | `localStorage` `tapete.theme` / `.mode` / `.skin` / `.bg` / `.material` / `.blur` / `.noise` / `.shadow` / `.scale` / `.fxSidebar` / `.heraFiligree` / `.smoothScroll` |
 | Installed tweakcn themes | Settings > More themes | Rust files under the app data folder `themes/`, mirrored in `tapete.temasInstalados` |
 | Auto-update | Settings > Updates | `useUi().autoUpdate` (`tapete.preferencias`) |
 | Game table settings | Settings > Mesa de juego | `useUi().table` (`tapete.preferencias`) |

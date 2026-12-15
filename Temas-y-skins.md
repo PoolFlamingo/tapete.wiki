@@ -37,23 +37,23 @@ El aspecto de la app es un sistema por capas: un **tema de color** (una paleta d
 
 ## Valores de fábrica y el paso previo al montaje
 
-Valores de fábrica: tema `nature` (un verde, como el logo; `ThemeProvider`, de solo lectura, aún trae `amber-minimal`, así que `initial-theme.ts` escribe `nature` en `proxybuilder.theme` antes de montar si no hay ninguno elegido, y el provider lo lee como elegido), modo `dark`, sin skin, sin fondo, **material `matte`**, desenfoque de 25 px, grano 0.25, nivel de sombra 3 («Fuerte»), escala 100 %, scroll suave activado, `fxSidebar` y `heraFiligree` desactivados. Se eligió `amber-minimal` porque es el tema integrado más cercano al aspecto dorado sobre negro del sitio que reproduce la app.
+Valores de fábrica: tema `nature` (un verde, como el logo; `ThemeProvider`, de solo lectura, aún trae `amber-minimal`, así que `initial-theme.ts` escribe `nature` en `tapete.theme` antes de montar si no hay ninguno elegido, y el provider lo lee como elegido), modo `dark`, sin skin, sin fondo, **material `matte`**, desenfoque de 25 px, grano 0.25, nivel de sombra 3 («Fuerte»), escala 100 %, scroll suave activado, `fxSidebar` y `heraFiligree` desactivados. Se eligió `amber-minimal` porque es el tema integrado más cercano al aspecto dorado sobre negro del sitio que reproduce la app.
 
-`ThemeProvider` aplica el tema desde un `useEffect`, que se ejecuta después del primer pintado. Con la ventana mostrándose de inmediato (véase [Arquitectura del frontend](Arquitectura-del-frontend)) eso haría destellar la paleta clara por defecto. Por eso `main.tsx` llama primero a `applyThemeBeforeMount()`. Esta refleja la lógica del proveedor: lee `proxybuilder.theme` (solo se acepta si está en `THEMES`; si no, `amber-minimal`; si no, el primer tema), `proxybuilder.mode` (por defecto `dark`; `system` usa `matchMedia`), pone `data-theme` y conmuta `dark`; para cualquier tema salvo `base` también pone `data-skin`, `data-bg` y `data-material` (el material por defecto es `matte`; el atributo se omite para `solid`). Las constantes y las claves de almacenamiento están duplicadas respecto al proveedor: **si cambias una, cambia la otra** (el propio fichero lo dice). Lo protege `src/lib/__tests__/initial-theme.test.ts` (oscuro + mate de fábrica, valores guardados, modo sistema, un tema desconocido recurre al de fábrica, `base` queda limpio).
+`ThemeProvider` aplica el tema desde un `useEffect`, que se ejecuta después del primer pintado. Con la ventana mostrándose de inmediato (véase [Arquitectura del frontend](Arquitectura-del-frontend)) eso haría destellar la paleta clara por defecto. Por eso `main.tsx` llama primero a `applyThemeBeforeMount()`. Esta refleja la lógica del proveedor: lee `tapete.theme` (solo se acepta si está en `THEMES`; si no, `amber-minimal`; si no, el primer tema), `tapete.mode` (por defecto `dark`; `system` usa `matchMedia`), pone `data-theme` y conmuta `dark`; para cualquier tema salvo `base` también pone `data-skin`, `data-bg` y `data-material` (el material por defecto es `matte`; el atributo se omite para `solid`). Las constantes y las claves de almacenamiento están duplicadas respecto al proveedor: **si cambias una, cambia la otra** (el propio fichero lo dice). Lo protege `src/lib/__tests__/initial-theme.test.ts` (oscuro + mate de fábrica, valores guardados, modo sistema, un tema desconocido recurre al de fábrica, `base` queda limpio).
 
 ### Claves de almacenamiento (las escribe `ThemeProvider`)
 
 | Clave | Valor |
 |---|---|
-| `proxybuilder.theme` | nombre del tema |
-| `proxybuilder.mode` | `light` / `dark` / `system` |
-| `proxybuilder.scale` | número (1 = 100 %) |
-| `proxybuilder.skin` | `none` / `zeus` / `hera` |
-| `proxybuilder.bg` | `none` / `gradient` / `aurora` |
-| `proxybuilder.material` | `solid` / `glass` / `matte` |
-| `proxybuilder.blur`, `.noise`, `.shadow` | números (sombra limitada de 0 a 4) |
-| `proxybuilder.fxSidebar`, `.heraFiligree` | `"1"` / `"0"` |
-| `proxybuilder.smoothScroll` | `"1"` / `"0"` (activado salvo que sea exactamente `"0"`) |
+| `tapete.theme` | nombre del tema |
+| `tapete.mode` | `light` / `dark` / `system` |
+| `tapete.scale` | número (1 = 100 %) |
+| `tapete.skin` | `none` / `zeus` / `hera` |
+| `tapete.bg` | `none` / `gradient` / `aurora` |
+| `tapete.material` | `solid` / `glass` / `matte` |
+| `tapete.blur`, `.noise`, `.shadow` | números (sombra limitada de 0 a 4) |
+| `tapete.fxSidebar`, `.heraFiligree` | `"1"` / `"0"` |
+| `tapete.smoothScroll` | `"1"` / `"0"` (activado salvo que sea exactamente `"0"`) |
 | `tapete.temasInstalados` | espejo en JSON de los temas instalados (lo escribe `installed-themes.ts`) |
 
 Las lecturas numéricas usan `storedNumber(key, fallback, isValid)` en vez de `Number(localStorage.getItem(k))`, porque `Number(null) === 0` es un número válido y anularía en silencio todos los valores de fábrica.

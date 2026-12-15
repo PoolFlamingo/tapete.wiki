@@ -230,7 +230,7 @@ Reglas: nunca recalcula lo que decide Rust (quién ve qué, posiciones); los sel
 | `app_settings` de Rust | `import_folder`, `export_folder` (`carpeta_importar`, `carpeta_exportar` antes de la migración 0014) | `commands/folders.rs` mediante `lib/dialogs.ts` |
 | `localStorage` | `tapete.preferencias` | `useUi` |
 | `localStorage` | `tapete.lang` | `LanguageProvider` |
-| `localStorage` | `proxybuilder.theme`, `.mode`, `.scale`, `.skin`, `.bg`, `.material`, `.blur`, `.noise`, `.shadow`, `.fxSidebar`, `.heraFiligree`, `.smoothScroll` | `ThemeProvider` |
+| `localStorage` | `tapete.theme`, `.mode`, `.scale`, `.skin`, `.bg`, `.material`, `.blur`, `.noise`, `.shadow`, `.fxSidebar`, `.heraFiligree`, `.smoothScroll` | `ThemeProvider` |
 | `localStorage` | `tapete.temasInstalados` | `lib/installed-themes.ts` |
 | `localStorage` | `tapete.biblioteca` | `useLibraryPrefs` |
 | `localStorage` | `tapete.paneles`, `tapete.panel-lista`, `tapete.paneles.disenar` | disposiciones de `react-resizable-panels` |
@@ -241,7 +241,7 @@ Reglas: nunca recalcula lo que decide Rust (quién ve qué, posiciones); los sel
 
 Regla práctica: lo que dependa de un mazo va en el mazo (Rust); lo que sea una comodidad por máquina va en `localStorage` envuelto en `try/catch`; lo que Rust necesite recordar entre sesiones (último mazo, últimas carpetas) va en `app_settings`.
 
-Las claves de `localStorage` pasaron de `proxybuilder.*` a `tapete.*` en la 4.3: `src/lib/storage-keys.ts` las mueve una vez, al cargarse el módulo, y un store que lee mientras se carga lo importa primero. Las del tema conservan el prefijo anterior porque son de `theme-provider.tsx`, que es de solo lectura. Los nombres de campo y los valores de dentro están en inglés desde la 4.1.2. Cada store pasa lo que ha leído por `src/lib/stored-prefs.ts`, que renombra lo que escribió la 4.1 (`src/lib/__tests__/compat-4.1/preferences.test.ts`).
+Las claves de `localStorage` pasaron de `proxybuilder.*` a `tapete.*` en la 4.3: `src/lib/storage-keys.ts` las mueve una vez, al cargarse el módulo, y un store que lee mientras se carga lo importa primero. Los nombres de campo y los valores de dentro están en inglés desde la 4.1.2. Cada store pasa lo que ha leído por `src/lib/stored-prefs.ts`, que renombra lo que escribió la 4.1 (`src/lib/__tests__/compat-4.1/preferences.test.ts`).
 
 ## Tests que protegen los stores
 

@@ -215,7 +215,7 @@ Descarga opcional (aproximadamente del tamaño que muestra el botón, «Descarga
 
 Documentada control por control en [Temas y skins](Temas-y-skins) (modo, tamaño de 70 a 150 %, scroll suave, Plano/Zeus/Hera, filigrana, fondo, material, desenfoque/grano/sombra, «Incluye los paneles», cuadrícula de temas, «Más temas…»).
 
-**Scroll suave** (`proxybuilder.smoothScroll`, activado por defecto) monta `SmoothScroll` (`src/lib/SmoothScroll.ts`) mediante `SmoothScrollClient`: la rueda anima el `scrollTop` nativo del ancestro con scroll más cercano. Al desactivarlo se destruye la instancia.
+**Scroll suave** (`tapete.smoothScroll`, activado por defecto) monta `SmoothScroll` (`src/lib/SmoothScroll.ts`) mediante `SmoothScrollClient`: la rueda anima el `scrollTop` nativo del ancestro con scroll más cercano. Al desactivarlo se destruye la instancia.
 
 ### Sección de la mesa de juego (`TableSettings`)
 
@@ -251,7 +251,7 @@ Los textos de los toasts leen el idioma actual a través de una ref (`texts.curr
 | Ajuste | Ubicación en la UI | Guardado en |
 |---|---|---|
 | Idioma de la interfaz | Ajustes | `localStorage` `tapete.lang` |
-| Tema, modo, skin, fondo, material, desenfoque, grano, sombra, escala, flags, scroll suave | Ajustes > Apariencia | `localStorage` `proxybuilder.theme` / `.mode` / `.skin` / `.bg` / `.material` / `.blur` / `.noise` / `.shadow` / `.scale` / `.fxSidebar` / `.heraFiligree` / `.smoothScroll` |
+| Tema, modo, skin, fondo, material, desenfoque, grano, sombra, escala, flags, scroll suave | Ajustes > Apariencia | `localStorage` `tapete.theme` / `.mode` / `.skin` / `.bg` / `.material` / `.blur` / `.noise` / `.shadow` / `.scale` / `.fxSidebar` / `.heraFiligree` / `.smoothScroll` |
 | Temas de tweakcn instalados | Ajustes > Más temas | Ficheros de Rust en la carpeta de datos de la app `themes/`, con espejo en `tapete.temasInstalados` |
 | Actualización automática | Ajustes > Actualizaciones | `useUi().autoUpdate` (`tapete.preferencias`) |
 | Ajustes de la mesa de juego | Ajustes > Mesa de juego | `useUi().table` (`tapete.preferencias`) |

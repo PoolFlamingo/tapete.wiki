@@ -37,23 +37,23 @@ The look of the app is a layered system: a **colour theme** (a tweakcn palette, 
 
 ## Defaults and the pre-mount step
 
-Factory defaults: theme `nature` (a green, like the logo; `ThemeProvider`, read-only, still carries `amber-minimal`, so `initial-theme.ts` writes `nature` to `proxybuilder.theme` before mounting when nothing is chosen, and the provider reads it as a chosen theme), mode `dark`, skin none, background none, **material `matte`**, blur 25 px, noise 0.25, shadow level 3 ("Strong"), scale 100 %, smooth scroll on, `fxSidebar` and `heraFiligree` off. `amber-minimal` was chosen because it is the closest built-in to the gold-on-black look of the site the app reproduces.
+Factory defaults: theme `nature` (a green, like the logo; `ThemeProvider`, read-only, still carries `amber-minimal`, so `initial-theme.ts` writes `nature` to `tapete.theme` before mounting when nothing is chosen, and the provider reads it as a chosen theme), mode `dark`, skin none, background none, **material `matte`**, blur 25 px, noise 0.25, shadow level 3 ("Strong"), scale 100 %, smooth scroll on, `fxSidebar` and `heraFiligree` off. `amber-minimal` was chosen because it is the closest built-in to the gold-on-black look of the site the app reproduces.
 
-`ThemeProvider` applies the theme from a `useEffect`, which runs after the first paint. With the window shown immediately (see [Frontend Architecture](Frontend-Architecture)) that would flash the light default palette. So `main.tsx` calls `applyThemeBeforeMount()` first. It mirrors the provider's logic: read `proxybuilder.theme` (accepted only if present in `THEMES`, else `amber-minimal`, else the first theme), `proxybuilder.mode` (default `dark`; `system` uses `matchMedia`), set `data-theme` and toggle `dark`; for any theme except `base` also set `data-skin`, `data-bg` and `data-material` (material defaults to `matte`, attribute omitted for `solid`). The constants and storage keys are duplicated from the provider: **if you change one, change the other** (the file says so). Guarded by `src/lib/__tests__/initial-theme.test.ts` (factory dark + matte, stored values, system mode, unknown theme falls back, `base` is clean).
+`ThemeProvider` applies the theme from a `useEffect`, which runs after the first paint. With the window shown immediately (see [Frontend Architecture](Frontend-Architecture)) that would flash the light default palette. So `main.tsx` calls `applyThemeBeforeMount()` first. It mirrors the provider's logic: read `tapete.theme` (accepted only if present in `THEMES`, else `amber-minimal`, else the first theme), `tapete.mode` (default `dark`; `system` uses `matchMedia`), set `data-theme` and toggle `dark`; for any theme except `base` also set `data-skin`, `data-bg` and `data-material` (material defaults to `matte`, attribute omitted for `solid`). The constants and storage keys are duplicated from the provider: **if you change one, change the other** (the file says so). Guarded by `src/lib/__tests__/initial-theme.test.ts` (factory dark + matte, stored values, system mode, unknown theme falls back, `base` is clean).
 
 ### Storage keys (written by `ThemeProvider`)
 
 | Key | Value |
 |---|---|
-| `proxybuilder.theme` | theme name |
-| `proxybuilder.mode` | `light` / `dark` / `system` |
-| `proxybuilder.scale` | number (1 = 100 %) |
-| `proxybuilder.skin` | `none` / `zeus` / `hera` |
-| `proxybuilder.bg` | `none` / `gradient` / `aurora` |
-| `proxybuilder.material` | `solid` / `glass` / `matte` |
-| `proxybuilder.blur`, `.noise`, `.shadow` | numbers (shadow clamped 0 to 4) |
-| `proxybuilder.fxSidebar`, `.heraFiligree` | `"1"` / `"0"` |
-| `proxybuilder.smoothScroll` | `"1"` / `"0"` (on unless exactly `"0"`) |
+| `tapete.theme` | theme name |
+| `tapete.mode` | `light` / `dark` / `system` |
+| `tapete.scale` | number (1 = 100 %) |
+| `tapete.skin` | `none` / `zeus` / `hera` |
+| `tapete.bg` | `none` / `gradient` / `aurora` |
+| `tapete.material` | `solid` / `glass` / `matte` |
+| `tapete.blur`, `.noise`, `.shadow` | numbers (shadow clamped 0 to 4) |
+| `tapete.fxSidebar`, `.heraFiligree` | `"1"` / `"0"` |
+| `tapete.smoothScroll` | `"1"` / `"0"` (on unless exactly `"0"`) |
 | `tapete.temasInstalados` | JSON mirror of installed themes (written by `installed-themes.ts`) |
 
 Numeric reads use `storedNumber(key, fallback, isValid)` rather than `Number(localStorage.getItem(k))`, because `Number(null) === 0` is a valid number and would silently defeat every factory default.

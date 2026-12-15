@@ -293,7 +293,7 @@ Se accede mediante `store/settings.rs` (`get`, `set`, upsert) y, desde la pantal
 
 La migración 14 renombró las claves que usaba la 4.1: `app.icono` a `app.icon`, `red.vuelta` a `net.rejoin`, `red.apodo` y `red.avatar` a `net.nickname` y `net.avatar`, `amigos.activo`, `amigos.cursor`, `amigos.hola` y `amigos.codigo` a las `friends.*` de arriba, `mesa.dados` a `table.dice`, `mesa.tapete` y `mesa.tapete.<id del deck>` a `table.playmat` y `table.playmat.<id del deck>`, `mesa.sparring.<nombre>` a `table.sparring.<nombre>`, `optimizar.descartadas` a `optimize.dismissed`, y `carpeta_importar` y `carpeta_exportar` a `import_folder` y `export_folder`.
 
-Otras preferencias de la interfaz (tema, skin, idioma, tamaños de paneles, vista de la biblioteca) **no** están aquí; son claves de `localStorage` con el prefijo `tapete.` (por ejemplo `tapete.lang`, `proxybuilder.theme`, `tapete.preferencias`, `tapete.biblioteca`), véanse [Ajustes y shell](Ajustes-y-shell) y [Temas y skins](Temas-y-skins).
+Otras preferencias de la interfaz (tema, skin, idioma, tamaños de paneles, vista de la biblioteca) **no** están aquí; son claves de `localStorage` con el prefijo `tapete.` (por ejemplo `tapete.lang`, `tapete.theme`, `tapete.preferencias`, `tapete.biblioteca`), véanse [Ajustes y shell](Ajustes-y-shell) y [Temas y skins](Temas-y-skins).
 
 ## Autoguardado y deshacer por mazo (`src/stores/deck-store.ts`)
 

@@ -230,7 +230,7 @@ Rules: it never recomputes what Rust decides (who sees what, positions); selecto
 | Rust `app_settings` | `import_folder`, `export_folder` (`carpeta_importar`, `carpeta_exportar` before migration 0014) | `commands/folders.rs` via `lib/dialogs.ts` |
 | `localStorage` | `tapete.preferencias` | `useUi` |
 | `localStorage` | `tapete.lang` | `LanguageProvider` |
-| `localStorage` | `proxybuilder.theme`, `.mode`, `.scale`, `.skin`, `.bg`, `.material`, `.blur`, `.noise`, `.shadow`, `.fxSidebar`, `.heraFiligree`, `.smoothScroll` | `ThemeProvider` |
+| `localStorage` | `tapete.theme`, `.mode`, `.scale`, `.skin`, `.bg`, `.material`, `.blur`, `.noise`, `.shadow`, `.fxSidebar`, `.heraFiligree`, `.smoothScroll` | `ThemeProvider` |
 | `localStorage` | `tapete.temasInstalados` | `lib/installed-themes.ts` |
 | `localStorage` | `tapete.biblioteca` | `useLibraryPrefs` |
 | `localStorage` | `tapete.paneles`, `tapete.panel-lista`, `tapete.paneles.disenar` | `react-resizable-panels` layouts |
@@ -241,7 +241,7 @@ Rules: it never recomputes what Rust decides (who sees what, positions); selecto
 
 Rule of thumb: anything a deck depends on goes in the deck (Rust); anything that is a per-machine convenience goes in `localStorage` wrapped in `try/catch`; anything Rust needs to remember across sessions (last deck, last folders) goes in `app_settings`.
 
-The `localStorage` keys moved from `proxybuilder.*` to `tapete.*` in 4.3: `src/lib/storage-keys.ts` moves them once, when the module loads, and a store that reads while loading imports it first. The theme's keep the earlier prefix because they belong to `theme-provider.tsx`, which is read-only. The field names and values inside are English since 4.1.2. Each store passes what it parsed through `src/lib/stored-prefs.ts`, which renames what 4.1 wrote (`src/lib/__tests__/compat-4.1/preferences.test.ts`).
+The `localStorage` keys moved from `proxybuilder.*` to `tapete.*` in 4.3: `src/lib/storage-keys.ts` moves them once, when the module loads, and a store that reads while loading imports it first. The field names and values inside are English since 4.1.2. Each store passes what it parsed through `src/lib/stored-prefs.ts`, which renames what 4.1 wrote (`src/lib/__tests__/compat-4.1/preferences.test.ts`).
 
 ## Tests that guard the stores
 

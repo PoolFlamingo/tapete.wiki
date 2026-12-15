@@ -43,7 +43,7 @@ All in `src-tauri/src/commands/cards.rs` unless noted. Arguments are camelCase o
 
 ### Thumbnails
 
-`summarize(state, cards)` builds the summaries. For each card it takes the front face's `normal` (or `small`) image URL, hashes it with SHA-256 (`url_fingerprint`) and registers `fingerprint -> url` in `AppState.thumbnails` (a mutex-guarded map that is cleared when it exceeds 5,000 entries). The grid then loads `searchUrl(c.thumb)` = `pbimg://…/t/<fingerprint>`. The protocol handler (`src-tauri/src/protocol.rs`, `Route::Thumbnail`) serves it from `app_cache_dir/renders/t/<fingerprint>.jpg` if present, otherwise looks the URL up in `thumbnails`, downloads it (Scryfall URLs via the Scryfall client; any other URL only through `sources::ExternalFetcher::download` and `sanitize_image`), writes it to the cache and returns it. Why: the web view never touches the network (project rule: all network is Rust). A hash that is not registered (for example after the 5,000-entry reset) gives 404 and the card shows without image until searched again.
+`summarize(state, cards)` builds the summaries. For each card it takes the front face's `normal` (or `small`) image URL, hashes it with SHA-256 (`url_fingerprint`) and registers `fingerprint -> url` in `AppState.thumbnails` (a mutex-guarded map that is cleared when it exceeds 5,000 entries). The grid then loads `searchUrl(c.thumb)` = `tapimg://…/t/<fingerprint>`. The protocol handler (`src-tauri/src/protocol.rs`, `Route::Thumbnail`) serves it from `app_cache_dir/renders/t/<fingerprint>.jpg` if present, otherwise looks the URL up in `thumbnails`, downloads it (Scryfall URLs via the Scryfall client; any other URL only through `sources::ExternalFetcher::download` and `sanitize_image`), writes it to the cache and returns it. Why: the web view never touches the network (project rule: all network is Rust). A hash that is not registered (for example after the 5,000-entry reset) gives 404 and the card shows without image until searched again.
 
 ### What `card_fetch` returns
 
@@ -115,7 +115,7 @@ Linking says which real card an own image is, without changing the image: the ca
 | Scryfall rate limit | `RateLimited` after the client's retries |
 | `card_fetch` for an id Scryfall does not know | `NotFound` with param `card` |
 | Card without image on Scryfall | Enters with `front: null` (the MISSING / PLACEHOLDER badge comes from `meta.imageStatus`) |
-| Unregistered thumbnail hash | 404 from `pbimg://…/t/…`, empty tile |
+| Unregistered thumbnail hash | 404 from `tapimg://…/t/…`, empty tile |
 | No results for a variant search | "There are no printings with those filters." |
 
 ## Tests

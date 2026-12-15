@@ -54,7 +54,7 @@ Valores de fábrica: tema `nature` (un verde, como el logo; `ThemeProvider`, de 
 | `proxybuilder.blur`, `.noise`, `.shadow` | números (sombra limitada de 0 a 4) |
 | `proxybuilder.fxSidebar`, `.heraFiligree` | `"1"` / `"0"` |
 | `proxybuilder.smoothScroll` | `"1"` / `"0"` (activado salvo que sea exactamente `"0"`) |
-| `proxybuilder.temasInstalados` | espejo en JSON de los temas instalados (lo escribe `installed-themes.ts`) |
+| `tapete.temasInstalados` | espejo en JSON de los temas instalados (lo escribe `installed-themes.ts`) |
 
 Las lecturas numéricas usan `storedNumber(key, fallback, isValid)` en vez de `Number(localStorage.getItem(k))`, porque `Number(null) === 0` es un número válido y anularía en silencio todos los valores de fábrica.
 
@@ -106,7 +106,7 @@ sequenceDiagram
     participant IPC as call() / ipc.ts
     participant RS as themes.rs (Rust)
     participant NET as tweakcn.com / Google Fonts
-    participant PR as protocolo pbimg://
+    participant PR as protocolo tapimg://
     UI->>IPC: theme_fetch(id o enlace)
     IPC->>RS: fetch_remote()
     RS->>NET: GET /r/themes/id
@@ -116,7 +116,7 @@ sequenceDiagram
     RS->>NET: JSON del tema + CSS de letras + ficheros woff2
     RS->>RS: validar variables, escribir themes/id.json, themes/fonts/hash.woff2
     RS-->>ST: InstalledTheme (id tw-id, css con marcador BASE)
-    ST->>ST: applyThemes(): sustituir {{PBIMG}}, actualizar style#tweakcn-themes, añadir a THEMES, espejo en localStorage
+    ST->>ST: applyThemes(): sustituir {{TAPIMG}}, actualizar style#tweakcn-themes, añadir a THEMES, espejo en localStorage
     UI->>UI: setTheme(tw-id)
     Note over PR: letras servidas desde /f/hash.woff2
 ```
@@ -135,7 +135,7 @@ sequenceDiagram
 
 Seguridad (**nunca llega CSS libre a la página**): solo se usan `cssVars` (los mapas `theme`, `light`, `dark`). Los nombres de variable deben cumplir `[a-z0-9-]{1,40}`; los valores, como máximo 400 caracteres y no pueden contener `; { } < > \ @` ni `url(`. El CSS lo genera la app con la forma exacta de `themes.css`: `[data-theme="tw-<id>"] { --name: value; }` y lo mismo con `.dark`. Cualquier variable infractora hace fallar el tema entero con `InvalidInput`. Tests: `id_from_whatever_is_pasted`, `css_uses_the_app_format`, `rejects_free_form_css`, `only_missing_fonts_are_downloaded` en `themes.rs`.
 
-Letras: para `font-sans`, `font-serif`, `font-mono` se toma la primera familia de la pila; los nombres se restringen a `[A-Za-z0-9 -]` y se saltan cuando ya vienen incluidas (`ALREADY_BUNDLED`, que refleja `src/fonts.css` más las letras del sistema). Para cada familia restante se pide el CSS de Google Fonts (API v1, pesos 300 a 700, latin y latin-ext) presentándose como un navegador (Google solo sirve woff2 a los navegadores que conoce), se descarga cada woff2 (máx. 2 MiB, debe empezar con la firma `wOF2`), se guarda por su hash SHA-256 y se reescribe el `url(...)` a `{{PBIMG}}f/<hash>.woff2`. Una letra que no se pueda descargar solo registra un aviso y el tema recurre a su pila.
+Letras: para `font-sans`, `font-serif`, `font-mono` se toma la primera familia de la pila; los nombres se restringen a `[A-Za-z0-9 -]` y se saltan cuando ya vienen incluidas (`ALREADY_BUNDLED`, que refleja `src/fonts.css` más las letras del sistema). Para cada familia restante se pide el CSS de Google Fonts (API v1, pesos 300 a 700, latin y latin-ext) presentándose como un navegador (Google solo sirve woff2 a los navegadores que conoce), se descarga cada woff2 (máx. 2 MiB, debe empezar con la firma `wOF2`), se guarda por su hash SHA-256 y se reescribe el `url(...)` a `{{TAPIMG}}f/<hash>.woff2`. Una letra que no se pueda descargar solo registra un aviso y el tema recurre a su pila.
 
 Lista de destinos de red permitidos: todas las descargas pasan por `sources::ExternalFetcher` (véase [Fuentes externas](Fuentes-externas)), cuya lista `ALLOWED` incluye `tweakcn.com /r/themes/`, `fonts.googleapis.com /css` y `fonts.gstatic.com /s/`; las redirecciones se vuelven a comprobar y los tamaños tienen tope.
 
@@ -145,14 +145,14 @@ Lista de destinos de red permitidos: todas las descargas pasan por `sources::Ext
 
 ### Servir las letras
 
-El protocolo `pbimg` (`src-tauri/src/protocol.rs`) tiene una ruta `/f/<64-hex>.woff2` (`Route::Font`) que devuelve `font/woff2` con `Cache-Control: max-age=31536000, immutable` (la URL es un hash del contenido). La CSP de `src-tauri/tauri.conf.json` permite `font-src 'self' data: pbimg: http://pbimg.localhost` y `style-src 'unsafe-inline'` (necesario para el `<style>` inyectado). El path traversal se bloquea exigiendo que el nombre sea un hash válido (`is_fingerprint`).
+El protocolo `tapimg` (`src-tauri/src/protocol.rs`) tiene una ruta `/f/<64-hex>.woff2` (`Route::Font`) que devuelve `font/woff2` con `Cache-Control: max-age=31536000, immutable` (la URL es un hash del contenido). La CSP de `src-tauri/tauri.conf.json` permite `font-src 'self' data: tapimg: http://tapimg.localhost` y `style-src 'unsafe-inline'` (necesario para el `<style>` inyectado). El path traversal se bloquea exigiendo que el nombre sea un hash válido (`is_fingerprint`).
 
 ### Lado del frontend (`src/lib/installed-themes.ts`)
 
-- `BASE = "{{PBIMG}}"`: Rust no puede conocer la raíz del protocolo (cambia según la plataforma), así que el CSS guardado lleva este marcador y `applyThemes()` lo sustituye por `protocolRootUrl()` (`src/lib/image-url.ts`).
+- `BASE = "{{TAPIMG}}"`: Rust no puede conocer la raíz del protocolo (cambia según la plataforma), así que el CSS guardado lleva este marcador y `applyThemes()` lo sustituye por `protocolRootUrl()` (`src/lib/image-url.ts`). Hasta la 4.2 la marca era `{{PBIMG}}`, que se sigue sustituyendo en los temas instalados entonces.
 - `applyThemes(themes)` escribe el CSS de todos los temas en un único `<style id="tweakcn-themes">` en `<head>` y reconstruye la cola `tw-*` de `THEMES` (elimina todas las entradas `tw-` existentes y añade las actuales con `swatch = sample`). `THEMES` es un array de módulo mutable; lo leen tanto el selector como `ThemeProvider`.
 - `useInstalledThemes`: `themes` (`null` hasta que responde Rust), `load()`, `install(id)` (ordena por nombre, sustituye una entrada existente con el mismo id para que reinstalar no duplique), `remove(id)`. Cada mutación llama a `put()` = aplicar + recordar + fijar el estado.
-- `remember()` refleja la lista de instalados en `localStorage["proxybuilder.temasInstalados"]`, y `prepareInstalledThemes()` (llamada en `main.tsx` antes de montar) la reproduce. Por qué: `ThemeProvider` solo acepta un tema guardado que esté en `THEMES`; sin el espejo, un tema instalado arrancaría con los colores por defecto hasta que respondiera Rust. Un espejo corrupto se ignora.
+- `remember()` refleja la lista de instalados en `localStorage["tapete.temasInstalados"]`, y `prepareInstalledThemes()` (llamada en `main.tsx` antes de montar) la reproduce. Por qué: `ThemeProvider` solo acepta un tema guardado que esté en `THEMES`; sin el espejo, un tema instalado arrancaría con los colores por defecto hasta que respondiera Rust. Un espejo corrupto se ignora.
 - `SyncThemes` (montado en `App.tsx`) llama a `load()` al arrancar y, si el tema seleccionado es un `tw-*` que ya no existe (quitado, o carpeta de datos borrada), cambia a `nature` (el tema de fábrica, `DEFAULT_THEME`; antes era `amber-minimal`). `TweakcnThemes.removeTheme` también cambia antes de quitarlo si el tema quitado es el activo.
 - La vista previa del diálogo (`ThemeSwatch`) inyecta el CSS del candidato en un `<style>` y renderiza una carta de muestra dentro de un elemento con `data-theme="tw-<id>"` (más `dark` cuando la app está en modo oscuro), de modo que el tema real no se aplica a la app hasta que se instala.
 - La lista del catálogo excluye los ids que ya coinciden con el nombre de un tema integrado.

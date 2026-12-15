@@ -18,7 +18,7 @@ El identificador es el mismo en todos los manifiestos, así las herramientas de 
 |---|---|
 | `LICENSE` | Texto completo |
 | `package.json` | `license` |
-| `src-tauri/Cargo.toml`, `src-tauri/crates/table_engine/Cargo.toml`, `src-tauri/crates/proxy-core/Cargo.toml`, `src-tauri/plugins/android-extra/Cargo.toml` | `license` |
+| `src-tauri/Cargo.toml`, `src-tauri/crates/table_engine/Cargo.toml`, `src-tauri/crates/tapete-core/Cargo.toml`, `src-tauri/plugins/android-extra/Cargo.toml` | `license` |
 | `src-tauri/tauri.conf.json` | `bundle.license` |
 | `README.md`, `README.es.md` | Sección «License» / «Licencia», antes de los créditos |
 

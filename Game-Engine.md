@@ -8,7 +8,7 @@ Source: `src-tauri/crates/table_engine/src/` (`lib.rs`, `ids.rs`, `error.rs`, `m
 
 ## Why a separate crate
 
-Decision: the engine is its own workspace member (`members = [".", "crates/proxy-core", "crates/table_engine", "plugins/android-extra"]` in `src-tauri/Cargo.toml`), depending on `proxy-core` only to read decks. Printing and playing are different worlds; a separate crate compiles and tests on its own (`cargo test -p table_engine`) and `proxy-core` does not grow. Like `proxy-core` it has no Tauri, no network, no database, no clock and no outside randomness (`tests/log.rs::fingerprint_stable_and_sensitive` greps the sources for `SystemTime`, `Instant::` and `rand::`). It is compiled with `opt-level = 2` in dev (`[profile.dev.package.table_engine]`) because every action clones and compares the whole game and the property tests play thousands.
+Decision: the engine is its own workspace member (`members = [".", "crates/tapete-core", "crates/table_engine", "plugins/android-extra"]` in `src-tauri/Cargo.toml`), depending on `tapete-core` only to read decks. Printing and playing are different worlds; a separate crate compiles and tests on its own (`cargo test -p table_engine`) and `tapete-core` does not grow. Like `tapete-core` it has no Tauri, no network, no database, no clock and no outside randomness (`tests/log.rs::fingerprint_stable_and_sensitive` greps the sources for `SystemTime`, `Instant::` and `rand::`). It is compiled with `opt-level = 2` in dev (`[profile.dev.package.table_engine]`) because every action clones and compares the whole game and the property tests play thousands.
 
 One event log serves the solitaire game, the network, undo and replay:
 
@@ -47,7 +47,7 @@ A `Card` carries its state on the table: `face`, `tapped`, `face_down`, `phased_
 
 ## From the app's deck to the table (`setup.rs`)
 
-`table_sections(&Deck, Option<&GameList>)` decides where each card starts, using the written list (`proxy_core::decklist::{sections_of, section_of}`, made public for this) and the marks:
+`table_sections(&Deck, Option<&GameList>)` decides where each card starts, using the written list (`tapete_core::decklist::{sections_of, section_of}`, made public for this) and the marks:
 - tokens (`CardSource::Token`, an external custom card, a token type line, a custom card whose design is a token (`card.layout` `token` or a «Token» type line), **a dungeon** (type line «Dungeon»), or the Tokens section) → `TableSection::Token` (tokens you can create, not game cards): they do not count towards the deck size nor the game-list limit and are not offered when choosing a list (`list_candidates`). In `initialize` the tokens offered to each player (`Player.tokens`) are deduplicated by name **and image**, so identical copies appear once and the **variants** of a token (same name, other image) each appear;
 - `CardMeta.layout` or the design's `card.layout` `planar`/`phenomenon` → `Plane`; `scheme` → `Scheme`;
 - `CardMarker::Optional`, the Maybeboard, `CardMarker::Sideboard` and the Sideboard → out (there is no sideboard at the table: what is played is the list); of the design variants, one (same rule as `model::counted`);
@@ -55,7 +55,7 @@ A `Card` carries its state on the table: `face`, `tapped`, `face_down`, `phased_
 
 With a game list (below), tokens, planes and schemes are decided as above, but of the other cards only the chosen ones go: its `commanders` → `Commander`, its `cards` → `Deck` (or `Companion` if the written list has them in the Companion section, so a chosen companion still starts apart), everything else stays out, the sideboard included (marks and the written sections no longer matter for them). `list_candidates(&Deck)` returns the copies a list may choose from: all but blank slots, tokens, planes and schemes, marked or not.
 
-The `TableSection` enum lives in `table_engine` (not in `proxy-core`) because `table_engine` depends on `proxy-core`; the other way round would be circular.
+The `TableSection` enum lives in `table_engine` (not in `tapete-core`) because `table_engine` depends on `tapete-core`; the other way round would be circular.
 
 ## Game lists (`list.rs`)
 
@@ -76,7 +76,7 @@ Every action is data. The module doc comment has a table of every `Action` with 
 
 Serialisation: `Action` is tagged with `"type"` (the field several variants used to call `tipo` is now `kind`), `Change` with `"type"`, both with camelCase fields.
 
-🛑 Compatibility: a serde-tagged enum rejects a tag it does not know, so a newer app would break an older one. `CATALOG_VERSION` goes up with every new or changed variant; variants are never changed or removed. The network handshake (phase E) and saved replays (phase H) carry it. `tests/catalogo/v<N>.json` holds events written with each catalogue version and `tests/catalog.rs` checks they still parse; it is written once (`PB_CATALOGO_ESCRIBIR=1 cargo test -p table_engine --test catalog`) and never touched again.
+🛑 Compatibility: a serde-tagged enum rejects a tag it does not know, so a newer app would break an older one. `CATALOG_VERSION` goes up with every new or changed variant; variants are never changed or removed. The network handshake (phase E) and saved replays (phase H) carry it. `tests/catalogo/v<N>.json` holds events written with each catalogue version and `tests/catalog.rs` checks they still parse; it is written once (`TAPETE_CATALOGO_ESCRIBIR=1 cargo test -p table_engine --test catalog`) and never touched again.
 
 Catalogue v6 adds the extra imagined opponents of solitaire: `AddGhost`, `RemoveGhost`, `OtherGhostLife`, `OtherGhostCommanderDamage`, `OtherGhostPoison` and `Endpoint::OtherGhost`, over `Game.extra_ghosts` (`Config.extra_ghosts` at the start, at most `MAX_GHOSTS` = 9 with the first). They are new variants rather than an index on the old ones so the old variants stay untouched, and the list is skipped when empty so existing games keep their fingerprint. Life-to-everyone and drain also reach them. Removing one takes its arrows and renumbers the ones behind it. `sparring::react` never reads them, which `tests/sparring.rs::more_ghosts_do_not_change_reactions` guards (same reactions apart from their `id`, which is the event `seq`).
 
@@ -191,7 +191,7 @@ All of this is engine, pure and tested; the screen only paints it ([Game Table](
 - `tests/catalog.rs`: old catalogue versions still parse.
 - `tests/compat_4_1.rs`: the catalogues, whole games, views, patches, setups, lists, matches and summaries written by 4.1 read the same as then.
 - `tests/notes.rs` and `tests/protected_battlefield.rs`: who sees and touches each note, and the closed battlefield.
-- `tests/fixtures.rs`: writes an example view and its patches for the screen store's test (`src/stores/__tests__/table-store.test.ts`); rewritten with `PB_FIXTURES=1 cargo test -p table_engine --test fixtures`.
+- `tests/fixtures.rs`: writes an example view and its patches for the screen store's test (`src/stores/__tests__/table-store.test.ts`); rewritten with `TAPETE_FIXTURES=1 cargo test -p table_engine --test fixtures`.
 - `tests/sparring.rs`: 500 scripted games per intensity (reactions per game in its band, the Playgroup mix within ±5 points), every reaction within the phantom's limits (affordable, never a basic or ordinary land, hexproof respected, the target where it should be), `Off` never reacts, same seed same reactions, undoing a resolved removal brings the card back, Gaea's Cradle is sometimes targeted while basics never are, every swept card ends in its owner's graveyard or exile and damage wipes only take what does not survive them, and `threat::toughness` reads counters, P/T rows, fixed P/T, `*` and face-down cards. Unit tests in `sparring/threat.rs` (only strong lands weigh something; rocks and dorks weigh less; commander and functions weigh more) and `sparring/cards.rs` (the JSON reads whole, no repeats, edicts never target).
 - `tests/teams.rs`, `tests/formats.rs`, `tests/turns.rs`, `tests/matches.rs`, `tests/death.rs`: friendly fire and shared life, the factory values and rules of each format, the round rule with eliminated seats, the scoreboard, and every cause of «out» with its `by`, shared team life and the keep-by-default of an absent player.
 

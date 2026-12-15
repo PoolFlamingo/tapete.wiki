@@ -2,16 +2,16 @@
 
 [English](Rust-App-Layer) · **Español**
 
-El crate de la app (`proxy-builder`, librería `proxy_builder_lib`, en `src-tauri/`) conecta Tauri con el crate puro `proxy-core`: construye la ventana y los plugins, es dueño de `AppState` (base de datos, almacén de blobs, clientes HTTP, trabajos), sirve el protocolo de imagen `pbimg://` y registra todos los comandos. Esta página cubre la secuencia de arranque, el estado compartido, el protocolo y la caché de renders, la configuración de Tauri (ventana, CSP, capabilities, plugins), la capa que hace que el mismo crate funcione en Android y un mapa de módulos del crate.
+El crate de la app (`tapete`, librería `tapete_lib`, en `src-tauri/`) conecta Tauri con el crate puro `tapete-core`: construye la ventana y los plugins, es dueño de `AppState` (base de datos, almacén de blobs, clientes HTTP, trabajos), sirve el protocolo de imagen `tapimg://` y registra todos los comandos. Esta página cubre la secuencia de arranque, el estado compartido, el protocolo y la caché de renders, la configuración de Tauri (ventana, CSP, capabilities, plugins), la capa que hace que el mismo crate funcione en Android y un mapa de módulos del crate.
 
 ## Puntos de entrada
 
 | Fichero | Función |
 |---|---|
-| `src-tauri/src/main.rs` | Seis líneas: `fn main() { proxy_builder_lib::run() }`. En las compilaciones release de Windows, `#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]` suprime la consola. |
+| `src-tauri/src/main.rs` | Seis líneas: `fn main() { tapete_lib::run() }`. En las compilaciones release de Windows, `#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]` suprime la consola. |
 | `src-tauri/src/lib.rs` | `pub fn run()` (marcada con `#[cfg_attr(mobile, tauri::mobile_entry_point)]`): builder, plugins, protocolo, `setup`, `generate_handler!`. También declara todos los módulos y `#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]`. |
 | `src-tauri/build.rs` | `tauri_build::build()`. |
-| `src-tauri/Cargo.toml` | Tipos de crate de la librería `staticlib`, `cdylib`, `rlib`; el nombre de la librería lleva el sufijo `_lib` para evitar un choque de nombres en Windows con el binario. Miembros del workspace: la app, `crates/proxy-core`, `crates/table_engine` y `plugins/android-extra`. Ajustes del perfil de desarrollo (véase más abajo). |
+| `src-tauri/Cargo.toml` | Tipos de crate de la librería `staticlib`, `cdylib`, `rlib`; el nombre de la librería lleva el sufijo `_lib` para evitar un choque de nombres en Windows con el binario. Miembros del workspace: la app, `crates/tapete-core`, `crates/table_engine` y `plugins/android-extra`. Ajustes del perfil de desarrollo (véase más abajo). |
 
 `lib.rs` es pequeño a propósito: solo arranca y registra. Si crece, mueve código a un módulo bajo `commands/` o a otro sitio.
 
@@ -26,11 +26,11 @@ sequenceDiagram
     participant WV as WebView (ventana main, oculta)
     participant FE as main.tsx
 
-    OS->>RUN: arranca proxy_builder_lib::run
+    OS->>RUN: arranca tapete_lib::run
     RUN->>TAU: Builder: plugins opener, dialog, updater, window-state
     RUN->>TAU: manage(AppUpdater)
     RUN->>TAU: on_page_load(muestra la ventana al terminar, Finished)
-    RUN->>TAU: register_asynchronous_uri_scheme_protocol("pbimg", protocol::handler)
+    RUN->>TAU: register_asynchronous_uri_scheme_protocol("tapimg", protocol::handler)
     TAU->>ST: setup(app)
     ST->>ST: Paths { data: app_data_dir, cache: app_cache_dir }
     ST->>ST: logging::initialize(app_log_dir)
@@ -54,10 +54,10 @@ Detalles y motivos:
 2. **El plugin window-state no debe hacerla visible.** `tauri_plugin_window_state::Builder` se configura con `StateFlags::all() & !StateFlags::VISIBLE`, de modo que un flag «visible» guardado no pueda mostrar la ventana antes de tiempo. La misma máscara la usa `updater.rs` → `save_window` antes de reiniciar para actualizar. El plugin solo se añade con `#[cfg(desktop)]` y es una dependencia solo de escritorio en `Cargo.toml` (Android no tiene ventana que recordar).
 3. **Tres formas independientes de mostrar la ventana**, para que nunca pueda quedarse oculta: `on_page_load` (Rust la muestra en `PageLoadEvent::Finished`), `showWindow()` al final de `src/main.tsx` (llama a `getCurrentWindow().show()`, permitido por la capability `core:window:allow-show`) y un hilo de reserva en `setup` que la muestra a los 3 s si `is_visible()` es falso. Por qué no esperar al primer fotograma pintado: WebKitGTK no da fotogramas de `requestAnimationFrame` a una ventana oculta, lo que antes retrasaba la ventana hasta el respaldo de 3 s. El tema se aplica a `<html>` antes de que React monte (`applyThemeBeforeMount`), así que mostrarla pronto no produce destellos.
 4. **Los fallos de `setup` abortan la app.** Los errores de `AppState::open` se convierten a `String` y se devuelven desde `setup`; `run()` entonces imprime `Tapete could not start: …` por stderr y sale con estado 1 (no hay ventana donde mostrar un error).
-5. **Orden de los plugins**: en escritorio va primero single-instance (el plugin lo exige, y no con `PB_PERFIL`); luego opener, dialog, `fs` (usado solo desde Rust, para leer y escribir un `content://`) y updater; `.manage(updater::AppUpdater::default())` registra el estado propio del actualizador; en móvil siguen `android-extra` y `barcode-scanner`; deep-link va el último. La ventana principal no la crea Tauri desde la configuración: `tauri.conf.json` la tiene con `create: false` y `create_window` de `lib.rs` la construye con esa configuración en `setup`, para que un perfil de `PB_PERFIL` pueda darle su propia carpeta de datos del WebView y su título.
+5. **Orden de los plugins**: en escritorio va primero single-instance (el plugin lo exige, y no con `TAPETE_PERFIL`); luego opener, dialog, `fs` (usado solo desde Rust, para leer y escribir un `content://`) y updater; `.manage(updater::AppUpdater::default())` registra el estado propio del actualizador; en móvil siguen `android-extra` y `barcode-scanner`; deep-link va el último. La ventana principal no la crea Tauri desde la configuración: `tauri.conf.json` la tiene con `create: false` y `create_window` de `lib.rs` la construye con esa configuración en `setup`, para que un perfil de `TAPETE_PERFIL` pueda darle su propia carpeta de datos del WebView y su título.
 6. **Cuando el shell está montado**, `src/features/shell/use-initial-deck.ts` arranca el autoguardado (`startAutosave`, 800 ms) y el store del plan (`startPlan`, 100 ms), y después `openInitialDeck` abre el último mazo del ajuste `last_deck_id` o crea uno.
 
-El registro se inicializa en `setup` con `logging::initialize(&app_log_dir)`: añade a `proxy-builder.log`, con `tracing_subscriber::fmt` hacia ese fichero (sin ANSI, sin target, nivel INFO, `try_init` para que un segundo inicio sea inofensivo). Su propósito declarado es demostrar que un mazo guardado no descarga nada: cada petición a Scryfall se registra como una línea con método, host, ruta y estado (`scryfall/client.rs`). Los fallos al crear el directorio o el fichero se ignoran en silencio. Otros módulos registran con `tracing::info!/warn!` (actualizador, temas, símbolos, modelos de OCR, fuentes externas).
+El registro se inicializa en `setup` con `logging::initialize(&app_log_dir)`: añade a `tapete.log`, con `tracing_subscriber::fmt` hacia ese fichero (sin ANSI, sin target, nivel INFO, `try_init` para que un segundo inicio sea inofensivo). Su propósito declarado es demostrar que un mazo guardado no descarga nada: cada petición a Scryfall se registra como una línea con método, host, ruta y estado (`scryfall/client.rs`). Los fallos al crear el directorio o el fichero se ignoran en silencio. Otros módulos registran con `tracing::info!/warn!` (actualizador, temas, símbolos, modelos de OCR, fuentes externas).
 
 ## `AppState`
 
@@ -88,11 +88,11 @@ El registro se inicializa en `setup` con `logging::initialize(&app_log_dir)`: a�
 
 Notas de concurrencia: `db.conn()` devuelve un `MutexGuard` o `Internal` si está envenenado; mantenlo poco tiempo. `start_job()` devuelve una guarda cuyo `Drop` decrementa el contador, de modo que los retornos tempranos y el desenrollado por pánico la liberan.
 
-## El protocolo de imagen `pbimg://`
+## El protocolo de imagen `tapimg://`
 
 Se registra con `register_asynchronous_uri_scheme_protocol(protocol::SCHEME, protocol::handler)`. El manejador copia el `AppHandle`, lanza una tarea asíncrona por petición y responde mediante `UriSchemeResponder`. Solo se usa la **ruta** de la URL (`request.uri().path()`).
 
-En el lado del WebView la base es `convertFileSrc("", "pbimg")`: `pbimg://localhost/` en Linux/macOS y `http://pbimg.localhost/` en Windows (`src/lib/image-url.ts` → `protocolRoot()`), por lo que la CSP lista ambas.
+En el lado del WebView la base es `convertFileSrc("", "tapimg")`: `tapimg://localhost/` en Linux/macOS y `http://tapimg.localhost/` en Windows (`src/lib/image-url.ts` → `protocolRoot()`), por lo que la CSP lista ambas.
 
 ### Formas de URL
 
@@ -133,7 +133,7 @@ Las rutas `/r/`, `/d/`, `/c/`, `/b/` primero hacen `await state.renders.acquire(
 3. Descarga: las URLs que empiezan por `https://cards.scryfall.io/` usan `scryfall.download`; cualquier otra pasa por `external.download(url, MAX_IMAGE)` y `sources::sanitize_image` (decodificar y recodificar), de modo que solo se obtienen fuentes de la lista permitida.
 4. Escribe el fichero de forma atómica en la caché y lo devuelve.
 
-Así, el WebView nunca contacta con ningún host de imágenes; la CSP de `img-src` solo permite `'self' pbimg: http://pbimg.localhost data: blob:`.
+Así, el WebView nunca contacta con ningún host de imágenes; la CSP de `img-src` solo permite `'self' tapimg: http://tapimg.localhost data: blob:`.
 
 ## `render.rs`: miniaturas y caché
 
@@ -141,7 +141,7 @@ Así, el WebView nunca contacta con ningún host de imágenes; la CSP de `img-sr
 
 | Elemento | Comportamiento |
 |---|---|
-| `PreviewParams` (`#[derive(TS)]`) | Lo que la pantalla pone en la URL. Rust decide si el oscurecido de bordes se aplica a esta imagen a partir de su origen y de si es un reverso (`proxy_core::imaging::pipeline::edge_for`), la misma regla que al exportar. `seal` (opcional, `#[ts(optional)]`): pintar el sello de Tapete en este idioma; solo lo manda la vista previa de las hojas (`Slot.seal`), nunca el editor, las listas ni la mesa ([El sello de las cartas](El-sello-de-las-cartas)). |
+| `PreviewParams` (`#[derive(TS)]`) | Lo que la pantalla pone en la URL. Rust decide si el oscurecido de bordes se aplica a esta imagen a partir de su origen y de si es un reverso (`tapete_core::imaging::pipeline::edge_for`), la misma regla que al exportar. `seal` (opcional, `#[ts(optional)]`): pintar el sello de Tapete en este idioma; solo lo manda la vista previa de las hojas (`Slot.seal`), nunca el editor, las listas ni la mesa ([El sello de las cartas](El-sello-de-las-cartas)). |
 | `thumbnail_spec(blob, img, params, width)` | `RenderSpec` con `target: SpecTarget::Width(width)`, calidad JPEG 85, `seal` de los parámetros. |
 | `slot_spec(slot, img, edits, settings)` | `RenderSpec` para una casilla del `PagePlan` a resolución de impresión: el tamaño de carta es el recorte de la casilla (así funcionan las cartas grandes), `bleed_mm` es el `bleed_full_mm` de la casilla, `SpecTarget::Dpi(quality.dpi())`, codificación según los ajustes de impresión; las ediciones solo se aplican si `slot.apply_edits`; `seal: None` (en el PDF el sello es texto vectorial encima, así que el JPEG puede pasar tal cual). |
 | `AppState::renders_dir()` | `paths.cache/renders`. |
@@ -150,7 +150,7 @@ Así, el WebView nunca contacta con ningún host de imágenes; la CSP de `img-sr
 | `render_for_pdf(state, spec)` | Renderiza para imprimir **sin caché en disco** («pesa demasiado»). |
 | `From<ImagingError> for AppError` | Véase [IPC y manejo de errores](IPC-y-manejo-de-errores). |
 
-`RenderSpec::key()` es el SHA-256 de `(PIPELINE_VERSION, spec)` serializado como JSON (`proxy-core/src/imaging/pipeline.rs`, `PIPELINE_VERSION = 5`). Cualquier cambio en el spec **o** un aumento de la versión de la canalización da un nombre de fichero distinto, lo que invalida los ficheros de caché antiguos sin borrarlos (los elimina `cache_clear`). Las claves de la caché PNG del diseñador incluyen su propia versión del motor (`proxy_core::design::ENGINE_VERSION`).
+`RenderSpec::key()` es el SHA-256 de `(PIPELINE_VERSION, spec)` serializado como JSON (`tapete-core/src/imaging/pipeline.rs`, `PIPELINE_VERSION = 5`). Cualquier cambio en el spec **o** un aumento de la versión de la canalización da un nombre de fichero distinto, lo que invalida los ficheros de caché antiguos sin borrarlos (los elimina `cache_clear`). Las claves de la caché PNG del diseñador incluyen su propia versión del motor (`tapete_core::design::ENGINE_VERSION`).
 
 Organización de la caché bajo `app_cache_dir/renders/`:
 
@@ -177,11 +177,11 @@ El escritor atómico genérico es `store/blobs.rs` → `write_atomic(destination
 | `app.windows[0]` | label `main`, 1440x900, mínimo 960x640, `visible: false`, `backgroundColor: #1d1b19`, `create: false` (la construye `create_window`) |
 | `tauri.android.conf.json` | Un parche de fusión JSON que solo se aplica en las compilaciones de Android. Un parche de fusión reemplaza las listas enteras, así que repite `app.windows` completo (la misma ventana sin el tamaño mínimo de escritorio) y pone `bundle.android.minSdkVersion` a 26. |
 | `plugins.deep-link` | `desktop.schemes` y, para móviles, `mobile` con los esquemas `proxybuilder` y `tapete` (`appLink: false`: esquemas propios, sin enlaces web verificados; los dos tienen que coincidir con `deep_link::SCHEMES`, lo comprueba un test). En Android el `intent-filter` correspondiente está en el `AndroidManifest.xml`. |
-| `app.security.csp` | `default-src 'self'`; `script-src 'self' 'wasm-unsafe-eval'`; `img-src 'self' pbimg: http://pbimg.localhost data: blob:`; `style-src 'self' 'unsafe-inline'`; `font-src 'self' data: pbimg: http://pbimg.localhost`; `connect-src ipc: http://ipc.localhost`; `object-src 'none'`; `base-uri 'self'`; `form-action 'none'`. `devCsp` es `null` (el HMR de Vite funciona en desarrollo). |
+| `app.security.csp` | `default-src 'self'`; `script-src 'self' 'wasm-unsafe-eval'`; `img-src 'self' tapimg: http://tapimg.localhost data: blob:`; `style-src 'self' 'unsafe-inline'`; `font-src 'self' data: tapimg: http://tapimg.localhost`; `connect-src ipc: http://ipc.localhost`; `object-src 'none'`; `base-uri 'self'`; `form-action 'none'`. `devCsp` es `null` (el HMR de Vite funciona en desarrollo). |
 | `bundle` | `targets: all`, `createUpdaterArtifacts: true`, categoría Utility, `shortDescription`; el paquete Debian tiene `depends: []` (aquí no se fuerza WebKitGTK como dependencia) y `conflicts`/`replaces`/`provides: proxy-builder`; el RPM, `conflicts`/`obsoletes: proxy-builder`; `windows.nsis.installerHooks: ./windows/hooks.nsh`. Estos tres últimos reemplazan una instalación hecha con el nombre viejo (véase [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)) |
-| `plugins.updater` | Clave pública de Minisign, dos endpoints en orden, `https://github.com/PoolFlamingo/tapete/releases/latest/download/latest.json` y después `https://github.com/PoolFlamingo/proxy-builder/releases/latest/download/latest.json` (véase [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)), `requireSignedVersion: true`, `installMode: passive` en Windows |
+| `plugins.updater` | Clave pública de Minisign, un endpoint, `https://github.com/PoolFlamingo/tapete/releases/latest/download/latest.json` (véase [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)), `requireSignedVersion: true`, `installMode: passive` en Windows |
 
-Consecuencias de la CSP: el WebView no puede hacer `fetch` de nada fuera del IPC, no puede cargar scripts ni imágenes remotos y no puede enviar formularios. `'wasm-unsafe-eval'` deja al WebView compilar WebAssembly (la física de los dados 3D, véase [Mesa de juego](Mesa-de-juego)); no permite `eval` de JavaScript. `style-src 'unsafe-inline'` hace falta por los estilos en línea de React y el `<style>` inyectado para los temas instalados. Las letras de los temas instalados vienen de `pbimg://…/f/…`. El test `updater_configuration_is_valid` de `src-tauri/src/updater.rs` lee `tauri.conf.json` y falla si cambian la firma del actualizador, la forma del endpoint o la cabecera de la clave pública.
+Consecuencias de la CSP: el WebView no puede hacer `fetch` de nada fuera del IPC, no puede cargar scripts ni imágenes remotos y no puede enviar formularios. `'wasm-unsafe-eval'` deja al WebView compilar WebAssembly (la física de los dados 3D, véase [Mesa de juego](Mesa-de-juego)); no permite `eval` de JavaScript. `style-src 'unsafe-inline'` hace falta por los estilos en línea de React y el `<style>` inyectado para los temas instalados. Las letras de los temas instalados vienen de `tapimg://…/f/…`. El test `updater_configuration_is_valid` de `src-tauri/src/updater.rs` lee `tauri.conf.json` y falla si cambian la firma del actualizador, la forma del endpoint o la cabecera de la clave pública.
 
 ### `src-tauri/capabilities/`
 
@@ -198,7 +198,7 @@ Tres ficheros, todos para la ventana `main`. `default.json` (todas las plataform
 | `tauri-plugin-opener` | Rust (`OpenerExt` en `commands/export.rs`, `commands/themes.rs`) | Abrir ficheros exportados, mostrarlos en su carpeta, abrir la página de la comunidad de tweakcn |
 | `tauri-plugin-updater` | Solo Rust (`updater.rs`) | Comprobar, descargar, verificar la firma, instalar |
 | `tauri-plugin-deep-link` | Solo Rust (`deep_link.rs`, montado en `lib.rs`) | Enlaces de invitación `proxybuilder://` y `tapete://`, también en Android (sección `mobile` de la configuración); sin entrada en las capacidades porque la pantalla nunca lo llama |
-| `tauri-plugin-single-instance` (escritorio, feature `deep-link`) | Solo Rust (`lib.rs`), no con `PB_PERFIL` | Un segundo arranque pasa sus argumentos (el enlace) a la app abierta |
+| `tauri-plugin-single-instance` (escritorio, feature `deep-link`) | Solo Rust (`lib.rs`), no con `TAPETE_PERFIL` | Un segundo arranque pasa sus argumentos (el enlace) a la app abierta |
 | `tauri-plugin-window-state` (escritorio) | Plugin + `save_window_state` de Rust | Recordar tamaño, posición, maximizada; nunca la visibilidad |
 
 Otras dependencias de plataforma: `gtk` en Linux y `arboard` en el resto, ambas para leer la imagen del portapapeles desde Rust (`design/clipboard.rs`; WebKitGTK rechaza `navigator.clipboard.read()` en el webview).
@@ -220,9 +220,9 @@ Otras dependencias de plataforma: `gtk` en Linux y `arboard` en el resto, ambas 
 | `error.rs` | `AppError`, `ErrorCode`, implementaciones de `From` | [IPC y manejo de errores](IPC-y-manejo-de-errores) |
 | `state.rs`, `jobs.rs`, `logging.rs` | Estado compartido, flags de trabajos, fichero de registro | esta página |
 | `data_folders.rs` | Los nombres de las carpetas y ficheros de `app_data_dir`: al arrancar mueve a inglés los españoles de la 4.1 y da el nombre antiguo mientras sea el único que hay | [Almacenamiento y blobs](Almacenamiento-y-blobs) |
-| `protocol.rs`, `render.rs` | `pbimg://` y renders | esta página, [Vista previa en vivo](Vista-previa-en-vivo) |
+| `protocol.rs`, `render.rs` | `tapimg://` y renders | esta página, [Vista previa en vivo](Vista-previa-en-vivo) |
 | `store/` (`db`, `blobs`, `decks`, `presets`, `settings`, `collections`, `tags`, `game_lists`, `games`, `lineage`, `friends`, `migrations/`) | Biblioteca SQLite y almacén de blobs | [Almacenamiento y blobs](Almacenamiento-y-blobs) |
-| `package.rs` | Paquetes ZIP `.pbdeck` | [Formato del paquete de mazo](Formato-del-paquete-de-mazo) |
+| `package.rs` | Paquetes ZIP `.tapdeck` | [Formato del paquete de mazo](Formato-del-paquete-de-mazo) |
 | `optimize.rs` | Optimizar las imágenes de los decks en el propio equipo | [Almacenamiento y blobs](Almacenamiento-y-blobs) |
 | `library.rs` | Detalles por mazo para la biblioteca (colores, clase, precio, idiomas), en caché por `updated_at` | [Biblioteca de mazos](Biblioteca-de-mazos) |
 | `scryfall/` (`client`, `rate`, `cache`, `models`, `resolve`, `search_cache`, `tokens`, `auto_tokens`, `names`) | Acceso a Scryfall, catálogo de nombres, resolución de listas | [Integración con Scryfall](Integración-con-Scryfall) |
@@ -237,16 +237,16 @@ Otras dependencias de plataforma: `gtk` en Linux y `arboard` en el resto, ambas 
 | `lifecycle.rs` | Ciclo de vida de Android (guardar al irse, reconectar al volver) y, en escritorio, el vigilante del cierre | esta página |
 | `webkit_env.rs` | El entorno de WebKitGTK antes de arrancar: con el driver de NVIDIA, Skia pinta en la CPU | esta página |
 | `android.rs` y `plugins/android-extra/` | El contrato con el plugin de Kotlin: compartir, instalar un APK, pantalla, multicast, nombres, ficheros abiertos desde fuera | esta página |
-| `file_access.rs`, `open_file.rs`, `commands/file_access.rs` | Ficheros elegidos como ruta o `content://`; abrir un `.pbdeck` desde otra app; compartir | [IPC y manejo de errores](IPC-y-manejo-de-errores), [Exportación](Exportación) |
+| `file_access.rs`, `open_file.rs`, `commands/file_access.rs` | Ficheros elegidos como ruta o `content://`; abrir un `.tapdeck` desde otra app; compartir | [IPC y manejo de errores](IPC-y-manejo-de-errores), [Exportación](Exportación) |
 | `transfer/` (`discover`, `receive`, `send`, `images`, `protocol`, `types`), `store/lineage.rs` y `commands/transfer.rs` | Pasar decks entre equipos por el nodo de iroh compartido; la tabla del linaje de los decks | [Pasar decks](Pasar-decks) |
-| `deep_link.rs` | Enlaces: acepta `tapete://` y `proxybuilder://` con `unirse/<código PB1>` o `amigo/<código TAP>`; monta los enlaces de la web que se comparten (`deep_link_invitation` → `/join/<código>` sin IP, `deep_link_friend` → `/friend/<código>`); `deep_link_pending`, evento `link://incoming` | [Juego en línea](Juego-en-línea), [Amigos y mensajes](Amigos-y-mensajes) |
+| `deep_link.rs` | Enlaces: acepta `tapete://` y `proxybuilder://` con `unirse/<código TP1>` o `amigo/<código TAP>`; monta los enlaces de la web que se comparten (`deep_link_invitation` → `/join/<código>` sin IP, `deep_link_friend` → `/friend/<código>`); `deep_link_pending`, evento `link://incoming` | [Juego en línea](Juego-en-línea), [Amigos y mensajes](Amigos-y-mensajes) |
 | `amigos/` (`signature`, `encryption`, `client`, `live`, `sync_now`, `notifications`, `background`), `store/friends.rs` y `commands/friends.rs` | Amigos y mensajes: peticiones firmadas al servidor de Tapete, la clave de cifrado derivada de la identidad, mensajes cifrados de extremo a extremo, el bucle de sincronización, los avisos | [Amigos y mensajes](Amigos-y-mensajes) |
 | `table/` (`session`, `setup`, `images`, `saved_game`, `playmat`, `sample`, `matches`, `history`, `replay`, `dice`, `originals`) | La sesión de la mesa de juego alrededor del crate `table_engine`, la preparación de decks e imágenes, la partida guardada y el tapete | [Mesa de juego](Mesa-de-juego) |
 | `net/` (`profile`, `identity`, `node`, `protocol`, `code`, `host`, `guest`, `spectator`, `images`, `latency`, `table`, `colors`, `succession`, `rejoin`) y `commands/net.rs` | El juego en red: perfiles de debug, identidad, nodo de iroh, protocolo de la partida, código directo, host e invitado, espectadores, imágenes por la red, el traspaso del anfitrión sin servidor, volver a una partida | [Juego en línea](Juego-en-línea) |
 
 ## Android y la capa móvil
 
-El mismo crate compila para Android (`pnpm tauri android build`, proyecto en `src-tauri/gen/android/`, que está versionado: minSdk 26, paquete `com.estigio.proxybuilder`, `intent-filter` para `proxybuilder://`, `tapete://` y los ficheros `.pbdeck`, un `FileProvider` sobre la caché). Hay un solo crate de la app y un solo código Rust; lo que cambia va tras `cfg(mobile)` / `cfg(target_os = "android")` y en los ficheros de abajo. El comportamiento de escritorio no debe cambiar (el ciclo de vida, el TLS y los ganchos de Kotlin no hacen nada allí). Véase [Móvil](Móvil) para el conjunto, incluido el lado de la pantalla.
+El mismo crate compila para Android (`pnpm tauri android build`, proyecto en `src-tauri/gen/android/`, que está versionado: minSdk 26, paquete `com.estigio.proxybuilder`, `intent-filter` para `proxybuilder://`, `tapete://` y los ficheros `.tapdeck`, un `FileProvider` sobre la caché). Hay un solo crate de la app y un solo código Rust; lo que cambia va tras `cfg(mobile)` / `cfg(target_os = "android")` y en los ficheros de abajo. El comportamiento de escritorio no debe cambiar (el ciclo de vida, el TLS y los ganchos de Kotlin no hacen nada allí). Véase [Móvil](Móvil) para el conjunto, incluido el lado de la pantalla.
 
 ```mermaid
 flowchart LR
@@ -298,7 +298,7 @@ La regla: **solo Rust llama al plugin**, por `src-tauri/src/android.rs`, una fun
 
 ### Ficheros, abrir desde fuera y compartir
 
-`file_access.rs` (rutas y `content://`), `commands/file_access.rs` (`file_temp`, `file_share`, que solo comparte un `content://` o un fichero dentro de `app_cache_dir` y si no falla con `InvalidInput`, `reason: share_outside`, para que la vista web no pueda hacer compartir la base de datos ni la clave del nodo) y `open_file.rs` (un `.pbdeck` abierto desde otra app: `pbdeck://opened`, `pbdeck_pending`) se describen en [IPC y manejo de errores](IPC-y-manejo-de-errores). `open_file.rs` solo se arranca en Android (`open_file::listen` en `setup`). Dos `intent-filter` del manifiesto traen ficheros hasta aquí: uno para URI `content`/`file` cuyo nombre acaba en `.pbdeck` (varios tipos MIME, porque Android da a un `.pbdeck` cualquiera de `zip`, `x-zip-compressed` u `octet-stream`; cuatro `pathPattern` con cero a tres puntos más, porque el comparador de Android no reintenta y `mi.deck.pbdeck` no casaría con uno solo) y un segundo, limitado al proveedor de Descargas, porque las URI que reparte (`.../document/msf:1234`) no tienen nombre con el que casar. Efecto secundario del segundo: la app se ofrece para cualquier zip o binario abierto desde Descargas, y Rust rechaza lo que no sea un paquete al leerlo (`package::import` no se fía de su entrada).
+`file_access.rs` (rutas y `content://`), `commands/file_access.rs` (`file_temp`, `file_share`, que solo comparte un `content://` o un fichero dentro de `app_cache_dir` y si no falla con `InvalidInput`, `reason: share_outside`, para que la vista web no pueda hacer compartir la base de datos ni la clave del nodo) y `open_file.rs` (un `.tapdeck` abierto desde otra app: `deck-file://opened`, `deck_file_pending`) se describen en [IPC y manejo de errores](IPC-y-manejo-de-errores). `open_file.rs` solo se arranca en Android (`open_file::listen` en `setup`). Dos `intent-filter` del manifiesto traen ficheros hasta aquí: uno para URI `content`/`file` cuyo nombre acaba en `.tapdeck` (varios tipos MIME, porque Android da a un `.tapdeck` cualquiera de `zip`, `x-zip-compressed` u `octet-stream`; cuatro `pathPattern` con cero a tres puntos más, porque el comparador de Android no reintenta y `mi.deck.tapdeck` no casaría con uno solo) y un segundo, limitado al proveedor de Descargas, porque las URI que reparte (`.../document/msf:1234`) no tienen nombre con el que casar. Efecto secundario del segundo: la app se ofrece para cualquier zip o binario abierto desde Descargas, y Rust rechaza lo que no sea un paquete al leerlo (`package::import` no se fía de su entrada).
 
 ### Dos configuraciones del mismo crate
 

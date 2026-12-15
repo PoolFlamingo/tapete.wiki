@@ -2,7 +2,7 @@
 
 [English](Deck-Model) · **Español**
 
-El modelo de datos del mazo es el contrato entre Rust, la base de datos SQLite y la pantalla de React. Vive en `src-tauri/crates/proxy-core/src/model.rs`, es puro (sin Tauri, sin red, sin base de datos) y cada tipo se exporta a TypeScript con `ts-rs` a `src/bindings/` (lo genera `pnpm bindings`, nunca se edita a mano).
+El modelo de datos del mazo es el contrato entre Rust, la base de datos SQLite y la pantalla de React. Vive en `src-tauri/crates/tapete-core/src/model.rs`, es puro (sin Tauri, sin red, sin base de datos) y cada tipo se exporta a TypeScript con `ts-rs` a `src/bindings/` (lo genera `pnpm bindings`, nunca se edita a mano).
 
 Una regla lo condiciona todo: **un `DeckCard` por copia física**, no uno por carta con una cantidad. Así, cada copia puede tener su propia variante, ediciones, reverso, diseño, marca y posición.
 
@@ -80,7 +80,7 @@ classDiagram
     CardSource o-- ExternalRef : Custom.external
 ```
 
-`CardDesign` pertenece al diseñador de cartas (`src-tauri/crates/proxy-core/src/design/model.rs`) y se documenta en [Motor del diseñador](Motor-del-diseñador).
+`CardDesign` pertenece al diseñador de cartas (`src-tauri/crates/tapete-core/src/design/model.rs`) y se documenta en [Motor del diseñador](Motor-del-diseñador).
 
 ## `Deck`
 
@@ -155,16 +155,16 @@ Una carta fijada: «Auto ordenar» y «Reaplicar idioma» la saltan.
 | `Sideboard` | banquillo | No (pero se exporta a la sección del banquillo). |
 | `Copies` | copia (hace de ficha) | No. Una carta de verdad que hace de ficha de un Clone o un cambiaformas: en la mesa va a las **fichas** («Las de tu deck»), no a la biblioteca, y no es candidata de una lista para jugar (`table::prepare::table_sections`, `list_candidates`). La detección automática (`is_token`) solo conoce las fichas de Scryfall, así que esta marca es como se le dice que una carta real es una. Las versiones anteriores de la app no pueden abrir un deck que lleve esta marca. |
 
-`proxy_core::model::counted(cards) -> (Vec<&DeckCard>, SetAside)` es el único sitio donde se implementa esa regla. Los nombres se comparan recortados y en minúsculas. `SetAside { variants, optional_ones, sideboard, copies }` informa de cuántas copias se dejaron fuera (`total()`), y se expone a la pantalla como `DeckStats.setAside`. Quién la usa:
+`tapete_core::model::counted(cards) -> (Vec<&DeckCard>, SetAside)` es el único sitio donde se implementa esa regla. Los nombres se comparan recortados y en minúsculas. `SetAside { variants, optional_ones, sideboard, copies }` informa de cuántas copias se dejaron fuera (`total()`), y se expone a la pantalla como `DeckStats.setAside`. Quién la usa:
 
 - `src-tauri/src/commands/stats.rs` (`compute`): las estadísticas solo miran las cartas que cuentan.
-- `src-tauri/crates/proxy-core/src/decklist/export_list.rs` (`merge`): la lista exportada omite las cartas que no cuentan, salvo `Sideboard`, que va al bloque del banquillo. Las fichas y los huecos nunca se escriben (`goes_in_list`); una carta `Custom` vinculada a una fuente `external` cuenta como ficha.
+- `src-tauri/crates/tapete-core/src/decklist/export_list.rs` (`merge`): la lista exportada omite las cartas que no cuentan, salvo `Sideboard`, que va al bloque del banquillo. Las fichas y los huecos nunca se escriben (`goes_in_list`); una carta `Custom` vinculada a una fuente `external` cuenta como ficha.
 
 Test: `marked_cards_do_not_count` en `model.rs`.
 
 ### Secciones
 
-`Deck` no tiene campo de sección. Las secciones vienen del parser de la lista (`proxy_core::decklist::Section`: `Main`, `Commander`, `Sideboard`, `Companion`, `Maybeboard`, `Tokens`, véase [Parseo de la lista del mazo](Parseo-de-la-lista-del-mazo)). Al resolver la lista (`src-tauri/src/scryfall/resolve.rs`), solo dos secciones se convierten en marcas: `Sideboard` pasa a `Sideboard` y `Maybeboard` (si se incluye) pasa a `Optional`; el resto no recibe marca. Al exportar, las secciones se vuelven a deducir por nombre a partir de `decklist_text` (`sections_of` / `section_of` en `export_list.rs`), así que renombrar una carta del mazo sin editar la lista puede hacerle perder su sección: **Deducido** de la búsqueda por nombre; lee `export_list.rs` antes de fiarte de ello.
+`Deck` no tiene campo de sección. Las secciones vienen del parser de la lista (`tapete_core::decklist::Section`: `Main`, `Commander`, `Sideboard`, `Companion`, `Maybeboard`, `Tokens`, véase [Parseo de la lista del mazo](Parseo-de-la-lista-del-mazo)). Al resolver la lista (`src-tauri/src/scryfall/resolve.rs`), solo dos secciones se convierten en marcas: `Sideboard` pasa a `Sideboard` y `Maybeboard` (si se incluye) pasa a `Optional`; el resto no recibe marca. Al exportar, las secciones se vuelven a deducir por nombre a partir de `decklist_text` (`sections_of` / `section_of` en `export_list.rs`), así que renombrar una carta del mazo sin editar la lista puede hacerle perder su sección: **Deducido** de la búsqueda por nombre; lee `export_list.rs` antes de fiarte de ello.
 
 ### Copias
 
@@ -207,7 +207,7 @@ Invariantes que conviene conocer:
 
 - Todas las structs y enums usan `#[serde(rename_all = "camelCase")]`; los enums con etiqueta interna usan `tag = "kind"` (`CardSource`, `BackSpec`). Los enums de unidad se serializan como cadenas en camelCase (`"dpi600"`, `"off"`). Tests `fields_are_camel_case` y `card_origin_travels_tagged`.
 - `ts-rs` lo refleja: donde serde renombra un campo de forma explícita (`scryfallId`), el código añade `#[ts(rename = ...)]` y `#[ts(optional)]` para los campos `Option` que se omiten cuando son `None`.
-- La base de datos guarda cada carta como una sola cadena `card_json` y los ajustes como `settings_json` (véase [Almacenamiento y blobs](Almacenamiento-y-blobs)). El paquete `.pbdeck` incrusta el `Deck` entero como JSON en `manifest.json` (véase [Formato del paquete de mazo](Formato-del-paquete-de-mazo)).
+- La base de datos guarda cada carta como una sola cadena `card_json` y los ajustes como `settings_json` (véase [Almacenamiento y blobs](Almacenamiento-y-blobs)). El paquete `.tapdeck` incrusta el `Deck` entero como JSON en `manifest.json` (véase [Formato del paquete de mazo](Formato-del-paquete-de-mazo)).
 
 ### Versionado y compatibilidad hacia atrás
 

@@ -2,9 +2,9 @@
 
 **English** · [Español](Exportación)
 
-Exporting turns the deck on screen into one or more print-ready PDFs, and also exports the deck as a text list (Moxfield, Arena, MTGO, plain) or as a `.pbdeck` package. The PDF export is a long, parallel, cancellable background job with progress events that never leaves a half-written file under the final name.
+Exporting turns the deck on screen into one or more print-ready PDFs, and also exports the deck as a text list (Moxfield, Arena, MTGO, plain) or as a `.tapdeck` package. The PDF export is a long, parallel, cancellable background job with progress events that never leaves a half-written file under the final name.
 
-Source: `src-tauri/src/commands/export.rs` (job), `src-tauri/src/jobs.rs` (ids and cancel flags), `src/features/export/` (right panel, row alignment, presets, "more ways to export" menu), `src/lib/jobs.ts` and `src/stores/job-store.ts` (job plumbing on the screen), `src-tauri/crates/proxy-core/src/decklist/export_list.rs` (list text), `src-tauri/src/file_access.rs` and `src-tauri/src/commands/file_access.rs` (where a chosen path may be an Android `content://`, and sharing; see "Export on a phone" below). Settings live in `PrintSettings` (`src-tauri/crates/proxy-core/src/model.rs`).
+Source: `src-tauri/src/commands/export.rs` (job), `src-tauri/src/jobs.rs` (ids and cancel flags), `src/features/export/` (right panel, row alignment, presets, "more ways to export" menu), `src/lib/jobs.ts` and `src/stores/job-store.ts` (job plumbing on the screen), `src-tauri/crates/tapete-core/src/decklist/export_list.rs` (list text), `src-tauri/src/file_access.rs` and `src-tauri/src/commands/file_access.rs` (where a chosen path may be an Android `content://`, and sharing; see "Export on a phone" below). Settings live in `PrintSettings` (`src-tauri/crates/tapete-core/src/model.rs`).
 
 ![Exporting](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/en/exporting.jpg)
 
@@ -19,11 +19,11 @@ Tauri commands (registered in `src-tauri/src/lib.rs`):
 | `export_estimate(deck) -> ExportEstimate { bytes, images, pages, files, memory, lowMemory }` | same | Rough PDF size, how many PDFs will come out and the memory needed, before exporting (see below). |
 | `card_export_image(card, back, settings, deck_back, path) -> String` | `commands/card_image.rs` | Saves one face of a card as an image (right-click → "Export image"): the same image the PDF would hold (retouches, edge darkening, designed cards painted by the engine) at the PDF quality's DPI and without bleed, always with the Tapete stamp painted in the card's language ([The Card Stamp](The-Card-Stamp)). The format comes from the extension (`png`, `jpg`, `webp`, `tif`, `bmp`; none → PNG; other → `InvalidInput`); on Android it comes from the name of the chosen `content://`, which Android supplies. The back is the card's own, the other face of a DFC, or the deck's. |
 | `export_calibration(settings, path, texts) -> String` | same | Writes the duplex calibration sheet ([Imaging and PDF](Imaging-and-PDF)); `path` may be a `content://`. |
-| `export_open(path)`, `export_reveal(path)` | same | Open an exported file with the system viewer / show it in its folder. Only `.pdf` and `.pbdeck` files that exist are accepted (`exported_file()`), otherwise `InvalidInput`. On Android `export_open` opens the file by sharing it (the system lets the user pick a viewer; `ACTION_VIEW` on a path does not work there) and `export_reveal` answers `Unsupported` (there is no folder to show). |
+| `export_open(path)`, `export_reveal(path)` | same | Open an exported file with the system viewer / show it in its folder. Only `.pdf` and `.tapdeck` files that exist are accepted (`exported_file()`), otherwise `InvalidInput`. On Android `export_open` opens the file by sharing it (the system lets the user pick a viewer; `ACTION_VIEW` on a path does not work there) and `export_reveal` answers `Unsupported` (there is no folder to show). |
 | `deck_list_text(deck, format) -> String` | `commands/decklist.rs` | The deck as list text for copying. |
 | `deck_list_save(deck, format, path)` | same | Writes the list to a `.txt` (path must be absolute and end in `.txt`; a `content://` is written as is, since its name was chosen in the dialog). |
 | `file_temp(name) -> String`, `file_share(path)` | `commands/file_access.rs` | The Share path on a phone: a fresh file path inside the cache where the export is written, and the system share sheet for a file (a path or a `content://`). See "Export on a phone". |
-| `deck_export_package(id, path) -> u64` | `commands/library.rs` | Saves the `.pbdeck` from the stored deck ([Deck Package Format](Deck-Package-Format)); `path` may be a `content://`. |
+| `deck_export_package(id, path) -> u64` | `commands/library.rs` | Saves the `.tapdeck` from the stored deck ([Deck Package Format](Deck-Package-Format)); `path` may be a `content://`. |
 | `preset_list / preset_save / preset_delete` | `commands/library.rs`, `store/presets.rs` | Named print presets (see "Presets" below). |
 
 Events (types in `src/bindings/`, declared in `src/lib/ipc.ts`):
@@ -106,7 +106,7 @@ On Android the save dialog does not return a path but a `content://` URI: a perm
 
 - **Writing a PDF.** `export_into` (`commands/export.rs`): when `path` is a URI (or `zip` is set) the PDF is composed into a temporary folder in the cache with `file::temporary`, and only then copied to the destination with `file::copy_to`. Reason: a `content://` cannot be renamed, so the atomic write of `write_atomic` (`.part` then rename) does not exist there. The result reports the URI as the only path.
 - **Split PDFs and PNG go in a ZIP.** With `splitEvery` set the export would write several files, and one cannot create files next to a `content://`. So the screen asks for a `.zip` (`askDestination` in `actions.ts` calls `willBeSplit`, which reads `files` from `export_estimate`) and `zip_chunks` packs the pieces with `file::zip_list`. The designer's PNG export does the same: Android has no folder picker, so `chooseImagesDestination` (`src/lib/dialogs.ts`) asks for a ZIP and `png_to_zip` (`commands/design.rs`) zips the `es/`, `en/`... folders with `file::zip_folder`. PDFs and images are already compressed, so they are stored as they are (`Stored`), not deflated.
-- **Share.** Next to "Save" the phone offers "Share" (in the "more ways" menu of `export-menu.tsx`: share the PDF, the list as text, the `.pbdeck`; and as the action of the "saved" toast, instead of "Open" and "Show in folder"). The screen asks `file_temp` for a path in the cache, exports there (`exportTo(..., { share: true, zip })`, which skips the "saved" toast) and calls `file_share`. Rust copies a file that is not in the cache into it (`for_sharing`: the `FileProvider` of the Android project only sees the cache), works out the MIME type from the extension (`mime_of`) and asks the Android plugin for an `ACTION_SEND` ([Rust App Layer](Rust-App-Layer#android-and-the-mobile-layer)). The copy stays in the cache until the next sweep: the other app reads it when it wants.
+- **Share.** Next to "Save" the phone offers "Share" (in the "more ways" menu of `export-menu.tsx`: share the PDF, the list as text, the `.tapdeck`; and as the action of the "saved" toast, instead of "Open" and "Show in folder"). The screen asks `file_temp` for a path in the cache, exports there (`exportTo(..., { share: true, zip })`, which skips the "saved" toast) and calls `file_share`. Rust copies a file that is not in the cache into it (`for_sharing`: the `FileProvider` of the Android project only sees the cache), works out the MIME type from the extension (`mime_of`) and asks the Android plugin for an `ACTION_SEND` ([Rust App Layer](Rust-App-Layer#android-and-the-mobile-layer)). The copy stays in the cache until the next sweep: the other app reads it when it wants.
 - **The panel on a phone** is Deck's "Export" tab, so it drops its own "Export" heading (`export-panel.tsx`); everything else is the same panel.
 - **Not on a phone.** "Show in folder" (`export_reveal`) and "Open" with the system viewer do not exist; "Export image" writes to the chosen `content://` like any other file.
 
@@ -151,7 +151,7 @@ Test `default_settings_match_fabricard` in `model.rs` pins several of these.
 
 ### Card sizes
 
-The selector offers three `CardSize` constants of `src-tauri/crates/proxy-core/src/model.rs` (the panel's `SIZES` map, recognised back by `widthMm`):
+The selector offers three `CardSize` constants of `src-tauri/crates/tapete-core/src/model.rs` (the panel's `SIZES` map, recognised back by `widthMm`):
 
 | Option | Constant | Use |
 |---|---|---|
@@ -184,9 +184,9 @@ With no real card in the deck (blank slots do not count) the "Export PDF" button
 |---|---|
 | Copy: For Moxfield / For Arena / For MTGO / Plain text | `deck_list_text(deck, format)` then clipboard; empty result shows an info toast instead. |
 | Download for MTGO (.txt) | Save dialog, then `deck_list_save(deck, "mtgo", path)`. |
-| Deck with its images (.pbdeck) | `saveNow()` (flush autosave), save dialog, then `deck_export_package(id, path)`. |
+| Deck with its images (.tapdeck) | `saveNow()` (flush autosave), save dialog, then `deck_export_package(id, path)`. |
 
-The list text is written by `proxy_core::decklist::export_list` (`ListFormat::{Moxfield, Arena, Mtgo, Text}`):
+The list text is written by `tapete_core::decklist::export_list` (`ListFormat::{Moxfield, Arena, Mtgo, Text}`):
 
 - Source is the deck's cards (what prints), merging copies of the same printing (name + set + collector number) in order of appearance, not the pasted text.
 - Sections (commander, companion, sideboard) are not stored per card, so they are recovered by re-parsing `deck.decklistText` and matching by name (also by front-face name for double-faced cards).
@@ -211,7 +211,7 @@ The list text is written by `proxy_core::decklist::export_list` (`ListFormat::{M
 
 ## Tests
 
-- Rust: `src-tauri/src/commands/export.rs` tests (`export_twenty_cards_in_duplex`, `export_designed_cards`, `a_designed_dfc_puts_each_face_in_place`, `a_designed_plane_prints_large_on_its_sheet`, `cancelling_leaves_destination_untouched`, `split_every_two_sheets`, `estimate_counts_distinct_images`, `calibration_sheet_is_written`, and an end-to-end test), `src-tauri/crates/proxy-core/src/decklist/export_list.rs` tests, `src-tauri/src/jobs.rs`; for the phone, `split_pdf_parts_go_into_a_zip` and the memory tests in `commands/export.rs`, and the `FileAccess` fakes in `file_access.rs`.
+- Rust: `src-tauri/src/commands/export.rs` tests (`export_twenty_cards_in_duplex`, `export_designed_cards`, `a_designed_dfc_puts_each_face_in_place`, `a_designed_plane_prints_large_on_its_sheet`, `cancelling_leaves_destination_untouched`, `split_every_two_sheets`, `estimate_counts_distinct_images`, `calibration_sheet_is_written`, and an end-to-end test), `src-tauri/crates/tapete-core/src/decklist/export_list.rs` tests, `src-tauri/src/jobs.rs`; for the phone, `split_pdf_parts_go_into_a_zip` and the memory tests in `commands/export.rs`, and the `FileAccess` fakes in `file_access.rs`.
 - Frontend: `src/features/export/__tests__/actions.test.ts` (mocked event bus).
 
 ## Where to start when extending

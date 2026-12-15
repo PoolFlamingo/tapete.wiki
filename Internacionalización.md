@@ -8,8 +8,8 @@ La interfaz está en 15 idiomas. El código está escrito en inglés: toda caden
 
 | Nombre | Dónde vive | Qué controla |
 |---|---|---|
-| **Idioma de la interfaz** | `LanguageProvider`, clave de `localStorage` `proxybuilder.lang` (cualquier código de `LANGS`) | Todo el texto de la UI, el formato de números y fechas y los mensajes de error de Rust tal como los ve el usuario. |
-| **Idioma de las cartas** | `useUi().lang` (`src/stores/ui-store.ts`), clave dentro de `proxybuilder.preferencias` | En qué idioma se pide a Scryfall la impresión de una carta. Las opciones salen de `SCRYFALL_LANGUAGES` (`en es fr de it pt ja ko ru zhs zht`, con su nombre propio). Se elige en «Opciones» del panel de la lista («Idioma de las cartas»). |
+| **Idioma de la interfaz** | `LanguageProvider`, clave de `localStorage` `tapete.lang` (cualquier código de `LANGS`) | Todo el texto de la UI, el formato de números y fechas y los mensajes de error de Rust tal como los ve el usuario. |
+| **Idioma de las cartas** | `useUi().lang` (`src/stores/ui-store.ts`), clave dentro de `tapete.preferencias` | En qué idioma se pide a Scryfall la impresión de una carta. Las opciones salen de `SCRYFALL_LANGUAGES` (`en es fr de it pt ja ko ru zhs zht`, con su nombre propio). Se elige en «Opciones» del panel de la lista («Idioma de las cartas»). |
 | **Idioma del diseño** | `PrintSettings.designLang`, `DesignLang` (Rust) | En qué idioma pinta el texto el **diseñador** de cartas; véase [Visión general del diseñador](Visión-general-del-diseñador). |
 
 Esta página trata sobre todo del primero. Los tres comparten los mismos códigos a propósito (siguiente sección).
@@ -43,7 +43,7 @@ Decisión: el idioma de fábrica de la interfaz es el **inglés**; cualquier otr
 | `useLang()` | Devuelve `{ lang, setLang, t, message }`. Lanza un error si se usa fuera del proveedor. |
 | `readLanguage()` | El idioma guardado, o `"en"`. También la usa `src/main.tsx`. |
 | `markForTranslation(source)` | Función identidad que marca una cadena como «traducir más tarde, en otro sitio». Para texto guardado en tablas de datos (p. ej. `MARKS` en `src/lib/cards.ts`, `PHASES` en `src/features/decklist/actions.ts`, `TEXTS` en `src/lib/errors.ts`) que luego se pinta mediante `t(variable)`. El script de comprobación ve los literales de `markForTranslation("...")`. |
-| `standaloneTranslation(source, vars?)` | `t()` sin el proveedor (lee `proxybuilder.lang` directamente; usa el diccionario de ese idioma si ya está cargado y, si no, el inglés). Lo usa solo `ErrorBoundary`, que debe envolver al proveedor para que un fallo dentro del proveedor siga mostrando una pantalla de recuperación traducida. |
+| `standaloneTranslation(source, vars?)` | `t()` sin el proveedor (lee `tapete.lang` directamente; usa el diccionario de ese idioma si ya está cargado y, si no, el inglés). Lo usa solo `ErrorBoundary`, que debe envolver al proveedor para que un fallo dentro del proveedor siga mostrando una pantalla de recuperación traducida. |
 | `type Lang` | Reexportación del tipo de `src/lib/languages.ts`. |
 
 `t(source, vars)` es `translate(source, lang, vars, dict, EN)` de `src/i18n/translate.ts`, un módulo puro (sin React) para poder probarlo solo:
@@ -105,7 +105,7 @@ Un `src/i18n/<código>/identical.json` opcional lista las claves en inglés cuya
 
 - En los idiomas con cartas impresas (`fr`, `de`, `it`, `pt`, `ru`, `ja`, `ko`, `zhs`, `zht`) los términos de juego salen de cartas reales en Scryfall, con la carta de referencia anotada.
 - `ro`, `pl`, `nl` y `uk` no tienen cartas impresas: los términos siguen el uso de su comunidad y van marcados como sin fuente oficial.
-- Lista lo que nunca se traduce (nombres de productos, entre ellos el de la propia app, «Tapete», formatos de fichero, `.pbdeck`, atajos de teclado, marcadores `{x}`) y el tratamiento de cada idioma (p. ej. `vous` en francés, `du` en alemán, formas impersonales en polaco, です／ます en japonés).
+- Lista lo que nunca se traduce (nombres de productos, entre ellos el de la propia app, «Tapete», formatos de fichero, `.tapdeck`, atajos de teclado, marcadores `{x}`) y el tratamiento de cada idioma (p. ej. `vous` en francés, `du` en alemán, formas impersonales en polaco, です／ます en japonés).
 - Una última tabla, «Game table terms», fija las acciones de juego de `table.json` en cada idioma: los términos de las reglas oficiales donde hay cartas impresas y lo habitual en la comunidad (a menudo el inglés) en `ro`, `pl`, `nl` y `uk`; con `*`, los no confirmados en una carta oficial. Ahí «playmat» es el nombre común y se traduce (en español, «tapete»); el nombre de la app, «Tapete», no.
 
 ## Añadir o cambiar una cadena

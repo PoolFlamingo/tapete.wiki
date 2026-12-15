@@ -25,7 +25,7 @@ Decision: the button logic lives in `actions.ts`, outside the components. Why: t
 
 ## Layout
 
-`DecklistPanel` is a vertical `ResizablePanelGroup` (`react-resizable-panels`, layout persisted in `localStorage` under `proxybuilder.panel-lista`) with two panels:
+`DecklistPanel` is a vertical `ResizablePanelGroup` (`react-resizable-panels`, layout persisted in `localStorage` under `tapete.panel-lista`) with two panels:
 
 1. `list`: the `ListEditor` text box. Its height is user-adjustable through the handle.
 2. `options`: a fixed strip (line count, "Load list", "Add", "Add tokens automatically" checkbox, "Detect tokens") and, below it, a shared `ScrollArea` with four collapsible `FieldSection`s: "Import from URL", "Custom images", "Game lists" (only with a deck open) and "Options". "Game lists" shows the deck's game lists through `GameListRows` (`features/table/lists/game-lists.tsx`): each one opens the editor of the table (the total price beside it opens the price breakdown), "New game list…" makes one, and it is reread whenever the deck has been saved; see [Game Table](Game-Table).
@@ -44,7 +44,7 @@ The footer `PanelFooter` shows either the running job (`useJob` -> `job.phase`, 
 - The result (`ParsedDecklist`: `lines`, `cardCount`, `invalidCount`) goes up through `onParsed` to the panel, which uses `parsed.cardCount` to enable the load buttons and shows "N cards in the list" / "N lines not understood" in red.
 - Lines with `kind === "invalid"` get a red gutter number with a tooltip (`REASONS`: one message per `LineError`: `zeroQuantity`, `badQuantity`, `tooMany`, `emptyName`) and a red band behind the text.
 
-`parse_decklist` (`commands/decklist.rs`) is a synchronous, cheap `#[tauri::command]` that just calls `proxy_core::decklist::parse`. The text itself is deck state: `useDeck` -> `deck.decklistText`, written through `setWithoutHistory` (a change that does not enter the undo history but is autosaved; see [State Stores](State-Stores)).
+`parse_decklist` (`commands/decklist.rs`) is a synchronous, cheap `#[tauri::command]` that just calls `tapete_core::decklist::parse`. The text itself is deck state: `useDeck` -> `deck.decklistText`, written through `setWithoutHistory` (a change that does not enter the undo history but is autosaved; see [State Stores](State-Stores)).
 
 ## Flow: "Load list" and "Add"
 
@@ -136,7 +136,7 @@ Images always go to the blob store (`app_data_dir/blobs/`), never to the cache; 
 
 ## Exporting the list
 
-The list as text is produced by `deck_list_text { deck, format }` and saved by `deck_list_save { deck, format, path }` (`commands/decklist.rs`; `ListFormat`, `proxy_core::decklist::export_list`). They are driven by the three-dot menu of the export button, see [Export](Export). `deck_list_save` requires an absolute path ending in `.txt` (else `InvalidInput`) and writes atomically (`write_atomic`).
+The list as text is produced by `deck_list_text { deck, format }` and saved by `deck_list_save { deck, format, path }` (`commands/decklist.rs`; `ListFormat`, `tapete_core::decklist::export_list`). They are driven by the three-dot menu of the export button, see [Export](Export). `deck_list_save` requires an absolute path ending in `.txt` (else `InvalidInput`) and writes atomically (`write_atomic`).
 
 ## Error handling
 

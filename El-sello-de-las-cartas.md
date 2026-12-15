@@ -2,7 +2,7 @@
 
 [English](The-Card-Stamp) · **Español**
 
-Toda carta que sale de la app en papel o como fichero de imagen lleva una línea pequeña, «Tapete · No a la venta», en el idioma de la propia carta, y cada hoja del PDF lleva «Hecho con Tapete · No a la venta» en el margen, en el idioma de la app. El sello **no se puede apagar**; solo se puede elegir **cómo se ve** (tamaño, grosor, posición y pastilla, ver [Cómo se ve](#cómo-se-ve-sealstyle)). Todo vive en `proxy-core::seal` (`src-tauri/crates/proxy-core/src/seal.rs`) y `proxy-core::pdf::seal` (`src-tauri/crates/proxy-core/src/pdf/seal.rs`); la app solo decide dónde pedirlo.
+Toda carta que sale de la app en papel o como fichero de imagen lleva una línea pequeña, «Tapete · No a la venta», en el idioma de la propia carta, y cada hoja del PDF lleva «Hecho con Tapete · No a la venta» en el margen, en el idioma de la app. El sello **no se puede apagar**; solo se puede elegir **cómo se ve** (tamaño, grosor, posición y pastilla, ver [Cómo se ve](#cómo-se-ve-sealstyle)). Todo vive en `tapete-core::seal` (`src-tauri/crates/tapete-core/src/seal.rs`) y `tapete-core::pdf::seal` (`src-tauri/crates/tapete-core/src/pdf/seal.rs`); la app solo decide dónde pedirlo.
 
 ## Por qué existe
 
@@ -20,7 +20,7 @@ Quien edite el PDF o la imagen con otro programa puede quitarlo: en el PDF es te
 
 ## Qué dice
 
-`src-tauri/crates/proxy-core/assets/seal/texts.json` tiene dos tablas, cada una con los 15 idiomas de la interfaz (`es`, `en`, `fr`, `de`, `it`, `pt`, `ro`, `pl`, `nl`, `ru`, `uk`, `ja`, `ko`, `zhs`, `zht`):
+`src-tauri/crates/tapete-core/assets/seal/texts.json` tiene dos tablas, cada una con los 15 idiomas de la interfaz (`es`, `en`, `fr`, `de`, `it`, `pt`, `ro`, `pl`, `nl`, `ru`, `uk`, `ja`, `ko`, `zhs`, `zht`):
 
 | Tabla | Dónde va | Idioma | Ejemplo (`es`) |
 |---|---|---|---|
@@ -175,7 +175,7 @@ flowchart TD
     D["Deck"] --> P["layout::plan"]
     P -->|"seal::card_language"| S["Slot.seal (DesignLang)"]
     S --> SV["SlotView (slot-view.tsx)"]
-    SV -->|"PreviewParams.seal"| R["pbimg:// /r/ → AppState::thumbnail"]
+    SV -->|"PreviewParams.seal"| R["tapimg:// /r/ → AppState::thumbnail"]
     R -->|"thumbnail_spec: RenderSpec.seal = Some"| RR["render_rgba: encuadre, retoques, bordes, seal::paint, sangrado"]
     RR --> TH["miniatura de la hoja con el sello pintado"]
     S --> EX["export_pdf(deck, path, zip?, lang)"]
@@ -193,7 +193,7 @@ flowchart TD
 
 | Test | Fichero | Qué vigila |
 |---|---|---|
-| `all_fifteen_languages_have_text_and_glyphs` | `proxy-core/src/seal.rs` | Cada idioma tiene los dos textos, llevan «Tapete» y cada carácter tiene glifo con avance en su letra (pilla un recorte CJK desfasado). |
+| `all_fifteen_languages_have_text_and_glyphs` | `tapete-core/src/seal.rs` | Cada idioma tiene los dos textos, llevan «Tapete» y cada carácter tiene glifo con avance en su letra (pilla un recorte CJK desfasado). |
 | `fits_a_card_without_squeezing_and_far_from_cut` | `seal.rs` | En cada idioma y cada `Position`: dentro de la carta con margen a los lados, lo que baja a 0,5 mm o más del corte, lo más alto por debajo de la línea del artista, cuadratín nunca por debajo de ~4 pt. |
 | `language_of_a_card` | `seal.rs` | Los códigos pasan a `DesignLang`; los desconocidos o ausentes, a inglés. |
 | `on_flat_border_goes_alone_with_contrast` | `seal.rs` | Borde oscuro liso → texto blanco; claro → negro; los grises incómodos siguen sin pastilla. |
@@ -209,8 +209,8 @@ flowchart TD
 | `bleed_image_placement_matches_the_card` | `seal.rs` | `placements` quita el sangrado antes de mirar. |
 | `same_input_gives_same_pixels` | `seal.rs` | Pintar es determinista. |
 | `thumbnail_and_pdf_choose_the_same` | `seal.rs` | Miniaturas de 146, 244, 488 y 745 px de una carta de 1488 px eligen la misma colocación que la carta entera. |
-| `with_seal_only_the_bottom_strip_changes` | `proxy-core/src/imaging/pipeline.rs` | Con sello la clave cambia, ya no hay `passthrough` y solo cambia el 4 % de abajo. |
-| `each_card_gets_its_seal_and_each_sheet_its_line` | `proxy-core/src/pdf/compose.rs` | Un objeto de texto por casilla más uno por página, el JPEG incrustado igual y una sola vez, «Tapete» se puede extraer, un relleno más por carta con pastilla, bytes deterministas. |
+| `with_seal_only_the_bottom_strip_changes` | `tapete-core/src/imaging/pipeline.rs` | Con sello la clave cambia, ya no hay `passthrough` y solo cambia el 4 % de abajo. |
+| `each_card_gets_its_seal_and_each_sheet_its_line` | `tapete-core/src/pdf/compose.rs` | Un objeto de texto por casilla más uno por página, el JPEG incrustado igual y una sola vez, «Tapete» se puede extraer, un relleno más por carta con pastilla, bytes deterministas. |
 | `sheet_line_sits_in_the_margin` | `pdf/compose.rs` | La línea de la hoja queda en el margen, por debajo de cartas y guías. |
 | `seal_goes_on_thumbnail_and_never_into_pdf_image` | `src-tauri/src/render.rs` | `thumbnail_spec` lleva el sello solo si se pide; `slot_spec` nunca lo pinta. |
 | `export_twenty_cards_in_duplex` | `src-tauri/src/commands/export.rs` | La exportación de verdad: cada página tiene un texto por casilla (anversos y reversos) más su línea de hoja, y «Tapete» está en el texto. |

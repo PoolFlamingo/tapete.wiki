@@ -2,16 +2,16 @@
 
 **English** · [Español](Capa-de-aplicación-Rust)
 
-The app crate (`proxy-builder`, library `proxy_builder_lib`, in `src-tauri/`) wires Tauri to the pure `proxy-core` crate: it builds the window and plugins, owns `AppState` (database, blob store, HTTP clients, jobs), serves the `pbimg://` image protocol, and registers every command. This page covers the boot sequence, shared state, the protocol and render cache, Tauri configuration (window, CSP, capabilities, plugins), the layer that makes the same crate run on Android, and a module map of the crate.
+The app crate (`tapete`, library `tapete_lib`, in `src-tauri/`) wires Tauri to the pure `tapete-core` crate: it builds the window and plugins, owns `AppState` (database, blob store, HTTP clients, jobs), serves the `tapimg://` image protocol, and registers every command. This page covers the boot sequence, shared state, the protocol and render cache, Tauri configuration (window, CSP, capabilities, plugins), the layer that makes the same crate run on Android, and a module map of the crate.
 
 ## Entry points
 
 | File | Role |
 |---|---|
-| `src-tauri/src/main.rs` | Six lines: `fn main() { proxy_builder_lib::run() }`. On Windows release builds `#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]` suppresses the console. |
+| `src-tauri/src/main.rs` | Six lines: `fn main() { tapete_lib::run() }`. On Windows release builds `#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]` suppresses the console. |
 | `src-tauri/src/lib.rs` | `pub fn run()` (marked `#[cfg_attr(mobile, tauri::mobile_entry_point)]`): builder, plugins, protocol, `setup`, `generate_handler!`. Also declares all modules and `#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]`. |
 | `src-tauri/build.rs` | `tauri_build::build()`. |
-| `src-tauri/Cargo.toml` | Library crate types `staticlib`, `cdylib`, `rlib`; the lib name has the `_lib` suffix to avoid a Windows name clash with the binary. Workspace members: the app, `crates/proxy-core`, `crates/table_engine` and `plugins/android-extra`. Dev profile tweaks (see below). |
+| `src-tauri/Cargo.toml` | Library crate types `staticlib`, `cdylib`, `rlib`; the lib name has the `_lib` suffix to avoid a Windows name clash with the binary. Workspace members: the app, `crates/tapete-core`, `crates/table_engine` and `plugins/android-extra`. Dev profile tweaks (see below). |
 
 `lib.rs` is intentionally small: it only boots and registers. If it grows, move code into a module under `commands/` or elsewhere.
 
@@ -26,11 +26,11 @@ sequenceDiagram
     participant WV as WebView (main window, hidden)
     participant FE as main.tsx
 
-    OS->>RUN: start proxy_builder_lib::run
+    OS->>RUN: start tapete_lib::run
     RUN->>TAU: Builder: plugins opener, dialog, updater, window-state
     RUN->>TAU: manage(AppUpdater)
     RUN->>TAU: on_page_load(show window when Finished)
-    RUN->>TAU: register_asynchronous_uri_scheme_protocol("pbimg", protocol::handler)
+    RUN->>TAU: register_asynchronous_uri_scheme_protocol("tapimg", protocol::handler)
     TAU->>ST: setup(app)
     ST->>ST: Paths { data: app_data_dir, cache: app_cache_dir }
     ST->>ST: logging::initialize(app_log_dir)
@@ -54,10 +54,10 @@ Details and reasons:
 2. **The window-state plugin must not make it visible.** `tauri_plugin_window_state::Builder` is configured with `StateFlags::all() & !StateFlags::VISIBLE`, so a saved "visible" flag cannot show the window early. The same mask is used by `updater.rs` → `save_window` before an update restart. The plugin is only added `#[cfg(desktop)]` and is a desktop-only dependency in `Cargo.toml` (Android has no window to remember).
 3. **Three independent ways to show the window**, so it can never stay hidden: `on_page_load` (Rust shows it at `PageLoadEvent::Finished`), `showWindow()` at the end of `src/main.tsx` (calls `getCurrentWindow().show()`, allowed by capability `core:window:allow-show`), and a fallback thread in `setup` that shows it after 3 s if `is_visible()` is false. Why not wait for the first painted frame: WebKitGTK gives no `requestAnimationFrame` frames to a hidden window, which previously delayed the window by the 3 s fallback. The theme is applied to `<html>` before React mounts (`applyThemeBeforeMount`), so showing early is flash-free.
 4. **`setup` failures abort the app.** `AppState::open` errors are mapped to `String` and returned from `setup`; `run()` then prints `Tapete could not start: …` to stderr and exits with status 1 (no window to show an error in).
-5. **Plugin order**: on desktop, single-instance goes first (the plugin requires it, and not with `PB_PERFIL`); then opener, dialog, `fs` (used only from Rust, to read and write a `content://`), updater; `.manage(updater::AppUpdater::default())` registers the updater's own state; on mobile `android-extra` and `barcode-scanner` follow; deep-link comes last. The main window is not created by Tauri from the configuration: `tauri.conf.json` has it with `create: false` and `create_window` in `lib.rs` builds it from that config in `setup`, so that a `PB_PERFIL` profile can give it its own WebView data folder and title.
+5. **Plugin order**: on desktop, single-instance goes first (the plugin requires it, and not with `TAPETE_PERFIL`); then opener, dialog, `fs` (used only from Rust, to read and write a `content://`), updater; `.manage(updater::AppUpdater::default())` registers the updater's own state; on mobile `android-extra` and `barcode-scanner` follow; deep-link comes last. The main window is not created by Tauri from the configuration: `tauri.conf.json` has it with `create: false` and `create_window` in `lib.rs` builds it from that config in `setup`, so that a `TAPETE_PERFIL` profile can give it its own WebView data folder and title.
 6. **After the shell mounts**, `src/features/shell/use-initial-deck.ts` starts autosave (`startAutosave`, 800 ms) and the plan store (`startPlan`, 100 ms), then `openInitialDeck` opens the last deck from setting `last_deck_id` or creates one.
 
-Logging is initialised in `setup` by `logging::initialize(&app_log_dir)`: appends to `proxy-builder.log`, `tracing_subscriber::fmt` to that file (no ANSI, no target, level INFO, `try_init` so a second init is harmless). Its stated purpose is proving that a saved deck downloads nothing: every Scryfall request is logged as a line with method, host, path and status (`scryfall/client.rs`). Failures to create the directory or file are ignored silently. Other modules log with `tracing::info!/warn!` (updater, themes, symbols, OCR models, external sources).
+Logging is initialised in `setup` by `logging::initialize(&app_log_dir)`: appends to `tapete.log`, `tracing_subscriber::fmt` to that file (no ANSI, no target, level INFO, `try_init` so a second init is harmless). Its stated purpose is proving that a saved deck downloads nothing: every Scryfall request is logged as a line with method, host, path and status (`scryfall/client.rs`). Failures to create the directory or file are ignored silently. Other modules log with `tracing::info!/warn!` (updater, themes, symbols, OCR models, external sources).
 
 ## `AppState`
 
@@ -88,11 +88,11 @@ Logging is initialised in `setup` by `logging::initialize(&app_log_dir)`: append
 
 Concurrency notes: `db.conn()` returns a `MutexGuard` or `Internal` if poisoned; hold it briefly. `start_job()` returns a guard whose `Drop` decrements the counter, so early returns and panics-unwinding release it.
 
-## The `pbimg://` image protocol
+## The `tapimg://` image protocol
 
 Registered with `register_asynchronous_uri_scheme_protocol(protocol::SCHEME, protocol::handler)`. The handler copies the `AppHandle`, spawns an async task per request, and answers via `UriSchemeResponder`. Only the URL **path** is used (`request.uri().path()`).
 
-On the WebView side the base is `convertFileSrc("", "pbimg")`: `pbimg://localhost/` on Linux/macOS and `http://pbimg.localhost/` on Windows (`src/lib/image-url.ts` → `protocolRoot()`), which is why the CSP lists both.
+On the WebView side the base is `convertFileSrc("", "tapimg")`: `tapimg://localhost/` on Linux/macOS and `http://tapimg.localhost/` on Windows (`src/lib/image-url.ts` → `protocolRoot()`), which is why the CSP lists both.
 
 ### URL shapes
 
@@ -133,7 +133,7 @@ Routes `/r/`, `/d/`, `/c/`, `/b/` first `await state.renders.acquire()` (semapho
 3. Download: URLs starting with `https://cards.scryfall.io/` use `scryfall.download`; anything else goes through `external.download(url, MAX_IMAGE)` and `sources::sanitize_image` (decode and re-encode), so only allow-listed sources are ever fetched.
 4. Write the file atomically into the cache and return it.
 
-The WebView therefore never contacts any image host; the `img-src` CSP allows only `'self' pbimg: http://pbimg.localhost data: blob:`.
+The WebView therefore never contacts any image host; the `img-src` CSP allows only `'self' tapimg: http://tapimg.localhost data: blob:`.
 
 ## `render.rs`: thumbnails and cache
 
@@ -141,7 +141,7 @@ The WebView therefore never contacts any image host; the `img-src` CSP allows on
 
 | Item | Behaviour |
 |---|---|
-| `PreviewParams` (`#[derive(TS)]`) | What the screen puts in the URL. Rust decides whether edge darkening applies to this image from its origin and whether it is a back (`proxy_core::imaging::pipeline::edge_for`), the same rule as at export. `seal` (optional, `#[ts(optional)]`): paint the Tapete stamp in this language; only the sheet preview sends it (`Slot.seal`), never the editor, lists or the table ([The Card Stamp](The-Card-Stamp)). |
+| `PreviewParams` (`#[derive(TS)]`) | What the screen puts in the URL. Rust decides whether edge darkening applies to this image from its origin and whether it is a back (`tapete_core::imaging::pipeline::edge_for`), the same rule as at export. `seal` (optional, `#[ts(optional)]`): paint the Tapete stamp in this language; only the sheet preview sends it (`Slot.seal`), never the editor, lists or the table ([The Card Stamp](The-Card-Stamp)). |
 | `thumbnail_spec(blob, img, params, width)` | `RenderSpec` with `target: SpecTarget::Width(width)`, JPEG quality 85, `seal` from the params. |
 | `slot_spec(slot, img, edits, settings)` | `RenderSpec` for a `PagePlan` slot at print resolution: card size is the slot's trim (so big cards work), `bleed_mm` is the slot's `bleed_full_mm`, `SpecTarget::Dpi(quality.dpi())`, encoding from the print settings; edits apply only if `slot.apply_edits`; `seal: None` (in the PDF the stamp is vector text on top, so the JPEG can pass through). |
 | `AppState::renders_dir()` | `paths.cache/renders`. |
@@ -150,7 +150,7 @@ The WebView therefore never contacts any image host; the `img-src` CSP allows on
 | `render_for_pdf(state, spec)` | Renders for print with **no disk cache** ("it weighs too much"). |
 | `From<ImagingError> for AppError` | See [IPC and Error Handling](IPC-and-Error-Handling). |
 
-`RenderSpec::key()` is the SHA-256 of `(PIPELINE_VERSION, spec)` serialized as JSON (`proxy-core/src/imaging/pipeline.rs`, `PIPELINE_VERSION = 5`). Any change in the spec **or** a bump of the pipeline version yields a different filename, which invalidates old cache files without deleting them (they are removed by `cache_clear`). The designer's PNG cache keys include its own engine version (`proxy_core::design::ENGINE_VERSION`).
+`RenderSpec::key()` is the SHA-256 of `(PIPELINE_VERSION, spec)` serialized as JSON (`tapete-core/src/imaging/pipeline.rs`, `PIPELINE_VERSION = 5`). Any change in the spec **or** a bump of the pipeline version yields a different filename, which invalidates old cache files without deleting them (they are removed by `cache_clear`). The designer's PNG cache keys include its own engine version (`tapete_core::design::ENGINE_VERSION`).
 
 Cache layout under `app_cache_dir/renders/`:
 
@@ -177,11 +177,11 @@ The generic atomic writer is `store/blobs.rs` → `write_atomic(destination, byt
 | `app.windows[0]` | label `main`, 1440x900, minimum 960x640, `visible: false`, `backgroundColor: #1d1b19`, `create: false` (built by `create_window`) |
 | `tauri.android.conf.json` | A JSON merge patch applied only for Android builds. A merge patch replaces arrays whole, so it restates `app.windows` entirely (the same window without the desktop minimum size) and sets `bundle.android.minSdkVersion` to 26. |
 | `plugins.deep-link` | `desktop.schemes` and, for phones, `mobile` with the schemes `proxybuilder` and `tapete` (`appLink: false`: custom schemes, no verified web links; both must match `deep_link::SCHEMES`, which a test checks). On Android the matching `intent-filter` is in the `AndroidManifest.xml`. |
-| `app.security.csp` | `default-src 'self'`; `script-src 'self' 'wasm-unsafe-eval'`; `img-src 'self' pbimg: http://pbimg.localhost data: blob:`; `style-src 'self' 'unsafe-inline'`; `font-src 'self' data: pbimg: http://pbimg.localhost`; `connect-src ipc: http://ipc.localhost`; `object-src 'none'`; `base-uri 'self'`; `form-action 'none'`. `devCsp` is `null` (Vite HMR works in dev). |
+| `app.security.csp` | `default-src 'self'`; `script-src 'self' 'wasm-unsafe-eval'`; `img-src 'self' tapimg: http://tapimg.localhost data: blob:`; `style-src 'self' 'unsafe-inline'`; `font-src 'self' data: tapimg: http://tapimg.localhost`; `connect-src ipc: http://ipc.localhost`; `object-src 'none'`; `base-uri 'self'`; `form-action 'none'`. `devCsp` is `null` (Vite HMR works in dev). |
 | `bundle` | `targets: all`, `createUpdaterArtifacts: true`, category Utility, `shortDescription`; Debian package `depends: []` (WebKitGTK is not forced as a dependency here) and `conflicts`/`replaces`/`provides: proxy-builder`; RPM `conflicts`/`obsoletes: proxy-builder`; `windows.nsis.installerHooks: ./windows/hooks.nsh`. The last three replace an install made under the old name (see [Releases-and-Auto-Updates](Releases-and-Auto-Updates)) |
-| `plugins.updater` | Minisign public key, two endpoints in order, `https://github.com/PoolFlamingo/tapete/releases/latest/download/latest.json` and then `https://github.com/PoolFlamingo/proxy-builder/releases/latest/download/latest.json` (see [Releases and Auto-Updates](Releases-and-Auto-Updates)), `requireSignedVersion: true`, Windows `installMode: passive` |
+| `plugins.updater` | Minisign public key, one endpoint, `https://github.com/PoolFlamingo/tapete/releases/latest/download/latest.json` (see [Releases and Auto-Updates](Releases-and-Auto-Updates)), `requireSignedVersion: true`, Windows `installMode: passive` |
 
-Consequences of the CSP: the WebView cannot `fetch` anything outside IPC, cannot load remote scripts or images, and cannot submit forms. `'wasm-unsafe-eval'` lets the WebView compile WebAssembly (the physics of the 3D dice, see [Game Table](Game-Table)); it does not allow `eval` of JavaScript. `style-src 'unsafe-inline'` is needed by React inline styles and the injected `<style>` for installed themes. Fonts for installed themes come from `pbimg://…/f/…`. The test `updater_configuration_is_valid` in `src-tauri/src/updater.rs` reads `tauri.conf.json` and fails if updater signing, the endpoint shape or the public key header change.
+Consequences of the CSP: the WebView cannot `fetch` anything outside IPC, cannot load remote scripts or images, and cannot submit forms. `'wasm-unsafe-eval'` lets the WebView compile WebAssembly (the physics of the 3D dice, see [Game Table](Game-Table)); it does not allow `eval` of JavaScript. `style-src 'unsafe-inline'` is needed by React inline styles and the injected `<style>` for installed themes. Fonts for installed themes come from `tapimg://…/f/…`. The test `updater_configuration_is_valid` in `src-tauri/src/updater.rs` reads `tauri.conf.json` and fails if updater signing, the endpoint shape or the public key header change.
 
 ### `src-tauri/capabilities/`
 
@@ -198,7 +198,7 @@ Three files, all for window `main`. `default.json` (every platform) grants only:
 | `tauri-plugin-opener` | Rust (`OpenerExt` in `commands/export.rs`, `commands/themes.rs`) | Open exported files, reveal in folder, open the tweakcn community page |
 | `tauri-plugin-updater` | Rust only (`updater.rs`) | Check, download, verify signature, install |
 | `tauri-plugin-deep-link` | Rust only (`deep_link.rs`, set up in `lib.rs`) | `proxybuilder://` and `tapete://` invitation links, also on Android (`mobile` section of the configuration); no capability entry because the screen never calls it |
-| `tauri-plugin-single-instance` (desktop, feature `deep-link`) | Rust only (`lib.rs`), not with `PB_PERFIL` | A second launch hands its arguments (the link) to the open app |
+| `tauri-plugin-single-instance` (desktop, feature `deep-link`) | Rust only (`lib.rs`), not with `TAPETE_PERFIL` | A second launch hands its arguments (the link) to the open app |
 | `tauri-plugin-window-state` (desktop) | Plugin + Rust `save_window_state` | Remember size, position, maximised; never visibility |
 
 Other platform dependencies: `gtk` on Linux and `arboard` elsewhere, both for reading the clipboard image from Rust (`design/clipboard.rs`; WebKitGTK refuses `navigator.clipboard.read()` for the web view).
@@ -220,9 +220,9 @@ Other platform dependencies: `gtk` on Linux and `arboard` elsewhere, both for re
 | `error.rs` | `AppError`, `ErrorCode`, `From` impls | [IPC and Error Handling](IPC-and-Error-Handling) |
 | `state.rs`, `jobs.rs`, `logging.rs` | Shared state, job flags, log file | this page |
 | `data_folders.rs` | The names of the folders and files under `app_data_dir`: moves the Spanish ones of 4.1 to English at startup and gives the old name while it is the only one there | [Storage and Blobs](Storage-and-Blobs) |
-| `protocol.rs`, `render.rs` | `pbimg://` and renders | this page, [Live Preview](Live-Preview) |
+| `protocol.rs`, `render.rs` | `tapimg://` and renders | this page, [Live Preview](Live-Preview) |
 | `store/` (`db`, `blobs`, `decks`, `presets`, `settings`, `collections`, `tags`, `game_lists`, `games`, `lineage`, `friends`, `migrations/`) | SQLite library and blob store | [Storage and Blobs](Storage-and-Blobs) |
-| `package.rs` | `.pbdeck` ZIP packages | [Deck Package Format](Deck-Package-Format) |
+| `package.rs` | `.tapdeck` ZIP packages | [Deck Package Format](Deck-Package-Format) |
 | `optimize.rs` | Optimizing deck images in place | [Storage and Blobs](Storage-and-Blobs) |
 | `library.rs` | Per-deck details for the library (colors, class, price, languages), cached by `updated_at` | [Deck Library](Deck-Library) |
 | `scryfall/` (`client`, `rate`, `cache`, `models`, `resolve`, `search_cache`, `tokens`, `auto_tokens`, `names`) | Scryfall access, name catalogue, list resolution | [Scryfall Integration](Scryfall-Integration) |
@@ -237,16 +237,16 @@ Other platform dependencies: `gtk` on Linux and `arboard` elsewhere, both for re
 | `lifecycle.rs` | Android lifecycle (save when leaving, reconnect when back) and, on desktop, the close watchdog | this page |
 | `webkit_env.rs` | WebKitGTK's environment before it starts: with the NVIDIA driver, Skia paints on the CPU | this page |
 | `android.rs` and `plugins/android-extra/` | The contract with the Kotlin plugin: share, install an APK, screen, multicast, names, files opened from outside | this page |
-| `file_access.rs`, `open_file.rs`, `commands/file_access.rs` | Chosen files as paths or `content://`; opening a `.pbdeck` from another app; sharing | [IPC and Error Handling](IPC-and-Error-Handling#paths-and-content-uris), [Export](Export) |
+| `file_access.rs`, `open_file.rs`, `commands/file_access.rs` | Chosen files as paths or `content://`; opening a `.tapdeck` from another app; sharing | [IPC and Error Handling](IPC-and-Error-Handling#paths-and-content-uris), [Export](Export) |
 | `transfer/` (`discover`, `receive`, `send`, `images`, `protocol`, `types`), `store/lineage.rs` and `commands/transfer.rs` | Moving decks between devices over the shared iroh node; the deck lineage table | [Deck Sharing](Deck-Sharing) |
-| `deep_link.rs` | Links: accepts `tapete://` and `proxybuilder://` with `unirse/<PB1-code>` or `amigo/<TAP-code>`; builds the shareable web links (`deep_link_invitation` → `/join/<code>` without IPs, `deep_link_friend` → `/friend/<code>`); `deep_link_pending`, event `link://incoming` | [Online Play](Online-Play), [Friends and Messages](Friends-and-Messages) |
+| `deep_link.rs` | Links: accepts `tapete://` and `proxybuilder://` with `unirse/<TP1-code>` or `amigo/<TAP-code>`; builds the shareable web links (`deep_link_invitation` → `/join/<code>` without IPs, `deep_link_friend` → `/friend/<code>`); `deep_link_pending`, event `link://incoming` | [Online Play](Online-Play), [Friends and Messages](Friends-and-Messages) |
 | `friends/` (`signature`, `encryption`, `client`, `live`, `sync_now`, `notifications`, `background`), `store/friends.rs` and `commands/friends.rs` | Friends and messages: signed requests to the Tapete server, the encryption key derived from the identity, end-to-end encrypted messages, the sync loop, notifications | [Friends and Messages](Friends-and-Messages) |
 | `table/` (`session`, `setup`, `images`, `saved_game`, `playmat`, `sample`, `matches`, `history`, `replay`, `dice`, `originals`) | The game table session around the `table_engine` crate, deck and image preparation, the saved game, the mat | [Game Table](Game-Table) |
 | `net/` (`profile`, `identity`, `node`, `protocol`, `code`, `host`, `guest`, `spectator`, `images`, `latency`, `table`, `colors`, `succession`, `rejoin`) and `commands/net.rs` | Online play: debug profiles, identity, iroh node, game protocol, direct code, host and guest, spectators, images over the network, host handover without a server, going back to a game | [Online Play](Online-Play) |
 
 ## Android and the mobile layer
 
-The same crate builds for Android (`pnpm tauri android build`, project in `src-tauri/gen/android/`, which is versioned: minSdk 26, package `com.estigio.proxybuilder`, `intent-filter`s for `proxybuilder://`, `tapete://` and `.pbdeck` files, a `FileProvider` over the cache). There is one app crate and one Rust code base; what differs sits behind `cfg(mobile)` / `cfg(target_os = "android")` and in the files below. Desktop behaviour must not change (the lifecycle, TLS and Kotlin hooks are no-ops there). See [Mobile](Mobile) for the whole picture, including the screen side.
+The same crate builds for Android (`pnpm tauri android build`, project in `src-tauri/gen/android/`, which is versioned: minSdk 26, package `com.estigio.proxybuilder`, `intent-filter`s for `proxybuilder://`, `tapete://` and `.tapdeck` files, a `FileProvider` over the cache). There is one app crate and one Rust code base; what differs sits behind `cfg(mobile)` / `cfg(target_os = "android")` and in the files below. Desktop behaviour must not change (the lifecycle, TLS and Kotlin hooks are no-ops there). See [Mobile](Mobile) for the whole picture, including the screen side.
 
 ```mermaid
 flowchart LR
@@ -298,7 +298,7 @@ The rule: **only Rust calls the plugin**, through `src-tauri/src/android.rs`, on
 
 ### Files, opening from outside and sharing
 
-`file_access.rs` (paths and `content://`), `commands/file_access.rs` (`file_temp`, `file_share`, which only shares a `content://` or a file inside `app_cache_dir` and otherwise fails with `InvalidInput`, `reason: share_outside`, so the webview cannot get the database or the node key shared) and `open_file.rs` (a `.pbdeck` opened from another app: `pbdeck://opened`, `pbdeck_pending`) are described in [IPC and Error Handling](IPC-and-Error-Handling#paths-and-content-uris). `open_file.rs` is only started on Android (`open_file::listen` in `setup`). Two `intent-filter`s in the manifest bring files here: one for `content`/`file` URIs whose name ends in `.pbdeck` (several MIME types, because Android gives a `.pbdeck` any of `zip`, `x-zip-compressed` or `octet-stream`; four `pathPattern`s with zero to three extra dots, because Android's matcher does not backtrack and `my.deck.pbdeck` would not match one), and a second, limited to the Downloads provider, because the URIs it hands out (`.../document/msf:1234`) have no name to match. Side effect of the second: the app is offered for any zip or binary opened from Downloads, and Rust rejects what is not a package when it reads it (`package::import` does not trust its input).
+`file_access.rs` (paths and `content://`), `commands/file_access.rs` (`file_temp`, `file_share`, which only shares a `content://` or a file inside `app_cache_dir` and otherwise fails with `InvalidInput`, `reason: share_outside`, so the webview cannot get the database or the node key shared) and `open_file.rs` (a `.tapdeck` opened from another app: `deck-file://opened`, `deck_file_pending`) are described in [IPC and Error Handling](IPC-and-Error-Handling#paths-and-content-uris). `open_file.rs` is only started on Android (`open_file::listen` in `setup`). Two `intent-filter`s in the manifest bring files here: one for `content`/`file` URIs whose name ends in `.tapdeck` (several MIME types, because Android gives a `.tapdeck` any of `zip`, `x-zip-compressed` or `octet-stream`; four `pathPattern`s with zero to three extra dots, because Android's matcher does not backtrack and `my.deck.tapdeck` would not match one), and a second, limited to the Downloads provider, because the URIs it hands out (`.../document/msf:1234`) have no name to match. Side effect of the second: the app is offered for any zip or binary opened from Downloads, and Rust rejects what is not a package when it reads it (`package::import` does not trust its input).
 
 ### Two configurations of the same crate
 

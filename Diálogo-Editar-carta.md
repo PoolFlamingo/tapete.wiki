@@ -25,7 +25,7 @@ Ambas llaman a `useUi.getState().open({ kind: "edit", id })`; `CardEditorDialog`
 
 ## Qué se edita: `CardEdits`
 
-`CardEdits` (`src-tauri/crates/proxy-core/src/model.rs`, binding en `src/bindings/CardEdits.ts`) se guarda en cada `DeckCard.edits`:
+`CardEdits` (`src-tauri/crates/tapete-core/src/model.rs`, binding en `src/bindings/CardEdits.ts`) se guarda en cada `DeckCard.edits`:
 
 | Campo | Significado | Interfaz |
 |---|---|---|
@@ -33,7 +33,7 @@ Ambas llaman a `useUi.getState().open({ kind: "edit", id })`; `CardEditorDialog`
 | `crop` | `zoom` (>= 1), `offsetX`, `offsetY` en [-1, 1] dentro de la holgura que deja el zoom (0 = centrado) | Deslizador de zoom 1x-2x, deslizadores de encuadre horizontal/vertical, arrastre sobre la imagen cuando el zoom es > 1 |
 | `adjust` | `Adjustments`: los once retoques | Deslizadores |
 
-Los once retoques, en el orden de la lista `ADJUSTMENTS` (el orden de la herramienta web original que esta app clona): brillo, exposición, contraste, saturación, calidez, intensidad (todos de -100 a 100); nitidez, claridad, reducción de ruido, viñeta, desvanecido (todos de 0 a 100). `0` = sin efecto, y `NEUTRAL_EDITS` es el valor con todo a cero. Rust los aplica en un orden fijo (reducción de ruido, exposición, brillo, contraste, calidez, saturación, intensidad, claridad, nitidez, desvanecido, viñeta) con radios en milímetros, de modo que una miniatura de 488 px y un PDF a 600 ppp se vean igual (`src-tauri/crates/proxy-core/src/imaging/adjust.rs`).
+Los once retoques, en el orden de la lista `ADJUSTMENTS` (el orden de la herramienta web original que esta app clona): brillo, exposición, contraste, saturación, calidez, intensidad (todos de -100 a 100); nitidez, claridad, reducción de ruido, viñeta, desvanecido (todos de 0 a 100). `0` = sin efecto, y `NEUTRAL_EDITS` es el valor con todo a cero. Rust los aplica en un orden fijo (reducción de ruido, exposición, brillo, contraste, calidez, saturación, intensidad, claridad, nitidez, desvanecido, viñeta) con radios en milímetros, de modo que una miniatura de 488 px y un PDF a 600 ppp se vean igual (`src-tauri/crates/tapete-core/src/imaging/adjust.rs`).
 
 Encuadre en Rust (`imaging/frame.rs`): rotar, luego caja de recorte a partir del zoom y el desplazamiento, luego remuestreo Lanczos3 al tamaño exacto de la casilla. La imagen se **estira** a la forma de la carta; solo si su proporción se aleja más de un 15 % (`MAX_STRETCH`) se recorta para cubrir. Véase [Imagen y PDF](Imagen-y-PDF).
 
@@ -54,7 +54,7 @@ flowchart LR
 ```
 
 - `draft` guarda las ediciones que se están editando. `painted = useThrottled(draft, 60)` deja pasar el valor como máximo cada 60 ms (el último siempre llega), de modo que a Rust se le pide una imagen nueva a la velocidad del deslizador pero nunca se le inunda.
-- La URL de la imagen es `thumbnailUrl(front.blob, encodeParams(settings, painted, false, 0), width)` → `pbimg://…/r/<blob>/<base64url params>/<width>` (`src-tauri/src/protocol.rs`). `encodeParams` empaqueta en `PreviewParams` el `edgeDarkening` del mazo, el modo de sangrado, el relleno de esquinas, el tamaño de carta y las ediciones. Rust la renderiza con `AppState::thumbnail` (`src-tauri/src/render.rs`), el mismo `imaging::pipeline::render` que usa el PDF, y cachea el JPEG en `app_cache_dir/renders/<RenderSpec key>.jpg`.
+- La URL de la imagen es `thumbnailUrl(front.blob, encodeParams(settings, painted, false, 0), width)` → `tapimg://…/r/<blob>/<base64url params>/<width>` (`src-tauri/src/protocol.rs`). `encodeParams` empaqueta en `PreviewParams` el `edgeDarkening` del mazo, el modo de sangrado, el relleno de esquinas, el tamaño de carta y las ediciones. Rust la renderiza con `AppState::thumbnail` (`src-tauri/src/render.rs`), el mismo `imaging::pipeline::render` que usa el PDF, y cachea el JPEG en `app_cache_dir/renders/<RenderSpec key>.jpg`.
 - `useBurst(painted)` es verdadero mientras las ediciones cambian más a menudo que cada 250 ms; entonces la petición es de 488 px de ancho, y si no, de 745 px.
 - `useLiveImage(url)` mantiene en pantalla la imagen anterior hasta que ha cargado la nueva (sin parpadeos ni huecos en blanco).
 - Entre el movimiento de un deslizador y la llegada de la imagen nueva, `approximateFilter(draft.adjust, onScreen.adjust)` aplica un filtro CSS `brightness/contrast/saturate` calculado a partir de la **diferencia** entre el borrador actual y los ajustes con los que se renderizó la imagen *mostrada*. Un mapa `byUrl` (se vacía al pasar de 64 entradas) recuerda qué ediciones usó cada URL pedida, de manera que `onScreen` es exacto aunque aún se muestre una imagen más antigua. Solo se aproximan el brillo, la exposición, el contraste, la saturación y la intensidad; la rotación, el encuadre, la nitidez y el resto simplemente esperan a Rust.
@@ -110,7 +110,7 @@ Puntos de interacción, verificados en el código:
 
 ## Tests
 
-`src/features/card-editor/__tests__/propagate.test.ts`: las copias son cartas con la misma imagen; una carta sin imagen no tiene copias; «solo esta carta» deja idénticos los demás objetos; «copias» copia todo solo a las cartas con la misma imagen; «todas» da la edición completa a esta carta y solo el color al resto; se conservan el orden y el número. No hay tests de componente para el diálogo (el comportamiento en vivo lo cubren `src/lib/__tests__/live-image.test.ts` para las utilidades de carga y la ejecución de la app). Rust: los tests de renderizado y de ajustes de la tubería están en `src-tauri/crates/proxy-core/src/imaging/` ([Tests y CI](Tests-y-CI)).
+`src/features/card-editor/__tests__/propagate.test.ts`: las copias son cartas con la misma imagen; una carta sin imagen no tiene copias; «solo esta carta» deja idénticos los demás objetos; «copias» copia todo solo a las cartas con la misma imagen; «todas» da la edición completa a esta carta y solo el color al resto; se conservan el orden y el número. No hay tests de componente para el diálogo (el comportamiento en vivo lo cubren `src/lib/__tests__/live-image.test.ts` para las utilidades de carga y la ejecución de la app). Rust: los tests de renderizado y de ajustes de la tubería están en `src-tauri/crates/tapete-core/src/imaging/` ([Tests y CI](Tests-y-CI)).
 
 ## Por dónde empezar para ampliarlo
 

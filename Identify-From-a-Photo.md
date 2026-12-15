@@ -10,7 +10,7 @@ It is a different job from [linking an own image](Card-Identification-and-OCR): 
 
 | File | Responsibility |
 |---|---|
-| `src-tauri/crates/proxy-core/src/photo/` | Pure image work: `detect.rs` (the card's four corners in a photo), `rectify.rs` (homography and resampling to a flat 630 × 880 card), `signature.rs` (fingerprint of the illustration to compare printings), `mod.rs` (`Point`, `Corners`, `sharpness`, shared helpers). |
+| `src-tauri/crates/tapete-core/src/photo/` | Pure image work: `detect.rs` (the card's four corners in a photo), `rectify.rs` (homography and resampling to a flat 630 × 880 card), `signature.rs` (fingerprint of the illustration to compare printings), `mod.rs` (`Point`, `Corners`, `sharpness`, shared helpers). |
 | `src-tauri/src/recognize/mod.rs` | From a photo to a `RecognizedCard`: `recognize` (detect + straighten) and `recognize_rectified` (OCR, name, printing). |
 | `src-tauri/src/recognize/printing.rs` | Which printing: the footer, or the closest illustration among the printings of the name (`sort_by_image`). |
 | `src-tauri/src/recognize/live.rs` | The live scanner: one-frame slot, worker thread, `Tracking` (when to read, when a card is new), JNI entry points. |
@@ -47,7 +47,7 @@ flowchart TD
     B -- no images / no network --> N["name only (matchedBy = name)"]
 ```
 
-### Finding the card (`proxy_core::photo::detect`)
+### Finding the card (`tapete_core::photo::detect`)
 
 Like a document scanner, on a 480 px grey copy of the photo (block average, so a 12 MP photo costs a few milliseconds):
 
@@ -150,12 +150,12 @@ The dialog and the scanner share `useRecognize` and the same tray, so switching 
 
 ## Measurements
 
-On a desktop CPU (release build), for a Spanish card rotated 12° on a noisy background in a 3000 × 2600 photo: detect and straighten 25 ms; OCR of the whole straightened card 185 ms median (title strip alone 82 ms, footer strip 108 ms). The title and the printed English name are read correctly. The whole chain against Scryfall (first run, with the downloads) takes 2–4 s: a Lightning Bolt photographed from M10 gives exactly M10 146 by its illustration and frame; a custom proxy whose art Scryfall does not have stays «name only». A phone is several times slower; `recognize::tests::benchmark_ocr` (`#[ignore]`, `PB_DATOS` and `PB_FOTO`) measures it on a device.
+On a desktop CPU (release build), for a Spanish card rotated 12° on a noisy background in a 3000 × 2600 photo: detect and straighten 25 ms; OCR of the whole straightened card 185 ms median (title strip alone 82 ms, footer strip 108 ms). The title and the printed English name are read correctly. The whole chain against Scryfall (first run, with the downloads) takes 2–4 s: a Lightning Bolt photographed from M10 gives exactly M10 146 by its illustration and frame; a custom proxy whose art Scryfall does not have stays «name only». A phone is several times slower; `recognize::tests::benchmark_ocr` (`#[ignore]`, `TAPETE_DATOS` and `TAPETE_FOTO`) measures it on a device.
 
 ## Tests
 
-- `proxy-core/src/photo/`: detection straight, rotated (±15°, −25°), sideways (90°), upside down (170°), in perspective, in a 3000 px photo, no card, a 2:1 box and a 16:9 screen; homography round trip and degenerate points; straightening a perspective photo back within a mean error of 6/255; fingerprint: the same art as a worse photo is closer than another art, size does not matter, the whole card tells two frames of the same art apart; sharpness. All on synthetic photos built from a fixed generator (`photo::extra_tests`).
-- `src-tauri/src/recognize/`: whole photo when no card is found, corners as fractions, thumbnail as JPEG data URL; printing ranking with a fake `CardApi` (the photo's illustration wins, one download per illustration, cache on the second run, cards without image last, only 40 illustrations compared, the frame and the language decide within one art, nothing more is downloaded when no art is close); safe cache file names; `Tracking` sequences (read when still, no re-read nor repeat while in view, counts again after leaving, another card in its place, retry wait); frame rotation; no frames wanted with the scanner closed. Two `#[ignore]` tests: `benchmark_ocr` and `recognizes_a_real_photo` (the whole chain against Scryfall in a temporary folder: `PB_MODELOS`, `PB_FOTO`).
+- `tapete-core/src/photo/`: detection straight, rotated (±15°, −25°), sideways (90°), upside down (170°), in perspective, in a 3000 px photo, no card, a 2:1 box and a 16:9 screen; homography round trip and degenerate points; straightening a perspective photo back within a mean error of 6/255; fingerprint: the same art as a worse photo is closer than another art, size does not matter, the whole card tells two frames of the same art apart; sharpness. All on synthetic photos built from a fixed generator (`photo::extra_tests`).
+- `src-tauri/src/recognize/`: whole photo when no card is found, corners as fractions, thumbnail as JPEG data URL; printing ranking with a fake `CardApi` (the photo's illustration wins, one download per illustration, cache on the second run, cards without image last, only 40 illustrations compared, the frame and the language decide within one art, nothing more is downloaded when no art is close); safe cache file names; `Tracking` sequences (read when still, no re-read nor repeat while in view, counts again after leaving, another card in its place, retry wait); frame rotation; no frames wanted with the scanner closed. Two `#[ignore]` tests: `benchmark_ocr` and `recognizes_a_real_photo` (the whole chain against Scryfall in a temporary folder: `TAPETE_MODELOS`, `TAPETE_FOTO`).
 - `src/features/recognize/__tests__/`: the tray (`logic.test.ts`) and the overlay geometry (`viewfinder.test.ts`); `features/preview/__tests__/file-drop.test.ts` checks the global drop does nothing while the dialog is open.
 
 ## Where to start when extending

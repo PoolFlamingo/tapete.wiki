@@ -12,7 +12,7 @@ La única excepción es `src/components/ui/`: las primitivas de shadcn/judlex so
 |---|---|
 | `src/components/icon.tsx` | `Icon({ icon, size, ... })`: un `<svg>` con el `viewBox` y el cuerpo del icono. Los incluidos salen de `BUNDLED`; cualquier otro id se pide con `useIcons().request(id)` y su hueco (24 px de fábrica, o la clase `size-*`) se guarda vacío hasta que llega, así nada salta. Un id vacío no pinta nada. |
 | `src/lib/icons/bundled.ts` | **Generado** por `scripts/bundle-icons.mjs` (no se edita a mano, fuera de Biome): `BUNDLED: Record<id, { body, vb }>`, los datos de cada id de icono escrito tal cual en `src/`. |
-| `scripts/bundle-icons.mjs` | Recorre `src/**/*.{ts,tsx}` (sin `node_modules`, `bindings`, `assets`, `__tests__` ni los ficheros de test), encuentra cada `prefijo:nombre` entre comillas, lo busca en las colecciones de `@iconify/json` (con los alias resueltos por `getIconData`/`iconToSVG` de `@iconify/utils`) y escribe `bundled.ts`. Las cadenas entre comillas que no son iconos (`16:9`, `pbimg:…`) se caen solas porque su prefijo no es una colección; un id cuya colección existe pero cuyo nombre no, es un error. `--check` falla si el fichero no está al día. |
+| `scripts/bundle-icons.mjs` | Recorre `src/**/*.{ts,tsx}` (sin `node_modules`, `bindings`, `assets`, `__tests__` ni los ficheros de test), encuentra cada `prefijo:nombre` entre comillas, lo busca en las colecciones de `@iconify/json` (con los alias resueltos por `getIconData`/`iconToSVG` de `@iconify/utils`) y escribe `bundled.ts`. Las cadenas entre comillas que no son iconos (`16:9`, `tapimg:…`) se caen solas porque su prefijo no es una colección; un id cuya colección existe pero cuyo nombre no, es un error. `--check` falla si el fichero no está al día. |
 | `src/components/icon-picker.tsx` | `IconPicker({ value, onChange, removable })`: el selector de iconos. |
 | `src/stores/icons-store.ts` | `useIcons`: `data` (los iconos que Rust ya devolvió en esta sesión), `request(id)` (junta los ids pedidos en un mismo pintado, 16 ms, en un único `icons_data`; si falla, se pueden volver a pedir) y `receive`. |
 | `src-tauri/src/icons.rs` | El cliente de Iconify: catálogo, búsqueda, datos de iconos, iconos elegidos, limpieza del SVG. |
@@ -65,7 +65,7 @@ Las colecciones, nombres y búsquedas ya cargados se guardan además en variable
 
 ## Dónde se usan los iconos elegidos
 
-- **Etiquetas de la biblioteca**: `tags.icon` (migración `0007_icono_etiqueta.sql`), `Tag.icon`, `tag_icon_set`, y viajan en el `.pbdeck`. Véanse [Biblioteca de mazos](Biblioteca-de-mazos) y [Formato del paquete de mazo](Formato-del-paquete-de-mazo).
+- **Etiquetas de la biblioteca**: `tags.icon` (migración `0007_icono_etiqueta.sql`), `Tag.icon`, `tag_icon_set`, y viajan en el `.tapdeck`. Véanse [Biblioteca de mazos](Biblioteca-de-mazos) y [Formato del paquete de mazo](Formato-del-paquete-de-mazo).
 
 ## Tests
 

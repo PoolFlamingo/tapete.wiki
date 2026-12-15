@@ -32,12 +32,12 @@ Every page describes the code as it is now, with real file paths and symbols, an
 ### Architecture and Rust application
 - [Architecture](Architecture): layers, process boundaries, data locations, diagrams.
 - [IPC-and-Error-Handling](IPC-and-Error-Handling): every command, `AppError`, bindings, long jobs and events.
-- [Rust-App-Layer](Rust-App-Layer): startup, `AppState`, the `pbimg://` protocol, thumbnails, Tauri configuration, and the Android layer (`tls.rs`, `lifecycle.rs`, the Kotlin plugin).
+- [Rust-App-Layer](Rust-App-Layer): startup, `AppState`, the `tapimg://` protocol, thumbnails, Tauri configuration, and the Android layer (`tls.rs`, `lifecycle.rs`, the Kotlin plugin).
 
 ### Data
 - [Deck-Model](Deck-Model): `Deck`, `DeckCard`, sources, marks, print settings.
 - [Storage-and-Blobs](Storage-and-Blobs): SQLite schema and migrations, blob store, cache, data directories.
-- [Deck-Package-Format](Deck-Package-Format): the `.pbdeck` file.
+- [Deck-Package-Format](Deck-Package-Format): the `.tapdeck` file.
 - [Deck-Library](Deck-Library): the deck library (tags, favourites, notes, covers, offline details).
 
 ### Getting cards
@@ -57,7 +57,7 @@ Every page describes the code as it is now, with real file paths and symbols, an
 
 ### Card designer
 - [Designer-Overview](Designer-Overview): concepts and how the designer fits in.
-- [Designer-Engine](Designer-Engine): the rendering engine (`proxy-core::design`).
+- [Designer-Engine](Designer-Engine): the rendering engine (`tapete-core::design`).
 - [Designer-Composition](Designer-Composition): multi-face cards, layouts, abilities, bodies.
 - [Frame-Packs](Frame-Packs): the pack format, built-in, Original and downloadable packs, free fonts.
 - [Designer-App-Layer](Designer-App-Layer): the Tauri side of the designer.

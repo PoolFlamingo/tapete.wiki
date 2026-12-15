@@ -2,13 +2,13 @@
 
 [English](Designer-Engine) · **Español**
 
-El motor del diseñador es la parte de `proxy-core::design` que convierte un diseño efectivo en píxeles: el modelo de datos, el resolvedor del diseño efectivo y la huella de renderizado, la composición del texto con `parley`, el pintado de glifos con `tiny-skia`, los símbolos y el pintor por cara de `render.rs`. Las cartas de varias piezas (partidas, flip, meld…) se montan encima y se tratan en [Composición del diseñador](Composición-del-diseñador).
+El motor del diseñador es la parte de `tapete-core::design` que convierte un diseño efectivo en píxeles: el modelo de datos, el resolvedor del diseño efectivo y la huella de renderizado, la composición del texto con `parley`, el pintado de glifos con `tiny-skia`, los símbolos y el pintor por cara de `render.rs`. Las cartas de varias piezas (partidas, flip, meld…) se montan encima y se tratan en [Composición del diseñador](Composición-del-diseñador).
 
 Para los conceptos (`CardDesign`, `Collection`, carta > colección > fábrica) lee primero [Visión general del diseñador](Visión-general-del-diseñador).
 
 ## Superficie pública
 
-Ruta del crate: `src-tauri/crates/proxy-core/src/design/`.
+Ruta del crate: `src-tauri/crates/tapete-core/src/design/`.
 
 | Elemento | Dónde | Significado |
 |---|---|---|
@@ -25,7 +25,7 @@ Ruta del crate: `src-tauri/crates/proxy-core/src/design/`.
 | `engine_texts`, `language_types` | `engine_texts.rs`, `language_types.rs` | Palabras fijas que pinta el motor y líneas de tipo sin red, por idioma de diseño (véase la sección «Idiomas de diseño»). |
 | `Symbols`, `CustomSymbols` | `symbols.rs` | SVG de símbolos de Scryfall y símbolos propios del pack. |
 
-Dependencias (`src-tauri/crates/proxy-core/Cargo.toml`): `parley` (maquetación/composición), `skrifa` (contornos de glifos), `tiny-skia` (rasterizador), `resvg` (SVG: marcos y símbolos), `fast_image_resize` (Lanczos3 y reescalado de píxeles), `image`, `regex`, `sha2`.
+Dependencias (`src-tauri/crates/tapete-core/Cargo.toml`): `parley` (maquetación/composición), `skrifa` (contornos de glifos), `tiny-skia` (rasterizador), `resvg` (SVG: marcos y símbolos), `fast_image_resize` (Lanczos3 y reescalado de píxeles), `image`, `regex`, `sha2`.
 
 ## La tubería de un vistazo
 
@@ -236,18 +236,18 @@ Textos del motor que no son datos de carta:
 
 ## Tests dorados
 
-Directorio: `src-tauri/crates/proxy-core/tests/` (`goldens.rs`, `layouts.rs`, `common/mod.rs`) e imágenes de referencia en `tests/goldens/`.
+Directorio: `src-tauri/crates/tapete-core/tests/` (`goldens.rs`, `layouts.rs`, `common/mod.rs`) e imágenes de referencia en `tests/goldens/`.
 
 - `goldens.rs` → `goldens_of_base_cases`: 13 casos base (criatura legendaria, variante con cinta, legendaria extended, muro bicolor, título largo, conjuro, criatura en classic, artefacto en borderless y classic, tierra extended, básica full-art, fichas extended y classic) renderizados a `WIDTH` = 420 px con el **pack integrado**, letras integradas, ilustración sintética y símbolos sintéticos (`common`: dibujados a mano para no tener problemas de derechos), salida de impresión. Cada imagen se compara con `tests/goldens/<name>.png`; un caso falla cuando el **0,5 %** de los píxeles difiere en más de 8/255 en algún canal (`common::difference`). El test también comprueba que no haya ningún aviso `MissingSymbols`.
 - `same_renders_give_same_bytes`: entradas idénticas dan bytes idénticos; la salida de impresión es opaca; la de pantalla tiene un píxel de esquina transparente; el tamaño póker se renderiza con la proporción correcta.
 - `changing_a_pack_color_changes_the_golden`: editar una paleta cambia `Pack.fingerprint` y la imagen.
-- `goldens_in_other_languages`: la misma carta en francés, ruso y rumano contra `tests/goldens/language-fr.png`, `language-ru.png` e `language-ro.png`; comprueba que no hay `MissingFonts` y que `NoOfficialText` solo sale en rumano (sin impresión). `golden_in_japanese` (ignorado) compara `language-ja.png`; necesita la letra japonesa bajada: `PB_CJK=<NotoSansJP[wght].ttf> cargo test -p proxy-core --test goldens -- --ignored golden_in_japanese`.
+- `goldens_in_other_languages`: la misma carta en francés, ruso y rumano contra `tests/goldens/language-fr.png`, `language-ru.png` e `language-ro.png`; comprueba que no hay `MissingFonts` y que `NoOfficialText` solo sale en rumano (sin impresión). `golden_in_japanese` (ignorado) compara `language-ja.png`; necesita la letra japonesa bajada: `TAPETE_CJK=<NotoSansJP[wght].ttf> cargo test -p tapete-core --test goldens -- --ignored golden_in_japanese`.
 - `tests/layouts.rs` → `goldens_of_layouts`, `large_cards_come_out_at_their_size` (véase [Composición del diseñador](Composición-del-diseñador)).
-- Ignorados, se ejecutan a demanda con variables de entorno: `timings` (tiempos), `original_with_its_images` (`PB_ORIGINAL`, carpeta de marcos de Card Conjurer; pinta clásico, extendido y despejado), `original_colors` (los mismos tres estilos con cada color de marco y caja de reglas), `balatro_with_its_images` y `balatro_against_the_author` (`PB_BALATRO`, `PB_AUTOR`, `PB_SALIDA`), `free_fonts_by_eye` (`PB_GF`), `balatro_matrix` en `layouts.rs`. Necesitan recursos externos y son para revisar a ojo, no para el CI.
-- Actualizar los dorados: `PB_ACTUALIZAR_DORADOS=1 cargo test -p proxy-core --test goldens` (y `--test layouts`) reescribe las imágenes. Hazlo solo para cambios visuales intencionados y revisa la diferencia; sube también `ENGINE_VERSION` cuando los píxeles cambian a propósito para que las cachés se refresquen.
+- Ignorados, se ejecutan a demanda con variables de entorno: `timings` (tiempos), `original_with_its_images` (`TAPETE_ORIGINAL`, carpeta de marcos de Card Conjurer; pinta clásico, extendido y despejado), `original_colors` (los mismos tres estilos con cada color de marco y caja de reglas), `balatro_with_its_images` y `balatro_against_the_author` (`TAPETE_BALATRO`, `TAPETE_AUTOR`, `TAPETE_SALIDA`), `free_fonts_by_eye` (`TAPETE_GF`), `balatro_matrix` en `layouts.rs`. Necesitan recursos externos y son para revisar a ojo, no para el CI.
+- Actualizar los dorados: `TAPETE_ACTUALIZAR_DORADOS=1 cargo test -p tapete-core --test goldens` (y `--test layouts`) reescribe las imágenes. Hazlo solo para cambios visuales intencionados y revisa la diferencia; sube también `ENGINE_VERSION` cuando los píxeles cambian a propósito para que las cachés se refresquen.
 - Los tests unitarios viven junto al código: `render.rs` (paletas, degradados, estilos, layouts, pies, teñido, tamaños), `compose.rs`, `bodies.rs`, `text.rs`, `paint.rs`, `pack.rs`, `effective.rs`, `engine_texts.rs`, `language_types.rs`, `structure.rs`.
 
-También `src-tauri/crates/proxy-core/examples/design.rs` renderiza cartas de muestra a disco para revisarlas a ojo, y `examples/prototype.rs` es el prototipo inicial que se conserva como referencia (no es código de la app).
+También `src-tauri/crates/tapete-core/examples/design.rs` renderiza cartas de muestra a disco para revisarlas a ojo, y `examples/prototype.rs` es el prototipo inicial que se conserva como referencia (no es código de la app).
 
 ## Modos de fallo
 

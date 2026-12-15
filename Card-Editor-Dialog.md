@@ -25,7 +25,7 @@ Both call `useUi.getState().open({ kind: "edit", id })`; `CardEditorDialog` read
 
 ## What is edited: `CardEdits`
 
-`CardEdits` (`src-tauri/crates/proxy-core/src/model.rs`, binding in `src/bindings/CardEdits.ts`) is stored on each `DeckCard.edits`:
+`CardEdits` (`src-tauri/crates/tapete-core/src/model.rs`, binding in `src/bindings/CardEdits.ts`) is stored on each `DeckCard.edits`:
 
 | Field | Meaning | UI |
 |---|---|---|
@@ -33,7 +33,7 @@ Both call `useUi.getState().open({ kind: "edit", id })`; `CardEditorDialog` read
 | `crop` | `zoom` (>= 1), `offsetX`, `offsetY` in [-1, 1] inside the slack the zoom leaves (0 = centred) | Zoom slider 1x-2x, horizontal/vertical framing sliders, drag on the image when zoom > 1 |
 | `adjust` | `Adjustments`: the eleven retouches | Sliders |
 
-The eleven retouches, in the order of the `ADJUSTMENTS` list (the order of the original web tool this app clones): brightness, exposure, contrast, saturation, warmth, vibrance (all -100..100); sharpness, clarity, noise reduction, vignette, fade (all 0..100). `0` = no effect, `NEUTRAL_EDITS` is the all-zero value. Rust applies them in a fixed order (noise reduction, exposure, brightness, contrast, warmth, saturation, vibrance, clarity, sharpness, fade, vignette) with radii in millimetres so a 488 px thumbnail and a 600 dpi PDF look the same (`src-tauri/crates/proxy-core/src/imaging/adjust.rs`).
+The eleven retouches, in the order of the `ADJUSTMENTS` list (the order of the original web tool this app clones): brightness, exposure, contrast, saturation, warmth, vibrance (all -100..100); sharpness, clarity, noise reduction, vignette, fade (all 0..100). `0` = no effect, `NEUTRAL_EDITS` is the all-zero value. Rust applies them in a fixed order (noise reduction, exposure, brightness, contrast, warmth, saturation, vibrance, clarity, sharpness, fade, vignette) with radii in millimetres so a 488 px thumbnail and a 600 dpi PDF look the same (`src-tauri/crates/tapete-core/src/imaging/adjust.rs`).
 
 Framing in Rust (`imaging/frame.rs`): rotate, then crop box from zoom/offset, then Lanczos3 resample to the exact slot size. The image is **stretched** to the card shape; only if its aspect ratio is more than 15 % off (`MAX_STRETCH`) is it cropped to cover. See [Imaging and PDF](Imaging-and-PDF).
 
@@ -54,7 +54,7 @@ flowchart LR
 ```
 
 - `draft` holds the edits being edited. `painted = useThrottled(draft, 60)` lets the value through at most every 60 ms (the last one always arrives), so Rust is asked for a new image at slider speed but never flooded.
-- The image URL is `thumbnailUrl(front.blob, encodeParams(settings, painted, false, 0), width)` → `pbimg://…/r/<blob>/<base64url params>/<width>` (`src-tauri/src/protocol.rs`). `encodeParams` packs the deck's `edgeDarkening`, bleed mode, corner fill, card size and the edits into `PreviewParams`. Rust renders it with `AppState::thumbnail` (`src-tauri/src/render.rs`), the same `imaging::pipeline::render` the PDF uses, and caches the JPEG at `app_cache_dir/renders/<RenderSpec key>.jpg`.
+- The image URL is `thumbnailUrl(front.blob, encodeParams(settings, painted, false, 0), width)` → `tapimg://…/r/<blob>/<base64url params>/<width>` (`src-tauri/src/protocol.rs`). `encodeParams` packs the deck's `edgeDarkening`, bleed mode, corner fill, card size and the edits into `PreviewParams`. Rust renders it with `AppState::thumbnail` (`src-tauri/src/render.rs`), the same `imaging::pipeline::render` the PDF uses, and caches the JPEG at `app_cache_dir/renders/<RenderSpec key>.jpg`.
 - `useBurst(painted)` is true while edits change faster than every 250 ms; the request is then 488 px wide, otherwise 745 px.
 - `useLiveImage(url)` keeps the previous image on screen until the new one has loaded (no flicker or blank).
 - Between a slider move and the new image arriving, `approximateFilter(draft.adjust, onScreen.adjust)` applies a CSS `brightness/contrast/saturate` filter computed from the **difference** between the current draft and the adjustments the *displayed* image was rendered with. A `byUrl` map (cleared past 64 entries) remembers which edits each requested URL used, so `onScreen` is exact even if an older image is still shown. Only brightness, exposure, contrast, saturation and vibrance are approximated; rotation, framing, sharpness and the rest simply wait for Rust.
@@ -110,7 +110,7 @@ Interaction points, verified in code:
 
 ## Tests
 
-`src/features/card-editor/__tests__/propagate.test.ts`: copies are same-image cards; a card without image has no copies; "only this card" leaves other objects identical; "copies" copies everything to same-image cards only; "all" gives the whole edit to this card and only colour to the rest; order and count are preserved. There are no component tests for the dialog (the live behaviour is covered by `src/lib/__tests__/live-image.test.ts` for the loading utilities and by running the app). Rust: the pipeline's render and adjustment tests live in `src-tauri/crates/proxy-core/src/imaging/` ([Testing and CI](Testing-and-CI)).
+`src/features/card-editor/__tests__/propagate.test.ts`: copies are same-image cards; a card without image has no copies; "only this card" leaves other objects identical; "copies" copies everything to same-image cards only; "all" gives the whole edit to this card and only colour to the rest; order and count are preserved. There are no component tests for the dialog (the live behaviour is covered by `src/lib/__tests__/live-image.test.ts` for the loading utilities and by running the app). Rust: the pipeline's render and adjustment tests live in `src-tauri/crates/tapete-core/src/imaging/` ([Testing and CI](Testing-and-CI)).
 
 ## Where to start when extending
 

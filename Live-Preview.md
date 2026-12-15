@@ -16,7 +16,7 @@ flowchart LR
     PS -->|"plan.pages (front only)"| PP["PreviewPane"]
     PP --> PV["PageView per sheet"]
     PV --> SV["SlotView per Slot"]
-    SV -->|"thumbnailUrl(...)"| IMG["img src = pbimg://.../r/..."]
+    SV -->|"thumbnailUrl(...)"| IMG["img src = tapimg://.../r/..."]
     IMG --> PR["protocol.rs: Route::Render"]
     PR --> M["AppState::thumbnail (renders cache)"]
     M --> PIPE["imaging::pipeline::render"]
@@ -73,9 +73,9 @@ Decision: images are mounted only for sheets near the viewport. Why: a 20-sheet 
 
 Scrolling must use the shared `ScrollArea` (never `overflow-auto`), and is tested in WebKitGTK, not Chrome ([Frontend Architecture](Frontend-Architecture)).
 
-## Thumbnails: `pbimg://` protocol
+## Thumbnails: `tapimg://` protocol
 
-`src/lib/image-url.ts` builds URLs; `src-tauri/src/protocol.rs` serves them (registered with `register_asynchronous_uri_scheme_protocol` in `src-tauri/src/lib.rs`). The base is `convertFileSrc("", "pbimg")` (`pbimg://localhost/` on Linux and macOS, `http://pbimg.localhost/` on Windows), falling back to `pbimg://localhost/`.
+`src/lib/image-url.ts` builds URLs; `src-tauri/src/protocol.rs` serves them (registered with `register_asynchronous_uri_scheme_protocol` in `src-tauri/src/lib.rs`). The base is `convertFileSrc("", "tapimg")` (`tapimg://localhost/` on Linux and macOS, `http://tapimg.localhost/` on Windows), falling back to `tapimg://localhost/`.
 
 | Route | Builder in `image-url.ts` | Response | Used for |
 |---|---|---|---|

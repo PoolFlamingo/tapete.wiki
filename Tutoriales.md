@@ -98,7 +98,7 @@ Un ancla que no está montada da una tarjeta centrada, como antes. En el móvil 
 ## Cuándo se abre y qué se recuerda
 
 - `openTutorial(v)` pone `tutorial` y, si `v` no es nulo y aún no está en `seenTutorials`, lo añade; luego guarda las preferencias. Por eso un recorrido cuenta como visto en cuanto se abre, aunque el usuario lo cierre en el primer paso: se ofrece una vez, sin insistir. `openTutorial(null)` lo cierra.
-- `seenTutorials` se guarda con las demás preferencias en `localStorage["proxybuilder.preferencias"]`; el recorrido abierto (`tutorial`) es solo de la sesión.
+- `seenTutorials` se guarda con las demás preferencias en `localStorage["tapete.preferencias"]`; el recorrido abierto (`tutorial`) es solo de la sesión.
 - `useInitialTutorial()` (lo llama `AppShell`) vigila `useUi().view`. Si esa pantalla no está en `seenTutorials` y no hay un recorrido abierto, espera 700 ms (para que la pantalla esté pintada y sus anclas se puedan medir) y lo abre, pero solo si el usuario sigue en esa pantalla, no se ha abierto otro recorrido entretanto, `useUi().dialog` está vacío y no hay ningún `[role="dialog"]` / `[role="alertdialog"]` en el DOM. Un recorrido nunca se abre encima de un diálogo; si había uno, se vuelve a ofrecer la próxima vez que el usuario entre en esa pantalla.
 - El botón de ayuda llama a `openTutorial(view)` con la pantalla actual en cualquier momento.
 

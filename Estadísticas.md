@@ -4,7 +4,7 @@
 
 Las estadísticas del mazo (curva de maná, colores, tipos, funciones, probabilidades de robo, precios, legalidad por formato, problemas de construcción, estimación del bracket de Commander) se calculan por completo en Rust. El diálogo solo pinta un valor `DeckStats`. El core es puro recuento sobre una lista de `StatInput`; la capa de la app reúne los datos de Scryfall (primero la caché, la red para lo que falte o esté caducado) y se los pasa.
 
-Código fuente: `src-tauri/crates/proxy-core/src/stats/` (`mod.rs`, `roles.rs`, `mana.rs`, `probability.rs`), `src-tauri/src/commands/stats.rs`, `src/features/stats/` y la regla `counted` en `src-tauri/crates/proxy-core/src/model.rs`.
+Código fuente: `src-tauri/crates/tapete-core/src/stats/` (`mod.rs`, `roles.rs`, `mana.rs`, `probability.rs`), `src-tauri/src/commands/stats.rs`, `src/features/stats/` y la regla `counted` en `src-tauri/crates/tapete-core/src/model.rs`.
 
 ![Resumen de estadísticas](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/stats-summary.jpg)
 
@@ -18,13 +18,13 @@ flowchart LR
     CACHE -->|"falta / sin texto de reglas / «Actualizar precios»"| NET["/cards/collection, 75 por lote"]
     CMD -->|"impresión más barata / más cara"| PB["scryfall_price_basis; /cards/search prefer:eur-low…, 18 por búsqueda"]
     CMD --> IN["Vec<StatInput>"]
-    IN --> CORE["proxy_core::stats::stats()"]
+    IN --> CORE["tapete_core::stats::stats()"]
     CORE --> DS["DeckStats"]
     DS --> UI
     LIB["library.rs details_of"] -->|"compute_offline (solo caché)"| CMD
 ```
 
-Regla de frontera (Decisión): el core (`proxy-core`) no tiene Tauri, ni red, ni base de datos. `stats()` es una función pura `(&[StatInput], Option<DeckKind>) -> DeckStats`, lo que la hace trivial de probar. Todo lo impuro (lecturas de caché, HTTP, precio alternativo) está en `commands/stats.rs`.
+Regla de frontera (Decisión): el core (`tapete-core`) no tiene Tauri, ni red, ni base de datos. `stats()` es una función pura `(&[StatInput], Option<DeckKind>) -> DeckStats`, lo que la hace trivial de probar. Todo lo impuro (lecturas de caché, HTTP, precio alternativo) está en `commands/stats.rs`.
 
 ## La regla `counted` y `setAside`
 
@@ -37,7 +37,7 @@ Regla de frontera (Decisión): el core (`proxy-core`) no tiene Tauri, ni red, ni
 | `Sideboard` (banquillo) | no (`sideboard`) |
 | `Variant` (variante de diseño) | Si existe sin marca una copia de la misma carta (nombre sin distinguir mayúsculas y recortado): no cuenta ninguna de las variantes. Si todas las copias de ese nombre son variantes: cuenta exactamente una (la primera). El resto va a `variants`. |
 
-`SetAside { variants, optional_ones, sideboard }` (+ `total()`) se devuelve y `compute` lo copia en `DeckStats.setAside` (`s.set_aside = set_aside`), porque el propio `stats()` solo ve la entrada ya filtrada y deja `set_aside` en su valor por defecto. La pestaña de resumen muestra un aviso cuando `setAside` no es cero. El mismo `counted` lo usa `proxy_core::decklist::export_list` para que la lista exportada coincida con las estadísticas ([Exportación](Exportación)). Test: `marked_cards_do_not_count` en `model.rs` y `marked_cards_do_not_count_for_deck` en `commands/stats.rs`.
+`SetAside { variants, optional_ones, sideboard }` (+ `total()`) se devuelve y `compute` lo copia en `DeckStats.setAside` (`s.set_aside = set_aside`), porque el propio `stats()` solo ve la entrada ya filtrada y deja `set_aside` en su valor por defecto. La pestaña de resumen muestra un aviso cuando `setAside` no es cero. El mismo `counted` lo usa `tapete_core::decklist::export_list` para que la lista exportada coincida con las estadísticas ([Exportación](Exportación)). Test: `marked_cards_do_not_count` en `model.rs` y `marked_cards_do_not_count_for_deck` en `commands/stats.rs`.
 
 ## Reunir los datos (`src-tauri/src/commands/stats.rs`)
 
@@ -87,7 +87,7 @@ Ninguna pantalla pide estos precios a Scryfall por su cuenta: `deck_stats`, `dec
 - **Sin red.** Se vacía la cola; se vuelve a llenar la próxima vez que se enseñen precios.
 - Los tests usan `Fetch::Now` (búsquedas en el momento con un Scryfall falso) y la biblioteca `Fetch::Saved` (solo lo guardado); la app, `Fetch::Queue`.
 
-En pantalla la elección es `usePriceBasis` (`features/stats/currency.ts`, recordada en `localStorage` como `proxybuilder.priceBasis`), una sola para las estadísticas, los precios de las listas para jugar y la biblioteca, y se elige con `PriceBasisSelect` encima de las cifras de `PriceList`. Cada fila enseña su origen con `PriceOrigin` (`price-origin.tsx`): el código del set y marcas con su explicación (`TapHelp`) para impresión inglesa, «Tu impresión no tiene precio», solo foil, impresión de coleccionista y «Tu imagen: SET precio». Encima de la tabla, avisos de las copias que aún faltan, de las que se valoran con otra impresión porque la suya no tiene precio y de qué significa «Tu imagen».
+En pantalla la elección es `usePriceBasis` (`features/stats/currency.ts`, recordada en `localStorage` como `tapete.priceBasis`), una sola para las estadísticas, los precios de las listas para jugar y la biblioteca, y se elige con `PriceBasisSelect` encima de las cifras de `PriceList`. Cada fila enseña su origen con `PriceOrigin` (`price-origin.tsx`): el código del set y marcas con su explicación (`TapHelp`) para impresión inglesa, «Tu impresión no tiene precio», solo foil, impresión de coleccionista y «Tu imagen: SET precio». Encima de la tabla, avisos de las copias que aún faltan, de las que se valoran con otra impresión porque la suya no tiene precio y de qué significa «Tu imagen».
 
 ## Una lista para jugar
 
@@ -97,7 +97,7 @@ Las estadísticas pueden ser de una de las listas para jugar del deck ([Mesa de 
 - **Clase de deck**: una lista con comandante es Commander (también `detectedKind`), aunque esté a medias y lejos de las 100; el formato elegido a mano sigue mandando. Sin comandante se deduce de las cartas de la lista (`deduce`).
 - **Precios** (`list_prices`): `card_data` se ejecuta una sola vez sobre la unión de todas las listas, así a Scryfall se le pregunta una vez haya las que haya, y luego cada lista se cuenta aparte. `ListPrices { prices, cards, unknownCards }` es lo que necesitan las filas de las listas, el editor (sobre la selección actual, sin guardar) y el desglose de precios; `unknownCards` son las copias sin datos de Scryfall, que no están en el total.
 
-## El core: `stats()` (`proxy-core/src/stats/mod.rs`)
+## El core: `stats()` (`tapete-core/src/stats/mod.rs`)
 
 ### Entrada y salida
 
@@ -153,7 +153,7 @@ Distribución hipergeométrica con log-binomiales (`ln_comb`). `exact_one(total,
 
 ## Pantalla: `src/features/stats/`
 
-`StatsDialog` (`stats-dialog.tsx`) se abre cuando `useUi.dialog?.kind === "stats"` (botón de la barra de herramientas de la vista previa, desactivado con un mazo vacío). Al abrirse (y siempre que cambien las cartas del mazo o la clase elegida) llama a `deck_stats` con la lista de cartas del store del mazo; una bandera `isCurrent` descarta las respuestas tardías. Muestra un spinner (y sigue mostrando el resultado anterior mientras se actualiza), un selector de clase de mazo («Automático: <detectado>», «Commander (100)», «Construido (60)», «Limitado (40)») y un interruptor EUR/USD que solo afecta a la visualización (`CurrencyToggle`; la elección es `useCurrency` en `currency.ts`, se recuerda en `localStorage` como `proxybuilder.currency` y la comparten los precios de las listas para jugar). Si el deck tiene listas para jugar hay un selector más, antes del de formato: «Ver completo» (lo que viene al abrir el diálogo) o una de las listas, que se pasa a `deck_stats` como `list`; entonces todas las pestañas son de esa lista. Si `deck_stats` falla, se enseña el error con «Reintentar», que repite la llamada (un contador `attempt` en las dependencias del efecto) en vez de obligar a cerrar y abrir el diálogo.
+`StatsDialog` (`stats-dialog.tsx`) se abre cuando `useUi.dialog?.kind === "stats"` (botón de la barra de herramientas de la vista previa, desactivado con un mazo vacío). Al abrirse (y siempre que cambien las cartas del mazo o la clase elegida) llama a `deck_stats` con la lista de cartas del store del mazo; una bandera `isCurrent` descarta las respuestas tardías. Muestra un spinner (y sigue mostrando el resultado anterior mientras se actualiza), un selector de clase de mazo («Automático: <detectado>», «Commander (100)», «Construido (60)», «Limitado (40)») y un interruptor EUR/USD que solo afecta a la visualización (`CurrencyToggle`; la elección es `useCurrency` en `currency.ts`, se recuerda en `localStorage` como `tapete.currency` y la comparten los precios de las listas para jugar). Si el deck tiene listas para jugar hay un selector más, antes del de formato: «Ver completo» (lo que viene al abrir el diálogo) o una de las listas, que se pasa a `deck_stats` como `list`; entonces todas las pestañas son de esa lista. Si `deck_stats` falla, se enseña el error con «Reintentar», que repite la llamada (un contador `attempt` en las dependencias del efecto) en vez de obligar a cerrar y abrir el diálogo.
 
 | Pestaña | Fichero | Muestra |
 |---|---|---|

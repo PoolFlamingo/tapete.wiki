@@ -2,9 +2,9 @@
 
 **English** · [Español](Imagen-y-PDF)
 
-All image processing and all PDF writing happens in Rust, in `proxy-core`. One pipeline, in a fixed order, serves both the on-screen thumbnails and the printed images, so what you see is what prints. The PDF module draws a `PagePlan` (see [Layout Engine](Layout-Engine)) and never computes positions.
+All image processing and all PDF writing happens in Rust, in `tapete-core`. One pipeline, in a fixed order, serves both the on-screen thumbnails and the printed images, so what you see is what prints. The PDF module draws a `PagePlan` (see [Layout Engine](Layout-Engine)) and never computes positions.
 
-Source: `src-tauri/crates/proxy-core/src/imaging/` and `src-tauri/crates/proxy-core/src/pdf/`; the app-side glue is `src-tauri/src/render.rs` and `src-tauri/src/commands/export.rs` (see [Export](Export)).
+Source: `src-tauri/crates/tapete-core/src/imaging/` and `src-tauri/crates/tapete-core/src/pdf/`; the app-side glue is `src-tauri/src/render.rs` and `src-tauri/src/commands/export.rs` (see [Export](Export)).
 
 ## The pipeline
 
@@ -132,7 +132,7 @@ Decision: the decks' images live in the blob store (they are data the deck depen
 
 ## The PDF (`pdf/`)
 
-Written with `krilla` (version in `crates/proxy-core/Cargo.toml`, features `raster-images` and `simple-text`). `pdf/mod.rs` documents how krilla draws, verified against its code: the `Surface` origin is top-left in points; `draw_image(img, size)` puts the image's top-left at the current origin; a 180 degree turn about a point is `Transform::from_rotate_at(180, cx, cy)`; a JPEG is embedded as-is with `DCTDecode`; images with identical content are written once.
+Written with `krilla` (version in `crates/tapete-core/Cargo.toml`, features `raster-images` and `simple-text`). `pdf/mod.rs` documents how krilla draws, verified against its code: the `Surface` origin is top-left in points; `draw_image(img, size)` puts the image's top-left at the current origin; a 180 degree turn about a point is `Transform::from_rotate_at(180, cx, cy)`; a JPEG is embedded as-is with `DCTDecode`; images with identical content are written once.
 
 ### `compose` (`pdf/compose.rs`)
 

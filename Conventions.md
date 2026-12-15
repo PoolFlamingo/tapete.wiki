@@ -11,10 +11,10 @@ Where a rule is enforced by tooling, the tool is named so you can see exactly wh
 | Rule | Why | Enforced by |
 |---|---|---|
 | **Everything heavy lives in Rust**: list parsing, Scryfall, downloads, cache, page geometry, image processing, PDF, statistics. React only draws and keeps screen state. | One implementation, native speed on all cores, deterministic output, and a webview that never touches the network. | Review; the CSP in `src-tauri/tauri.conf.json` allows `connect-src` only to `ipc:`; the capability file has no `fs` permission |
-| **One geometry for screen and paper.** `PagePlan` (millimetres) is computed by `proxy-core::layout` and consumed by both the preview and the PDF. The screen never recomputes positions. | What you see must be what prints. A second geometry in TypeScript would drift. | Review; the plan is fetched by `compute_page_plan` into `src/stores/plan-store.ts` |
+| **One geometry for screen and paper.** `PagePlan` (millimetres) is computed by `tapete-core::layout` and consumed by both the preview and the PDF. The screen never recomputes positions. | What you see must be what prints. A second geometry in TypeScript would drift. | Review; the plan is fetched by `compute_page_plan` into `src/stores/plan-store.ts` |
 | **Deck images live in the blob store** (`app_data_dir/blobs/`, addressed by SHA-256), not in the cache. The cache (`app_cache_dir/renders/`) holds only derivatives and can be deleted at any time. | Decks depend on their images; a cache clear must never break a deck. | `BlobStore::gc` (`src-tauri/src/store/blobs.rs`); test `clearing_cache_keeps_deck_images` in `src-tauri/src/commands/library.rs` |
 | **The preview unmounts images of pages that are not visible** (IntersectionObserver whose `root` is the viewport of the shared `ScrollArea`). | Decks of hundreds of cards would otherwise hold hundreds of decoded images. | Review; see [Live Preview](Live-Preview) |
-| **`proxy-core` is pure**: no Tauri, no network, no database; it has its own error types and the app converts them to `AppError`. | Fast tests (`cargo test -p proxy-core` in seconds), reuse, and a hard boundary against side effects. | `src-tauri/crates/proxy-core/Cargo.toml` simply has no such dependencies |
+| **`tapete-core` is pure**: no Tauri, no network, no database; it has its own error types and the app converts them to `AppError`. | Fast tests (`cargo test -p tapete-core` in seconds), reuse, and a hard boundary against side effects. | `src-tauri/crates/tapete-core/Cargo.toml` simply has no such dependencies |
 | **`src-tauri/src/lib.rs` only boots and registers commands**; each area has `src-tauri/src/commands/<area>.rs`. It must not grow. | A previous sibling project's `lib.rs` reached ~12k lines. | Review |
 | **Errors are codes, never prose.** Commands return `Result<T, AppError>` (`{ code, params }`); the screen translates with `useLang().message(e)`. Rust never writes user-facing text. | The UI can be in any of its languages; one place (`src/lib/errors.ts`) owns the wording. | Type system: `AppError`/`ErrorCode` in `src-tauri/src/error.rs`; see [IPC and Error Handling](IPC-and-Error-Handling) |
 | **Shared types come from Rust**: `#[derive(TS)] #[ts(export)]`, then `pnpm bindings` writes `src/bindings/`. Never hand-edit those files. | A single source of truth for the wire format. | `.cargo/config.toml` (`TS_RS_EXPORT_DIR`); Biome and Knip ignore the folder |
@@ -78,7 +78,7 @@ One interface that changes layout by format; there are never separate "mobile sc
 - **All UI text goes through `t()` with the English source string as key**; each translation goes in `src/i18n/<code>/<area>.json` of every interface language (`en/` repeats the source and carries the English plural forms; the terms follow `src/i18n/GLOSSARY.md`). When the same English text needs two translations, the key takes a `##context` suffix (`Storage##counter`), which is never shown. `pnpm i18n` fails if one is missing, if a key is duplicated across area files, or if placeholders or plural forms do not match. Counts passed to `t()` are numbers (no `toLocaleString`/`toFixed`): `t()` formats them and picks the plural form.
 - Texts that live in data tables and are translated elsewhere are wrapped in `markForTranslation("...")` (identity function) so the checker sees them (for example the error texts in `src/lib/errors.ts`).
 - Variables use `{name}` placeholders: `t("Downloading {version}…", { version })`.
-- The factory language is English (`localStorage` key `proxybuilder.lang`); `t()` falls back to English (the source string) when no translation exists, which is why the gate matters.
+- The factory language is English (`localStorage` key `tapete.lang`); `t()` falls back to English (the source string) when no translation exists, which is why the gate matters.
 - The README is English with a Spanish copy, `README.es.md`: any change goes to both, with the same sections and screenshots (English screenshots in `docs/screenshots/en/`, Spanish in `docs/screenshots/`).
 
 Details: [Internationalization](Internationalization).
@@ -91,7 +91,7 @@ Details: [Internationalization](Internationalization).
 | Rust formatting in hooks | `rustfmt --edition 2021` on staged files; never `cargo fmt` in lint-staged (see [Development Setup](Development-Setup)) |
 | Lints | Clippy with `-D warnings`. **No `unwrap()`/`expect()` outside tests** (`#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]` in both Rust crates). Use `?`, `ok_or_else`, or `AppError` |
 | Allowing a lint | Only locally with `#[allow(clippy::...)]` and a comment saying why; never `--no-verify` |
-| Language of code | Code is in **English**: identifiers, file names, comments, doc comments and commit messages, and the names stored on disk or sent between devices. The names 4.1 wrote in Spanish are still read (serde aliases, `*_legacy.rs` modules, `src/lib/stored-prefs.ts`, `data_folders.rs`, migrations 0013 and 0014), and the invariants that must never be renamed (identifier, ALPNs, codes, `.pbdeck`…) stay as they are. Spanish remains only in `src/i18n/es/` and the Spanish documentation (`README.es.md` and the Spanish wiki pages). Wire and domain types that cross the boundary use camelCase (`#[serde(rename_all = "camelCase")]`), e.g. `DeckCard`, `PagePlan`, `PrintSettings` |
+| Language of code | Code is in **English**: identifiers, file names, comments, doc comments and commit messages, and the names stored on disk or sent between devices. The names 4.1 wrote in Spanish are still read (serde aliases, `*_legacy.rs` modules, `src/lib/stored-prefs.ts`, `data_folders.rs`, migrations 0013 and 0014), and the invariants that must never be renamed (identifier, ALPNs, codes, `.tapdeck`…) stay as they are. Spanish remains only in `src/i18n/es/` and the Spanish documentation (`README.es.md` and the Spanish wiki pages). Wire and domain types that cross the boundary use camelCase (`#[serde(rename_all = "camelCase")]`), e.g. `DeckCard`, `PagePlan`, `PrintSettings` |
 | Hard-rule marker | Comments that state a non-negotiable constraint begin with the stop-sign emoji; grep for it to find the invariants of a file |
 | Command names | `snake_case`, `<area>_<action>`: `deck_save`, `card_search`, `update_check`, `design_save` |
 | Event names | `<area>://progress` and `<area>://done`: `export://progress`, `identify://done`, `update://progress` |
@@ -115,7 +115,7 @@ Adding a feature that needs data from Rust, from the bottom up:
 
 ```mermaid
 flowchart TD
-    A["1. proxy-core: pure logic + unit tests"] --> B["2. app crate: commands/area.rs command"]
+    A["1. tapete-core: pure logic + unit tests"] --> B["2. app crate: commands/area.rs command"]
     B --> C["3. register in lib.rs generate_handler"]
     C --> D["4. derive TS on new types, pnpm bindings"]
     D --> E["5. src/lib/ipc.ts Commands entry"]
@@ -125,7 +125,7 @@ flowchart TD
     H --> I["9. pnpm check + Rust gates"]
 ```
 
-1. **Pure logic first.** If it is deterministic (parsing, geometry, stats, imaging), put it in `src-tauri/crates/proxy-core/src/<module>` with `#[cfg(test)]` tests (a golden if it is visual; see [Testing and CI](Testing-and-CI)). Give it its own error type.
+1. **Pure logic first.** If it is deterministic (parsing, geometry, stats, imaging), put it in `src-tauri/crates/tapete-core/src/<module>` with `#[cfg(test)]` tests (a golden if it is visual; see [Testing and CI](Testing-and-CI)). Give it its own error type.
 2. **The command.** In `src-tauri/src/commands/<area>.rs`: `#[tauri::command]`, take `State<'_, AppState>` (and `AppHandle` for events), return `AppResult<T>`. Convert core errors into `AppError` with a code and `.with("detail", ...)` params. For long work use the job pattern above.
 3. **Register it** in the `tauri::generate_handler![...]` list in `src-tauri/src/lib.rs`. Forgetting this compiles but fails at runtime with an unknown command.
 4. **Types**: add `#[derive(Serialize, TS)] #[serde(rename_all = "camelCase")] #[ts(export)]` to new request/response types (use `#[ts(type = "number")]` for `u64` fields, as `UpdateProgressEvent` does), then run `pnpm bindings`.

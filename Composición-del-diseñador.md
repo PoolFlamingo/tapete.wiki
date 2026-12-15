@@ -2,13 +2,13 @@
 
 [English](Designer-Composition) · **Español**
 
-La composición es la capa de `proxy-core::design` que decide *qué tipo de carta* es un diseño y cómo construirlo a partir del pintor de una sola cara: `layout_engine` clasifica la carta, `compose` monta las cartas de varias piezas (partidas, secuela, flip, batalla, meld, cartas grandes), `structure` convierte el texto de reglas en habilidades/capítulos/niveles y `bodies` maqueta y pinta las secciones resultantes con insignias.
+La composición es la capa de `tapete-core::design` que decide *qué tipo de carta* es un diseño y cómo construirlo a partir del pintor de una sola cara: `layout_engine` clasifica la carta, `compose` monta las cartas de varias piezas (partidas, secuela, flip, batalla, meld, cartas grandes), `structure` convierte el texto de reglas en habilidades/capítulos/niveles y `bodies` maqueta y pinta las secciones resultantes con insignias.
 
 Se apoya en el pintor de caras descrito en [Motor del diseñador](Motor-del-diseñador) y depende de los layouts del pack descritos en [Packs de marcos](Packs-de-marcos). Los conceptos están en [Visión general del diseñador](Visión-general-del-diseñador).
 
 ## Dos decisiones por carta
 
-Para cada diseño el motor toma dos decisiones independientes, ambas en `src-tauri/crates/proxy-core/src/design/layout_engine.rs`:
+Para cada diseño el motor toma dos decisiones independientes, ambas en `src-tauri/crates/tapete-core/src/design/layout_engine.rs`:
 
 1. `card_layout(&CardData) -> (CardLayout, bool)`: cómo se compone la **carta entera**. El bool dice «layout desconocido» (recurre a `Normal` y el pintor añade `DesignWarning::UnknownLayout`).
 2. `body_of(&CardData, face) -> Body`: qué va **dentro de la caja de reglas de una cara**. Sale de la línea de tipo de esa cara (una carta que se transforma puede ser una saga por delante y un planeswalker por detrás) y, si no, de la carta.
@@ -217,7 +217,7 @@ Construye el `Content`; lo que no encaja devuelve `Text` plano.
 
 ## Cobertura de layouts de carta
 
-Cada layout está cubierto por una imagen dorada y por datos de cartas reales en `src-tauri/crates/proxy-core/tests/goldens/layouts/` (imágenes) y `tests/goldens/layouts/data/*.json` (instantáneas de cartas en el formato JSON `CardData` de la app, bajadas de Scryfall por el test ignorado `draft::live_tests::data_for_layouts` en `src-tauri/src/design/draft.rs`). `tests/layouts.rs` → `CASES` renderiza cada una en el estilo indicado y comprueba que no aparezca ningún aviso `PackWithoutLayout` / `UnknownLayout`; las cartas de varias caras producen imágenes `-a`/`-b`.
+Cada layout está cubierto por una imagen dorada y por datos de cartas reales en `src-tauri/crates/tapete-core/tests/goldens/layouts/` (imágenes) y `tests/goldens/layouts/data/*.json` (instantáneas de cartas en el formato JSON `CardData` de la app, bajadas de Scryfall por el test ignorado `draft::live_tests::data_for_layouts` en `src-tauri/src/design/draft.rs`). `tests/layouts.rs` → `CASES` renderiza cada una en el estilo indicado y comprueba que no aparezca ningún aviso `PackWithoutLayout` / `UnknownLayout`; las cartas de varias caras producen imágenes `-a`/`-b`.
 
 | Fichero de datos | Carta usada | Layout de Scryfall | Estilo renderizado |
 |---|---|---|---|
@@ -249,7 +249,7 @@ Cada layout está cubierto por una imagen dorada y por datos de cartas reales en
 
 También se prueba: `large_cards_come_out_at_their_size` renderiza plano, plan y Vanguard a 889 px de ancho y comprueba 889 x 1270 (88,9 x 127 mm), y comprueba que Fire // Ice se clasifica como `Split`. Los casos base (sin layout) están en `tests/goldens.rs`, véase [Motor del diseñador](Motor-del-diseñador). Los tests unitarios de `layout_engine.rs` (`the_layout_table` recorre la tabla de clasificación fila a fila), `compose.rs` (también los giros, p. ej. `turning_right_puts_the_top_on_the_right`), `bodies.rs` y `structure.rs` cubren el resto.
 
-Un test matricial ignorado, `balatro_matrix` en `tests/layouts.rs`, renderiza todos los layouts anteriores con todos los estilos propios y variantes del pack descargable Balatro, en español e inglés, y falla ante cualquier `PackWithoutLayout`, `UnknownLayout` o `StyleNotInPack` (el texto que no cabe solo se cuenta). Necesita `PB_BALATRO=<carpeta del pack>`.
+Un test matricial ignorado, `balatro_matrix` en `tests/layouts.rs`, renderiza todos los layouts anteriores con todos los estilos propios y variantes del pack descargable Balatro, en español e inglés, y falla ante cualquier `PackWithoutLayout`, `UnknownLayout` o `StyleNotInPack` (el texto que no cabe solo se cuenta). Necesita `TAPETE_BALATRO=<carpeta del pack>`.
 
 ## Cartas grandes y el plan de página
 

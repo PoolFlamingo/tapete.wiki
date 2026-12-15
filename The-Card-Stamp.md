@@ -2,7 +2,7 @@
 
 **English** · [Español](El-sello-de-las-cartas)
 
-Every card that leaves the app on paper or as an image file carries a small line, «Tapete · Not for sale», in the card's own language, and every PDF sheet carries «Made with Tapete · Not for sale» in its margin, in the app's language. The stamp **cannot be turned off**; only **its look** can be chosen (size, weight, position and pill, see [Its look](#its-look-sealstyle)). All of it lives in `proxy-core::seal` (`src-tauri/crates/proxy-core/src/seal.rs`) and `proxy-core::pdf::seal` (`src-tauri/crates/proxy-core/src/pdf/seal.rs`); the app only decides where to ask for it.
+Every card that leaves the app on paper or as an image file carries a small line, «Tapete · Not for sale», in the card's own language, and every PDF sheet carries «Made with Tapete · Not for sale» in its margin, in the app's language. The stamp **cannot be turned off**; only **its look** can be chosen (size, weight, position and pill, see [Its look](#its-look-sealstyle)). All of it lives in `tapete-core::seal` (`src-tauri/crates/tapete-core/src/seal.rs`) and `tapete-core::pdf::seal` (`src-tauri/crates/tapete-core/src/pdf/seal.rs`); the app only decides where to ask for it.
 
 ## Why it exists
 
@@ -20,7 +20,7 @@ Whoever edits the PDF or the image with another program can remove it: in the PD
 
 ## What it says
 
-`src-tauri/crates/proxy-core/assets/seal/texts.json` holds two tables, each with the 15 interface languages (`es`, `en`, `fr`, `de`, `it`, `pt`, `ro`, `pl`, `nl`, `ru`, `uk`, `ja`, `ko`, `zhs`, `zht`):
+`src-tauri/crates/tapete-core/assets/seal/texts.json` holds two tables, each with the 15 interface languages (`es`, `en`, `fr`, `de`, `it`, `pt`, `ro`, `pl`, `nl`, `ru`, `uk`, `ja`, `ko`, `zhs`, `zht`):
 
 | Table | Where it goes | Language | Example (`en`) |
 |---|---|---|---|
@@ -175,7 +175,7 @@ flowchart TD
     D["Deck"] --> P["layout::plan"]
     P -->|"seal::card_language"| S["Slot.seal (DesignLang)"]
     S --> SV["SlotView (slot-view.tsx)"]
-    SV -->|"PreviewParams.seal"| R["pbimg:// /r/ → AppState::thumbnail"]
+    SV -->|"PreviewParams.seal"| R["tapimg:// /r/ → AppState::thumbnail"]
     R -->|"thumbnail_spec: RenderSpec.seal = Some"| RR["render_rgba: frame, retouch, edges, seal::paint, bleed"]
     RR --> TH["sheet thumbnail with the stamp painted in"]
     S --> EX["export_pdf(deck, path, zip?, lang)"]
@@ -193,7 +193,7 @@ flowchart TD
 
 | Test | File | Guards |
 |---|---|---|
-| `all_fifteen_languages_have_text_and_glyphs` | `proxy-core/src/seal.rs` | Every language has both texts, they contain «Tapete», and every character has a glyph with an advance in its font (catches a stale CJK subset). |
+| `all_fifteen_languages_have_text_and_glyphs` | `tapete-core/src/seal.rs` | Every language has both texts, they contain «Tapete», and every character has a glyph with an advance in its font (catches a stale CJK subset). |
 | `fits_a_card_without_squeezing_and_far_from_cut` | `seal.rs` | In every language and every `Position`: inside the card with side margins, descenders at least 0.5 mm from the cut, top of the ink below the artist line, em never under ~4 pt. |
 | `language_of_a_card` | `seal.rs` | Codes map to `DesignLang`; unknown or missing codes are English. |
 | `on_flat_border_goes_alone_with_contrast` | `seal.rs` | Plain dark border → white text, plain light → black, awkward greys still go without a pill. |
@@ -209,8 +209,8 @@ flowchart TD
 | `bleed_image_placement_matches_the_card` | `seal.rs` | `placements` crops the bleed before looking. |
 | `same_input_gives_same_pixels` | `seal.rs` | Deterministic painting. |
 | `thumbnail_and_pdf_choose_the_same` | `seal.rs` | Thumbnails at 146, 244, 488 and 745 px of a 1488 px card choose the same placement as the full card. |
-| `with_seal_only_the_bottom_strip_changes` | `proxy-core/src/imaging/pipeline.rs` | A stamped spec has another key, is no longer a passthrough, and only the bottom 4 % changes. |
-| `each_card_gets_its_seal_and_each_sheet_its_line` | `proxy-core/src/pdf/compose.rs` | One text object per slot plus one per page, the JPEG embedded unchanged and once, «Tapete» extractable, one extra fill per card with the pill, deterministic bytes. |
+| `with_seal_only_the_bottom_strip_changes` | `tapete-core/src/imaging/pipeline.rs` | A stamped spec has another key, is no longer a passthrough, and only the bottom 4 % changes. |
+| `each_card_gets_its_seal_and_each_sheet_its_line` | `tapete-core/src/pdf/compose.rs` | One text object per slot plus one per page, the JPEG embedded unchanged and once, «Tapete» extractable, one extra fill per card with the pill, deterministic bytes. |
 | `sheet_line_sits_in_the_margin` | `pdf/compose.rs` | The sheet line sits in the margin below cards and guides. |
 | `seal_goes_on_thumbnail_and_never_into_pdf_image` | `src-tauri/src/render.rs` | `thumbnail_spec` carries the stamp only when asked; `slot_spec` never paints it. |
 | `export_twenty_cards_in_duplex` | `src-tauri/src/commands/export.rs` | The real export: every page has one text per slot (fronts and backs) plus its sheet line, and «Tapete» is in the text. |

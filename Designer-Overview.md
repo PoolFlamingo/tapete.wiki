@@ -2,7 +2,7 @@
 
 **English** · [Español](Visión-general-del-diseñador)
 
-The card designer (the "Design" view, the 2.x card editor) turns the mechanical data of a real Magic card plus a few thematic choices (name, flavour text, artwork, frame, footer) into a freshly painted proxy card. It lives in a pure Rust engine (`proxy-core::design`), a thin app layer that feeds it, and a React view that only edits the data and paints previews.
+The card designer (the "Design" view, the 2.x card editor) turns the mechanical data of a real Magic card plus a few thematic choices (name, flavour text, artwork, frame, footer) into a freshly painted proxy card. It lives in a pure Rust engine (`tapete-core::design`), a thin app layer that feeds it, and a React view that only edits the data and paints previews.
 
 This page defines the concepts and shows how the pieces fit. The details are split across [Designer-Engine](Designer-Engine), [Designer-Composition](Designer-Composition), [Frame-Packs](Frame-Packs), [Designer-App-Layer](Designer-App-Layer) and [Designer-UI](Designer-UI).
 
@@ -10,12 +10,12 @@ This page defines the concepts and shows how the pieces fit. The details are spl
 
 - It **paints cards** from data: one face of one card per call, at any pixel width, in a given design language (any of the 15 `DesignLang` codes, see [Design languages](#design-languages)). The same call serves the on-screen preview, thumbnails, PNG export and the PDF (see [Imaging-and-PDF](Imaging-and-PDF)).
 - It does **not** edit the mechanical text of the card. Cost, type line, rules text, power/toughness, rarity and original name are a snapshot of Scryfall data (`CardData`) that the form never edits. The only thing the user writes is thematic: name, flavour, artwork, frame, footer. Rules can be overridden by hand (`FaceTexts.rules_override`), which marks the card as "hand-edited" with an `DesignWarning::RulesEdited`.
-- It is **deterministic**. Nothing reads system fonts; only the fonts loaded into the engine are used, so a card renders identically on every machine. `render` is a pure function of its inputs (`src-tauri/crates/proxy-core/tests/goldens.rs` → `same_renders_give_same_bytes`).
+- It is **deterministic**. Nothing reads system fonts; only the fonts loaded into the engine are used, so a card renders identically on every machine. `render` is a pure function of its inputs (`src-tauri/crates/tapete-core/tests/goldens.rs` → `same_renders_give_same_bytes`).
 - It follows the project rule "heavy work lives in Rust": React never lays out text or computes geometry (see [Architecture](Architecture)).
 
 ## Core concepts
 
-All of these are defined in `src-tauri/crates/proxy-core/src/design/model.rs` and exported to TypeScript through `ts-rs` (`src/bindings/`).
+All of these are defined in `src-tauri/crates/tapete-core/src/design/model.rs` and exported to TypeScript through `ts-rs` (`src/bindings/`).
 
 | Concept | Type | What it holds |
 |---|---|---|
@@ -34,7 +34,7 @@ All of these are defined in `src-tauri/crates/proxy-core/src/design/model.rs` an
 
 ## The effective design: card > collection > factory
 
-`effective(d, collection)` in `src-tauri/crates/proxy-core/src/design/effective.rs` resolves every overridable value in this order:
+`effective(d, collection)` in `src-tauri/crates/tapete-core/src/design/effective.rs` resolves every overridable value in this order:
 
 1. the value set on the card (`CardDesign.frame`, `options.*`, `footer.*`, `emblem`),
 2. else the value of the card's collection (only if `d.collection` matches the collection's id),
@@ -50,7 +50,7 @@ Why: changing a collection (say, its frame colour) must restyle all its cards at
 
 ### The render hash (`fingerprint`)
 
-`fingerprint(e, lang, face, resources)` is a SHA-256 over the JSON of the effective design, the language, the face index, a string fingerprint of the resources (fonts, pack, symbols) and `ENGINE_VERSION` (an integer in `src-tauri/crates/proxy-core/src/design/mod.rs`).
+`fingerprint(e, lang, face, resources)` is a SHA-256 over the JSON of the effective design, the language, the face index, a string fingerprint of the resources (fonts, pack, symbols) and `ENGINE_VERSION` (an integer in `src-tauri/crates/tapete-core/src/design/mod.rs`).
 
 - Because the *effective* design is hashed, editing a collection changes the hash of every card that uses it, and a stale render is never served.
 - `effective` clears `thumb_key` and resets `status` to `Draft` in its copy, so bookkeeping that does not change pixels does not change the hash.
@@ -83,14 +83,14 @@ flowchart LR
     Res["resources.rs: fonts, symbols, packs, per-thread Engine"]
     Paint["paint.rs / preview.rs: effective + fingerprint + render"]
   end
-  subgraph Core["proxy-core::design (pure)"]
+  subgraph Core["tapete-core::design (pure)"]
     Eff["effective"]
     Rend["render + compose"]
     Txt["text + paint + symbols"]
     PackM["pack"]
   end
   Form -- "call()" --> Draft
-  Prev -- "pbimg://.../d/fingerprint/width" --> Paint
+  Prev -- "tapimg://.../d/fingerprint/width" --> Paint
   Draft --> Eff
   Res --> Rend
   Paint --> Eff --> Rend --> Txt
@@ -99,13 +99,13 @@ flowchart LR
 ```
 
 - **Data**: a designed card is an ordinary `DeckCard` with `design: Some(CardDesign)`. `CardDesign::blobs()` lists every image the design depends on (art, "crop from card" source, own emblem, the pre-design image, a custom back) so the app can protect them from blob garbage collection (`blob_refs`; see [Storage-and-Blobs](Storage-and-Blobs)). `before` stores what is needed to undo the design (`BeforeDesign`: source, front, back, edits).
-- **Preview**: the UI asks for an image by hash and width through the `pbimg://` protocol (`…/d/<fingerprint>/<width>`); the app resolves the hash to a registered effective design and renders it (`src-tauri/src/design/preview.rs`). See [Live-Preview](Live-Preview).
+- **Preview**: the UI asks for an image by hash and width through the `tapimg://` protocol (`…/d/<fingerprint>/<width>`); the app resolves the hash to a registered effective design and renders it (`src-tauri/src/design/preview.rs`). See [Live-Preview](Live-Preview).
 - **Artwork dragging** does not wait for Rust: the app paints the card once without the artwork (`render_overlay` → `OverlayLayer`; on composed cards the whole card with that part's window transparent and its rotation) and React places the artwork underneath with the same maths as `paint_art`. See [Designer-UI](Designer-UI).
 - **PDF**: the exporter paints each designed card from the design at the requested size and DPI instead of embedding a bitmap. See [Imaging-and-PDF](Imaging-and-PDF) and [Export](Export).
 - **Big cards** (planes, schemes, Vanguard) get their own sheets in the `PagePlan`, because their size is 88.9 x 127 mm (`large_size_mm`). See [Layout-Engine](Layout-Engine) and [Designer-Composition](Designer-Composition).
 - **Resources** (Scryfall symbol SVGs, imported fonts, frame packs) live under `app_data_dir` (`symbols/`, `fonts/`, `frames/<id>/`, `cjk-fonts/`) and are loaded by `src-tauri/src/design/resources.rs`. Their combined fingerprint (`ResourceSnapshot.fingerprint`) enters the render hash. Details in [Designer-App-Layer](Designer-App-Layer).
 
-## Module map (`src-tauri/crates/proxy-core/src/design/`)
+## Module map (`src-tauri/crates/tapete-core/src/design/`)
 
 | Module | Responsibility | Page |
 |---|---|---|
@@ -128,7 +128,7 @@ flowchart LR
 
 Public error type: `DesignError` (`InvalidFont`, `InvalidSymbol`, `Canvas`). Constants: `DESIGN_VERSION` (1, format of `CardDesign`), `ENGINE_VERSION` (engine version), `MM_PER_PT`.
 
-`proxy-core` stays pure (no Tauri, no network, no database), which is why the engine receives images through the `ImageSource` trait and symbols/fonts/packs as already-loaded values.
+`tapete-core` stays pure (no Tauri, no network, no database), which is why the engine receives images through the `ImageSource` trait and symbols/fonts/packs as already-loaded values.
 
 ## Where to start when extending
 

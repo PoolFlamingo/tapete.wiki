@@ -8,8 +8,8 @@ The interface comes in 15 languages. The code is written in English: every user-
 
 | Name | Where it lives | What it controls |
 |---|---|---|
-| **Interface language** | `LanguageProvider`, `localStorage` key `proxybuilder.lang` (any code of `LANGS`) | All UI text, number/date formatting and Rust error messages as shown to the user. |
-| **Card language** | `useUi().lang` (`src/stores/ui-store.ts`), key inside `proxybuilder.preferencias` | Which language of a card's printing to fetch from Scryfall. The options come from `SCRYFALL_LANGUAGES` (`en es fr de it pt ja ko ru zhs zht`, shown by their own names). Chosen in the decklist panel "Options" ("Card language"). |
+| **Interface language** | `LanguageProvider`, `localStorage` key `tapete.lang` (any code of `LANGS`) | All UI text, number/date formatting and Rust error messages as shown to the user. |
+| **Card language** | `useUi().lang` (`src/stores/ui-store.ts`), key inside `tapete.preferencias` | Which language of a card's printing to fetch from Scryfall. The options come from `SCRYFALL_LANGUAGES` (`en es fr de it pt ja ko ru zhs zht`, shown by their own names). Chosen in the decklist panel "Options" ("Card language"). |
 | **Design language** | `PrintSettings.designLang`, `DesignLang` (Rust) | Which language the card **designer** renders text in; see [Designer Overview](Designer-Overview). |
 
 This page is mostly about the first. All three share the same codes on purpose (next section).
@@ -43,7 +43,7 @@ Decision: the factory interface language is **English**; another one is chosen i
 | `useLang()` | Returns `{ lang, setLang, t, message }`. Throws if used outside the provider. |
 | `readLanguage()` | The stored language, or `"en"`. Also used by `src/main.tsx`. |
 | `markForTranslation(source)` | Identity function that marks a string "translate later, elsewhere". For text stored in data tables (e.g. `MARKS` in `src/lib/cards.ts`, `PHASES` in `src/features/decklist/actions.ts`, `TEXTS` in `src/lib/errors.ts`) that is rendered later through `t(variable)`. The check script sees `markForTranslation("...")` literals. |
-| `standaloneTranslation(source, vars?)` | `t()` without the provider (reads `proxybuilder.lang` directly; uses that language's dictionary if it is already loaded, otherwise English). Used only by `ErrorBoundary`, which must wrap the provider so a crash inside the provider still shows a translated recovery screen. |
+| `standaloneTranslation(source, vars?)` | `t()` without the provider (reads `tapete.lang` directly; uses that language's dictionary if it is already loaded, otherwise English). Used only by `ErrorBoundary`, which must wrap the provider so a crash inside the provider still shows a translated recovery screen. |
 | `type Lang` | Re-export of the type from `src/lib/languages.ts`. |
 
 `t(source, vars)` is `translate(source, lang, vars, dict, EN)` from `src/i18n/translate.ts`, a pure module (no React) so it can be tested alone:
@@ -105,7 +105,7 @@ An optional `src/i18n/<code>/identical.json` lists English source keys whose tra
 
 - In languages with printed cards (`fr`, `de`, `it`, `pt`, `ru`, `ja`, `ko`, `zhs`, `zht`) game terms are taken from real printed cards on Scryfall, with the reference card noted.
 - `ro`, `pl`, `nl` and `uk` have no printed cards: terms follow community usage and are marked as having no official source.
-- It lists what is never translated (product names, among them the app's own name "Tapete", file formats, `.pbdeck`, keyboard shortcuts, `{x}` placeholders) and the form of address per language (e.g. `vous` in French, `du` in German, impersonal forms in Polish, です／ます in Japanese).
+- It lists what is never translated (product names, among them the app's own name "Tapete", file formats, `.tapdeck`, keyboard shortcuts, `{x}` placeholders) and the form of address per language (e.g. `vous` in French, `du` in German, impersonal forms in Polish, です／ます in Japanese).
 - A last table, "Game table terms", fixes the game actions of `table.json` in every language: the official rules terms where cards are printed, the usual community word (often English) in `ro`, `pl`, `nl` and `uk`, with `*` marking terms not confirmed on an official card. There, "playmat" is the common noun and is translated ("tapete" in Spanish); the app's name "Tapete" is not.
 
 ## Adding or changing a string

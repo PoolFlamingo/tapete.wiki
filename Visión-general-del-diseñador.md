@@ -2,7 +2,7 @@
 
 [English](Designer-Overview) · **Español**
 
-El diseñador de cartas (la vista «Diseñar», el editor de cartas de la 2.x) convierte los datos mecánicos de una carta real de Magic más unas pocas decisiones temáticas (nombre, texto de ambientación, ilustración, marco, pie) en una carta proxy pintada desde cero. Vive en un motor Rust puro (`proxy-core::design`), una capa fina de la app que lo alimenta y una vista React que solo edita los datos y pinta las vistas previas.
+El diseñador de cartas (la vista «Diseñar», el editor de cartas de la 2.x) convierte los datos mecánicos de una carta real de Magic más unas pocas decisiones temáticas (nombre, texto de ambientación, ilustración, marco, pie) en una carta proxy pintada desde cero. Vive en un motor Rust puro (`tapete-core::design`), una capa fina de la app que lo alimenta y una vista React que solo edita los datos y pinta las vistas previas.
 
 Esta página define los conceptos y muestra cómo encajan las piezas. Los detalles se reparten entre [Motor del diseñador](Motor-del-diseñador), [Composición del diseñador](Composición-del-diseñador), [Packs de marcos](Packs-de-marcos), [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador) e [Interfaz del diseñador](Interfaz-del-diseñador).
 
@@ -10,12 +10,12 @@ Esta página define los conceptos y muestra cómo encajan las piezas. Los detall
 
 - **Pinta cartas** a partir de datos: una cara de una carta por llamada, a cualquier ancho en píxeles, en un idioma de diseño dado (cualquiera de los 15 códigos de `DesignLang`; véase la sección «Idiomas de diseño»). La misma llamada sirve para la vista previa en pantalla, las miniaturas, la exportación a PNG y el PDF (véase [Imagen y PDF](Imagen-y-PDF)).
 - **No** edita el texto mecánico de la carta. El coste, la línea de tipo, el texto de reglas, la fuerza/resistencia, la rareza y el nombre original son una instantánea de los datos de Scryfall (`CardData`) que el formulario nunca edita. Lo único que escribe el usuario es temático: nombre, ambientación, ilustración, marco, pie. Las reglas se pueden sobrescribir a mano (`FaceTexts.rules_override`), lo que marca la carta como «editada a mano» con un `DesignWarning::RulesEdited`.
-- Es **determinista**. Nada lee las letras del sistema; solo se usan las letras cargadas en el motor, así que una carta se renderiza igual en todas las máquinas. `render` es una función pura de sus entradas (`src-tauri/crates/proxy-core/tests/goldens.rs` → `same_renders_give_same_bytes`).
+- Es **determinista**. Nada lee las letras del sistema; solo se usan las letras cargadas en el motor, así que una carta se renderiza igual en todas las máquinas. `render` es una función pura de sus entradas (`src-tauri/crates/tapete-core/tests/goldens.rs` → `same_renders_give_same_bytes`).
 - Sigue la regla del proyecto «lo pesado vive en Rust»: React nunca maqueta texto ni calcula geometría (véase [Arquitectura](Arquitectura)).
 
 ## Conceptos básicos
 
-Todos están definidos en `src-tauri/crates/proxy-core/src/design/model.rs` y se exportan a TypeScript con `ts-rs` (`src/bindings/`).
+Todos están definidos en `src-tauri/crates/tapete-core/src/design/model.rs` y se exportan a TypeScript con `ts-rs` (`src/bindings/`).
 
 | Concepto | Tipo | Qué contiene |
 |---|---|---|
@@ -34,7 +34,7 @@ Todos están definidos en `src-tauri/crates/proxy-core/src/design/model.rs` y se
 
 ## El diseño efectivo: carta > colección > fábrica
 
-`effective(d, collection)` en `src-tauri/crates/proxy-core/src/design/effective.rs` resuelve cada valor sobrescribible en este orden:
+`effective(d, collection)` en `src-tauri/crates/tapete-core/src/design/effective.rs` resuelve cada valor sobrescribible en este orden:
 
 1. el valor fijado en la carta (`CardDesign.frame`, `options.*`, `footer.*`, `emblem`),
 2. si no, el valor de la colección de la carta (solo si `d.collection` coincide con el id de la colección),
@@ -50,7 +50,7 @@ Motivo: cambiar una colección (por ejemplo, el color de su marco) debe reestili
 
 ### La huella de renderizado (`fingerprint`)
 
-`fingerprint(e, lang, face, resources)` es un SHA-256 del JSON del diseño efectivo, el idioma, el índice de la cara, una huella en cadena de los recursos (letras, pack, símbolos) y `ENGINE_VERSION` (un entero en `src-tauri/crates/proxy-core/src/design/mod.rs`).
+`fingerprint(e, lang, face, resources)` es un SHA-256 del JSON del diseño efectivo, el idioma, el índice de la cara, una huella en cadena de los recursos (letras, pack, símbolos) y `ENGINE_VERSION` (un entero en `src-tauri/crates/tapete-core/src/design/mod.rs`).
 
 - Como lo que se hashea es el diseño *efectivo*, editar una colección cambia la huella de todas las cartas que la usan y nunca se sirve un renderizado obsoleto.
 - `effective` borra `thumb_key` y pone `status` a `Draft` en su copia, de modo que lo que no cambia píxeles no cambia la huella.
@@ -83,14 +83,14 @@ flowchart LR
     Res["resources.rs: fonts, symbols, packs, per-thread Engine"]
     Paint["paint.rs / preview.rs: effective + fingerprint + render"]
   end
-  subgraph Core["proxy-core::design (pure)"]
+  subgraph Core["tapete-core::design (pure)"]
     Eff["effective"]
     Rend["render + compose"]
     Txt["text + paint + symbols"]
     PackM["pack"]
   end
   Form -- "call()" --> Draft
-  Prev -- "pbimg://.../d/fingerprint/width" --> Paint
+  Prev -- "tapimg://.../d/fingerprint/width" --> Paint
   Draft --> Eff
   Res --> Rend
   Paint --> Eff --> Rend --> Txt
@@ -99,13 +99,13 @@ flowchart LR
 ```
 
 - **Datos**: una carta diseñada es un `DeckCard` corriente con `design: Some(CardDesign)`. `CardDesign::blobs()` lista todas las imágenes de las que depende el diseño (ilustración, origen del «recorte de la carta», emblema propio, la imagen previa al diseño, un reverso propio) para que la app pueda protegerlas de la recolección de basura de blobs (`blob_refs`; véase [Almacenamiento y blobs](Almacenamiento-y-blobs)). `before` guarda lo necesario para deshacer el diseño (`BeforeDesign`: origen, anverso, reverso, ediciones).
-- **Vista previa**: la interfaz pide una imagen por huella y ancho a través del protocolo `pbimg://` (`…/d/<fingerprint>/<width>`); la app resuelve la huella a un diseño efectivo registrado y lo renderiza (`src-tauri/src/design/preview.rs`). Véase [Vista previa en vivo](Vista-previa-en-vivo).
+- **Vista previa**: la interfaz pide una imagen por huella y ancho a través del protocolo `tapimg://` (`…/d/<fingerprint>/<width>`); la app resuelve la huella a un diseño efectivo registrado y lo renderiza (`src-tauri/src/design/preview.rs`). Véase [Vista previa en vivo](Vista-previa-en-vivo).
 - **Arrastrar la ilustración** no espera a Rust: la app pinta la carta una vez sin ilustración (`render_overlay` → `OverlayLayer`; en las compuestas, la carta entera con la ventana de esa parte transparente y su giro) y React coloca la ilustración debajo con las mismas cuentas que `paint_art`. Véase [Interfaz del diseñador](Interfaz-del-diseñador).
 - **PDF**: el exportador pinta cada carta diseñada desde el diseño al tamaño y los PPP pedidos en lugar de incrustar un bitmap. Véase [Imagen y PDF](Imagen-y-PDF) y [Exportación](Exportación).
 - **Cartas grandes** (planos, planes, Vanguard) tienen sus propias hojas en el `PagePlan`, porque miden 88,9 x 127 mm (`large_size_mm`). Véase [Motor de maquetación](Motor-de-maquetación) y [Composición del diseñador](Composición-del-diseñador).
 - **Recursos** (los SVG de símbolos de Scryfall, las letras importadas, los packs de marcos) viven bajo `app_data_dir` (`symbols/`, `fonts/`, `frames/<id>/`, `cjk-fonts/`) y los carga `src-tauri/src/design/resources.rs`. Su huella combinada (`ResourceSnapshot.fingerprint`) entra en la huella de renderizado. Detalles en [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador).
 
-## Mapa de módulos (`src-tauri/crates/proxy-core/src/design/`)
+## Mapa de módulos (`src-tauri/crates/tapete-core/src/design/`)
 
 | Módulo | Responsabilidad | Página |
 |---|---|---|
@@ -128,7 +128,7 @@ flowchart LR
 
 Tipo de error público: `DesignError` (`InvalidFont`, `InvalidSymbol`, `Canvas`). Constantes: `DESIGN_VERSION` (1, formato de `CardDesign`), `ENGINE_VERSION` (versión del motor), `MM_PER_PT`.
 
-`proxy-core` sigue siendo puro (sin Tauri, sin red, sin base de datos), y por eso el motor recibe las imágenes a través del trait `ImageSource` y los símbolos, letras y packs como valores ya cargados.
+`tapete-core` sigue siendo puro (sin Tauri, sin red, sin base de datos), y por eso el motor recibe las imágenes a través del trait `ImageSource` y los símbolos, letras y packs como valores ya cargados.
 
 ## Por dónde empezar para ampliarlo
 

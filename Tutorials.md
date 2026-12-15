@@ -98,7 +98,7 @@ An anchor that is not mounted gives a centred card, as before. On a phone this h
 ## When it opens and what is remembered
 
 - `openTutorial(v)` sets `tutorial` and, when `v` is not null and not yet in `seenTutorials`, appends it; then it saves the preferences. A tour therefore counts as seen as soon as it opens, even if the user closes it at the first step: it is offered once, never nagging. `openTutorial(null)` closes.
-- `seenTutorials` is persisted with the other preferences in `localStorage["proxybuilder.preferencias"]`; the open tour (`tutorial`) is session-only.
+- `seenTutorials` is persisted with the other preferences in `localStorage["tapete.preferencias"]`; the open tour (`tutorial`) is session-only.
 - `useInitialTutorial()` (called by `AppShell`) watches `useUi().view`. If that screen is not in `seenTutorials` and no tour is open, it waits 700 ms (so the screen is painted and its anchors measurable) and then opens it, but only if the user is still on that screen, no tour opened meanwhile, `useUi().dialog` is empty and no `[role="dialog"]` / `[role="alertdialog"]` is in the DOM. A tour never opens on top of a dialog; if one was open, it is offered again the next time the user enters that screen.
 - The help button calls `openTutorial(view)` for the current screen at any time.
 

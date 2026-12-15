@@ -25,7 +25,7 @@ Decisión: la lógica de los botones vive en `actions.ts`, fuera de los componen
 
 ## Maquetación
 
-`DecklistPanel` es un `ResizablePanelGroup` vertical (`react-resizable-panels`, con la disposición guardada en `localStorage` bajo `proxybuilder.panel-lista`) con dos paneles:
+`DecklistPanel` es un `ResizablePanelGroup` vertical (`react-resizable-panels`, con la disposición guardada en `localStorage` bajo `tapete.panel-lista`) con dos paneles:
 
 1. `list`: el cuadro de texto `ListEditor`. El usuario puede ajustar su altura con el tirador.
 2. `options`: una franja fija (contador de líneas, «Cargar lista», «Añadir», casilla «Añadir tokens automáticamente», «Detectar fichas») y, debajo, un `ScrollArea` compartido con cuatro `FieldSection` plegables: «Importar desde URL», «Imágenes propias», «Listas para jugar» (solo con un deck abierto) y «Opciones». «Listas para jugar» enseña las listas del deck con `GameListRows` (`features/table/lists/game-lists.tsx`): cada una abre el editor de la mesa (el precio total de al lado, el desglose de precios), «Nueva lista para jugar…» crea una, y se relee cada vez que se ha guardado el deck; véase [Mesa de juego](Mesa-de-juego).
@@ -44,7 +44,7 @@ El pie `PanelFooter` muestra o bien el trabajo en curso (`useJob` -> `job.phase`
 - El resultado (`ParsedDecklist`: `lines`, `cardCount`, `invalidCount`) sube por `onParsed` hasta el panel, que usa `parsed.cardCount` para habilitar los botones de carga y muestra «N cartas en la lista» / «N líneas sin entender» en rojo.
 - Las líneas con `kind === "invalid"` tienen el número del margen en rojo con un tooltip (`REASONS`: un mensaje por cada `LineError`: `zeroQuantity`, `badQuantity`, `tooMany`, `emptyName`) y una banda roja detrás del texto.
 
-`parse_decklist` (`commands/decklist.rs`) es un `#[tauri::command]` síncrono y barato que se limita a llamar a `proxy_core::decklist::parse`. El texto en sí es estado del mazo: `useDeck` -> `deck.decklistText`, que se escribe con `setWithoutHistory` (un cambio que no entra en el historial de deshacer pero sí se autoguarda; véase [Stores de estado](Stores-de-estado)).
+`parse_decklist` (`commands/decklist.rs`) es un `#[tauri::command]` síncrono y barato que se limita a llamar a `tapete_core::decklist::parse`. El texto en sí es estado del mazo: `useDeck` -> `deck.decklistText`, que se escribe con `setWithoutHistory` (un cambio que no entra en el historial de deshacer pero sí se autoguarda; véase [Stores de estado](Stores-de-estado)).
 
 ## Flujo: «Cargar lista» y «Añadir»
 
@@ -136,7 +136,7 @@ Las imágenes siempre van al almacén de blobs (`app_data_dir/blobs/`), nunca a 
 
 ## Exportar la lista
 
-La lista como texto la produce `deck_list_text { deck, format }` y la guarda `deck_list_save { deck, format, path }` (`commands/decklist.rs`; `ListFormat`, `proxy_core::decklist::export_list`). Se manejan desde el menú de tres puntos del botón de exportar, véase [Exportación](Exportación). `deck_list_save` exige una ruta absoluta que acabe en `.txt` (si no, `InvalidInput`) y escribe de forma atómica (`write_atomic`).
+La lista como texto la produce `deck_list_text { deck, format }` y la guarda `deck_list_save { deck, format, path }` (`commands/decklist.rs`; `ListFormat`, `tapete_core::decklist::export_list`). Se manejan desde el menú de tres puntos del botón de exportar, véase [Exportación](Exportación). `deck_list_save` exige una ruta absoluta que acabe en `.txt` (si no, `InvalidInput`) y escribe de forma atómica (`write_atomic`).
 
 ## Gestión de errores
 

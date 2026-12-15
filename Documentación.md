@@ -32,12 +32,12 @@ Cada página describe el código tal como está ahora, con rutas y símbolos rea
 ### Arquitectura y aplicación Rust
 - [Arquitectura](Arquitectura): capas, límites de proceso, ubicación de los datos, diagramas.
 - [IPC y manejo de errores](IPC-y-manejo-de-errores): todos los comandos, `AppError`, bindings, trabajos largos y eventos.
-- [Capa de aplicación Rust](Capa-de-aplicación-Rust): arranque, `AppState`, el protocolo `pbimg://`, miniaturas, configuración de Tauri y la capa de Android (`tls.rs`, `lifecycle.rs`, el plugin de Kotlin).
+- [Capa de aplicación Rust](Capa-de-aplicación-Rust): arranque, `AppState`, el protocolo `tapimg://`, miniaturas, configuración de Tauri y la capa de Android (`tls.rs`, `lifecycle.rs`, el plugin de Kotlin).
 
 ### Datos
 - [Modelo del mazo](Modelo-del-mazo): `Deck`, `DeckCard`, orígenes, marcas, ajustes de impresión.
 - [Almacenamiento y blobs](Almacenamiento-y-blobs): esquema SQLite y migraciones, almacén de blobs, caché, carpetas de datos.
-- [Formato del paquete de mazo](Formato-del-paquete-de-mazo): el fichero `.pbdeck`.
+- [Formato del paquete de mazo](Formato-del-paquete-de-mazo): el fichero `.tapdeck`.
 - [Biblioteca de mazos](Biblioteca-de-mazos): etiquetas, favoritos, notas, portadas y detalles sin conexión.
 
 ### Conseguir cartas
@@ -57,7 +57,7 @@ Cada página describe el código tal como está ahora, con rutas y símbolos rea
 
 ### Diseñador de cartas
 - [Visión general del diseñador](Visión-general-del-diseñador): conceptos y encaje en la app.
-- [Motor del diseñador](Motor-del-diseñador): el motor de pintado (`proxy-core::design`).
+- [Motor del diseñador](Motor-del-diseñador): el motor de pintado (`tapete-core::design`).
 - [Composición del diseñador](Composición-del-diseñador): cartas de varias caras, layouts, habilidades, cuerpos.
 - [Packs de marcos](Packs-de-marcos): el formato de pack, packs integrado, Original y descargables, letras libres.
 - [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador): la parte de Tauri.

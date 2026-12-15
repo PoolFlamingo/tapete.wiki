@@ -79,7 +79,7 @@ Move with **Next** / **Back** or the Left/Right arrow keys (Enter also presses N
 
 ## From list to paper
 
-1. **Paste the list** in the left panel, in whatever form you have it: `4 Lightning Bolt`, `1 Sol Ring (CMM) 410`. Moxfield, Arena and MTGO formats work, and so does a list copied as text from Archidekt (with its `SIDEBOARD` or `#SIDEBOARD` header). You can instead **import an Archidekt deck by URL**, with or without its sideboard. Parsing is done in Rust (`proxy-core::decklist`); see [Decklist Parsing](Decklist-Parsing).
+1. **Paste the list** in the left panel, in whatever form you have it: `4 Lightning Bolt`, `1 Sol Ring (CMM) 410`. Moxfield, Arena and MTGO formats work, and so does a list copied as text from Archidekt (with its `SIDEBOARD` or `#SIDEBOARD` header). You can instead **import an Archidekt deck by URL**, with or without its sideboard. Parsing is done in Rust (`tapete-core::decklist`); see [Decklist Parsing](Decklist-Parsing).
 2. **Press "Load list".** The app resolves each card on Scryfall, picks a printing, downloads the images and, if the option is on, automatically adds the **tokens** the deck creates. Progress is shown and the job can be cancelled. See [Decklist Panel](Decklist-Panel).
 3. **Check the sheets.** The preview and the PDF come from the same page calculation (`PagePlan`, in millimetres), so what you see is what is printed. See [Layout Engine](Layout-Engine) and [Live Preview](Live-Preview).
 4. **Export the PDF**, print at 100 %, cut and play. See [Exporting a PDF](#exporting-a-pdf).
@@ -158,7 +158,7 @@ The result is the same images with their real card behind them:
 
 ### Card marks
 
-The card menu's **"Mark"** submenu tags a card as a **design variant** (another version of a card already in the deck, to pick later), **optional**, or **sideboard** (violet badge). Marked cards are *printed*, but do not count for the deck size, copy limit, statistics, or the exported list (sideboard cards go to the sideboard section). Of the variants of one card, one still counts if it is not marked. This is how a Commander deck with variants still adds up to 100. Source: `DeckCard.mark` and `proxy_core::model::counted` (see [Deck Model](Deck-Model)).
+The card menu's **"Mark"** submenu tags a card as a **design variant** (another version of a card already in the deck, to pick later), **optional**, or **sideboard** (violet badge). Marked cards are *printed*, but do not count for the deck size, copy limit, statistics, or the exported list (sideboard cards go to the sideboard section). Of the variants of one card, one still counts if it is not marked. This is how a Commander deck with variants still adds up to 100. Source: `DeckCard.mark` and `tapete_core::model::counted` (see [Deck Model](Deck-Model)).
 
 ## Retouching a card
 
@@ -178,7 +178,7 @@ See [Card Editor Dialog](Card-Editor-Dialog) and [Imaging and PDF](Imaging-and-P
 
 ## Exporting a PDF
 
-The right panel holds all print settings. The "Export PDF" button is split (disabled, with a tooltip saying why, while the deck has no cards): the main part exports; the **three-dots menu** next to it copies the deck list for Moxfield, Arena, MTGO or plain text, saves it as an MTGO `.txt`, or saves the deck with its images as `.pbdeck`.
+The right panel holds all print settings. The "Export PDF" button is split (disabled, with a tooltip saying why, while the deck has no cards): the main part exports; the **three-dots menu** next to it copies the deck list for Moxfield, Arena, MTGO or plain text, saves it as an MTGO `.txt`, or saves the deck with its images as `.tapdeck`.
 
 ![A sheet from the exported PDF, with cut guides](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/en/pdf-result.jpg)
 
@@ -212,7 +212,7 @@ See [Export](Export), [Imaging and PDF](Imaging-and-PDF) and [Layout Engine](Lay
 
 ## Statistics
 
-A tabbed dialog, computed entirely in Rust (`proxy-core::stats`) from Scryfall data and prices:
+A tabbed dialog, computed entirely in Rust (`tapete-core::stats`) from Scryfall data and prices:
 
 - **Summary**: card count, recommended lands, average cost, estimated price, probability of a good opening hand.
 - **Curve and colours**: mana curve by type, colours, colour identity, tokens used.
@@ -236,7 +236,7 @@ On the whole deck only cards that count (see [Card marks](#card-marks)) are incl
 
 ## The deck library
 
-All saved decks with their cover. You can duplicate, rename, and **export as `.pbdeck`** (a zip with all images, see [Deck Package Format](Deck-Package-Format)) to move a deck to another computer. **"Free up space"** deletes images no deck uses any more (`BlobStore::gc` in `src-tauri/src/store/blobs.rs`: only images older than 24 h, and it refuses with a "busy" error while a long job is active). With no decks yet, "Start a deck" takes you to the Deck tab; after importing a `.pbdeck`, "Open" in the notice opens it. The same dialog can also **optimize the images of the decks you choose**: PNGs without transparency become JPEGs at the same size and the originals are deleted from this device. It often halves the library, it does not show in print, and it asks first because it cannot be undone. When sending or saving a deck to share, "Optimized" does the same to the copy only, leaving your images alone. "Receive" has a field for this device's name, which is how others recognise it in their list.
+All saved decks with their cover. You can duplicate, rename, and **export as `.tapdeck`** (a zip with all images, see [Deck Package Format](Deck-Package-Format)) to move a deck to another computer. **"Free up space"** deletes images no deck uses any more (`BlobStore::gc` in `src-tauri/src/store/blobs.rs`: only images older than 24 h, and it refuses with a "busy" error while a long job is active). With no decks yet, "Start a deck" takes you to the Deck tab; after importing a `.tapdeck`, "Open" in the notice opens it. The same dialog can also **optimize the images of the decks you choose**: PNGs without transparency become JPEGs at the same size and the originals are deleted from this device. It often halves the library, it does not show in print, and it asks first because it cannot be undone. When sending or saving a deck to share, "Optimized" does the same to the copy only, leaving your images alone. "Receive" has a field for this device's name, which is how others recognise it in their list.
 
 - **Tags** with a name, a colour and, if you like, an icon (any of the more than 200 Iconify collections, chosen in the tag dialog; once chosen it shows without internet); apply to one or many decks; filter by any or all.
 - **Favourites** pinned at the top, per-deck **notes**, and a **cover** chosen from its cards.
@@ -290,7 +290,7 @@ See [Designer Overview](Designer-Overview), [Designer UI](Designer-UI), [Designe
 The **Play** tab is a kitchen table for trying a deck in solitaire. There are no programmed rules: you move the cards, tap them, count life and counters, roll dice, and the table keeps a log you can undo without limit.
 
 1. **Choose a deck** from the library (the last one you opened comes selected). The picker works like the Library tab: search, filters, sorting, grouping, tags on the left, and grid or list view, each remembered separately from the Library's; double click a deck to start a solo game. Then choose the format (Commander, 60 cards, Limited, Free; deduced from the deck), the starting life, the mulligan rule (London, London with a free first mulligan, Friendly, Free) and the helpers (draw and untap at the start of your turn, the first player does not draw, commander tax, counters on entering). "This deck's playmat…" picks a background mat: an image of yours or the art of a Scryfall card, per deck or a general one. A line under the preview confirms for a few seconds that the new image was saved. Dim and blur each have an intensity and a radius: at 100 % the effect covers the whole mat; lower, the centre stays clear and the effect only reaches the edges, like a vignette.
-   **Game lists.** If the deck has more cards than you play (design variants of the same card, alternatives to test other synergies), make a **game list** with «New game list»: in Commander you pick the commander (the exact copy, so the design variant you want) and 99 more; the deck itself does not change. Cards are grouped by name; picking one variant in Commander removes the others of the same card, and basic lands are chosen by number. The app checks the list as you go: a wrong size, no commander or repeated cards keep you from starting; colour identity only warns. You can save a list half-done and edit it later («Edit game list»), but it needs a name: until it has one, a warning next to the name field says so. Lists can also be made while you build the deck: the **Game lists** section of the Deck tab's left panel, and «Game lists…» in a deck's menu in the Library, open the same editor. A Commander deck with more than 100 cards needs a list before **Solo** is enabled. Game lists travel inside the `.pbdeck`. Each list shows its total price, and so does the editor as you pick cards; press the price to see the breakdown card by card (in euros or dollars).
+   **Game lists.** If the deck has more cards than you play (design variants of the same card, alternatives to test other synergies), make a **game list** with «New game list»: in Commander you pick the commander (the exact copy, so the design variant you want) and 99 more; the deck itself does not change. Cards are grouped by name; picking one variant in Commander removes the others of the same card, and basic lands are chosen by number. The app checks the list as you go: a wrong size, no commander or repeated cards keep you from starting; colour identity only warns. You can save a list half-done and edit it later («Edit game list»), but it needs a name: until it has one, a warning next to the name field says so. Lists can also be made while you build the deck: the **Game lists** section of the Deck tab's left panel, and «Game lists…» in a deck's menu in the Library, open the same editor. A Commander deck with more than 100 cards needs a list before **Solo** is enabled. Game lists travel inside the `.tapdeck`. Each list shows its total price, and so does the editor as you pick cards; press the price to see the breakdown card by card (in euros or dollars).
 2. **Solo** prepares the images (the first time it takes a moment with designed cards; the next times it is instant) and deals your opening hand. Keep it or take a mulligan; with London you then choose which cards go to the bottom.
 3. **Play.** Drag cards anywhere on the battlefield or to another zone; double click taps a card on the battlefield or plays one from the hand. Right click on a card shows everything you can do to it (counters, power/toughness, labels, attach, arrows, transform, face down, piles…); on the empty battlefield, untap all, organise, create tokens or a marker. Drag on the empty battlefield to select several; dragging them moves them together, and one undo puts them all back. Hover any card to see it large with its status. A click on the library draws; its right-click menu mills, scries, surveils, searches, reveals and casts (discover, cascade…) and shuffles. Next to your life (− and +, or the wheel; holding − or + moves it 10 at a time, which also works in the commander damage table) are the pass-turn button and the counters you choose; above it, what you carry: poison, damage from each commander, monarch, initiative and the city's blessing (in red when it reaches the limit). Online, when you look at another player's board, the life on it is theirs (with their name): what you add or take there goes to them. Your life's menu also adds or removes several poison counters at once («Poison…», negative to remove). Right-clicking a player's thumbnail also deals damage, gains life or adds poison to that player, and the other players' pointers show with their name on any board, large or thumbnail. The bar shows a sun or a moon when the game has day and night. The phantom at the top right is the imagined opponent's life and works like a player: its right-click menu deals damage, gains life, adds poison and commander damage, an arrow can target it, and it turns red when it would be out. Cards show small markers for what lasts on them (doesn't untap, phased out, notes).
 4. The bar at the top has the turn and its clock, pause, undo/redo, dice and coins, tokens, the game log, the mat, "Table settings" (the table settings without leaving the game; changing your mat there changes it for every player, not only on your screen), the shortcut list, full screen (F11), restart (same list, new game), end the game, edit this deck and leave.
@@ -330,7 +330,7 @@ The gear opens a dialog (`src/features/settings/settings-dialog.tsx`, `SettingsD
 
 | Section | Component | What it does |
 |---|---|---|
-| Language | `SettingsDialog` | A drop-down with the 15 interface languages, each with its flag and its own name (`LanguagePicker`). Remembered in the browser storage key `proxybuilder.lang` (`language-provider.tsx`). Default English. It changes only the interface, not the language of printings or of designed cards. |
+| Language | `SettingsDialog` | A drop-down with the 15 interface languages, each with its flag and its own name (`LanguagePicker`). Remembered in the browser storage key `tapete.lang` (`language-provider.tsx`). Default English. It changes only the interface, not the language of printings or of designed cards. |
 | Updates | `settings/updates.tsx` (`Updates`) | "Check now"; a switch to look for and download new versions automatically (on by default; `ui-store` preference `autoUpdate`); shows notes, progress, and "Restart and update". On a copy that did not come from an installer (for example `pnpm tauri dev`) it says updates are only available in the installed app. See [Releases and Auto-Updates](Releases-and-Auto-Updates). |
 | Names in other languages | `settings/language-names.tsx` (`LanguageNames`) | Downloads (the size is shown on the button) an MTGJSON-derived index of card names in every language into a local SQLite database, so foreign-language names resolve offline. Can be updated or removed. |
 | Appearance | `settings/appearance.tsx` (`Appearance`) | Light/dark/system; interface size; smooth scrolling; surface style (Flat, Zeus embossed 3D, Hera floating glass) with optional filigree; background (plain or gradient) for the Flat style; card material (solid, glass, matte with grain); effects (blur, grain, shadow strength, whether side panels are included); colour theme (more than forty built in). |
@@ -356,7 +356,7 @@ Tapete also runs on Android phones and tablets. It is the same app with the same
 2. Open the downloaded file. Android will ask you to allow installing apps from that source (your browser or file manager): allow it once. If it also asks about a security scan, you can continue.
 3. Open Tapete. Updates then arrive inside the app: **Settings > Updates** (or the update button) downloads the new version and **Install** hands it to Android, which asks you to confirm and reopens the app.
 
-The app is not on Google Play. Only the official `.apk` installs over an existing copy, and uninstalling the app erases its library, so export your decks as `.pbdeck` files first if you want a copy.
+The app is not on Google Play. Only the official `.apk` installs over an existing copy, and uninstalling the app erases its library, so export your decks as `.tapdeck` files first if you want a copy.
 
 ### How the screens change
 
@@ -384,7 +384,7 @@ The first time sheets appear, the zoom fits a sheet to the screen width. The **b
 ### Files and sharing
 
 - Import and export use Android's own file picker. A PDF split into several files, or PNG images, come out in a single **ZIP**.
-- After exporting, **Share** sends the file to another app (a PDF viewer, messages, a printing service). **Open with** a `.pbdeck` from your files app imports it, asking first how.
+- After exporting, **Share** sends the file to another app (a PDF viewer, messages, a printing service). **Open with** a `.tapdeck` from your files app imports it, asking first how.
 - To pass a deck to another device, use **Send / Receive** in the Library or **Share...** in a deck's menu: see [Deck Sharing](Deck-Sharing).
 - You cannot paste an image from the clipboard or drop files onto the app; use "Upload cards".
 - Large PDFs need memory: the app warns before a PDF that might not fit. Lowering the quality to JPEG 90 helps.
@@ -397,11 +397,11 @@ The app uses the OS-standard per-app folders for the identifier `com.estigio.pro
 |---|---|---|
 | App data dir | `library.db` (SQLite: decks, tags, presets, settings), `blobs/` (deck images by SHA-256), fonts (including the downloaded Japanese/Korean/Chinese ones), packs, installed themes, OCR models, `games/current.json.gz` (the game in progress), `games/images/` (the images the replays of your finished games need) | No: decks depend on `blobs/` |
 | App cache dir | `renders/` (thumbnails and derivatives), `mesa/` (the card images of the game table), Scryfall name catalogue | Yes: it is rebuilt |
-| App log dir | `proxy-builder.log` (every network request is logged, which lets you verify a saved deck downloads nothing) | Yes |
+| App log dir | `tapete.log` (every network request is logged, which lets you verify a saved deck downloads nothing) | Yes |
 
 Updating from 4.1 renames the app data folders and files that had Spanish names (such as the game in progress and the replay images) and keeps a copy of the database as it was before, `library.db.before-v13`; the cache folders keep their names. See [Storage and Blobs](Storage-and-Blobs).
 
-Decks are local and private. Moving a deck between computers: export `.pbdeck` from the library or the export menu, import it on the other machine, or pass it directly with **Send / Receive** ([Deck Sharing](Deck-Sharing)). See [Storage and Blobs](Storage-and-Blobs).
+Decks are local and private. Moving a deck between computers: export `.tapdeck` from the library or the export menu, import it on the other machine, or pass it directly with **Send / Receive** ([Deck Sharing](Deck-Sharing)). See [Storage and Blobs](Storage-and-Blobs).
 
 ## Keyboard shortcuts and mouse
 
@@ -422,14 +422,14 @@ On macOS the Command key acts as Ctrl (the code checks `metaKey`). Interface tex
 ## Troubleshooting
 
 - **A card says "not found"**: check the name; try the card search ("Add card") or a different language setting. The slot keeps a warning until fixed.
-- **Scryfall works in the browser but not in the app**: the error now says why. "Couldn't connect to the server…" means the app never reached it (firewall, antivirus or a proxy; the system proxy of Windows and macOS is used). "The server refused the request (error 403)…" means Scryfall's Cloudflare refused this network: usually a VPN, a proxy or a blocked or flagged connection; try another network. The `network:` lines in `proxy-builder.log` (Windows: `%LOCALAPPDATA%\com.estigio.proxybuilder\logs\`) carry the full detail.
+- **Scryfall works in the browser but not in the app**: the error now says why. "Couldn't connect to the server…" means the app never reached it (firewall, antivirus or a proxy; the system proxy of Windows and macOS is used). "The server refused the request (error 403)…" means Scryfall's Cloudflare refused this network: usually a VPN, a proxy or a blocked or flagged connection; try another network. The `network:` lines in `tapete.log` (Windows: `%LOCALAPPDATA%\com.estigio.proxybuilder\logs\`) carry the full detail.
 - **On Android, "Install" opens a settings screen**: Android needs you to allow Tapete to install apps; allow it, go back and tap **Install** again.
 - **Update says it is unsupported**: you are running a build that did not come from an installer (dev build), or from a bare binary.
 - **Update asks for a password on Linux**: expected for `.deb`/`.rpm` (installed with `pkexec`).
 - **"Close Tapete?" appears when closing**: something would be lost or interrupted (a running job, an update downloading, unsaved changes in the card or in a window). Read the list: cancel to go back and finish or save, or "Close anyway".
 - **"A job is running"**: installing an update or freeing space is refused while a long job (export, resolving, OCR) runs or, for freeing space, while a game is open; wait or cancel it. With a game open on the table the update says "A game is open: finish it or leave the table to update.": end the game or leave the table (keeping it for later) and install.
 - **Dialog animations invisible in a VM or on a GPU-less screen**: run with `WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1` (see [Development Setup](Development-Setup)).
-- **Log file**: `proxy-builder.log` in the app log dir lists what the app did and each request it made.
+- **Log file**: `tapete.log` in the app log dir lists what the app did and each request it made.
 
 ## See also
 

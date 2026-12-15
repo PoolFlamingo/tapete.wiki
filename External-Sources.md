@@ -30,7 +30,7 @@ Decision and mechanism, layer by layer:
 2. **Redirects are re-checked.** `ExternalFetcher::new()` installs `Policy::custom`: more than 3 hops is an error; a redirect to an allowed URL is followed; to a disallowed one the redirect is *stopped*, so the 3xx response comes back and is reported as a failure (non-success status). `download_with` also re-checks the final `r.url()`.
 3. **Size cap, streamed.** The `Content-Length` header is checked first when present; then the body is read in chunks and the download is cut as soon as it would exceed `cap` (`InvalidInput`, `reason = too_big`). A server that lies about or omits the length cannot make the app buffer more than the cap.
 4. **Bytes are never stored as received.** Images pass through `sanitize_image()` (below): decode, then encode again. Catalogues are parsed and only the parsed data is kept; a downloaded file is only saved to disk if it parses (`CockatriceCatalog::read(&x)?` before `write_atomic`).
-5. **Integrity where a hash exists.** MTGJSON's zip is checked against the SHA-256 that MTGJSON publishes next to it; fixed-commit downloads of frame packs and fonts check a per-file SHA-256 from the shipped manifests (`src-tauri/assets/downloadable-packs.json`, `src-tauri/assets/free-fonts.json`, `src-tauri/crates/proxy-core/assets/frames/original/images.json`).
+5. **Integrity where a hash exists.** MTGJSON's zip is checked against the SHA-256 that MTGJSON publishes next to it; fixed-commit downloads of frame packs and fonts check a per-file SHA-256 from the shipped manifests (`src-tauri/assets/downloadable-packs.json`, `src-tauri/assets/free-fonts.json`, `src-tauri/crates/tapete-core/assets/frames/original/images.json`).
 6. **Fail soft.** Every optional source degrades to "no result" (empty list, `Err` logged with `tracing::warn!`) instead of breaking the main flow.
 
 ### The allow-list
@@ -42,7 +42,7 @@ Decision and mechanism, layer by layer:
 | `cdn.staticneo.com` | `/w/mtg/` | Token images that the catalogue links to |
 | `i.imgur.com` | `/` | Token images that the catalogue links to |
 | `api.magicthegathering.io` | `/v1/cards` | `mtgio.rs` |
-| `raw.githubusercontent.com` | `/PoolFlamingo/proxy-builder-packs/` | Downloadable frame packs (`design/downloadable_packs.rs`) |
+| `raw.githubusercontent.com` | `/PoolFlamingo/tapete-packs/` | Downloadable frame packs (`design/downloadable_packs.rs`) |
 | `mtgjson.com` | `/api/v5/` | `mtgjson.rs` |
 | `tweakcn.com` | `/r/themes/` | Theme import (`themes.rs`) |
 | `fonts.googleapis.com` | `/css` | Theme fonts, CSS (`download_as_browser`) |
@@ -76,7 +76,7 @@ Constants: `MAX_IMAGE` = 15 MiB, `MAX_SIDE` = 12 000 px, `LARGE_PNG` = 2 MiB, ou
 ### `sanitize_image(bytes)` - re-encoding
 
 1. `imagesize::blob_size` reads the header only; failure -> `ErrorCode::Image` (`reason = not_an_image`); either side above 12 000 px -> `Image` (`image_too_big`), so a decompression bomb is rejected before decoding.
-2. `decode::decode` (from `proxy-core::imaging`) fully decodes it to RGBA.
+2. `decode::decode` (from `tapete-core::imaging`) fully decodes it to RGBA.
 3. If the input was a JPEG (magic bytes `FF D8`), or it is "big" (more than 2 MiB or taller than 1500 px): resize to 745 x 1040 with Lanczos3 when larger than that, and encode **JPEG quality 95**.
 4. Otherwise encode as **PNG**.
 
@@ -97,7 +97,7 @@ Cockatrice's `Magic-Token` repository (`tokens.xml`) lists roughly a thousand to
 
 | Place | How |
 |---|---|
-| "Add card" search and variants | `card_search` / `card_prints` append `CardSummary` rows with `source = Cockatrice` (thumbnail through `pbimg://.../t/`, downloaded by the protocol handler via `ExternalFetcher`). Only for English / unset language and not in high-res-only mode, since Cockatrice images are not high resolution. |
+| "Add card" search and variants | `card_search` / `card_prints` append `CardSummary` rows with `source = Cockatrice` (thumbnail through `tapimg://.../t/`, downloaded by the protocol handler via `ExternalFetcher`). Only for English / unset language and not in high-res-only mode, since Cockatrice images are not high resolution. |
 | Resolving a list | `ResolveStore::external_by_name` (a line Scryfall could not find but Cockatrice has by exact name) and `externals_created_by` (tokens created by the deck's cards, when "add tokens" is on). Implemented in `InApp` in `commands/cards.rs`. |
 | "Detect tokens" | `deck_tokens_detect` also proposes Cockatrice tokens created by cards in the deck, skipping names already present. |
 | Linking own images | `identify.rs` adds exact-name Cockatrice matches to the candidate list; `card_link_external` returns the `CardMeta` for linking ([Card-Identification-and-OCR](Card-Identification-and-OCR)). |
@@ -160,7 +160,7 @@ Callers: `resolve.rs` step 1b (via `ResolveStore::english_name`, using the first
 
 - New downloadable resource: add its host/prefix to `ALLOWED` (test it in `only_listed_urls`), use `ExternalFetcher::download` with an explicit cap, never write the raw bytes: parse them, or pin and verify a SHA-256.
 - New image source: always route bytes through `sanitize_image` before `blobs.put_bytes`.
-- New card source: add a `CardSourceKind` variant (`src-tauri/crates/proxy-core/src/model.rs`), mirror `cockatrice_card` / `cockatrice_meta` / `cockatrice_summary`, and extend `card_fetch_external` and `card_link_external`.
+- New card source: add a `CardSourceKind` variant (`src-tauri/crates/tapete-core/src/model.rs`), mirror `cockatrice_card` / `cockatrice_meta` / `cockatrice_summary`, and extend `card_fetch_external` and `card_link_external`.
 
 ## See also
 

@@ -10,16 +10,16 @@ All frontend state lives in [Zustand](https://github.com/pmndrs/zustand) stores.
 |---|---|---|---|
 | `useDeck` | `src/stores/deck-store.ts` | Rust (SQLite) via `deck_save`, debounced autosave | The open deck, undo/redo history, save state. |
 | `usePlan` | `src/stores/plan-store.ts` | none (derived) | The `PagePlan` computed by Rust for the open deck. |
-| `useUi` | `src/stores/ui-store.ts` | `localStorage` key `proxybuilder.preferencias` (preferences subset only) | View, zoom, selection, open dialog, open tutorial, last action, list preferences. |
+| `useUi` | `src/stores/ui-store.ts` | `localStorage` key `tapete.preferencias` (preferences subset only) | View, zoom, selection, open dialog, open tutorial, last action, list preferences. |
 | `useJob` | `src/stores/job-store.ts` | none | The one long job in flight (resolve a list, export a PDF, complete a design language or prepare the game table). |
 | `useUpdate` | `src/stores/update-store.ts` | none | In-app update state machine. |
 | `useEditing` | `src/stores/editing-store.ts` | none | The card being designed, when it has unsaved changes, and how to save it. |
 | `useTable` | `src/stores/table-store.ts` | none (the game lives in Rust) | The game table's view as Rust sends it, patched in place, plus screen-only selection, hover, inspection and log. |
 | `useScreen` | `src/features/table/screen.ts` | none | Game table screen state: open table dialog, target mode, drag in progress, zone under the pointer. |
-| `useInstalledThemes` | `src/lib/installed-themes.ts` | `localStorage` key `proxybuilder.temasInstalados` (mirror) | Installed tweakcn themes; see [Themes and Skins](Themes-and-Skins). |
+| `useInstalledThemes` | `src/lib/installed-themes.ts` | `localStorage` key `tapete.temasInstalados` (mirror) | Installed tweakcn themes; see [Themes and Skins](Themes-and-Skins). |
 | `useIcons` | `src/stores/icons-store.ts` | none (Rust keeps chosen icons on disk) | Data of the Iconify icons that are not bundled, fetched in batches through `icons_data`; see [Icons](Icons). |
 | `useFriends` | `src/stores/friends-store.ts` | none (Rust keeps everything; the state arrives with `friends://state`) | The last `FriendsState` from Rust, whether the "Friends" dialog is open and which conversation, and two hand-overs: `join` (a game code from an accepted invitation or link, picked up by "Join with a code") and `add` (a friend code from a link, picked up by "Add"). `startFriends()` loads and subscribes once; `pendingItems()` counts unread messages plus incoming requests for the badges ([Friends and Messages](Friends-and-Messages)). |
-| `useLibrary`, `useLibraryPrefs`, `useLibraryFilters` | `src/features/library/store.ts`, `preferences.ts` | Rust for data; `proxybuilder.biblioteca` for view prefs; filters not persisted | Library data and view; see [Deck Library](Deck-Library). |
+| `useLibrary`, `useLibraryPrefs`, `useLibraryFilters` | `src/features/library/store.ts`, `preferences.ts` | Rust for data; `tapete.biblioteca` for view prefs; filters not persisted | Library data and view; see [Deck Library](Deck-Library). |
 | `useOriginalFrames`, `useDownloadablePacks` | `src/features/design/original-frames.ts`, `downloadable-packs.ts` | none | Download status/progress of downloadable frame packs; see [Frame Packs](Frame-Packs). |
 
 Theme and language state are **not** Zustand: they are React contexts (`ThemeProvider`, `LanguageProvider`) backed by `localStorage`; see [Themes and Skins](Themes-and-Skins) and [Internationalization](Internationalization).
@@ -36,7 +36,7 @@ flowchart LR
     R -->|"PagePlan"| PL["usePlan"]
     PL --> PV["PreviewPane / footer"]
     UI -->|"select, open, setZoom"| UIS["useUi"]
-    UIS -->|"localStorage proxybuilder.preferencias"| LS[("localStorage")]
+    UIS -->|"localStorage tapete.preferencias"| LS[("localStorage")]
     UI -->|"start / advance / finish"| TS["useJob"]
     R -->|"events resolve:// export://"| LT["runJob (lib/jobs.ts)"]
     LT --> TS
@@ -107,7 +107,7 @@ Some jobs write the **open** deck in the database from Rust: replacing it with a
 2. **During** the loan: the autosave does not write that deck (it re-schedules itself), and `saveNow` (closing the window, switching deck) does nothing on a replace and, on a completion, saves the person's changes mixed with what Rust has already written (`mergeCards` over a fresh `deck_open`).
 3. **After** (the `ReturnDeck` call, in a `finally`, whether the job went well or not; calling it twice does nothing): `deck_open` again. With `keepExisting: false` (replace) the screen loads Rust's deck **without history**: the old undo steps belong to a deck that no longer exists. With `keepExisting: true` (complete) it loads Rust's deck as is if the person changed nothing meanwhile, and otherwise `refreshCards` mixes: the downloaded images come in and the person's changes stay, outside the undo history. If the deck cannot be read any more, the screen keeps what it has.
 
-Callers: `features/transfer/receive.tsx` (offer answered with "Replace the one here"), `features/transfer/import-dialog.tsx` (importing a `.pbdeck` over an existing deck) and `features/transfer/images.ts` (`keepExisting: true`). Tests in `deck-store-open.test.ts`.
+Callers: `features/transfer/receive.tsx` (offer answered with "Replace the one here"), `features/transfer/import-dialog.tsx` (importing a `.tapdeck` over an existing deck) and `features/transfer/images.ts` (`keepExisting: true`). Tests in `deck-store-open.test.ts`.
 
 Undo shortcuts (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`) are registered in `useInitialDeck` and skip focused inputs/textareas/contenteditable so text fields keep their own undo.
 
@@ -143,7 +143,7 @@ Two groups of fields in one store.
 
 | Field | Default | Meaning |
 |---|---|---|
-| `lang` | `"en"` | Language used to fetch **card printings** (Scryfall language code: `en es fr de it pt ja ko ru zhs zht`, the list `SCRYFALL_LANGUAGES` of `src/lib/languages.ts`). This is *not* the interface language (that is `proxybuilder.lang`, see [Internationalization](Internationalization)). Sent as `ResolveOptions.lang` and used by the add-card dialog. |
+| `lang` | `"en"` | Language used to fetch **card printings** (Scryfall language code: `en es fr de it pt ja ko ru zhs zht`, the list `SCRYFALL_LANGUAGES` of `src/lib/languages.ts`). This is *not* the interface language (that is `tapete.lang`, see [Internationalization](Internationalization)). Sent as `ResolveOptions.lang` and used by the add-card dialog. |
 | `imagePolicy` | `"withImage"` | `ImagePolicy` = `bestAvailable` / `withImage` / `highresOnly`: which printing is chosen when the list gives no set. |
 | `addTokens` | `false` | Add related tokens when resolving a list. |
 | `previewQuality` | `488` | Preview thumbnail width (`ThumbnailWidth`; the selector offers 244 / 488 / 672 / 745). Screen only; the PDF always uses export resolution. |
@@ -217,7 +217,7 @@ Rules: it never recomputes what Rust decides (who sees what, positions); selecto
 ## Area stores worth knowing
 
 - `useLibrary` (`src/features/library/store.ts`): `decks`, `details` (per-deck computed details), `tags`; every action calls Rust (`deck_tags_set`, `deck_pin`, `deck_lang_set`, `deck_notes_set`, `deck_cover_set`, tag CRUD) and then re-reads (`refresh`). `load()` begins with `saveNow()` so the library never shows stale data for the open deck. Details in [Deck Library](Deck-Library).
-- `useLibraryPrefs`: view (`grid`/`list`), sort, direction, grouping, card size, sidebar, favourites-first; persisted under `proxybuilder.biblioteca`. `useLibraryFilters`: filters, intentionally **not** remembered.
+- `useLibraryPrefs`: view (`grid`/`list`), sort, direction, grouping, card size, sidebar, favourites-first; persisted under `tapete.biblioteca`. `useLibraryFilters`: filters, intentionally **not** remembered.
 - `useScreen` (`src/features/table/screen.ts`): the table's open dialog (`TableDialog`, one at a time), the target mode (`TargetingMode`: `attach`, `arrow` or `note`: pin a note to the next battlefield card clicked), the drag in progress (`Drag`, which the dragged copy follows without waiting for Rust; the large view hides while it is set), the zone under the pointer (so library shortcuts work) and `playmatChanged`, a counter `notifyPlaymat()` raises when the mat dialog saves, so the board reads the mat again, and `resizing`, true while the board is being resized (cleared 200 ms after the last size change) so cards jump to their new place instead of sliding. `askNumber` opens the number prompt.
 - `useChat` (`src/stores/chat-store.ts`): the table's chat on this screen only — `muted` (players muted *for me*; the event still travels), `bubbles` (the last message or notice of each player, for `BUBBLE_MS`), `unreadCount` (unread counter of the tab) and `clear()` when the table closes. `useReplay` (`src/stores/replay-store.ts`): the replay in progress (`isActive`: `ReplayView` or `null`) and how its cards animate (`animateMs`, `jumps`; playing and speed are local to the replay bar); while it is set the table is read-only. `useScreen` also keeps the side `panel` (`log`, `chat`, `notes` or none) and `PANEL_WIDTH`.
 - `useOriginalFrames` / `useDownloadablePacks`: `info`/`list`, `progress`, and a `version` counter that increments after a successful download so lists of packs re-fetch.
@@ -228,20 +228,20 @@ Rules: it never recomputes what Rust decides (who sees what, positions); selecto
 |---|---|---|
 | Rust `app_settings` | `last_deck_id` | `deck-store.ts` (`openInitialDeck`, `openDeck`) |
 | Rust `app_settings` | `import_folder`, `export_folder` (`carpeta_importar`, `carpeta_exportar` before migration 0014) | `commands/folders.rs` via `lib/dialogs.ts` |
-| `localStorage` | `proxybuilder.preferencias` | `useUi` |
-| `localStorage` | `proxybuilder.lang` | `LanguageProvider` |
+| `localStorage` | `tapete.preferencias` | `useUi` |
+| `localStorage` | `tapete.lang` | `LanguageProvider` |
 | `localStorage` | `proxybuilder.theme`, `.mode`, `.scale`, `.skin`, `.bg`, `.material`, `.blur`, `.noise`, `.shadow`, `.fxSidebar`, `.heraFiligree`, `.smoothScroll` | `ThemeProvider` |
-| `localStorage` | `proxybuilder.temasInstalados` | `lib/installed-themes.ts` |
-| `localStorage` | `proxybuilder.biblioteca` | `useLibraryPrefs` |
-| `localStorage` | `proxybuilder.paneles`, `proxybuilder.panel-lista`, `proxybuilder.paneles.disenar` | `react-resizable-panels` layouts |
-| `localStorage` | `proxybuilder.seccion.<id>` | `FieldSection` collapsed state |
-| `localStorage` | `proxybuilder.disenar.coleccion` | last collection used for new design drafts (`features/design/use-draft.ts`) |
-| `localStorage` | `proxybuilder.mesa.nombre` | the player name of the game table (`features/table/entry.tsx`) |
+| `localStorage` | `tapete.temasInstalados` | `lib/installed-themes.ts` |
+| `localStorage` | `tapete.biblioteca` | `useLibraryPrefs` |
+| `localStorage` | `tapete.paneles`, `tapete.panel-lista`, `tapete.paneles.disenar` | `react-resizable-panels` layouts |
+| `localStorage` | `tapete.seccion.<id>` | `FieldSection` collapsed state |
+| `localStorage` | `tapete.disenar.coleccion` | last collection used for new design drafts (`features/design/use-draft.ts`) |
+| `localStorage` | `tapete.mesa.nombre` | the player name of the game table (`features/table/entry.tsx`) |
 | Rust `app_settings` | `table.playmat.<deck id>`, `table.playmat` | the mats of the game table (`src-tauri/src/table/playmat.rs`) |
 
 Rule of thumb: anything a deck depends on goes in the deck (Rust); anything that is a per-machine convenience goes in `localStorage` wrapped in `try/catch`; anything Rust needs to remember across sessions (last deck, last folders) goes in `app_settings`.
 
-The `localStorage` keys keep their `proxybuilder.*` names for good, but the field names and values inside are English since 4.1.2. Each store passes what it parsed through `src/lib/stored-prefs.ts`, which renames what 4.1 wrote (`src/lib/__tests__/compat-4.1/preferences.test.ts`).
+The `localStorage` keys moved from `proxybuilder.*` to `tapete.*` in 4.3: `src/lib/storage-keys.ts` moves them once, when the module loads, and a store that reads while loading imports it first. The theme's keep the earlier prefix because they belong to `theme-provider.tsx`, which is read-only. The field names and values inside are English since 4.1.2. Each store passes what it parsed through `src/lib/stored-prefs.ts`, which renames what 4.1 wrote (`src/lib/__tests__/compat-4.1/preferences.test.ts`).
 
 ## Tests that guard the stores
 

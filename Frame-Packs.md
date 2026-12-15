@@ -11,9 +11,9 @@ The user-facing description of the format is `docs/frame-packs.md`; this page re
 ```mermaid
 flowchart LR
   subgraph Sources
-    B["builtin: embedded in proxy-core (include_str!)"]
+    B["builtin: embedded in tapete-core (include_str!)"]
     O["Original: Card Conjurer PNGs, pinned commit"]
-    D["Downloadable: proxy-builder-packs repo, pinned commit"]
+    D["Downloadable: tapete-packs repo, pinned commit"]
     U["User import: folder or .zip"]
   end
   B --> P["Pack::factory_default"]
@@ -32,9 +32,9 @@ Code map:
 
 | What | Where |
 |---|---|
-| Format, validation, builtin and Original definitions | `src-tauri/crates/proxy-core/src/design/pack.rs` (`Pack`, `PackDef`, `StyleDef`, `Layer`, `Condition`, `FrameSlot`, `PackError`, `PACK_VERSION`, `BUILTIN`, `ORIGINAL`, `ORIGINAL_IMAGES`) |
-| Builtin pack files | `src-tauri/crates/proxy-core/assets/frames/builtin/` (`pack.json` plus SVGs per style and `layouts/`) |
-| Original definition and PNG list | `src-tauri/crates/proxy-core/assets/frames/original/` (`pack.json`, 4 SVGs, `images.json`) |
+| Format, validation, builtin and Original definitions | `src-tauri/crates/tapete-core/src/design/pack.rs` (`Pack`, `PackDef`, `StyleDef`, `Layer`, `Condition`, `FrameSlot`, `PackError`, `PACK_VERSION`, `BUILTIN`, `ORIGINAL`, `ORIGINAL_IMAGES`) |
+| Builtin pack files | `src-tauri/crates/tapete-core/assets/frames/builtin/` (`pack.json` plus SVGs per style and `layouts/`) |
+| Original definition and PNG list | `src-tauri/crates/tapete-core/assets/frames/original/` (`pack.json`, 4 SVGs, `images.json`) |
 | Loading/import/removal, `PackInfo` | `src-tauri/src/design/resources.rs` |
 | Original downloader | `src-tauri/src/design/original.rs` |
 | Downloadable packs | `src-tauri/src/design/downloadable_packs.rs`, manifest `src-tauri/assets/downloadable-packs.json` |
@@ -58,7 +58,7 @@ Only `.json`, `.svg` and `.png` files are read (`resources.rs` → `content_kind
 
 ## Versions 1 to 3
 
-Version 4 is the first with English identifiers. Version 1 was the first format, 2 added own styles, variants, symbols, labels, text colours, background layers, `pixel` scaling and blends, and 3 added `from`, `mask` and the condition on the rules box. Their names were Spanish. They are still read and paint exactly as before; nothing has to be converted, and `version` says which names a pack uses. The reading lives in `proxy-core/src/design/pack_legacy.rs` (`ENGLISH_VERSION`):
+Version 4 is the first with English identifiers. Version 1 was the first format, 2 added own styles, variants, symbols, labels, text colours, background layers, `pixel` scaling and blends, and 3 added `from`, `mask` and the condition on the rules box. Their names were Spanish. They are still read and paint exactly as before; nothing has to be converted, and `version` says which names a pack uses. The reading lives in `tapete-core/src/design/pack_legacy.rs` (`ENGLISH_VERSION`):
 
 - Field names and values are accepted under both names (serde aliases in `pack.rs`).
 - The identifiers of a pack of version 1 to 3 (slots and font roles, layout names, label contents) are renamed as it is loaded (`upgrade`), so the engine only knows the version 4 names. A version 4 name used in such a pack meant nothing there, and still does not.
@@ -66,7 +66,7 @@ Version 4 is the first with English identifiers. Version 1 was the first format,
 - A house file the version 4 layouts renamed (`HOUSE_FILES`): an older pack with its own file at the old path keeps winning over the house one.
 - Style and variant ids belong to the pack and are not renamed, except the ones Tapete's own packs changed (`STYLES`): in `balatro`, `tierra`, `planeta`, `espectral` and `vale` are now `land`, `planet`, `spectral` and `voucher`; in `original`, `ficha` is now `token`. Decks and collections keep whichever id they stored, and both ids work with both the old and the new pack, in those two packs only.
 
-The full table of old and new names is in `docs/frame-packs.md`. The compatibility is checked by `proxy-core/tests/frame_packs.rs`.
+The full table of old and new names is in `docs/frame-packs.md`. The compatibility is checked by `tapete-core/tests/frame_packs.rs`.
 
 ## Loading and validation
 
@@ -263,7 +263,7 @@ Resolution order (`render::style_for`): own style from the pack (else warning `S
 
 ## The builtin pack
 
-Location: `src-tauri/crates/proxy-core/assets/frames/builtin/`, embedded with `include_str!` through the `file!` macro (`BUILTIN` list in `pack.rs`), so it is part of the binary. `Pack::factory_default()` builds it; `Pack::shared_factory_default()` caches one copy for fallbacks.
+Location: `src-tauri/crates/tapete-core/assets/frames/builtin/`, embedded with `include_str!` through the `file!` macro (`BUILTIN` list in `pack.rs`), so it is part of the binary. `Pack::factory_default()` builds it; `Pack::shared_factory_default()` caches one copy for fallbacks.
 
 - Id `builtin`, version 4, nine palettes, fonts Spectral (titles, type, rules, P/T, ribbon) and Montserrat (footer).
 - Four styles: `borderless` (art 63 x 83 with a growing rules box `bottom 83, minHeight 12, maxHeight 27.4, typeBar 6`, art window with a 6 mm radius rounded at the bottom, crown, ribbon, title bar and P/T SVGs; layouts `token`, `tall`), `extended` and `classic` (frame SVGs `frame.svg` / `frame-tall.svg`; layouts `token`, `tall`), `fullArt` (landscape basics: strip plus colour symbol, no layouts).
@@ -275,7 +275,7 @@ Location: `src-tauri/crates/proxy-core/assets/frames/builtin/`, embedded with `i
 
 Decision: the M15 image frames from the Card Conjurer project are **not shipped** in the repository or installers. They are downloaded on first use and verified.
 
-- Definition: `proxy-core/assets/frames/original/pack.json` (id `original`, version 4, `origin` = Card Conjurer), four SVGs (`ribbon.svg`, `crown-cover.svg`, `box-boost.svg`, `footer-shadow.svg`; the Spanish files an older definition left on disk are removed when it is rewritten) and `images.json`: `{ commit, base, images: { path: sha256 } }`. Currently 53 PNGs (about 37 MB) under `m15/regular` (8 frames, 8 P/T, masks `m15MaskTitle.png` and `m15MaskType.png`), `m15/new/extended` (8), `m15/borderless` (9), `m15/crowns` (18), pinned to a 40-hex commit of the public repository, base `img/frames/`.
+- Definition: `tapete-core/assets/frames/original/pack.json` (id `original`, version 4, `origin` = Card Conjurer), four SVGs (`ribbon.svg`, `crown-cover.svg`, `box-boost.svg`, `footer-shadow.svg`; the Spanish files an older definition left on disk are removed when it is rewritten) and `images.json`: `{ commit, base, images: { path: sha256 } }`. Currently 53 PNGs (about 37 MB) under `m15/regular` (8 frames, 8 P/T, masks `m15MaskTitle.png` and `m15MaskType.png`), `m15/new/extended` (8), `m15/borderless` (9), `m15/crowns` (18), pinned to a 40-hex commit of the public repository, base `img/frames/`.
 - Three styles that share the classic's marble bars and parchment, so a deck looks consistent whichever style each card uses. Decision: Card Conjurer's own extended and borderless frames are smoother (dark translucent type bar, translucent plates with no grain), so the pieces that carry the texture are borrowed from the regular frame with `mask` and `from`:
   - `classic`: regular M15 frame (`m15/regular/m15Frame{color}.png`), `defaultBox: light`.
   - `extended`: `m15/new/extended/{color}.png` (letters `w u b r g m a l`; colourless uses `a` like the classic uses `A`), art from y 7.4 mm to under the type bar, full width; the regular frame masked with `m15MaskType.png` on top for a marble type bar; the **floating** crown (there are no side borders under the title for the regular crown to rest on); the classic's P/T box and text colours. With the legendary crown (`when.crown`) the top piece of that PNG (frame rim) would peek out around the crown, so the top 12 mm are drawn in pieces: the side glows (`x` 0–2.3 and 60.7–63), a one-column stretch of each glow over the gap next to the crown (`from` 0.1 mm wide, `area` 1.1 mm wide, so the glow continues without the rim), and the middle (3.4–59.6); the same layer without corona (`when.crown: false`) is drawn whole. Without this, thin vertical slivers and a faint column showed beside the crown on legendary cards (most visible on planeswalkers).
@@ -285,7 +285,7 @@ Decision: the M15 image frames from the Card Conjurer project are **not shipped*
 - Download (`original.rs`): URL = `https://raw.githubusercontent.com/Investigamer/cardconjurer/<commit>/<base><path>`. `download` always rewrites the definition files with the version embedded in the app, lists the images whose on-disk SHA-256 does not match (`pending`/`matches_hash`), fetches those one by one, **rejects any file whose SHA-256 differs** (`ErrorCode::Network` with `file`), writes atomically into `app_data_dir/frames/original/`, reports progress, and calls `reload_pack("original")`. Progress event: `original://progress` with `{ done, total }`. `info()` returns `OriginalInfo { ready, missing, total }`.
 - `read_packs` calls `original::refresh_definition` on every start so the pack definition on disk always matches the app version even if the images were downloaded long ago.
 - A newer app may ask for images an older one did not download (the extended style's). `read_packs` and `reload_pack` load this pack with `original::load`: if the full pack fails, it keeps only the styles that load on their own, so the missing ones fall back to the builtin pack instead of the whole Original pack disappearing. At startup `lib.rs` spawns `original::complete`, which downloads whatever is pending when the folder already has a `pack.json` (never on a fresh install: that stays opt-in). Without network it only logs a warning and retries on the next start or when the user picks the pack.
-- Tests (`original.rs`): the list is well formed (40-char commit, trailing-slash base, more than 40 images, `.png` paths without `..`, 64-char hashes); a file with another hash is rejected; an old definition is rewritten; nothing downloaded means all pending; without the newer images the pack loads without the extended style (`without_new_images_loads_without_that_style`). `live_tests` (ignored) downloads for real. In `proxy-core`, `original_pack_is_valid_with_its_images` checks the image list is exactly what the layers ask for, masks included.
+- Tests (`original.rs`): the list is well formed (40-char commit, trailing-slash base, more than 40 images, `.png` paths without `..`, 64-char hashes); a file with another hash is rejected; an old definition is rewritten; nothing downloaded means all pending; without the newer images the pack loads without the extended style (`without_new_images_loads_without_that_style`). `live_tests` (ignored) downloads for real. In `tapete-core`, `original_pack_is_valid_with_its_images` checks the image list is exactly what the layers ask for, masks included.
 
 ## Downloadable packs
 
@@ -295,7 +295,7 @@ Manifest shape (`Manifest { repo, packs: Vec<DownloadablePack> }`):
 
 | Field | Meaning |
 |---|---|
-| `repo` | `https://raw.githubusercontent.com/PoolFlamingo/proxy-builder-packs` |
+| `repo` | `https://raw.githubusercontent.com/PoolFlamingo/tapete-packs` |
 | `packs[].id`, `name` | pack id (also the install directory) and display name |
 | `commit` | 40-hex commit of the packs repo; every URL is `<repo>/<commit>/<folder><path>` |
 | `folder` | pack folder inside the repo (`balatro/`) |
@@ -305,14 +305,14 @@ Manifest shape (`Manifest { repo, packs: Vec<DownloadablePack> }`):
 
 Behaviour:
 
-- `list(state)` returns `DownloadablePackInfo { id, name, ready, missing, total, bytes, extras }` for each pack that is `is_available`: its commit must be a real 40-hex hash (`is_published`), or, in debug builds only (`cfg!(debug_assertions)`), `PB_PACKS_LOCAL` must be set. `ready` means everything on disk matches its hash and the pack is loaded; `extras` is only listed once ready.
+- `list(state)` returns `DownloadablePackInfo { id, name, ready, missing, total, bytes, extras }` for each pack that is `is_available`: its commit must be a real 40-hex hash (`is_published`), or, in debug builds only (`cfg!(debug_assertions)`), `TAPETE_PACKS_LOCAL` must be set. `ready` means everything on disk matches its hash and the pack is loaded; `extras` is only listed once ready.
 - `download(state, id, progress)`: computes pending tasks (files plus extras whose on-disk hash differs) and missing fonts (font id equals file hash, compared with the imported fonts), downloads each through `state.external.fetch(url, MAX_IMAGE)` (15 MiB cap), verifies the hash (`matches_hash`; a mismatch is `ErrorCode::Network` with `file`), writes atomically, imports fonts with `import_font_data` and stores each licence under `fonts/licenses/<stem>-LICENSE.txt`, then `remove_leftovers` deletes anything in the pack and extras folders that the new manifest no longer lists (old paths, leftover `.part` files), and finally `reload_pack`. A second run with nothing changed downloads nothing (`total == 0`), so upgrading to a new pack version fetches only changed files.
 - `complete(state)`: spawned from `setup` after `original::complete`. A pack that is already installed (its `pack.json` is on disk) but whose files differ from this app's manifest (pack files by hash, extras by presence) is brought up to date with `download`; a pack that was never downloaded is left alone. Without it, a pack update shipped with a new app version would stay at the old files until the user pressed «Download» again.
 - `missing(state, packs)` and `deck_packs(deck, collections)`: a deck that arrives from another device (or a collection) can ask for packs that were never downloaded here; `snapshot` then silently paints those cards with the builtin pack. `deck_packs` lists the pack of every designed card and of every face with its own frame (after the collection, via `effective_of`); `missing` keeps the ones that are not loaded and can be downloaded: "original" (`original: true`, downloaded with `original_download`) or a pack of the manifest (`pack_downloadable_download`). A pack imported by hand on another device is not listed, since there is nowhere to download it from. The command `packs_missing(deck_id)` returns them as `MissingPack { id, name, original }` and the screen shows `MissingPacksNotice` (`src/features/design/missing-packs-notice.tsx`): a warning with a «Download» button, above the preview in the designer and among the start buttons of the table entry. Nothing is downloaded without that click (mobile data); when the download finishes, the `version` of the Original and downloadable stores goes up, the packs are listed again and the cards repaint with their frame.
 - Where they are downloaded by hand: the «Frame packs» tab of «Fonts, frames and symbols» in the designer (tablet and desktop), the «Frame pack» selector of a card or a collection (it lists the missing ones as «… (download)»), and the «Frame packs» section of Settings (`src/features/settings/frame-packs.tsx`, `FramePackSettings`), which reuses `OriginalsRow` and `DownloadableRows` from `resources-dialog.tsx` and is the fixed place on mobile, where the resources and collections dialogs are not shown.
 - Locations: pack in `app_data_dir/frames/<id>/`, extras in `app_data_dir/packs-extras/<id>/` (kept apart so they do not load with the pack).
 - Extras: `extra_by_index` (bytes to display, hash re-checked), `use_extra` / `extra_path` (to the blob store so the extra can be a card back or a custom card; the `pack_extra_use` command).
-- Dev override: with `PB_PACKS_LOCAL=<folder of the packs repo>` (debug builds only), files are read from that folder instead of the network; hashes are still checked.
+- Dev override: with `TAPETE_PACKS_LOCAL=<folder of the packs repo>` (debug builds only), files are read from that folder instead of the network; hashes are still checked.
 - Events: `packs://progress` with `{ id, done, total }`. UI: `src/features/design/downloadable-packs.ts` (`useDownloadablePacks`).
 - Tests: `manifest_parses` (repo URL shape, `pack.json` present, 64-char hashes, and each file URL passes the allowlist `allowed_url`), `mismatched_hash_is_rejected`, `previous_version_leftovers_are_removed`; ignored `balatro_live` downloads and checks 7 own styles.
 
@@ -337,7 +337,7 @@ Credits are in the pack's `CREDITS.md`. The original templates and sample cards 
 
 ## The pack authoring repository
 
-Pack content is built and versioned in a separate repository, cloned next to this one (`tapete-app-packs`, published as `PoolFlamingo/tapete-packs`; the app still downloads it by its previous path `PoolFlamingo/proxy-builder-packs`, which GitHub redirects). It has its own working sessions and history, and the app only ever sees it through the manifest. Layout of the repo:
+Pack content is built and versioned in a separate repository, cloned next to this one (`tapete-app-packs`, published as `PoolFlamingo/tapete-packs`; copies up to 4.2 download it by its earlier path, `PoolFlamingo/proxy-builder-packs`, which GitHub still serves). It has its own working sessions and history, and the app only ever sees it through the manifest. Layout of the repo:
 
 ```
 tapete-app-packs/
@@ -369,7 +369,7 @@ Publishing a new pack version:
 3. Run the app's tests (`manifest_parses`) and, optionally, the ignored `balatro_live`.
 4. Ship an app release; players get the new files the next time they open the pack download (only changed files are fetched).
 
-During development use `PB_PACKS_LOCAL` with a placeholder (non-40-hex) commit in the manifest to test before pushing. The engine-side tests that need the pack contents (`balatro_with_its_images`, `balatro_matrix`, `balatro_against_the_author`) take the pack folder through `PB_BALATRO` (see [Designer-Engine](Designer-Engine#golden-tests)).
+During development use `TAPETE_PACKS_LOCAL` with a placeholder (non-40-hex) commit in the manifest to test before pushing. The engine-side tests that need the pack contents (`balatro_with_its_images`, `balatro_matrix`, `balatro_against_the_author`) take the pack folder through `TAPETE_BALATRO` (see [Designer-Engine](Designer-Engine#golden-tests)).
 
 ## Free fonts catalogue
 
@@ -383,22 +383,22 @@ Flow (`free_fonts.rs`):
 
 - `list(state)`: `FreeFont { id, family, usage, italic, downloaded, bytes }`; `downloaded` when every file's SHA-256 is already among the imported fonts (font id equals file hash).
 - `download(state, id)`: for each file not yet present, fetch `https://raw.githubusercontent.com/google/fonts/<commit>/ofl/<path>`, require the pinned SHA-256, import with `import_font_data(data, "ttf")` (stored as `fonts/<sha256>.ttf`), then fetch and verify the licence and write it to `fonts/licenses/<id>-OFL.txt`. Any mismatch aborts with `ErrorCode::Network`.
-- Tests: `catalog_is_well_formed` (40-char commit, at least 10 families, unique ids, each path starts with its id and ends `.ttf` with no `..`, 64-char hashes, licence ends `OFL.txt`), `before_download_none_is_present`; ignored `files_match_the_catalog` (needs `PB_GF`, a local copy of the Google Fonts repo; checks hashes and that each file registers the declared family) and `live_tests`.
-- Adding a family: copy its files and licence from the Google Fonts repo at the (pinned or a new) commit, compute SHA-256 and size, add an entry, add a preview PNG, run the ignored hash test with `PB_GF`. If the commit changes, **every** entry must still match that commit.
+- Tests: `catalog_is_well_formed` (40-char commit, at least 10 families, unique ids, each path starts with its id and ends `.ttf` with no `..`, 64-char hashes, licence ends `OFL.txt`), `before_download_none_is_present`; ignored `files_match_the_catalog` (needs `TAPETE_GF`, a local copy of the Google Fonts repo; checks hashes and that each file registers the declared family) and `live_tests`.
+- Adding a family: copy its files and licence from the Google Fonts repo at the (pinned or a new) commit, compute SHA-256 and size, add an entry, add a preview PNG, run the ignored hash test with `TAPETE_GF`. If the commit changes, **every** entry must still match that commit.
 
 ## Security model
 
 - **Pinned content.** All remote pack content is addressed by a full commit hash and verified by a SHA-256 stored in the app binary (`images.json`, `downloadable-packs.json`, `free-fonts.json`). A force-pushed branch, a changed file or a tampered response is rejected (`ErrorCode::Network`), so a compromised host cannot inject images or fonts.
 - **Atomic writes.** Files are written through `write_atomic` (temp then rename), so a crash leaves no half file that could pass as complete; the next run re-checks hashes.
-- **Allowlist for the packs repo.** `downloadable_packs.rs` goes through `state.external` (`sources::ExternalFetcher`), which only accepts the closed list `ALLOWED` in `src-tauri/src/sources/mod.rs` (the packs repo entry is `raw.githubusercontent.com` with path prefix `/PoolFlamingo/proxy-builder-packs/`), re-checks every redirect and caps each download at `MAX_IMAGE` (15 MiB). A unit test asserts every manifest URL passes the list.
+- **Allowlist for the packs repo.** `downloadable_packs.rs` goes through `state.external` (`sources::ExternalFetcher`), which only accepts the closed list `ALLOWED` in `src-tauri/src/sources/mod.rs` (the packs repo entry is `raw.githubusercontent.com` with path prefix `/PoolFlamingo/tapete-packs/`), re-checks every redirect and caps each download at `MAX_IMAGE` (15 MiB). A unit test asserts every manifest URL passes the list.
 - **Original and fonts.** `original.rs`, `free_fonts.rs` and `cjk_fonts.rs` (the CJK fonts, catalogue `src-tauri/assets/cjk-fonts.json`, see [Designer-App-Layer](Designer-App-Layer)) use their own `reqwest` client with compile-time fixed repository URLs (Card Conjurer, Google Fonts) and the pinned hashes, not the `ExternalFetcher` allowlist. Their URL prefixes are not user-controllable.
-- **Web view.** Pack content is fetched by Rust; the web view never goes to the network (its CSP in `tauri.conf.json` only allows `connect-src` to the IPC endpoints), it only displays rendered images via `pbimg://`. See [Architecture](Architecture) and [External-Sources](External-Sources).
+- **Web view.** Pack content is fetched by Rust; the web view never goes to the network (its CSP in `tauri.conf.json` only allows `connect-src` to the IPC endpoints), it only displays rendered images via `tapimg://`. See [Architecture](Architecture) and [External-Sources](External-Sources).
 - **User packs.** Only `.json`, `.svg`, `.png` are read; size caps apply to zips; the id is sanitised and `builtin` is reserved; paths containing `..` are skipped. A user pack is trusted to the extent that its SVGs are rasterised by `resvg`; **Inferred:** a hostile SVG can at worst produce wrong pixels or waste CPU, as no script engine is involved.
 - **Licensing.** Downloaded fonts keep their licence text next to them in `fonts/licenses/`.
 
 ## Notes on the existing documentation
 
-`docs/frame-packs.md` is the maintained authoring guide, in English: it describes version 4 and has a «Versions 1 to 3» section with every old name. Statements checked against the code on this page: pack version rules, required palettes and slots, `when` keys, layout names and sizes, `PB_PACKS_LOCAL`.
+`docs/frame-packs.md` is the maintained authoring guide, in English: it describes version 4 and has a «Versions 1 to 3» section with every old name. Statements checked against the code on this page: pack version rules, required palettes and slots, `when` keys, layout names and sizes, `TAPETE_PACKS_LOCAL`.
 
 ## Where to start when extending
 

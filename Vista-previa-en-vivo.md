@@ -16,7 +16,7 @@ flowchart LR
     PS -->|"plan.pages (solo anversos)"| PP["PreviewPane"]
     PP --> PV["PageView por hoja"]
     PV --> SV["SlotView por Slot"]
-    SV -->|"thumbnailUrl(...)"| IMG["img src = pbimg://.../r/..."]
+    SV -->|"thumbnailUrl(...)"| IMG["img src = tapimg://.../r/..."]
     IMG --> PR["protocol.rs: Route::Render"]
     PR --> M["AppState::thumbnail (caché renders)"]
     M --> PIPE["imaging::pipeline::render"]
@@ -73,9 +73,9 @@ Decisión: las imágenes se montan solo para las hojas cercanas al viewport. Mot
 
 El scroll debe usar el `ScrollArea` compartido (nunca `overflow-auto`), y se prueba en WebKitGTK, no en Chrome ([Arquitectura del frontend](Arquitectura-del-frontend)).
 
-## Miniaturas: protocolo `pbimg://`
+## Miniaturas: protocolo `tapimg://`
 
-`src/lib/image-url.ts` construye las URL; `src-tauri/src/protocol.rs` las sirve (registrado con `register_asynchronous_uri_scheme_protocol` en `src-tauri/src/lib.rs`). La base es `convertFileSrc("", "pbimg")` (`pbimg://localhost/` en Linux y macOS, `http://pbimg.localhost/` en Windows), con `pbimg://localhost/` como alternativa.
+`src/lib/image-url.ts` construye las URL; `src-tauri/src/protocol.rs` las sirve (registrado con `register_asynchronous_uri_scheme_protocol` en `src-tauri/src/lib.rs`). La base es `convertFileSrc("", "tapimg")` (`tapimg://localhost/` en Linux y macOS, `http://tapimg.localhost/` en Windows), con `tapimg://localhost/` como alternativa.
 
 | Ruta | Constructor en `image-url.ts` | Respuesta | Se usa para |
 |---|---|---|---|

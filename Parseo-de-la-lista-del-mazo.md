@@ -2,7 +2,7 @@
 
 [English](Decklist-Parsing) · **Español**
 
-Tapete convierte el texto que pega el usuario (o una URL de Archidekt) en una lista estructurada de líneas y, más tarde, convierte el mazo terminado de nuevo en texto para Moxfield, Arena, MTGO o texto plano. Ambos sentidos viven en el crate puro `proxy-core` (`src-tauri/crates/proxy-core/src/decklist/`), así que no usan red, ni Tauri, ni base de datos; la capa de Tauri solo los envuelve en comandos.
+Tapete convierte el texto que pega el usuario (o una URL de Archidekt) en una lista estructurada de líneas y, más tarde, convierte el mazo terminado de nuevo en texto para Moxfield, Arena, MTGO o texto plano. Ambos sentidos viven en el crate puro `tapete-core` (`src-tauri/crates/tapete-core/src/decklist/`), así que no usan red, ni Tauri, ni base de datos; la capa de Tauri solo los envuelve en comandos.
 
 Límites: esta página cubre *leer y escribir el texto de la lista*. Buscar las cartas (Scryfall, idiomas, imágenes) es [Integración con Scryfall](Integración-con-Scryfall); lo que ocurre con las cartas resultantes dentro del mazo es [Modelo del mazo](Modelo-del-mazo).
 
@@ -10,8 +10,8 @@ Límites: esta página cubre *leer y escribir el texto de la lista*. Buscar las 
 
 | Fichero | Responsabilidad |
 |---|---|
-| `src-tauri/crates/proxy-core/src/decklist/mod.rs` | `parse()`, `ParsedDecklist`, `ParsedLine`, `Section`, `LineKind`, `LineError`; la gramática. |
-| `src-tauri/crates/proxy-core/src/decklist/export_list.rs` | `export_list()` y `ListFormat`: mazo -> texto para Moxfield / Arena / MTGO / texto plano. |
+| `src-tauri/crates/tapete-core/src/decklist/mod.rs` | `parse()`, `ParsedDecklist`, `ParsedLine`, `Section`, `LineKind`, `LineError`; la gramática. |
+| `src-tauri/crates/tapete-core/src/decklist/export_list.rs` | `export_list()` y `ListFormat`: mazo -> texto para Moxfield / Arena / MTGO / texto plano. |
 | `src-tauri/src/commands/decklist.rs` | Comandos de Tauri `parse_decklist`, `deck_list_text`, `deck_list_save`. |
 | `src-tauri/src/archidekt.rs` | `id_from_url()`, `from_json()`: importación de un mazo público de Archidekt por URL. |
 | `src-tauri/src/commands/cards.rs` | Comando `import_archidekt` (hace la llamada HTTP y luego llama a `archidekt::from_json`). |
@@ -91,7 +91,7 @@ La cabecera del módulo documenta la intención: aceptar lo que acepta el sitio 
 
 ## Adónde van las secciones: banquillo, opcional
 
-La `Section` de una línea es el único sitio donde, en el momento del parseo, se sabe que «esta carta pertenece al banquillo». `resolve.rs` la copia a las cartas creadas como una marca (`DeckCard.mark`, tipo `CardMarker` en `src-tauri/crates/proxy-core/src/model.rs`):
+La `Section` de una línea es el único sitio donde, en el momento del parseo, se sabe que «esta carta pertenece al banquillo». `resolve.rs` la copia a las cartas creadas como una marca (`DeckCard.mark`, tipo `CardMarker` en `src-tauri/crates/tapete-core/src/model.rs`):
 
 | Sección de la línea | Marca en las copias resueltas | Efecto |
 |---|---|---|
@@ -99,7 +99,7 @@ La `Section` de una línea es el único sitio donde, en el momento del parseo, s
 | `Maybeboard` | `CardMarker::Optional` | Se imprime, queda fuera de los recuentos. |
 | cualquier otra | ninguna | Cuenta con normalidad. |
 
-`proxy_core::model::counted()` es la única función que decide qué cuenta (también gestiona `Variant`; una variante de diseño cuenta solo si no existe una copia sin marcar del mismo nombre). Detalles: [Modelo del mazo](Modelo-del-mazo) y [Estadísticas](Estadísticas).
+`tapete_core::model::counted()` es la única función que decide qué cuenta (también gestiona `Variant`; una variante de diseño cuenta solo si no existe una copia sin marcar del mismo nombre). Detalles: [Modelo del mazo](Modelo-del-mazo) y [Estadísticas](Estadísticas).
 
 Nota: `resolve()` solo procesa las líneas con `kind == Card && included`. A través de `parse()`, una línea del Maybeboard tiene `included = false`, así que la rama `Optional` de `resolve.rs` solo se alcanza si quien llama pone `included = true` en una línea así; la interfaz no tiene hoy ningún interruptor para eso (ningún código del frontend lee `included`). El importador de Archidekt descarta por la misma razón todo lo que el sitio marca fuera del mazo.
 
@@ -173,8 +173,8 @@ sequenceDiagram
 
 ## Tests que lo protegen
 
-- `src-tauri/crates/proxy-core/src/decklist/mod.rs` (`mod tests`): formatos, marcas, secciones, comentarios como cabeceras, bloque About, `SB:`, líneas no válidas, numeración de líneas.
-- `src-tauri/crates/proxy-core/src/decklist/export_list.rs` (`mod tests`): los cuatro formatos, fusión, marcas, impresiones distintas.
+- `src-tauri/crates/tapete-core/src/decklist/mod.rs` (`mod tests`): formatos, marcas, secciones, comentarios como cabeceras, bloque About, `SB:`, líneas no válidas, numeración de líneas.
+- `src-tauri/crates/tapete-core/src/decklist/export_list.rs` (`mod tests`): los cuatro formatos, fusión, marcas, impresiones distintas.
 - `src-tauri/src/archidekt.rs` (`mod tests`): formas de URL, fixture de un mazo real, JSON roto.
 - `src/features/decklist/__tests__/actions.test.ts`: el flujo de `loadList` con el lado de Rust simulado.
 

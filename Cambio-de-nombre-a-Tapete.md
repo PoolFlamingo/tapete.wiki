@@ -2,7 +2,7 @@
 
 [English](Rename-to-Tapete) · **Español**
 
-Desde la versión 4.0.0 la app se llama **Tapete** (antes, *Proxy Builder*). Esta página dice qué cambió, qué no y por qué, para quien ya usaba la app o lee código que aún dice `proxy-builder`.
+Desde la versión 4.0.0 la app se llama **Tapete** (antes, *Proxy Builder*). Esta página dice qué cambió, qué no y por qué, para quien ya usaba la app o encuentra un nombre anterior en un fichero viejo.
 
 ## Qué cambia
 
@@ -13,23 +13,41 @@ Desde la versión 4.0.0 la app se llama **Tapete** (antes, *Proxy Builder*). Est
 - Todo lo que Tapete imprime o exporta lleva el sello «Tapete · No a la venta» ([El sello de las cartas](El-sello-de-las-cartas)).
 - Los repositorios, ahora `PoolFlamingo/tapete` y su wiki. GitHub redirige los nombres viejos, y eso es lo que deja a las copias ya instaladas seguir actualizando y bajando packs.
 
+## Los nombres técnicos (4.3)
+
+La 4.0.0 dejó como estaban los nombres técnicos, para no romper nada. La 4.3 los cambia también, y sigue **leyendo** los anteriores:
+
+| Qué | Hasta la 4.2 | Ahora | Con una versión anterior |
+|---|---|---|---|
+| Fichero de mazo | `.pbdeck`, formato `proxy-builder-deck` | `.tapdeck`, formato `tapete-deck` ([Formato del paquete de mazo](Formato-del-paquete-de-mazo)) | Los viejos se siguen abriendo. Una app hasta la 4.2 no abre un `.tapdeck` |
+| Códigos de partida y de deck | `PB1-`, `PBD1-` | `TP1-`, `TPD1-` | Los viejos se siguen leyendo. Una app hasta la 4.2 no lee los nuevos |
+| Protocolos de red | `proxy-builder/{mesa,img,deck}/1` | `tapete/{table,img,deck}/1` | Se ofrecen y se aceptan los dos ([Juego en línea](Juego-en-línea)) |
+| Equipos cerca (mDNS) | `pbdeck` | `tapdeck` | Se anuncian y se buscan los dos |
+| Identidad exportada | `kind` `proxy-builder-identidad` | `tapete-identity` | Los ficheros viejos se siguen importando |
+| Preferencias (`localStorage`) | `proxybuilder.*` | `tapete.*` | Se mueven una vez al arrancar ([Stores de estado](Stores-de-estado)) |
+| Programa, crates y paquete | `proxy-builder`, `proxy_builder_lib`, `proxy-core` | `tapete`, `tapete_lib`, `tapete-core` | [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas) |
+| Fichero de registro | `proxy-builder.log` | `tapete.log` | Se renombra al arrancar |
+| Variables de depuración | `PB_*` | `TAPETE_*` (`PB_TAPETE` es `TAPETE_SERVER`) | |
+| Protocolo de imágenes de la pantalla | `pbimg://` | `tapimg://` | Nada lo guardaba |
+| Ruta de los packs de marcos | `PoolFlamingo/proxy-builder-packs` | `PoolFlamingo/tapete-packs` | GitHub sirve las dos |
+
+Lo que no puede hacer una app hasta la 4.2 es abrir un `.tapdeck` ni leer un código `TP1-`/`TPD1-`. Pasar decks a un equipo cercano funciona con cualquiera de las dos versiones: la app ve la del otro y escribe el formato que sabe leer.
+
 ## Qué no cambia
 
-Tus decks, partidas, identidad y ajustes siguen igual: una actualización desde la 3.x encuentra todo donde estaba. A propósito, la identidad técnica se queda como estaba, porque cambiar cualquier parte rompería algo a quien ya tiene la app:
+Tus decks, partidas, identidad y ajustes siguen igual. Estos nombres se quedan para siempre, porque cambiarlos haría perder algo a quien ya tiene la app:
 
 | Se queda | Qué se rompería |
 |---|---|
 | El identificador `com.estigio.proxybuilder` y las carpetas de datos que salen de él | Android trataría la app nueva como otra distinta (no se instala encima y desinstalar borra la biblioteca); en escritorio cambiaría la carpeta de datos y los decks y la identidad parecerían perdidos |
 | Las claves de firma del actualizador y del APK | Nadie recibiría más actualizaciones |
-| Los protocolos de red (`proxy-builder/mesa/1`, `proxy-builder/img/1`, `proxy-builder/deck/1`) y los códigos `PB1-` / `PBD1-` | Una 3.x y una 4.x no podrían jugar juntas ni pasarse decks |
-| La extensión `.pbdeck` y el nombre del formato de su manifiesto; el tipo del fichero de identidad | Los decks e identidades ya compartidos o exportados no se abrirían |
-| Los enlaces `proxybuilder://` (`tapete://` se añadió al lado) | Los enlaces ya enviados dejarían de abrir la app |
-| Las claves `proxybuilder.*` de `localStorage` | Cada persona perdería tema, idioma y preferencias |
-| Nombres de crates y paquete, las variables `PB_*` de depuración, el alias del Android Keystore que sella la identidad y la ruta del repositorio de packs de marcos | Nada visible, solo ruido, o (el alias del Keystore) una identidad que no se podría abrir nunca más |
+| El alias del Android Keystore que sella la identidad, `proxy-builder-identidad` | La identidad sellada no se podría abrir nunca más |
+| Los enlaces `proxybuilder://`, aceptados junto a `tapete://` | Los enlaces ya enviados dejarían de abrir la app |
+| Las preferencias del tema (`proxybuilder.theme` y las demás) | Nada: son de `theme-provider.tsx`, un fichero de solo lectura compartido con otro proyecto |
 
 Los instaladores se ocupan de la copia vieja: el `.deb` y el `.rpm` declaran que sustituyen a `proxy-builder`, y el instalador de Windows desinstala en silencio el «Proxy Builder» viejo (conservando los datos). Los detalles y las salvedades, en [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas).
 
-La 4.1.2 pasó del español al inglés los nombres de dentro de los datos, los ficheros y los mensajes, y sigue leyendo todo lo que escribió la 4.1; lo que la 4.1.2 escribe o envía, la 4.1 no puede leerlo (véase [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)). Los nombres de la tabla de arriba no cambiaron.
+La 4.1.2 pasó del español al inglés los nombres de dentro de los datos, los ficheros y los mensajes, y sigue leyendo todo lo que escribió la 4.1; lo que la 4.1.2 escribe o envía, la 4.1 no puede leerlo (véase [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)).
 
 ## Por qué
 

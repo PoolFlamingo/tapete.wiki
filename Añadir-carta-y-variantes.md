@@ -43,7 +43,7 @@ Todos en `src-tauri/src/commands/cards.rs` salvo que se indique otra cosa. Los a
 
 ### Miniaturas
 
-`summarize(state, cards)` construye los resúmenes. Por cada carta toma la URL de imagen `normal` (o `small`) de la cara frontal, le calcula el SHA-256 (`url_fingerprint`) y registra `fingerprint -> url` en `AppState.thumbnails` (un mapa protegido por mutex que se vacía cuando supera las 5.000 entradas). La rejilla carga entonces `searchUrl(c.thumb)` = `pbimg://…/t/<fingerprint>`. El manejador del protocolo (`src-tauri/src/protocol.rs`, `Route::Thumbnail`) la sirve desde `app_cache_dir/renders/t/<fingerprint>.jpg` si existe; si no, busca la URL en `thumbnails`, la descarga (las URL de Scryfall con el cliente de Scryfall; cualquier otra URL solo mediante `sources::ExternalFetcher::download` y `sanitize_image`), la escribe en la caché y la devuelve. Motivo: la vista web nunca toca la red (regla del proyecto: toda la red es de Rust). Una huella que no está registrada (por ejemplo tras el reinicio de las 5.000 entradas) da 404 y la carta se muestra sin imagen hasta que se vuelva a buscar.
+`summarize(state, cards)` construye los resúmenes. Por cada carta toma la URL de imagen `normal` (o `small`) de la cara frontal, le calcula el SHA-256 (`url_fingerprint`) y registra `fingerprint -> url` en `AppState.thumbnails` (un mapa protegido por mutex que se vacía cuando supera las 5.000 entradas). La rejilla carga entonces `searchUrl(c.thumb)` = `tapimg://…/t/<fingerprint>`. El manejador del protocolo (`src-tauri/src/protocol.rs`, `Route::Thumbnail`) la sirve desde `app_cache_dir/renders/t/<fingerprint>.jpg` si existe; si no, busca la URL en `thumbnails`, la descarga (las URL de Scryfall con el cliente de Scryfall; cualquier otra URL solo mediante `sources::ExternalFetcher::download` y `sanitize_image`), la escribe en la caché y la devuelve. Motivo: la vista web nunca toca la red (regla del proyecto: toda la red es de Rust). Una huella que no está registrada (por ejemplo tras el reinicio de las 5.000 entradas) da 404 y la carta se muestra sin imagen hasta que se vuelva a buscar.
 
 ### Qué devuelve `card_fetch`
 
@@ -115,7 +115,7 @@ Vincular dice qué carta real es una imagen propia, sin cambiar la imagen: la ca
 | Límite de peticiones de Scryfall | `RateLimited` tras los reintentos del cliente |
 | `card_fetch` para un id que Scryfall no conoce | `NotFound` con el parámetro `card` |
 | Carta sin imagen en Scryfall | Entra con `front: null` (la insignia MISSING / PLACEHOLDER viene de `meta.imageStatus`) |
-| Huella de miniatura no registrada | 404 desde `pbimg://…/t/…`, casilla vacía |
+| Huella de miniatura no registrada | 404 desde `tapimg://…/t/…`, casilla vacía |
 | Sin resultados en una búsqueda de variantes | «No hay impresiones con esos filtros.» |
 
 ## Tests

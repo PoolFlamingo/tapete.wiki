@@ -12,7 +12,7 @@ The only exception is `src/components/ui/`: the shadcn/judlex primitives are rea
 |---|---|
 | `src/components/icon.tsx` | `Icon({ icon, size, ... })`: an `<svg>` with the icon's `viewBox` and body. Bundled icons come from `BUNDLED`; any other id is asked for through `useIcons().request(id)` and its box (24 px by default, or the `size-*` class) is kept empty until it arrives, so nothing jumps. An empty id paints nothing. |
 | `src/lib/icons/bundled.ts` | **Generated** by `scripts/bundle-icons.mjs` (never edited by hand, excluded from Biome): `BUNDLED: Record<id, { body, vb }>`, the data of every icon id written literally in `src/`. |
-| `scripts/bundle-icons.mjs` | Walks `src/**/*.{ts,tsx}` (skipping `node_modules`, `bindings`, `assets`, `__tests__` and test files), finds every quoted `prefix:name`, looks it up in the `@iconify/json` collections (aliases resolved with `getIconData`/`iconToSVG` from `@iconify/utils`) and writes `bundled.ts`. Quoted strings that are not icons (`16:9`, `pbimg:…`) drop out because their prefix is not a collection; an id whose collection exists but whose name does not is an error. `--check` fails if the file is not up to date. |
+| `scripts/bundle-icons.mjs` | Walks `src/**/*.{ts,tsx}` (skipping `node_modules`, `bindings`, `assets`, `__tests__` and test files), finds every quoted `prefix:name`, looks it up in the `@iconify/json` collections (aliases resolved with `getIconData`/`iconToSVG` from `@iconify/utils`) and writes `bundled.ts`. Quoted strings that are not icons (`16:9`, `tapimg:…`) drop out because their prefix is not a collection; an id whose collection exists but whose name does not is an error. `--check` fails if the file is not up to date. |
 | `src/components/icon-picker.tsx` | `IconPicker({ value, onChange, removable })`: the icon picker. |
 | `src/stores/icons-store.ts` | `useIcons`: `data` (the icons Rust already returned in this session), `request(id)` (batches the ids asked for during one paint, 16 ms, into a single `icons_data`; on failure the ids can be asked for again) and `receive`. |
 | `src-tauri/src/icons.rs` | The Iconify client: catalogue, search, icon data, chosen icons, SVG sanitising. |
@@ -65,7 +65,7 @@ The collections, names and searches already loaded are also kept in module varia
 
 ## Where chosen icons are used
 
-- **Library tags**: `tags.icon` (migration `0007_icono_etiqueta.sql`), `Tag.icon`, `tag_icon_set`, carried in the `.pbdeck`. See [Deck Library](Deck-Library) and [Deck Package Format](Deck-Package-Format).
+- **Library tags**: `tags.icon` (migration `0007_icono_etiqueta.sql`), `Tag.icon`, `tag_icon_set`, carried in the `.tapdeck`. See [Deck Library](Deck-Library) and [Deck Package Format](Deck-Package-Format).
 
 ## Tests
 

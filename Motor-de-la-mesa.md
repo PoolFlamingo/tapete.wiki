@@ -8,7 +8,7 @@ Código: `src-tauri/crates/table_engine/src/` (`lib.rs`, `ids.rs`, `error.rs`, `
 
 ## Por qué un crate aparte
 
-Decisión: el motor es su propio miembro del workspace (`members = [".", "crates/proxy-core", "crates/table_engine", "plugins/android-extra"]` en `src-tauri/Cargo.toml`) y depende de `proxy-core` solo para leer los decks. Imprimir y jugar son mundos distintos; un crate aparte compila y se prueba solo (`cargo test -p table_engine`) y `proxy-core` no crece. Como `proxy-core`, no tiene Tauri, ni red, ni base de datos, ni reloj, ni azar de fuera (`tests/log.rs::fingerprint_stable_and_sensitive` busca en el código `SystemTime`, `Instant::` y `rand::`). Se compila con `opt-level = 2` también en desarrollo (`[profile.dev.package.table_engine]`) porque cada acción copia y compara la partida entera y los tests de propiedad juegan miles.
+Decisión: el motor es su propio miembro del workspace (`members = [".", "crates/tapete-core", "crates/table_engine", "plugins/android-extra"]` en `src-tauri/Cargo.toml`) y depende de `tapete-core` solo para leer los decks. Imprimir y jugar son mundos distintos; un crate aparte compila y se prueba solo (`cargo test -p table_engine`) y `tapete-core` no crece. Como `tapete-core`, no tiene Tauri, ni red, ni base de datos, ni reloj, ni azar de fuera (`tests/log.rs::fingerprint_stable_and_sensitive` busca en el código `SystemTime`, `Instant::` y `rand::`). Se compila con `opt-level = 2` también en desarrollo (`[profile.dev.package.table_engine]`) porque cada acción copia y compara la partida entera y los tests de propiedad juegan miles.
 
 Un solo registro de eventos sirve para el solitario, la red, deshacer y la repetición:
 
@@ -47,7 +47,7 @@ Una `Card` lleva su estado en la mesa: `face`, `tapped`, `face_down`, `phased_ou
 
 ## Del deck de la app a la mesa (`setup.rs`)
 
-`table_sections(&Deck, Option<&GameList>)` decide dónde empieza cada carta, con la lista escrita (`proxy_core::decklist::{sections_of, section_of}`, ahora públicas) y las marcas:
+`table_sections(&Deck, Option<&GameList>)` decide dónde empieza cada carta, con la lista escrita (`tapete_core::decklist::{sections_of, section_of}`, ahora públicas) y las marcas:
 - fichas (`CardSource::Token`, una propia de otra fuente, una línea de tipo de ficha, una carta propia cuyo diseño es una ficha (`card.layout` `token` o una línea de tipo con «Token»), **una mazmorra** (línea de tipo «Dungeon»), o la sección Tokens) → `TableSection::Token` (fichas que se pueden crear, no cartas de la partida): no cuentan para el tamaño del mazo ni para el límite de la lista para jugar y no se ofrecen al elegir una lista (`list_candidates`). En `initialize`, las fichas que se ofrecen a cada jugador (`Player.tokens`) se deduplican por nombre **e imagen**, así que las copias iguales salen una vez y las **variantes** de una ficha (mismo nombre, otra imagen) salen cada una;
 - `CardMeta.layout` o el `card.layout` del diseño `planar`/`phenomenon` → `Plane`; `scheme` → `Scheme`;
 - `CardMarker::Optional`, la Maybeboard, `CardMarker::Sideboard` y el Sideboard → fuera (en la mesa no hay banquillo: se juega la lista); de las variantes de diseño, una (la misma regla que `model::counted`);
@@ -55,7 +55,7 @@ Una `Card` lleva su estado en la mesa: `face`, `tapped`, `face_down`, `phased_ou
 
 Con una lista para jugar (más abajo), las fichas, los planos y los planes se deciden como arriba, pero de las demás cartas solo van las elegidas: sus `commanders` → `Commander`, sus `cards` → `Deck` (o `Companion` si la lista escrita la tiene en la sección Companion: un compañero elegido sigue empezando aparte), y todo lo demás se queda fuera, banquillo incluido (para ellas ya no cuentan ni las marcas ni las secciones de la lista escrita). `list_candidates(&Deck)` da las copias que una lista puede elegir: todas menos los huecos en blanco, las fichas, los planos y los planes, marcadas o no.
 
-`TableSection` vive en `table_engine` (no en `proxy-core`) porque `table_engine` depende de `proxy-core`; al revés sería circular.
+`TableSection` vive en `table_engine` (no en `tapete-core`) porque `table_engine` depende de `tapete-core`; al revés sería circular.
 
 ## Listas para jugar (`list.rs`)
 
@@ -76,7 +76,7 @@ Cada acción es un dato. El comentario del módulo tiene una tabla con cada `Act
 
 Serialización: `Action` lleva la etiqueta `"type"` (el campo que varias variantes llamaban `tipo` es ahora `kind`), `Change` la etiqueta `"type"`, los dos con los campos en camelCase.
 
-🛑 Compatibilidad: un enum con etiqueta de serde rechaza una etiqueta que no conoce, así que una app más nueva rompería a una más vieja. `CATALOG_VERSION` sube con cada variante nueva o cambiada; las variantes nunca se cambian ni se quitan. El saludo de la red (fase E) y las repeticiones guardadas (fase H) la llevan. `tests/catalogo/v<N>.json` guarda eventos escritos con cada versión del catálogo y `tests/catalog.rs` comprueba que se siguen leyendo; se escribe una vez (`PB_CATALOGO_ESCRIBIR=1 cargo test -p table_engine --test catalog`) y no se toca nunca más.
+🛑 Compatibilidad: un enum con etiqueta de serde rechaza una etiqueta que no conoce, así que una app más nueva rompería a una más vieja. `CATALOG_VERSION` sube con cada variante nueva o cambiada; las variantes nunca se cambian ni se quitan. El saludo de la red (fase E) y las repeticiones guardadas (fase H) la llevan. `tests/catalogo/v<N>.json` guarda eventos escritos con cada versión del catálogo y `tests/catalog.rs` comprueba que se siguen leyendo; se escribe una vez (`TAPETE_CATALOGO_ESCRIBIR=1 cargo test -p table_engine --test catalog`) y no se toca nunca más.
 
 El catálogo v6 añade los rivales imaginados de más del solitario: `AddGhost`, `RemoveGhost`, `OtherGhostLife`, `OtherGhostCommanderDamage`, `OtherGhostPoison` y `Endpoint::OtherGhost`, sobre `Game.extra_ghosts` (`Config.extra_ghosts` al empezar, como mucho `MAX_GHOSTS` = 9 con el primero). Son variantes nuevas en vez de un índice en las de antes para no tocar las viejas, y la lista no se escribe si está vacía, así que las partidas que ya existen conservan su huella. La vida a todos y el drenaje también les llegan. Quitar uno se lleva sus flechas y renumera las de los de detrás. `sparring::react` nunca los lee, y lo vigila `tests/sparring.rs::more_ghosts_do_not_change_reactions` (las mismas reacciones salvo su `id`, que es el `seq` del evento).
 
@@ -191,7 +191,7 @@ Todo esto es motor, puro y con tests; la pantalla solo lo pinta ([Mesa de juego]
 - `tests/catalog.rs`: las versiones viejas del catálogo se siguen leyendo.
 - `tests/compat_4_1.rs`: los catálogos, partidas enteras, vistas, parches, preparaciones, listas, encuentros y resúmenes escritos por la 4.1 se leen igual que entonces.
 - `tests/notes.rs` y `tests/protected_battlefield.rs`: quién ve y toca cada nota, y el campo cerrado.
-- `tests/fixtures.rs`: escribe una vista de ejemplo y sus parches para el test del store de la pantalla (`src/stores/__tests__/table-store.test.ts`); se reescribe con `PB_FIXTURES=1 cargo test -p table_engine --test fixtures`.
+- `tests/fixtures.rs`: escribe una vista de ejemplo y sus parches para el test del store de la pantalla (`src/stores/__tests__/table-store.test.ts`); se reescribe con `TAPETE_FIXTURES=1 cargo test -p table_engine --test fixtures`.
 - `tests/sparring.rs`: 500 partidas con guion por intensidad (reacciones por partida dentro de su banda y el reparto de Playgroup con ±5 puntos), cada reacción dentro de los límites del fantasma (pagable, nunca a una tierra básica o normal, respeta el antimaleficio, el objetivo donde debe estar), `Off` nunca reacciona, con la misma semilla las mismas reacciones, deshacer una eliminación resuelta devuelve la carta, Gaea's Cradle es objetivo alguna vez y las básicas nunca, cada carta barrida acaba en el cementerio o el exilio de su dueño y los barridos de daño solo se llevan lo que no lo aguanta, y `threat::toughness` lee contadores, filas de F/R, F/R fija, `*` y cartas boca abajo. Tests unitarios en `sparring/threat.rs` (de las tierras solo pesan las fuertes; las rocas y los elfos pesan menos; el comandante y las funciones pesan más) y `sparring/cards.rs` (el JSON se lee entero, sin repetidas, los sacrificios nunca apuntan).
 - `tests/teams.rs`, `tests/formats.rs`, `tests/turns.rs`, `tests/matches.rs`, `tests/death.rs`: fuego amigo y vida compartida, los valores de fábrica y las reglas de cada formato, la regla de la ronda con asientos eliminados, el marcador, y cada causa de «fuera» con su `by`, la vida compartida del equipo y el quedarse por defecto de un ausente.
 

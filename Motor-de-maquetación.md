@@ -4,11 +4,11 @@
 
 El motor de maquetación decide dónde va cada carta en cada cara de cada hoja, en milímetros. Su salida, `PagePlan`, es la única geometría del producto: la vista previa la pinta y el escritor de PDF la dibuja.
 
-Código fuente: `src-tauri/crates/proxy-core/src/layout/` (`grid.rs`, `plan.rs`, `arrange.rs`), `src-tauri/crates/proxy-core/src/paper.rs`, `src-tauri/crates/proxy-core/src/units.rs`, el envoltorio IPC `src-tauri/src/commands/layout.rs` y la caché del lado de la pantalla `src/stores/plan-store.ts`.
+Código fuente: `src-tauri/crates/tapete-core/src/layout/` (`grid.rs`, `plan.rs`, `arrange.rs`), `src-tauri/crates/tapete-core/src/paper.rs`, `src-tauri/crates/tapete-core/src/units.rs`, el envoltorio IPC `src-tauri/src/commands/layout.rs` y la caché del lado de la pantalla `src/stores/plan-store.ts`.
 
 ## Una sola geometría para pantalla y papel
 
-Decisión: `proxy_core::layout::plan` es el único sitio que calcula posiciones. La vista previa (`src/features/preview/`) y el PDF (`src-tauri/crates/proxy-core/src/pdf/compose.rs`) nunca calculan una coordenada por su cuenta.
+Decisión: `tapete_core::layout::plan` es el único sitio que calcula posiciones. La vista previa (`src/features/preview/`) y el PDF (`src-tauri/crates/tapete-core/src/pdf/compose.rs`) nunca calculan una coordenada por su cuenta.
 
 Motivo: si la pantalla y el PDF derivaran cada uno sus posiciones, acabarían desviándose (redondeos, espejo del duplex, recorte del sangrado, desplazamientos de fila). Por eso todo lo que debe coincidir entre «lo que veo» y «lo que se imprime» se decide una sola vez, en Rust, como datos.
 
@@ -89,7 +89,7 @@ Resolución del reverso: gana `BackSpec::Custom`; si no, el `defaultBack` del ma
 
 ### Espejo en duplex
 
-Tras cada hoja de anverso viene su hoja de reverso. La celda del reverso es siempre la celda del anverso reflejada en horizontal (`x' = W - x - w`, misma fila), en vertical y en horizontal, y la imagen del reverso **no se gira nunca**: todos los reversos salen derechos en el PDF, como si se viera el anverso a través del papel. No hay modo «borde corto» (uno anterior giraba la página de reversos 180 grados, y todos los reversos salían boca abajo en el PDF); `Duplex` es `Off` o `LongEdge`, y el valor guardado `shortEdge` de los decks y `.pbdeck` antiguos se lee como `LongEdge`. En el diálogo de la impresora, voltear por el borde que refleja de izquierda a derecha (el largo en hojas verticales).
+Tras cada hoja de anverso viene su hoja de reverso. La celda del reverso es siempre la celda del anverso reflejada en horizontal (`x' = W - x - w`, misma fila), en vertical y en horizontal, y la imagen del reverso **no se gira nunca**: todos los reversos salen derechos en el PDF, como si se viera el anverso a través del papel. No hay modo «borde corto» (uno anterior giraba la página de reversos 180 grados, y todos los reversos salían boca abajo en el PDF); `Duplex` es `Off` o `LongEdge`, y el valor guardado `shortEdge` de los decks y `.tapdeck` antiguos se lee como `LongEdge`. En el diálogo de la impresora, voltear por el borde que refleja de izquierda a derecha (el largo en hojas verticales).
 
 Lo cubren los tests `back_is_never_rotated`, `old_short_edge_reads_as_long_edge` y `mirroring_twice_returns_to_place`.
 

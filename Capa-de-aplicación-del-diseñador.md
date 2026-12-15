@@ -2,7 +2,7 @@
 
 [English](Designer-App-Layer) · **Español**
 
-La mitad del diseñador de cartas que vive en el lado de Tauri («Editor de cartas», la vista «Diseñar»): todo lo que necesita la red, el disco o la base de datos alrededor del motor puro `proxy_core::design`. Construye borradores a partir de Scryfall, es dueña de las letras, los packs y los símbolos instalados, registra los diseños para la vista previa en vivo, pinta las miniaturas del mazo, exporta PNG y alimenta la exportación a PDF con las cartas diseñadas.
+La mitad del diseñador de cartas que vive en el lado de Tauri («Editor de cartas», la vista «Diseñar»): todo lo que necesita la red, el disco o la base de datos alrededor del motor puro `tapete_core::design`. Construye borradores a partir de Scryfall, es dueña de las letras, los packs y los símbolos instalados, registra los diseños para la vista previa en vivo, pinta las miniaturas del mazo, exporta PNG y alimenta la exportación a PDF con las cartas diseñadas.
 
 El motor de renderizado puro (modelos, diseño efectivo, maquetación, texto, pintado) está documentado en [Motor del diseñador](Motor-del-diseñador) y [Composición del diseñador](Composición-del-diseñador); el formato de los packs de marcos, en [Packs de marcos](Packs-de-marcos). El lado de React está en [Interfaz del diseñador](Interfaz-del-diseñador). Hay una visión general en [Visión general del diseñador](Visión-general-del-diseñador).
 
@@ -10,8 +10,8 @@ El motor de renderizado puro (modelos, diseño efectivo, maquetación, texto, pi
 
 | Capa | Dónde vive | Qué conoce |
 |---|---|---|
-| Motor (puro) | `src-tauri/crates/proxy-core/src/design/` | `CardDesign`, `Collection`, `EffectiveDesign`, `render`, `render_overlay`; sin Tauri, sin red, sin base de datos |
-| Capa de aplicación (esta página) | `src-tauri/src/design/*.rs`, `src-tauri/src/commands/design.rs` | Scryfall, almacén de blobs, SQLite (`presets`, `blob_refs`), recursos en disco, `pbimg://` |
+| Motor (puro) | `src-tauri/crates/tapete-core/src/design/` | `CardDesign`, `Collection`, `EffectiveDesign`, `render`, `render_overlay`; sin Tauri, sin red, sin base de datos |
+| Capa de aplicación (esta página) | `src-tauri/src/design/*.rs`, `src-tauri/src/commands/design.rs` | Scryfall, almacén de blobs, SQLite (`presets`, `blob_refs`), recursos en disco, `tapimg://` |
 | Protocolo | `src-tauri/src/protocol.rs` | Rutas `/d/`, `/c/`, `/b/`, `/x/` que llaman a `design::preview` |
 | Pantalla | `src/features/design/` | Solo habla con Rust a través de `call()` en `src/lib/ipc.ts` |
 
@@ -54,10 +54,10 @@ Todos están registrados en `src-tauri/src/lib.rs` y tipados en `src/lib/ipc.ts`
 
 | Comando | Para qué sirve |
 |---|---|
-| `design_register(design, face, lang)` | Registra el diseño que se está editando; devuelve el hash de renderizado que se usa en `pbimg://…/d/<hash>/<width>`. |
+| `design_register(design, face, lang)` | Registra el diseño que se está editando; devuelve el hash de renderizado que se usa en `tapimg://…/d/<hash>/<width>`. |
 | `design_overlay(design, face, lang, width)` | La carta **sin** su ilustración más el hueco de la ilustración (`LayerInfo`), o `None`. Rechaza con `InvalidInput` los anchos que no estén en `protocol::WIDTHS`. |
 | `design_fit_report(design, lang)` | Lista de `DesignWarning` (el texto no cabe, faltan símbolos o letras, colección perdida, ...). |
-| `design_structure(design, face, lang)` | `proxy_core::design::layout_engine::summary`: tipo de maquetación y cómo se reparte el texto (habilidades, capítulos, niveles). Síncrono y puro. |
+| `design_structure(design, face, lang)` | `tapete_core::design::layout_engine::summary`: tipo de maquetación y cómo se reparte el texto (habilidades, capítulos, niveles). Síncrono y puro. |
 | `design_suggest_translation(design, face, lang)` | `translation::suggest` para una cara, al idioma `lang`. Se rechaza con `InvalidInput { reason: "language" }` en inglés y en los idiomas sin cartas impresas (`DesignLang::has_printed_cards()` falso: rumano, polaco, neerlandés y ucraniano), donde no hay nada con lo que comparar. |
 
 ### Recursos
@@ -103,7 +103,7 @@ flowchart LR
 ```
 
 - `full_card(db, api, id)` lee la caché de Scryfall y solo la usa si `ScryCard::complete_for_design()`; si no, vuelve a pedir la carta y la vuelve a cachear (las entradas antiguas de la caché no tenían campos como `full_art`).
-- `printing(db, api, card, lang)` devuelve la impresión en `lang` que se usa como fuente del texto oficial de ese idioma; `spanish_printing` es la misma llamada en español (se mantiene porque los datos en español se bajan siempre, como antes de haber más idiomas). Devuelve `None` sin buscar en inglés (el Oracle ya es el texto inglés) y en los cuatro idiomas sin cartas impresas. Orden en el código (`find_printing`): la propia carta si su `lang` ya es ese código; si no, **la impresión más reciente** encontrada con `oracleid:<id> lang:<código>` que tenga texto impreso (la redacción actual, que corrige plantillas antiguas); si no, el mismo set + número de coleccionista (caché, luego `card_lang`). Si no hay ninguna, el borrador recurre al texto Oracle. Algunas impresiones españolas traen el texto impreso pero no `printed_type_line` (Scryfall la deja vacía, p. ej. las de Final Fantasy Commander); `complete_type_line` rellena entonces cada línea que falta con la de otra carta del mismo idioma cuyo `type_line` en inglés sea idéntico (`translation::translate_type_line`), para que una tierra no salga como «Land». Sin red, o sin ninguna carta así, la línea sale de `proxy_core::design::draft::translated_type_line(en, lang)`: el español usa `spanish_type_line` (un único tipo de carta con Basic/Legendary y subtipos conocidos) y los demás idiomas, las tablas de frases enteras de `proxy_core::design::language_types` (véase [Motor del diseñador](Motor-del-diseñador)); las dos devuelven `None` cuando algo no se sabe (criaturas, fichas, tipos mezclados), y entonces se queda la línea en inglés. Los diseños guardados con la línea en inglés en un hueco traducido los reparan `fix_spanish_types` y `fix_types(card, lang)` cuando `preview::rerender` corre al abrir un deck. Pruebas: `printing_without_type_line_borrows_it_from_same_type`, `french_searches_french_printing_and_romanian_nothing`.
+- `printing(db, api, card, lang)` devuelve la impresión en `lang` que se usa como fuente del texto oficial de ese idioma; `spanish_printing` es la misma llamada en español (se mantiene porque los datos en español se bajan siempre, como antes de haber más idiomas). Devuelve `None` sin buscar en inglés (el Oracle ya es el texto inglés) y en los cuatro idiomas sin cartas impresas. Orden en el código (`find_printing`): la propia carta si su `lang` ya es ese código; si no, **la impresión más reciente** encontrada con `oracleid:<id> lang:<código>` que tenga texto impreso (la redacción actual, que corrige plantillas antiguas); si no, el mismo set + número de coleccionista (caché, luego `card_lang`). Si no hay ninguna, el borrador recurre al texto Oracle. Algunas impresiones españolas traen el texto impreso pero no `printed_type_line` (Scryfall la deja vacía, p. ej. las de Final Fantasy Commander); `complete_type_line` rellena entonces cada línea que falta con la de otra carta del mismo idioma cuyo `type_line` en inglés sea idéntico (`translation::translate_type_line`), para que una tierra no salga como «Land». Sin red, o sin ninguna carta así, la línea sale de `tapete_core::design::draft::translated_type_line(en, lang)`: el español usa `spanish_type_line` (un único tipo de carta con Basic/Legendary y subtipos conocidos) y los demás idiomas, las tablas de frases enteras de `tapete_core::design::language_types` (véase [Motor del diseñador](Motor-del-diseñador)); las dos devuelven `None` cuando algo no se sabe (criaturas, fichas, tipos mezclados), y entonces se queda la línea en inglés. Los diseños guardados con la línea en inglés en un hueco traducido los reparan `fix_spanish_types` y `fix_types(card, lang)` cuando `preview::rerender` corre al abrir un deck. Pruebas: `printing_without_type_line_borrows_it_from_same_type`, `french_searches_french_printing_and_romanian_nothing`.
 - `data_of(en, es, now)` construye `CardData`: una cara por cada entrada de `card_faces` para las maquetaciones de `has_separate_faces` (`split`, `flip`, `transform`, `modal_dfc`, `adventure`, `meld`, `battle`, `double_faced_token`, `reversible_card`) cuando hay al menos dos caras; si no, una sola cara. La línea de tipo, las reglas y el nombre en español salen de los campos `printed_*` de la impresión en español; si falta el español, se recurre al texto en inglés. `textless_es` es verdadero cuando no hay impresión en español o no tiene texto impreso mientras que el Oracle sí tiene texto.
 - `add_language(card_data, en, lang, printing)` añade un idioma más (nunca el español ni el inglés, que hace `data_of`) a un `CardData` existente: por cara, la línea de tipo impresa (o `translated_type_line`, o la inglesa), las reglas impresas (sin impresión el idioma no tiene reglas propias y `ByLang::get` cae al Oracle) y el nombre impreso (`FaceData::set_printed_name`); luego `CardData::set_textless(lang, …)` con la misma regla que `textless_es`. La cara fundida de un meld se queda en inglés. Solo se añade el idioma de diseño del deck, no los 15: cada idioma es una búsqueda más en Scryfall por carta.
 - `full_data(db, api, en, lang)` es la instantánea completa que usan `design_draft` y los borradores en bloque: inglés, español, la carta fundida de un meld y, si `lang` es otro idioma, ese idioma.
@@ -114,7 +114,7 @@ flowchart LR
   - `style`: `FullArt` para las cartas «Basic Land»; si no, el `default_style` de la colección; si no, `Borderless`. `pack_style` sale del `default_pack_style` de la colección salvo en las tierras básicas.
   - Una `FaceDesign` por cara con el nombre rellenado en español e inglés (el español usa `printed_name_es`); después `design_draft` llama a `fill_texts` para cualquier otro idioma de diseño.
   - `before` guarda una instantánea de `source/front/back/edits` de la carta del mazo para que «Quitar diseño» pueda restaurarla.
-  - `footer.number` = `proxy_core::design::draft::next_number(used, is_token)` (`0001…`, fichas `T001…`).
+  - `footer.number` = `tapete_core::design::draft::next_number(used, is_token)` (`0001…`, fichas `T001…`).
   - `options.show_flavor = true`, `status = Draft`, `thumb_key = None`.
   - Se añade `DesignWarning::NoOfficialText` cuando `data.textless_es`.
 
@@ -122,7 +122,7 @@ flowchart LR
 
 `#[cfg(test)] mod live_tests` contiene tests `#[ignore]` que necesitan red:
 
-- `data_for_layouts` descarga una lista fija de ~28 cartas reales (Liliana of the Veil, Urza's Saga, Fire // Ice, Bonecrusher Giant, Valakut Awakening, Invasion of Zendikar, Bruna the Fading Light, planos, un vanguard, una mazmorra, un emblema, ...) y escribe su JSON de `CardData` en `src-tauri/crates/proxy-core/tests/goldens/layouts/data/`. Esos ficheros alimentan los tests dorados de maquetación del motor. Se ejecuta con `cargo test --lib draft::live_tests::data_for_layouts -- --ignored` desde `src-tauri/`.
+- `data_for_layouts` descarga una lista fija de ~28 cartas reales (Liliana of the Veil, Urza's Saga, Fire // Ice, Bonecrusher Giant, Valakut Awakening, Invasion of Zendikar, Bruna the Fading Light, planos, un vanguard, una mazmorra, un emblema, ...) y escribe su JSON de `CardData` en `src-tauri/crates/tapete-core/tests/goldens/layouts/data/`. Esos ficheros alimentan los tests dorados de maquetación del motor. Se ejecuta con `cargo test --lib draft::live_tests::data_for_layouts -- --ignored` desde `src-tauri/`.
 - `progenitus_and_arcades_in_spanish` comprueba en vivo la búsqueda de impresiones en español; `llanowar_elves_in_german`, el nombre y la línea de tipo en alemán.
 
 ## Recursos (`resources.rs`)
@@ -147,20 +147,20 @@ Internos:
 - `import_pack(path)` acepta una carpeta o un `.zip` (`read_zip` quita una única carpeta envolvente localizando `pack.json`; solo lee `.json`/`.svg` de hasta 8 MiB y `.png` de hasta 32 MiB por fichero, y se salta las rutas con `..`; pasarse de tamaño da `InvalidInput { reason: "pack_too_big" }`). El pack se valida antes con `Pack::load_with_images`; cualquier `PackError` se convierte en `InvalidInput { reason: "invalid_pack", ... }` con el detalle en los parámetros (`pack_error`). El id se sanea a `[A-Za-z0-9_-]`.
 - `read_packs` vuelve a aplicar en cada carga la definición actual de los marcos «Original» (`original::refresh_definition`) para que las posiciones y capas coincidan con esta versión de la app aunque las imágenes las haya descargado una versión anterior. Ese pack se carga con `original::load` (aquí y en `reload_pack`): si aún no están en disco imágenes que pide la definición nueva, se queda con los estilos completos en vez de fallar, y `original::complete` (lanzado desde `setup`) baja el resto. Justo después, `downloadable_packs::complete` pone un pack descargable ya instalado (Balatro) en los ficheros del manifiesto de esta app. Ver [Packs de marcos](Packs-de-marcos).
 - `remove_font` / `remove_pack` borran ficheros y luego actualizan el estado; las cartas que los usaban recurren a los recursos de la casa (y muestran un aviso).
-- `StoreImages { db, blobs, cache }` implementa el trait `ImageSource` del motor: `hash de blob -> Arc<RgbaImage>` mediante `BlobStore::locate`, decodificando con `proxy_core::imaging::decode::decode`. `ImageCache` guarda las últimas 12 imágenes decodificadas (`MAX_CACHE`), con expulsión FIFO, porque las ilustraciones son grandes.
+- `StoreImages { db, blobs, cache }` implementa el trait `ImageSource` del motor: `hash de blob -> Arc<RgbaImage>` mediante `BlobStore::locate`, decodificando con `tapete_core::imaging::decode::decode`. `ImageCache` guarda las últimas 12 imágenes decodificadas (`MAX_CACHE`), con expulsión FIFO, porque las ilustraciones son grandes.
 
-`PackInfo` (expuesto a la pantalla) lista `styles` y `pack_styles: Vec<PackStyle>` — los estilos propios del pack (los que no están en `proxy_core::design::pack::STOCK_STYLES`) con `id`, `names`, un estilo integrado `base` y `variants` (`PackVariant { id, names }`). `names` es el mapa código de idioma -> nombre del pack, tal cual; la pantalla elige el del idioma de la interfaz, luego el inglés y luego el id (`nameInLanguage` en `src/features/design/styles.ts`). `substitutes` asocia cada estilo integrado que le falta al pack con el estilo propio con el que se pinta (`Pack::substitute_for`). Véase [Packs de marcos](Packs-de-marcos).
+`PackInfo` (expuesto a la pantalla) lista `styles` y `pack_styles: Vec<PackStyle>` — los estilos propios del pack (los que no están en `tapete_core::design::pack::STOCK_STYLES`) con `id`, `names`, un estilo integrado `base` y `variants` (`PackVariant { id, names }`). `names` es el mapa código de idioma -> nombre del pack, tal cual; la pantalla elige el del idioma de la interfaz, luego el inglés y luego el id (`nameInLanguage` en `src/features/design/styles.ts`). `substitutes` asocia cada estilo integrado que le falta al pack con el estilo propio con el que se pinta (`Pack::substitute_for`). Véase [Packs de marcos](Packs-de-marcos).
 
 ## Pintado y hash de renderizado (`paint.rs`)
 
-- `collections_by_id(state)` carga todas las colecciones una vez por trabajo; `effective_of(design, cols)` resuelve un diseño contra su colección (`proxy_core::design::effective::effective`). Una colección borrada da valores de fábrica y `collection_lost = true`.
+- `collections_by_id(state)` carga todas las colecciones una vez por trabajo; `effective_of(design, cols)` resuelve un diseño contra su colección (`tapete_core::design::effective::effective`). Una colección borrada da valores de fábrica y `collection_lost = true`.
 - `fingerprint_of(state, e, face, lang)` = `effective::fingerprint(e, lang, face, inst.fingerprint_for(lang))`: SHA-256 del diseño efectivo serializado, el idioma, la cara, el hash de recursos y la versión del motor `ENGINE_VERSION`. Es la identidad de «cómo se ve este renderizado».
 - `paint(...)` toma la `ResourceSnapshot`, construye `Resources { pack, symbols, images }` y llama al `render` del motor dentro de `with_engine`; cualquier error del motor se convierte en `ErrorCode::Image { detail }`. `paint_layer` hace lo mismo para `render_overlay`.
 - `RenderTarget::Screen` da esquinas redondeadas transparentes (vista previa); `RenderTarget::Print` da esquinas rectas opacas (miniaturas, PDF, PNG). Un radio de esquina de carta propio (`FineTuning.card_radius`) se aplica a ambas salidas (`compose.rs`).
 
-## Vista previa en vivo y URL `pbimg://` (`preview.rs` + `protocol.rs`)
+## Vista previa en vivo y URL `tapimg://` (`preview.rs` + `protocol.rs`)
 
-Diseño: ningún byte de imagen cruza el IPC. La pantalla registra el diseño que se está editando, recibe un hash y pone un `<img src="pbimg://…/d/<hash>/<width>">`. WebKit cachea por URL y la respuesta del protocolo lleva `Cache-Control: max-age=31536000, immutable`, lo cual es seguro porque la URL contiene todo lo que cambia la imagen.
+Diseño: ningún byte de imagen cruza el IPC. La pantalla registra el diseño que se está editando, recibe un hash y pone un `<img src="tapimg://…/d/<hash>/<width>">`. WebKit cachea por URL y la respuesta del protocolo lleva `Cache-Control: max-age=31536000, immutable`, lo cual es seguro porque la URL contiene todo lo que cambia la imagen.
 
 | Ruta | Manejador | Contenido |
 |---|---|---|
@@ -172,7 +172,7 @@ Diseño: ningún byte de imagen cruza el IPC. La pantalla registra el diseño qu
 
 - Los anchos permitidos son `protocol::WIDTHS = [146, 244, 488, 672, 745, 1000]` (replicados en `WIDTHS` de `src/lib/image-url.ts`); cualquier otro es un 400. Los hashes se validan con `is_fingerprint` (64 caracteres hex). El frontend construye las URL con `designUrl`, `layerUrl`, `artUrl` en `src/lib/image-url.ts`.
 - Cada petición toma un permiso de `AppState.renders` (un `Semaphore` de tokio) para que muchas peticiones `<img>` en paralelo no saturen la CPU, y luego renderiza en `spawn_blocking`.
-- `PreviewRegistry` es un mapa FIFO `hash -> (EffectiveDesign, face, lang)` limitado a `MAX = 64` entradas. `register` lo guarda; `/d/` busca el hash. Un hash desconocido devuelve `NotFound` (HTTP 404). Por eso el registro es la razón de que una URL `pbimg://…/d/` solo funcione mientras el diseño esté registrado en este proceso.
+- `PreviewRegistry` es un mapa FIFO `hash -> (EffectiveDesign, face, lang)` limitado a `MAX = 64` entradas. `register` lo guarda; `/d/` busca el hash. Un hash desconocido devuelve `NotFound` (HTTP 404). Por eso el registro es la razón de que una URL `tapimg://…/d/` solo funcione mientras el diseño esté registrado en este proceso.
 - Caché en disco: `app_cache_dir/renders/d/<hash>-<width>.png`, `renders/c/…`, `renders/b/…`. Es una caché derivada y se puede borrar en cualquier momento (regla de arquitectura: la caché solo guarda derivados). No se invalida de forma explícita: entradas nuevas implican un hash nuevo.
 
 ```mermaid
@@ -180,7 +180,7 @@ sequenceDiagram
   participant UI as use-draft
   participant C as design_register
   participant V as PreviewRegistry (64 entradas)
-  participant P as pbimg:// /d/
+  participant P as tapimg:// /d/
   participant R as paint + Engine
   UI->>C: design, face, lang (tan rápido como acaba la última llamada)
   C->>V: insert(fingerprint, (effective, face, lang))
@@ -198,7 +198,7 @@ Arrastrar la ilustración costaría, si no, un renderizado completo por cada mov
 
 1. `preview::layer(state, design, face, lang, width)` restablece el `ArtFraming` de **la cara que se mueve** (`face`) a su valor por defecto en el diseño efectivo antes de calcular el hash, así que la capa sigue valiendo mientras solo cambia ese encuadre. Las demás caras conservan el suyo: en una compuesta, la capa de una parte lleva pintada la ilustración de la otra, y restablecerlo hacía que la parte 1 volviera a su encuadre inicial mientras estaba elegida la parte 2.
 2. Registra ese diseño en `PreviewRegistry` (para que `/c/<hash>/<w>` pueda pintarlo) y, si existen `renders/c/<hash>-<w>.png` y `renders/c/<hash>.json`, devuelve el `LayerInfo` en caché.
-3. Si no, `paint_layer` llama al `render_overlay` del motor («la carta pintada una vez sin la ilustración de esa parte, más el sitio donde va la ilustración»; `render_overlay` en `src-tauri/crates/proxy-core/src/design/compose.rs`). Las compuestas y las grandes también tienen capa (la carta entera con la ventana de arte de esa parte transparente, véase [Composición del diseñador](Composición-del-diseñador)); devuelve `None` solo si la parte no tiene ilustración propia (la parte 2 de una flip o una aventura), en el dorso de un meld o cuando la cara no tiene ilustración. En los demás casos la app escribe el PNG y el JSON. La huella lleva la parte pedida, así que las dos partes de una partida nunca comparten capa en la caché.
+3. Si no, `paint_layer` llama al `render_overlay` del motor («la carta pintada una vez sin la ilustración de esa parte, más el sitio donde va la ilustración»; `render_overlay` en `src-tauri/crates/tapete-core/src/design/compose.rs`). Las compuestas y las grandes también tienen capa (la carta entera con la ventana de arte de esa parte transparente, véase [Composición del diseñador](Composición-del-diseñador)); devuelve `None` solo si la parte no tiene ilustración propia (la parte 2 de una flip o una aventura), en el dorso de un meld o cuando la cara no tiene ilustración. En los demás casos la app escribe el PNG y el JSON. La huella lleva la parte pedida, así que las dos partes de una partida nunca comparten capa en la caché.
 4. `LayerInfo { fingerprint, art: [x, y, w, h], extension, background, radius: [rx, ry], face, rotation }` va en fracciones de la carta: el hueco de la ilustración tal como se ve en la carta, los radios de las esquinas y `rotation`, el giro de la ilustración dentro del hueco en grados (`90` en la mitad de abajo de una Secuela, `-90` en las mitades de una partida; `#[serde(default)]`, así que las capas guardadas antes se leen como `0`).
 
 La composición en el frontend (véase [Interfaz del diseñador](Interfaz-del-diseñador)): una caja negra de esquinas redondeadas, la ilustración `<img src=/b/<blob>/<1000|2000>>` colocada en el hueco con CSS usando las mismas cuentas que el `paint_art` del motor (`artGeometry` en `src/features/design/framing.ts`), y encima el `<img src=/c/<hash>/<w>>` de la capa. Cuando se deja de arrastrar, el renderizado exacto de Rust lo sustituye.
@@ -283,7 +283,7 @@ flowchart TD
 - `reference` produce un `DesignRef { fingerprint, face, lang }` para el `RenderSpec.design` de la casilla, de modo que los diseños/caras idénticos se deduplican mediante `RenderSpec::key()` y se renderizan una sola vez.
 - `render_design_for_pdf` pinta al ancho de **corte** en píxeles para los ppp de exportación (`trim_px(spec.card, spec.target)`), y después `render_from_image` añade el sangrado y codifica. La miniatura del mazo no se usa para imprimir; el JPEG de 1000 px solo sirve para pantallas.
 - Las cartas diseñadas se saltan los retoques del usuario y el oscurecimiento de bordes (`spec.edits = default`, `spec.edge = None`). Sin embargo, la vista previa del mazo pide la miniatura por `/r/…` con `card.edits` (`src/features/preview/slot-view.tsx`, `thumbnail_spec`), así que un retoque hecho con «Editar carta» ([Diálogo Editar carta](Diálogo-Editar-carta)) sobre una carta diseñada se ve en pantalla pero nunca llega al PDF.
-- El idioma que se usa es el `settings.design_lang` del mazo (inglés en los decks nuevos, español en los guardados sin él; viaja en el `.pbdeck`). Lo escriben el selector «Idioma de las cartas diseñadas» del panel de exportación y el selector de idioma de la vista previa de Diseñar, los dos con `setDesignLanguage` (`src/features/design/renumber.ts`), que completa el idioma y rehace las miniaturas del deck.
+- El idioma que se usa es el `settings.design_lang` del mazo (inglés en los decks nuevos, español en los guardados sin él; viaja en el `.tapdeck`). Lo escriben el selector «Idioma de las cartas diseñadas» del panel de exportación y el selector de idioma de la vista previa de Diseñar, los dos con `setDesignLanguage` (`src/features/design/renumber.ts`), que completa el idioma y rehace las miniaturas del deck.
 
 Más sobre la tubería del PDF en [Imagen y PDF](Imagen-y-PDF) y [Exportación](Exportación).
 
@@ -292,7 +292,7 @@ Más sobre la tubería del PDF en [Imagen y PDF](Imagen-y-PDF) y [Exportación](
 Experimental, nunca se aplica automáticamente. Para una cara sin impresión en el idioma pedido (cualquiera con cartas impresas; el código llega como `code`):
 
 1. `sentences(text)` divide el texto Oracle por líneas en frases, cortando en un punto seguido de un espacio, fuera de paréntesis y comillas; un texto recordatorio entero entre paréntesis es una sola frase. El japonés y el chino acaban las frases en 「。」 (y usan paréntesis de ancho completo), así que ese carácter también cierra frase, y al volver a juntarlas en `ja`, `zhs` y `zht` se unen sin espacio.
-2. El nombre de la carta (y su nombre corto de legendaria, de `proxy_core::design::draft::short_name`) se sustituye por `~` para que las búsquedas coincidan con otras cartas.
+2. El nombre de la carta (y su nombre corto de legendaria, de `tapete_core::design::draft::short_name`) se sustituye por `~` para que las búsquedas coincidan con otras cartas.
 3. Para cada frase, `translate_sentence` busca en Scryfall `o:"<sentence without final period>" lang:<código> order:released` (30 resultados), se queda con las impresiones en ese idioma con texto impreso, de la más nueva a la más antigua, y `align` toma la frase del mismo índice en el texto impreso de esa carta. La alineación solo vale cuando los textos Oracle e impreso se dividen en el mismo número de frases.
 4. Una lista simple de palabras clave («Vigilance, reach») que no encuentra nada se traduce palabra por palabra.
 5. La línea de tipo se busca como `t:"<type>" lang:<código>`; el resultado debe tener una línea de tipo en inglés idéntica.
@@ -316,7 +316,7 @@ Detalles e invariantes:
 - El guardado del mazo rechaza el guardado entero con `InvalidInput { reason: "blob_missing", blob }` si algún blob referenciado no existe; el guardado de una colección hace lo mismo con su emblema.
 - Las referencias se reescriben desde cero dentro de la transacción de guardado (`DELETE` y luego `INSERT OR IGNORE`), y se eliminan al borrar el mazo o la colección.
 - `backfill_refs` rellena la tabla una sola vez a partir de los mazos ya guardados, controlado por la clave `blob_refs_v1` de `app_settings` (comprobar «¿está vacía la tabla?» sería incorrecto, porque un mazo sin diseños la deja vacía).
-- El paquete `.pbdeck` incluye el mismo conjunto de blobs (`src-tauri/src/package.rs` usa `d.blobs()`); véase [Formato del paquete de mazo](Formato-del-paquete-de-mazo).
+- El paquete `.tapdeck` incluye el mismo conjunto de blobs (`src-tauri/src/package.rs` usa `d.blobs()`); véase [Formato del paquete de mazo](Formato-del-paquete-de-mazo).
 - La ilustración nueva tiene 24 h de gracia (se importa antes de guardar la carta), así que los borradores sobreviven un tiempo mientras se editan sin que un mazo los referencie.
 - Las miniaturas del diseñador se guardan como blobs `front` normales de la carta, así que las referencias normales del mazo las protegen.
 
@@ -353,7 +353,7 @@ Se ejecutan con `pnpm test:rust` (véase [Tests y CI](Tests-y-CI)).
 
 ## Por dónde empezar para ampliarlo
 
-- Nueva fuente de ilustración: añade una función en `design/art.rs` que devuelva `ArtRef` con una variante nueva de `ArtSource` (en `proxy-core`), un comando en `commands/design.rs`, regístralo en `src-tauri/src/lib.rs`, añádelo a `src/lib/ipc.ts` y después un botón en `ArtTab` (`src/features/design/form.tsx`). Recuerda que `CardDesign::blobs()` debe listar cualquier blob nuevo para que quede protegido.
+- Nueva fuente de ilustración: añade una función en `design/art.rs` que devuelva `ArtRef` con una variante nueva de `ArtSource` (en `tapete-core`), un comando en `commands/design.rs`, regístralo en `src-tauri/src/lib.rs`, añádelo a `src/lib/ipc.ts` y después un botón en `ArtTab` (`src/features/design/form.tsx`). Recuerda que `CardDesign::blobs()` debe listar cualquier blob nuevo para que quede protegido.
 - Cualquier cosa que cambie el aspecto de una carta: tiene que formar parte del diseño efectivo o de `ResourceSnapshot.fingerprint`; si no, las cachés y `thumb_key` no se invalidarán.
 - Nueva ruta de vista previa: añádela a `protocol::Route`, `parse_route` (valida hashes y tamaños) y `handle`.
 

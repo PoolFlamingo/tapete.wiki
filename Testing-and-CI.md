@@ -77,14 +77,14 @@ Gotcha: the scroll and animation behaviour of the real UI is **not** covered by 
 
 ## Rust tests
 
-`pnpm test:rust` runs `cargo test --workspace` for three crates (`members` in `src-tauri/Cargo.toml`): the app (`proxy-builder`, library `proxy_builder_lib`), the pure core `proxy-core` and the pure game engine `table_engine`. As of this version there are about 1,100 `#[test]`/`#[tokio::test]` functions spread over some 180 files (grep the tree for exact numbers). Dev-dependencies of the app: `tempfile`, `lopdf` (inspects generated PDFs), and `tokio` with `test-util`; `proxy-core` has `lopdf`.
+`pnpm test:rust` runs `cargo test --workspace` for three crates (`members` in `src-tauri/Cargo.toml`): the app (`tapete`, library `tapete_lib`), the pure core `tapete-core` and the pure game engine `table_engine`. As of this version there are about 1,100 `#[test]`/`#[tokio::test]` functions spread over some 180 files (grep the tree for exact numbers). Dev-dependencies of the app: `tempfile`, `lopdf` (inspects generated PDFs), and `tokio` with `test-util`; `tapete-core` has `lopdf`.
 
 Rules visible in the code:
 
 - **No network in the default run.** Anything that needs the live internet (Scryfall, GitHub, Google Fonts, MTGJSON, Cockatrice, mtg.io) is `#[ignore]` and meant for manual runs. Parsers are tested against saved fixtures: `src-tauri/src/fixtures/` (`archidekt-1.json`, `cockatrice-tokens.xml`, `mtgio-wall-of-kelp.json`, `tweakcn-amethyst-haze.json`) and `src-tauri/src/scryfall/fixtures/`.
 - **Temp state.** Tests that need an `AppState` build one over a `tempfile::tempdir()` (data and cache paths), never the real app folders.
 - **Tests may unwrap.** `#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]` only applies outside tests; integration test files add `#![allow(clippy::unwrap_used, clippy::expect_used)]`.
-- **Where the volume is.** Most tests sit in `proxy-core`: the designer (`design/render.rs`, `compose.rs`, `bodies.rs`, `text.rs`, `pack.rs`, `paint.rs`, `structure.rs`), layout (`layout/plan.rs`, `grid.rs`), decklist parsing and export (`decklist/`), imaging (`imaging/frame.rs`, `corners.rs`, `adjust.rs`) and `stats`. In the app crate: `scryfall/resolve.rs`, `commands/cards.rs`, `commands/stats.rs`, `render.rs`, `store/decks.rs`, `package.rs`, `commands/export.rs`, `commands/identify.rs`.
+- **Where the volume is.** Most tests sit in `tapete-core`: the designer (`design/render.rs`, `compose.rs`, `bodies.rs`, `text.rs`, `pack.rs`, `paint.rs`, `structure.rs`), layout (`layout/plan.rs`, `grid.rs`), decklist parsing and export (`decklist/`), imaging (`imaging/frame.rs`, `corners.rs`, `adjust.rs`) and `stats`. In the app crate: `scryfall/resolve.rs`, `commands/cards.rs`, `commands/stats.rs`, `render.rs`, `store/decks.rs`, `package.rs`, `commands/export.rs`, `commands/identify.rs`.
 
 ### Android-specific guards
 
@@ -99,13 +99,13 @@ What has **no** automated test: the Kotlin plugin, the system installer, the sha
 
 ### Updater configuration guard
 
-`src-tauri/src/updater.rs` has a test, `updater_configuration_is_valid`, that reads `tauri.conf.json` and asserts `createUpdaterArtifacts` is true, `requireSignedVersion` is true, the endpoints are exactly the `latest.json` of the `tapete` repository and then that of `proxy-builder`, in that order (the second is the fallback while the repository has not been renamed), and the public key decodes to a minisign key with the expected key id. Reason: breaking any of these silently leaves every installed copy without updates. See [Releases and Auto-Updates](Releases-and-Auto-Updates).
+`src-tauri/src/updater.rs` has a test, `updater_configuration_is_valid`, that reads `tauri.conf.json` and asserts `createUpdaterArtifacts` is true, `requireSignedVersion` is true, the only endpoint is the `latest.json` of the `tapete` repository, and the public key decodes to a minisign key with the expected key id. Reason: breaking any of these silently leaves every installed copy without updates. See [Releases and Auto-Updates](Releases-and-Auto-Updates).
 
 A second guard, `test_feature_is_never_on_by_default`, reads `Cargo.toml`, `ci.yml`, `release.yml`, `package.json` and `tauri.conf.json` (`include_str!`) and fails if the `local-update` feature (an updater pointed at a local `latest.json`, for emulators) is enabled by default or mentioned in any of them. Reason: a release built with it would not look for updates on GitHub.
 
 ## Golden tests (designer rendering)
 
-Location: `src-tauri/crates/proxy-core/tests/`.
+Location: `src-tauri/crates/tapete-core/tests/`.
 
 | File | What |
 |---|---|
@@ -121,7 +121,7 @@ Design points:
 - **Test assets are generated in code** (gradient-and-circles art, a blue oval emblem, coloured-circle symbols) so no copyrighted art is committed. Fonts and the house frame pack come from the real `assets/` (the engine constructed by `Engine::factory_default()`).
 - **Comparison**: `difference(a, b)` returns the percentage of pixels where any channel differs by more than 8/255; sizes that differ count as 100 %. A case fails at **0.5 % or more** (`goldens_of_base_cases`). On failure the new render is written to the OS temp directory as `<case>-new.png` (`nuevo-<name>` in `layouts.rs`) for inspection, and the test lists all failing cases together.
 - **First run creates, later runs compare.** If a golden file does not exist it is written and the case passes.
-- **Updating goldens**: `PB_ACTUALIZAR_DORADOS=1 cargo test -p proxy-core --test goldens` (or `--test layouts`) rewrites them. Only do this when the visual change is intended and approved; review the diff in the PNGs before committing.
+- **Updating goldens**: `TAPETE_ACTUALIZAR_DORADOS=1 cargo test -p tapete-core --test goldens` (or `--test layouts`) rewrites them. Only do this when the visual change is intended and approved; review the diff in the PNGs before committing.
 - **Determinism tests**: `same_renders_give_same_bytes` asserts two renders of one case are byte-identical (the PDF and preview rely on determinism); `changing_a_pack_color_changes_the_golden` proves a pack palette edit changes the output (guards against the pack colours being ignored).
 - `large_cards_come_out_at_their_size` checks large cards (planes, schemes, Vanguard) render at their own size.
 
@@ -141,10 +141,10 @@ Tapete 4.1.2 moved the stored and exchanged names from Spanish to English, and t
 
 | Test | What it reads |
 |---|---|
-| `src-tauri/src/compat_4_1.rs` | `src-tauri/tests/compat-4.1/`: a whole data directory (database with every table filled, saved game, identity, themes, fonts, frame packs, friend files…), the identity sealed as on Android, and what travels between devices (`.pbdeck`, identity export, friend messages, deck transfer and game frames, codes) |
-| `crates/proxy-core/tests/compat_4_1.rs` | Decks, designs, collections, print settings, frame packs (third-party ones too) and the embedded data files |
+| `src-tauri/src/compat_4_1.rs` | `src-tauri/tests/compat-4.1/`: a whole data directory (database with every table filled, saved game, identity, themes, fonts, frame packs, friend files…), the identity sealed as on Android, and what travels between devices (`.tapdeck`, identity export, friend messages, deck transfer and game frames, codes) |
+| `crates/tapete-core/tests/compat_4_1.rs` | Decks, designs, collections, print settings, frame packs (third-party ones too) and the embedded data files |
 | `crates/table_engine/tests/compat_4_1.rs` | Games, events, views, patches, matches, summaries, game lists and the catalogue versions |
-| `crates/proxy-core/tests/frame_packs.rs` | Packs of versions 2 and 3 written with the Spanish names, painted against a golden made by the engine that only knew them (`compat-4.1/packs/golden/`), and the same packs in version 4 (`packs-v4/`) |
+| `crates/tapete-core/tests/frame_packs.rs` | Packs of versions 2 and 3 written with the Spanish names, painted against a golden made by the engine that only knew them (`compat-4.1/packs/golden/`), and the same packs in version 4 (`packs-v4/`) |
 | `src/lib/__tests__/compat-4.1/preferences.test.ts` | The `localStorage` preferences of 4.1.1 ([State Stores](State-Stores)) |
 | `store/db.rs`, `data_folders.rs`, `net/identity.rs` | The database migrations 13 and 14 with their copy, the data folder moves and the identity folder move ([Storage and Blobs](Storage-and-Blobs)) |
 
@@ -154,27 +154,27 @@ Run with `cargo test <path> -- --ignored --nocapture`. They need local data or t
 
 | Variable | Used by | Meaning |
 |---|---|---|
-| `PB_ACTUALIZAR_DORADOS` | `tests/goldens.rs`, `tests/layouts.rs` | Rewrite goldens instead of comparing |
-| `PB_CJK` | `goldens::golden_in_japanese` | Path of a Noto Sans JP font file (the app downloads it apart, so it is not in the repo); compares with `language-ja.png`. Without the font the render carries `MissingFonts`. |
-| `PB_BALATRO` | `tests/common` `pack_balatro()`, `layouts::balatro_matrix`, `goldens::balatro_*` | Folder of the Balatro frame pack (the separate packs repository) |
-| `PB_SALIDA` | same | Output folder for contact sheets (defaults to a temp dir) |
-| `PB_ORIGINAL` | `goldens::original_with_its_images`, `original_colors` | Folder with the downloaded "Original" frame images |
-| `PB_GF` | `goldens::free_fonts_by_eye`, `design/free_fonts.rs` | Folder of the free Google Fonts files |
-| `PB_AUTOR` | `goldens::balatro_against_the_author` | The pack author's reference renders to compare against |
-| `PB_OCR_DATOS`, `PB_OCR_IMG` | `ocr.rs`, `originals.rs` | OCR model folder and a test image |
-| `PB_ID_DIR` | `commands/identify.rs` | Folder of images for batch identification |
-| `PB_IMG` | `imaging/corners.rs` `live_tests` | An image to measure the corner fill |
-| `PB_DB`, `PB_DECK` | `scryfall/auto_tokens.rs` `live_tests` | A copy of a library DB and a deck name for token detection |
-| `PB_PDF_DE_PRUEBA` | `commands/export.rs` `end_to_end` | Where to leave the end-to-end PDF |
-| `PB_PACKS_LOCAL` | `design/downloadable_packs.rs` | **Debug builds only**: load downloadable packs from a local folder instead of GitHub (not just a test variable) |
-| `PB_DATOS`, `PB_CACHE` | `table/sample.rs` `sample_deck`, `big_sample_deck` | The app's data and cache folders: writes a sample deck of designed cards (no Scryfall needed) into that library, to try the game table |
-| `PB_TAPETE` | `friends/server_tests.rs` | A running Tapete friends server (e.g. `http://127.0.0.1:1530`) for the two-identity test (see [Friends: shared vectors and the server test](#friends-shared-vectors-and-the-server-test)) |
+| `TAPETE_ACTUALIZAR_DORADOS` | `tests/goldens.rs`, `tests/layouts.rs` | Rewrite goldens instead of comparing |
+| `TAPETE_CJK` | `goldens::golden_in_japanese` | Path of a Noto Sans JP font file (the app downloads it apart, so it is not in the repo); compares with `language-ja.png`. Without the font the render carries `MissingFonts`. |
+| `TAPETE_BALATRO` | `tests/common` `pack_balatro()`, `layouts::balatro_matrix`, `goldens::balatro_*` | Folder of the Balatro frame pack (the separate packs repository) |
+| `TAPETE_SALIDA` | same | Output folder for contact sheets (defaults to a temp dir) |
+| `TAPETE_ORIGINAL` | `goldens::original_with_its_images`, `original_colors` | Folder with the downloaded "Original" frame images |
+| `TAPETE_GF` | `goldens::free_fonts_by_eye`, `design/free_fonts.rs` | Folder of the free Google Fonts files |
+| `TAPETE_AUTOR` | `goldens::balatro_against_the_author` | The pack author's reference renders to compare against |
+| `TAPETE_OCR_DATOS`, `TAPETE_OCR_IMG` | `ocr.rs`, `originals.rs` | OCR model folder and a test image |
+| `TAPETE_ID_DIR` | `commands/identify.rs` | Folder of images for batch identification |
+| `TAPETE_IMG` | `imaging/corners.rs` `live_tests` | An image to measure the corner fill |
+| `TAPETE_DB`, `TAPETE_DECK` | `scryfall/auto_tokens.rs` `live_tests` | A copy of a library DB and a deck name for token detection |
+| `TAPETE_PDF_DE_PRUEBA` | `commands/export.rs` `end_to_end` | Where to leave the end-to-end PDF |
+| `TAPETE_PACKS_LOCAL` | `design/downloadable_packs.rs` | **Debug builds only**: load downloadable packs from a local folder instead of GitHub (not just a test variable) |
+| `TAPETE_DATOS`, `TAPETE_CACHE` | `table/sample.rs` `sample_deck`, `big_sample_deck` | The app's data and cache folders: writes a sample deck of designed cards (no Scryfall needed) into that library, to try the game table |
+| `TAPETE_SERVER` | `friends/server_tests.rs` | A running Tapete friends server (e.g. `http://127.0.0.1:1530`) for the two-identity test (see [Friends: shared vectors and the server test](#friends-shared-vectors-and-the-server-test)) |
 
-Two more variables are not for ignored tests but rewrite saved data during a normal run: `PB_FIXTURES=1` (the protocol fixtures of `src-tauri/src/net/` and the patches of `crates/table_engine`) and `PB_CATALOGO_ESCRIBIR=1` (the catalogue snapshot of `crates/table_engine`). Both are covered below.
+Two more variables are not for ignored tests but rewrite saved data during a normal run: `TAPETE_FIXTURES=1` (the protocol fixtures of `src-tauri/src/net/` and the patches of `crates/table_engine`) and `TAPETE_CATALOGO_ESCRIBIR=1` (the catalogue snapshot of `crates/table_engine`). Both are covered below.
 
 Other `#[ignore]` examples: live downloads (`design/original.rs` `live_tests`, `downloadable_packs.rs`, `sources/mtgio.rs`, `sources/cockatrice.rs`, `sources/mtgjson.rs`, `scryfall/client.rs`, `scryfall/names.rs`, `themes.rs`, `design/translation.rs`, `design/draft.rs`).
 
-`src-tauri/crates/proxy-core/examples/` (`design.rs`, `prototype.rs`) are runnable viewers, not tests: `cargo run --release -p proxy-core --example design -- <symbols> <arts> <out> [width]`.
+`src-tauri/crates/tapete-core/examples/` (`design.rs`, `prototype.rs`) are runnable viewers, not tests: `cargo run --release -p tapete-core --example design -- <symbols> <arts> <out> [width]`.
 
 ## Game engine tests (`crates/table_engine`)
 
@@ -195,7 +195,7 @@ Location: `src-tauri/crates/table_engine/tests/`, run with `cargo test -p table_
 | `sparring.rs` | The sparring partner over simulated games (a scripted player: one land a round, the spells its mana allows, pass) with every intensity: each falls in its band, off never reacts, same seed gives the same reactions, resolving then undoing restores everything, basic lands are never removed |
 | `catalog.rs` | The catalogue snapshots (see below) |
 | `common/mod.rs` | Sample decks and games, a random intention generator and `no_leaks` (the visibility rules written again by hand) |
-| `fixtures.rs` | Plays a sample game, checks in Rust that the patches applied to the first view give the final view and, with `PB_FIXTURES=1 cargo test -p table_engine --test fixtures`, writes `src/stores/__tests__/fixtures/table-patches.json` (a first view, 60 patches, the final view). `src/stores/__tests__/table-store.test.ts` applies them in TypeScript and must reach the final view, so Rust and the screen store agree on patches. Nothing compares the saved file with the current Rust output, so rewrite it after changing the view or the patches |
+| `fixtures.rs` | Plays a sample game, checks in Rust that the patches applied to the first view give the final view and, with `TAPETE_FIXTURES=1 cargo test -p table_engine --test fixtures`, writes `src/stores/__tests__/fixtures/table-patches.json` (a first view, 60 patches, the final view). `src/stores/__tests__/table-store.test.ts` applies them in TypeScript and must reach the final view, so Rust and the screen store agree on patches. Nothing compares the saved file with the current Rust output, so rewrite it after changing the view or the patches |
 
 Some engine modules also have unit tests in `src/` (`random.rs`, `list.rs`, `format.rs`, `ids.rs`, `sparring/threat.rs`, `sparring/cards.rs`).
 
@@ -203,16 +203,16 @@ Some engine modules also have unit tests in `src/` (`random.rs`, `list.rs`, `for
 
 Events (`Event`, with its `Change`) are what the game log stores, sends to the other players and replays, so a saved replay or game must still read in later versions. The rule, written in `crates/table_engine/src/action.rs`: variants of `Action` and `Change` are never changed or removed, and a new or changed one bumps `CATALOG_VERSION` (currently `9`), because a serde enum rejects a tag it does not know and the network and saved replays compare the version. The one exception was version 9: the same catalogue as 8 under English names, with events written by earlier versions still read through serde aliases.
 
-`tests/catalog.rs` (`events_of_every_version_still_read`) reads every `tests/catalogo/v1.json` … `v<CATALOG_VERSION>.json` and fails if one is missing or no longer parses. So, after bumping the version, write the new snapshot once with `PB_CATALOGO_ESCRIBIR=1 cargo test -p table_engine --test catalog` (about 120 random events of a two-player game plus a chat line, without the full-game restores) and never touch it again. Without that file the test fails, which is the reminder.
+`tests/catalog.rs` (`events_of_every_version_still_read`) reads every `tests/catalogo/v1.json` … `v<CATALOG_VERSION>.json` and fails if one is missing or no longer parses. So, after bumping the version, write the new snapshot once with `TAPETE_CATALOGO_ESCRIBIR=1 cargo test -p table_engine --test catalog` (about 120 random events of a two-player game plus a chat line, without the full-game restores) and never touch it again. Without that file the test fails, which is the reminder.
 
-`tests/catalogo/` is excluded from Biome (`biome.json`), like `proxy-core/tests/compatibility` and the `compat-4.1/` folders, and so is `src/stores/__tests__/fixtures`. The folder keeps its Spanish name because the 4.1 compatibility tests read it.
+`tests/catalogo/` is excluded from Biome (`biome.json`), like `tapete-core/tests/compatibility` and the `compat-4.1/` folders, and so is `src/stores/__tests__/fixtures`. The folder keeps its Spanish name because the 4.1 compatibility tests read it.
 
 The game table app layer and screen have their own tests (`src-tauri/src/table/`, `protocol.rs::table_routes_parse`, `src/features/table/__tests__/`): see [Game Table](Game-Table).
 
 ## Online play tests
 
 - `src-tauri/src/net/extra_tests.rs`: in-process games over iroh without relays (local addresses), each player with an in-memory session: three players and 200 random plays end with the same hash; a cut guest comes back with the same game; a wrong code, another version or (as a player) a started game is refused; when the host drops, the next player by seat carries on by itself and the others find it, with two players the one left waits without playing, a host that loses its network stops and then joins the new host as a guest, and a spectator keeps watching with the new host (host handover without a server, `net/succession.rs`, with the time unit at 40 ms); spectators never see hidden identities, and only get the movement of what they can see; own images reach a guest through the host and a wrong hash is dropped; each player knows its latency and whether the path is direct; the host clock is worked out even if the local one is behind; a guest's ghost reaches the host and the others with its name; a player who leaves shows as absent and stops being so on return; the host keeps the hand of an absent player who does not decide; a kicked player is eliminated, cut off and cannot come back.
-- `net/protocol.rs`: frame limits, the `Hello` first, every message round-trips, broken JSON and decks, oversized or broken datagrams, and the examples for other clients in `src-tauri/src/net/fixtures/` (`to-host.json`, `from-host.json`, `datagrams.json`), which `PB_FIXTURES=1 cargo test --lib write_fixtures` rewrites.
+- `net/protocol.rs`: frame limits, the `Hello` first, every message round-trips, broken JSON and decks, oversized or broken datagrams, and the examples for other clients in `src-tauri/src/net/fixtures/` (`to-host.json`, `from-host.json`, `datagrams.json`), which `TAPETE_FIXTURES=1 cargo test --lib write_fixtures` rewrites.
 
 ### Friends: shared vectors and the server test
 
@@ -225,7 +225,7 @@ The Tapete friends server is a separate project ([Friends and Messages](Friends-
 | `friends/encryption.rs` (other tests) | Seal and open a message, a tampered or foreign one does not open, the size limits, the safety number is the same from both sides |
 | `friends/notifications.rs` `notification_has_nickname_never_text` | A notification body has the nickname and never the message |
 | `deep_link.rs` | Friend codes and links (`pasted_friend_code`), the web links, the accepted schemes match the registered ones |
-| `friends/server_tests.rs`, `#[ignore]` | Against a running server (`PB_TAPETE=http://127.0.0.1:1530 cargo test --lib friends::server_tests -- --ignored`): two new identities register, befriend, exchange an encrypted message and an invitation, acknowledge them and see the delivery receipt |
+| `friends/server_tests.rs`, `#[ignore]` | Against a running server (`TAPETE_SERVER=http://127.0.0.1:1530 cargo test --lib friends::server_tests -- --ignored`): two new identities register, befriend, exchange an encrypted message and an invitation, acknowledge them and see the delivery receipt |
 
 🛑 The JSON files in `src-tauri/src/friends/vectors/` are an exact copy of the server's `tests/vectors/` (same file names). If either side changes them, both must change in the same piece of work, or the app and the server stop understanding each other. CI only sees the app's copy.
 
@@ -305,7 +305,7 @@ All actions are pinned by SHA with the version in a comment (a tag can be moved;
 
 | Changing | Add a test in |
 |---|---|
-| Pure logic (parsing, geometry, imaging, stats, designer) | `src-tauri/crates/proxy-core/src/<module>.rs` (`#[cfg(test)]`), or a golden if it is visual |
+| Pure logic (parsing, geometry, imaging, stats, designer) | `src-tauri/crates/tapete-core/src/<module>.rs` (`#[cfg(test)]`), or a golden if it is visual |
 | A visual change in card rendering | Update goldens deliberately (see above) |
 | A Tauri command or store/DB behaviour | The module's `#[cfg(test)]` in `src-tauri/src/...`, using a temp `AppState` |
 | Network parsers | A saved fixture next to the module, plus an `#[ignore]` live test |

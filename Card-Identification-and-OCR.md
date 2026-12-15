@@ -21,7 +21,7 @@ Boundaries: Scryfall access is [Scryfall-Integration](Scryfall-Integration); the
 
 ## What "linked" means
 
-`CardSource::Custom` (`src-tauri/crates/proxy-core/src/model.rs`) has two optional fields:
+`CardSource::Custom` (`src-tauri/crates/tapete-core/src/model.rs`) has two optional fields:
 
 | Field | Meaning |
 |---|---|
@@ -173,7 +173,7 @@ Screenshots (English UI): ![Link a single card](https://raw.githubusercontent.co
 ## Tests
 
 - `src-tauri/src/commands/identify.rs`: `similarity`, exact/probable/none scoring, double-faced matching, whole-card preference, typed-order (`typed_text_sorts_by_similarity`), `normalize`; an `#[ignore]`d live test over a folder.
-- `src-tauri/src/ocr.rs`: noise rejection, footer names, token detection only in type line or footer, type lines, `clean`, which model pair is used (old `.rten` or `.onnx`, never a mix), the SHA-256 helper; a live test (`live_tests`, `#[ignore]`d, needs the models via `PB_OCR_DATOS`) that reads a real image.
+- `src-tauri/src/ocr.rs`: noise rejection, footer names, token detection only in type line or footer, type lines, `clean`, which model pair is used (old `.rten` or `.onnx`, never a mix), the SHA-256 helper; a live test (`live_tests`, `#[ignore]`d, needs the models via `TAPETE_OCR_DATOS`) that reads a real image.
 - `src-tauri/src/originals.rs`: real-case reading of a custom card, original name in each position (footer, under the title, type-line parentheses, small caps, split lines, one wrong letter), rules-text words not counted, footer set/number/language, a speed guard (many lines against 30 000 names in under 500 ms).
 - `src-tauri/src/scryfall/names.rs`, `tokens.rs`: the index and token-name table.
 - `src/features/variants/__tests__/link.test.ts`: linking all same-image copies, not taking the Scryfall image state, unlink, error leaves the deck unchanged, `customCardsByImage`.

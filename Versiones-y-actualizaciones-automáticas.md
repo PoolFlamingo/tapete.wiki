@@ -52,7 +52,7 @@ Pasos, en orden:
 
 1. **Comprobaciones**: `gh auth status`; las cuatro ubicaciones de la versión coinciden; la versión nueva es distinta y tiene la forma `X.Y.Z`; la rama es `main`; el árbol de trabajo está limpio; ningún commit por detrás ni por delante de `origin/main`; no existen la etiqueta `vX.Y.Z` ni una release de GitHub con esa etiqueta.
 2. **Notas** (como arriba).
-3. **Subir la versión** en cuatro sitios: `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` (la entrada del paquete `proxy-builder`). `currentVersion()` se niega a empezar si no coinciden.
+3. **Subir la versión** en cuatro sitios: `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` (la entrada del paquete `tapete`). `currentVersion()` se niega a empezar si no coinciden.
 4. **Commit `Version X.Y.Z` y push de `main`.**
 5. **Esperar a la ejecución de CI** de ese commit (`ci.yml`) y fallar si falla (`gh run watch --exit-status`, con la salida en directo para que la terminal no parezca colgada).
 6. **Lanzar `release.yml`** sobre `main` y esperar (unos diez minutos). Si la ejecución falla, `waitForRun` (con `tolerateAndroid`) lee sus trabajos (`gh run view --json jobs`) y los clasifica con `releaseFailures` (`scripts/release-notes.mjs`, pura y con tests: los trabajos fallidos, cancelados o que agotaron el tiempo, separados en el que se llama `android` y los de escritorio). **Si solo falló `android`** (lo típico: faltan los secretos `ANDROID_KEY_*`) avisa y sigue **sin el APK**: `latest.json` no lleva la entrada `android-aarch64`, así que los móviles no ven esta versión, y un `.apk` suelto que quede en el borrador hay que borrarlo antes de publicar. **Si falló alguno de escritorio**, corta como antes y dice cuáles. Por qué: los instaladores de escritorio son la versión principal y no tienen que esperar al móvil; una versión con el escritorio roto nunca debe salir.
@@ -98,18 +98,27 @@ Con `createUpdaterArtifacts`, cada instalador recibe un fichero `.sig` de minisi
 
 ### De Proxy Builder a Tapete (4.0.0)
 
-Desde la 4.0.0 el nombre visible de la app es **Tapete**: `productName` y los títulos de ventana (`tauri.conf.json`, `tauri.android.conf.json`), el `app_name` de Android (`res/values/strings.xml`), `index.html`, las cadenas de la interfaz que nombran la app, el título y el texto de la release, el nombre del APK, los metadatos del PDF, el nombre del filtro `.pbdeck` en los diálogos de ficheros, el nombre del fichero de identidad exportado (`tapete-identity.json`) y el User-Agent de HTTP (`tls::USER_AGENT`, véase [Capa de aplicación Rust](Capa-de-aplicación-Rust)).
+Desde la 4.0.0 el nombre visible de la app es **Tapete**: `productName` y los títulos de ventana (`tauri.conf.json`, `tauri.android.conf.json`), el `app_name` de Android (`res/values/strings.xml`), `index.html`, las cadenas de la interfaz que nombran la app, el título y el texto de la release, el nombre del APK, los metadatos del PDF, el nombre del filtro `.tapdeck` en los diálogos de ficheros, el nombre del fichero de identidad exportado (`tapete-identity.json`) y el User-Agent de HTTP (`tls::USER_AGENT`, véase [Capa de aplicación Rust](Capa-de-aplicación-Rust)).
 
-La **identidad técnica no cambia**, a propósito: es lo que hace que una copia instalada se siga actualizando encima de sí misma y encuentre sus datos.
+La **identidad técnica no cambió entonces**, a propósito (la 4.3 renombró casi toda, véase abajo): es lo que hace que una copia instalada se siga actualizando encima de sí misma y encuentre sus datos.
 
 | Se queda como estaba | Por qué |
 |---|---|
 | `identifier` `com.estigio.proxybuilder` | De él salen las carpetas de datos, el id de aplicación de Android y las claves del registro de Windows; cambiarlo dejaría a todos con la biblioteca vacía, y Android no instalaría el APK encima del viejo |
-| Carpetas de datos, fichero de log `proxy-builder.log`, claves de `localStorage` `proxybuilder.*` | Los mismos datos con el nombre viejo y con el nuevo |
-| ALPN `proxy-builder/*/1`, códigos `PB1-` / `PBD1-` | Una copia 3.x y una 4.0 siguen jugando y pasándose decks; los códigos de una versión valen en la otra |
-| `.pbdeck` y el nombre del formato de su manifiesto; tipo del fichero de identidad `proxy-builder-identidad` | Los ficheros de versiones anteriores se siguen abriendo (la 4.1.2 cambió los nombres de dentro, véase «Los nombres en inglés de la 4.1.2») |
+| Carpetas de datos | Los mismos datos con el nombre viejo y con el nuevo |
 | Enlaces `proxybuilder://` (se siguen aceptando; la app ahora comparte los de la web, `https://tapete.zodhub.app/join/…`, y `tapete://` se acepta desde la 3.6.0) | Los enlaces ya enviados siguen abriendo la app, y una copia 3.5 o anterior solo entiende `proxybuilder://` |
-| Nombres de crates y paquetes, ejecutable `proxy-builder`, repositorio de packs `proxy-builder-packs`, alias del Android Keystore | Nombres internos que nadie ve; el alias del Keystore sella la clave de la identidad, y con otro no se podría abrir |
+| Alias del Android Keystore | Sella la clave de la identidad, y con otro no se podría abrir |
+
+### Los nombres técnicos (4.3)
+
+La 4.3 renombró lo que aún decía `proxy-builder`; la tabla completa está en [Cambio de nombre a Tapete](Cambio-de-nombre-a-Tapete). Lo que importa al actualizar es que **el programa ahora es `tapete`** (sale del nombre del paquete en `Cargo.toml`):
+
+- **Linux**: una app hasta la 4.2 se reabre tras actualizar por la ruta con la que arrancó, `/usr/bin/proxy-builder`. Por eso el `.deb` y el `.rpm` instalan ahí un script que ejecuta `/usr/bin/tapete` (`src-tauri/linux/proxy-builder`, `bundle.linux.*.files`); sin él la app se cerraría y no volvería. El mismo script mantiene los lanzadores viejos, y `app_icon` corrige los accesos directos del escritorio. Una AppImage se reemplaza en su sitio y no le afecta.
+- **Windows**: la plantilla de Tauri borra el `.exe` viejo y corrige los accesos del menú Inicio y del escritorio, pero no el botón anclado a la barra de tareas: de ese se ocupa `NSIS_HOOK_POSTINSTALL` (`hooks.nsh`). **Deducido** de la plantilla: aún no se ha ejecutado en Windows.
+- **macOS**: al reiniciar, Tauri lee el nombre del programa en el `Info.plist` nuevo.
+- **Android**: el id de aplicación no cambia. WorkManager guarda el nombre de la clase del trabajo, así que las viejas se quedan como subclases vacías (`LegacyWorkers.kt`).
+
+### Sustituir una copia con el nombre visible viejo
 
 Como cambia `productName`, los instaladores dejarían si no **dos apps** instaladas una al lado de otra (la carpeta de instalación, la entrada de «Desinstalar» de Windows y el nombre del paquete de Linux salen de él). Por eso cada instalador reemplaza al viejo:
 
@@ -135,7 +144,7 @@ Lo que viaja entre equipos se escribe en inglés desde la 4.1.2 y se lee en las 
 
 | Formato | 4.1 | 4.1.2 |
 |---|---|---|
-| Manifiesto del `.pbdeck` (`VERSION` de `package.rs`) | 2 | 3 ([Formato del paquete de mazo](Formato-del-paquete-de-mazo)) |
+| Manifiesto del `.tapdeck` (`VERSION` de `package.rs`) | 2 | 3 ([Formato del paquete de mazo](Formato-del-paquete-de-mazo)) |
 | Fichero de identidad exportada (`net/identity.rs`) | 1 | 2 |
 | Pasar decks (`VERSION` de `transfer/protocol.rs`) | 1 | 2; a un emisor de la versión 1 se le dice que las versiones no coinciden ([Pasar decks](Pasar-decks)) |
 | Partida en red (`PROTOCOL` de `net/protocol.rs`) | 9 | 10; a un invitado anterior se le rechaza con un mensaje escrito como él puede leerlo ([Juego en línea](Juego-en-línea)) |
@@ -161,13 +170,13 @@ De `src-tauri/tauri.conf.json`:
 | Clave | Valor |
 |---|---|
 | `bundle.createUpdaterArtifacts` | `true` |
-| `plugins.updater.endpoints` | 1. `https://github.com/PoolFlamingo/tapete/releases/latest/download/latest.json` 2. `https://github.com/PoolFlamingo/proxy-builder/releases/latest/download/latest.json` |
+| `plugins.updater.endpoints` | `https://github.com/PoolFlamingo/tapete/releases/latest/download/latest.json` |
 | `plugins.updater.pubkey` | clave pública minisign (base64) |
 | `plugins.updater.requireSignedVersion` | `true` |
 | `plugins.updater.windows.installMode` | `passive` |
 | `bundle.android.minSdkVersion` (`tauri.android.conf.json`) | `26` |
 
-**Dos endpoints, en este orden.** El repositorio se va a renombrar con el nombre nuevo de la app (Tapete). El plugin del actualizador prueba los endpoints por orden y pasa al siguiente cuando una URL responde con un estado de error, así que: antes del renombrado la URL nueva da 404 y responde la vieja; después, responde directamente la nueva (y la vieja seguiría valiendo, porque GitHub redirige un repositorio renombrado). En los dos casos, las copias instaladas hoy llegan a las versiones que se publiquen con el nombre nuevo. El test `updater_configuration_is_valid` fija las dos URL en este orden. `RELEASES_PAGE` (`updater.rs`, la abre `update_open_release`) se queda a propósito con la URL del repositorio viejo: es una página en el navegador, no una descarga, y la redirección de GitHub la cubre.
+**Un endpoint.** Hasta la 4.2 había un segundo, con el nombre anterior del repositorio (`PoolFlamingo/proxy-builder`), para cubrir el momento del cambio. El repositorio ya es `PoolFlamingo/tapete`; GitHub redirige la URL anterior, y de eso dependen las copias instaladas que solo conocen esa. El test `updater_configuration_is_valid` fija la URL. 🛑 Nunca crees un repositorio con el nombre anterior: GitHub quitaría la redirección.
 
 El plugin se registra en `src-tauri/src/lib.rs` (`tauri_plugin_updater::Builder::new().build()`) y el estado `AppUpdater` se gestiona (`.manage`) ahí. **No** se expone al webview: `src-tauri/capabilities/default.json` no tiene permiso del actualizador, así que la página no puede llamar al plugin, solo a los cuatro comandos de la app. Esto sigue la regla de que todo el trabajo de red lo hace Rust ([Arquitectura](Arquitectura)).
 
@@ -189,7 +198,7 @@ Método de instalación por tipo de instalador: el módulo documenta que descarg
 
 ### Probar el actualizador en un emulador: `local-update`
 
-La única feature de Cargo del crate de la app. Con ella, el actualizador lee el `latest.json` de la URL de `PB_ACTUALIZAR_URL` (en ejecución o, si falta, el valor que había al compilar) en vez del de GitHub, de modo que un emulador (x86_64, de ahí el objetivo `android-x86_64`) puede actualizarse desde un fichero servido en la máquina de desarrollo. 🛑 Nunca se activa por defecto, ni en el CI, ni en el workflow, ni en `package.json`: un test (`test_feature_is_never_on_by_default`) lee `Cargo.toml`, `ci.yml`, `release.yml`, `package.json` y `tauri.conf.json` y falla si aparece la feature o un `default = [`. Sin ella no se puede cambiar la URL de actualizaciones en una compilación de release.
+La única feature de Cargo del crate de la app. Con ella, el actualizador lee el `latest.json` de la URL de `TAPETE_ACTUALIZAR_URL` (en ejecución o, si falta, el valor que había al compilar) en vez del de GitHub, de modo que un emulador (x86_64, de ahí el objetivo `android-x86_64`) puede actualizarse desde un fichero servido en la máquina de desarrollo. 🛑 Nunca se activa por defecto, ni en el CI, ni en el workflow, ni en `package.json`: un test (`test_feature_is_never_on_by_default`) lee `Cargo.toml`, `ci.yml`, `release.yml`, `package.json` y `tauri.conf.json` y falla si aparece la feature o un `default = [`. Sin ella no se puede cambiar la URL de actualizaciones en una compilación de release.
 
 ### Comandos `src-tauri/src/commands/updater.rs`
 

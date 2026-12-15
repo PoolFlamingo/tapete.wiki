@@ -2,13 +2,13 @@
 
 **English** · [Español](Composición-del-diseñador)
 
-Composition is the layer of `proxy-core::design` that decides *what kind of card* a design is and how to build it from the single-face painter: `layout_engine` classifies the card, `compose` assembles multi-piece cards (split, aftermath, flip, battle, meld, big cards), `structure` parses rules text into abilities/chapters/levels, and `bodies` lays out and paints the resulting sections with badges.
+Composition is the layer of `tapete-core::design` that decides *what kind of card* a design is and how to build it from the single-face painter: `layout_engine` classifies the card, `compose` assembles multi-piece cards (split, aftermath, flip, battle, meld, big cards), `structure` parses rules text into abilities/chapters/levels, and `bodies` lays out and paints the resulting sections with badges.
 
 It sits on top of the face painter described in [Designer-Engine](Designer-Engine) and relies on pack layouts described in [Frame-Packs](Frame-Packs). Concepts are in [Designer-Overview](Designer-Overview).
 
 ## Two decisions per card
 
-For every design the engine makes two independent decisions, both in `src-tauri/crates/proxy-core/src/design/layout_engine.rs`:
+For every design the engine makes two independent decisions, both in `src-tauri/crates/tapete-core/src/design/layout_engine.rs`:
 
 1. `card_layout(&CardData) -> (CardLayout, bool)`: how the **whole card** is composed. The bool says "layout unknown" (falls back to `Normal` and the painter adds `DesignWarning::UnknownLayout`).
 2. `body_of(&CardData, face) -> Body`: what goes **inside the rules box of one face**. It comes from that face's type line (a transforming card can be a saga in front and a planeswalker behind), and otherwise from the card.
@@ -217,7 +217,7 @@ Builds the `Content`; anything not matching returns plain `Text`.
 
 ## Card layout coverage
 
-Every layout is covered by a golden image and by real card data in `src-tauri/crates/proxy-core/tests/goldens/layouts/` (images) and `tests/goldens/layouts/data/*.json` (card snapshots in the app's `CardData` JSON format, fetched from Scryfall by the ignored test `draft::live_tests::data_for_layouts` in `src-tauri/src/design/draft.rs`). `tests/layouts.rs` → `CASES` renders each in the given style and asserts that no `PackWithoutLayout` / `UnknownLayout` warning appears; multi-face cards produce `-a`/`-b` images.
+Every layout is covered by a golden image and by real card data in `src-tauri/crates/tapete-core/tests/goldens/layouts/` (images) and `tests/goldens/layouts/data/*.json` (card snapshots in the app's `CardData` JSON format, fetched from Scryfall by the ignored test `draft::live_tests::data_for_layouts` in `src-tauri/src/design/draft.rs`). `tests/layouts.rs` → `CASES` renders each in the given style and asserts that no `PackWithoutLayout` / `UnknownLayout` warning appears; multi-face cards produce `-a`/`-b` images.
 
 | Data file | Card used | Scryfall layout | Style rendered |
 |---|---|---|---|
@@ -249,7 +249,7 @@ Every layout is covered by a golden image and by real card data in `src-tauri/cr
 
 Also tested: `large_cards_come_out_at_their_size` renders plane, scheme and Vanguard at 889 px wide and asserts 889 x 1270 (88.9 x 127 mm), and checks that Fire // Ice classifies as `Split`. The base (non-layout) cases are in `tests/goldens.rs`, see [Designer-Engine](Designer-Engine#golden-tests). Unit tests in `layout_engine.rs` (`the_layout_table` walks the classification table row by row), `compose.rs` (including the rotations, e.g. `turning_right_puts_the_top_on_the_right`), `bodies.rs` and `structure.rs` cover the rest.
 
-An ignored matrix test, `balatro_matrix` in `tests/layouts.rs`, renders every layout above with every own style and variant of the downloadable Balatro pack, in Spanish and English, and fails on any `PackWithoutLayout`, `UnknownLayout` or `StyleNotInPack` (text that does not fit is only counted). It needs `PB_BALATRO=<pack folder>`.
+An ignored matrix test, `balatro_matrix` in `tests/layouts.rs`, renders every layout above with every own style and variant of the downloadable Balatro pack, in Spanish and English, and fails on any `PackWithoutLayout`, `UnknownLayout` or `StyleNotInPack` (text that does not fit is only counted). It needs `TAPETE_BALATRO=<pack folder>`.
 
 ## Big cards and the page plan
 

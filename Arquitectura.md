@@ -2,19 +2,19 @@
 
 [English](Architecture) · **Español**
 
-Tapete es una aplicación Tauri 2, para escritorio y Android: un frontend React/TypeScript que solo pinta pantallas y guarda el estado de pantalla, un crate de la app (`proxy-builder`) que se encarga de la E/S (SQLite, disco, red, Tauri) y un crate puro (`proxy-core`) que se encarga de todo cálculo determinista (parseo, geometría de página, procesado de imagen, PDF, estadísticas, motor de diseño de cartas). Esta página es la vista de todo el sistema; cada caja enlaza a la página que profundiza en ella.
+Tapete es una aplicación Tauri 2, para escritorio y Android: un frontend React/TypeScript que solo pinta pantallas y guarda el estado de pantalla, un crate de la app (`tapete`) que se encarga de la E/S (SQLite, disco, red, Tauri) y un crate puro (`tapete-core`) que se encarga de todo cálculo determinista (parseo, geometría de página, procesado de imagen, PDF, estadísticas, motor de diseño de cartas). Esta página es la vista de todo el sistema; cada caja enlaza a la página que profundiza en ella.
 
 ## Las tres capas
 
 | Capa | Dónde | Se encarga de | No debe |
 |---|---|---|---|
 | Frontend React | `src/` | Pintado, estado de pantalla (stores de Zustand), i18n, temas | Calcular geometría, hablar con la red, llamar a `invoke` directamente |
-| Crate de la app `proxy-builder` (lib `proxy_builder_lib`) | `src-tauri/src/` | Cableado de Tauri, comandos, biblioteca SQLite, almacén de blobs, Scryfall y otras fuentes, cachés, trabajos, protocolo `pbimg://`, actualizador | Contener lógica pura que podría probarse sin Tauri |
-| Crate core `proxy-core` | `src-tauri/crates/proxy-core/src/` | `model`, `decklist`, `layout`, `imaging`, `pdf`, `stats`, `design` (motor del diseñador de cartas), `paper`, `units` | Conocer Tauri, la red, la base de datos ni `AppError` |
-| Crate del motor de la mesa `table_engine` | `src-tauri/crates/table_engine/src/` | La mesa de juego: modelo, catálogo de acciones, azar determinista, visibilidad, deshacer y repetición (véase [Motor de la mesa](Motor-de-la-mesa)) | Lo mismo que `proxy-core`, y además reloj o azar de fuera |
+| Crate de la app `tapete` (lib `tapete_lib`) | `src-tauri/src/` | Cableado de Tauri, comandos, biblioteca SQLite, almacén de blobs, Scryfall y otras fuentes, cachés, trabajos, protocolo `tapimg://`, actualizador | Contener lógica pura que podría probarse sin Tauri |
+| Crate core `tapete-core` | `src-tauri/crates/tapete-core/src/` | `model`, `decklist`, `layout`, `imaging`, `pdf`, `stats`, `design` (motor del diseñador de cartas), `paper`, `units` | Conocer Tauri, la red, la base de datos ni `AppError` |
+| Crate del motor de la mesa `table_engine` | `src-tauri/crates/table_engine/src/` | La mesa de juego: modelo, catálogo de acciones, azar determinista, visibilidad, deshacer y repetición (véase [Motor de la mesa](Motor-de-la-mesa)) | Lo mismo que `tapete-core`, y además reloj o azar de fuera |
 | Servidor de amigos de Tapete (proyecto aparte) | No está en este repositorio; se le habla por HTTPS desde `src-tauri/src/friends/` | Claves públicas, amistades, mensajes cifrados de extremo a extremo e invitaciones a partidas que no puede leer (ver [Amigos y mensajes](Amigos-y-mensajes)) | Llevar u organizar la partida: las partidas son P2P entre las apps con el código directo (ver [Juego en línea](Juego-en-línea)) |
 
-Los crates de Rust son miembros de un mismo workspace de Cargo declarado en `src-tauri/Cargo.toml` (`members = [".", "crates/proxy-core", "crates/table_engine", "plugins/android-extra"]`). `proxy-core` tiene sus propios enums de error (`LayoutError`, `ImagingError`, `PdfError`, `ProbeError`, `DesignError`, `PackError`, `LineError`) y la app los convierte a `AppError` con implementaciones de `From` (véase [IPC y manejo de errores](IPC-y-manejo-de-errores)).
+Los crates de Rust son miembros de un mismo workspace de Cargo declarado en `src-tauri/Cargo.toml` (`members = [".", "crates/tapete-core", "crates/table_engine", "plugins/android-extra"]`). `tapete-core` tiene sus propios enums de error (`LayoutError`, `ImagingError`, `PdfError`, `ProbeError`, `DesignError`, `PackError`, `LineError`) y la app los convierte a `AppError` con implementaciones de `From` (véase [IPC y manejo de errores](IPC-y-manejo-de-errores)).
 
 ```mermaid
 flowchart TB
@@ -22,16 +22,16 @@ flowchart TB
         UI["features/* (decklist, preview, export, variants, library, disenar, ...)"]
         ST["stores/* (deck-store, plan-store, ui-store, job-store, update-store, editing-store)"]
         IPC["lib/ipc.ts: call() y on()"]
-        IMG["lib/image-url.ts: URLs pbimg://"]
+        IMG["lib/image-url.ts: URLs tapimg://"]
         UI --> ST
         UI --> IPC
         UI --> IMG
     end
 
-    subgraph APP["Crate de la app proxy-builder (src-tauri/src)"]
+    subgraph APP["Crate de la app tapete (src-tauri/src)"]
         LIB["lib.rs: run(), plugins, setup, generate_handler!"]
         CMD["commands/*.rs (237 comandos)"]
-        PROTO["protocol.rs + render.rs (pbimg://)"]
+        PROTO["protocol.rs + render.rs (tapimg://)"]
         STATE["state.rs: AppState"]
         STORE["store/*: Db (SQLite), BlobStore, settings, presets"]
         SCRY["scryfall/*: client, cache, resolve, names"]
@@ -48,7 +48,7 @@ flowchart TB
         STATE --> DIS
     end
 
-    subgraph CORE["Crate core proxy-core (puro)"]
+    subgraph CORE["Crate core tapete-core (puro)"]
         MODEL["model, units, paper"]
         DL["decklist"]
         LAY["layout: PagePlan"]
@@ -59,7 +59,7 @@ flowchart TB
     end
 
     IPC -- "invoke / eventos" --> CMD
-    IMG -- "GET pbimg://localhost/..." --> PROTO
+    IMG -- "GET tapimg://localhost/..." --> PROTO
     CMD --> CORE
     PROTO --> CORE
     SCRY -- HTTPS --> NET1["api.scryfall.com, cards.scryfall.io"]
@@ -74,12 +74,12 @@ Vienen de `CLAUDE.md`; cada una es un invariante que la revisión de código y e
 
 | Decisión | Motivo | Dónde se ve |
 |---|---|---|
-| Todo lo pesado vive en Rust: parseo de la lista, Scryfall, descargas, cachés, geometría de página, procesado de imagen, PDF, estadísticas. React solo pinta y guarda el estado de pantalla. | Una sola implementación, probable con `cargo test`, y el WebView nunca se bloquea con trabajo de CPU ni toca la red. | Módulos de `proxy-core`; `src/lib/ipc.ts` como único puente |
-| Una sola geometría para pantalla y papel. `PagePlan` (milímetros) lo calcula una vez `proxy_core::layout::plan` y lo consumen tanto la vista previa como el compositor del PDF. La pantalla nunca recalcula posiciones. | Lo que ves es lo que se imprime. Una segunda implementación de la maquetación acabaría divergiendo. | `commands/layout.rs` → `compute_page_plan`; `stores/plan-store.ts` → `usePlan`; `commands/export.rs` → `export_pdf` llama a `plan(deck)`; doc de `proxy-core/src/pdf/mod.rs`: «Este módulo no calcula posiciones: dibuja el `PagePlan`» |
-| Una sola canalización de imagen para pantalla y papel. Las miniaturas y las imágenes del PDF pasan por el mismo `render()` con un `RenderSpec`. | El mismo motivo; fidelidad de la vista previa. | `src-tauri/src/render.rs` → `thumbnail_spec`, `slot_spec`; `proxy-core/src/imaging/pipeline.rs` |
+| Todo lo pesado vive en Rust: parseo de la lista, Scryfall, descargas, cachés, geometría de página, procesado de imagen, PDF, estadísticas. React solo pinta y guarda el estado de pantalla. | Una sola implementación, probable con `cargo test`, y el WebView nunca se bloquea con trabajo de CPU ni toca la red. | Módulos de `tapete-core`; `src/lib/ipc.ts` como único puente |
+| Una sola geometría para pantalla y papel. `PagePlan` (milímetros) lo calcula una vez `tapete_core::layout::plan` y lo consumen tanto la vista previa como el compositor del PDF. La pantalla nunca recalcula posiciones. | Lo que ves es lo que se imprime. Una segunda implementación de la maquetación acabaría divergiendo. | `commands/layout.rs` → `compute_page_plan`; `stores/plan-store.ts` → `usePlan`; `commands/export.rs` → `export_pdf` llama a `plan(deck)`; doc de `tapete-core/src/pdf/mod.rs`: «Este módulo no calcula posiciones: dibuja el `PagePlan`» |
+| Una sola canalización de imagen para pantalla y papel. Las miniaturas y las imágenes del PDF pasan por el mismo `render()` con un `RenderSpec`. | El mismo motivo; fidelidad de la vista previa. | `src-tauri/src/render.rs` → `thumbnail_spec`, `slot_spec`; `tapete-core/src/imaging/pipeline.rs` |
 | Las imágenes de los mazos viven en el almacén de blobs (`app_data_dir/blobs/`, direccionado por SHA-256), nunca en la caché. La caché (`app_cache_dir/renders/`) solo guarda derivados y se puede borrar sin perder nada. | Los mazos dependen de sus imágenes; el sistema operativo puede vaciar las cachés. `cache_clear` nunca debe perder datos del usuario. | `store/blobs.rs` → `BlobStore`; `render.rs` → `AppState::renders_dir`; `commands/library.rs` → `cache_clear` (un test comprueba que `renders` está bajo `paths.cache` y no bajo `paths.data`) |
 | La vista previa desmonta las imágenes de las páginas que no se ven (IntersectionObserver cuyo `root` es el viewport del `ScrollArea`). | Solo las cartas visibles las renderiza Rust y las retiene WebKit. El documento en sí nunca hace scroll, así que un observer con raíz en el documento consideraría visible todo. | `src/features/preview/visibility.tsx` → `useVisible`, `ScrollRootContext` |
-| `proxy-core` es puro: sin Tauri, sin red, sin base de datos. | Tests rápidos (`cargo test -p proxy-core`), límite claro. | Comentario de doc de `proxy-core/src/lib.rs`; `Cargo.toml` del crate (sin `tauri`, `reqwest` ni `rusqlite`) |
+| `tapete-core` es puro: sin Tauri, sin red, sin base de datos. | Tests rápidos (`cargo test -p tapete-core`), límite claro. | Comentario de doc de `tapete-core/src/lib.rs`; `Cargo.toml` del crate (sin `tauri`, `reqwest` ni `rusqlite`) |
 | `lib.rs` solo arranca y registra; cada área tiene su `commands/<área>.rs`. | El `lib.rs` de un proyecto anterior creció hasta unas 12k líneas; el fichero se mantiene pequeño a propósito. | `src-tauri/src/lib.rs` (unas 200 líneas, su comentario de doc lo dice) |
 | Los comandos devuelven `Result<T, AppError>` (`{ code, params }`); la pantalla traduce con `useLang().message(e)`. Rust nunca escribe prosa para el usuario. | El idioma puede cambiar sin tocar Rust; un solo sitio para los textos. | `src-tauri/src/error.rs`; `src/lib/errors.ts` |
 | Los tipos compartidos vienen de Rust: `#[derive(TS)] #[ts(export)]` y `pnpm bindings` escriben `src/bindings/`. No se editan a mano. | Es imposible que el desfase de tipos entre frontend y backend llegue sin que se note. | `.cargo/config.toml` define `TS_RS_EXPORT_DIR` |
@@ -88,7 +88,7 @@ Vienen de `CLAUDE.md`; cada una es un invariante que la revisión de código y e
 | El TLS se configura en un solo fichero, `src-tauri/src/tls.rs`: ningún otro fichero construye un cliente HTTP, un verificador de `rustls` ni la configuración de certificados de iroh (lo comprueba un test). | Escritorio usa el verificador del sistema; Android incrusta las raíces de Mozilla, porque el del sistema entra en pánico allí sin su parte de Kotlin. | `tls.rs`, [Capa de aplicación Rust](Capa-de-aplicación-Rust) |
 | Todo comando que lee o escribe un fichero que elige la persona pasa por `src-tauri/src/file_access.rs`, nunca `std::fs` sobre una ruta de diálogo. | En Android un diálogo da un `content://`, no una ruta; una sola puerta mantiene intacto el escritorio y hace que funcione el móvil. | `file_access.rs`, [IPC y manejo de errores](IPC-y-manejo-de-errores) |
 | Lo que solo hace Android (compartir, instalar un APK, banderas de pantalla, bloqueo de multicast, nombres de `content://`) vive en un plugin propio de Kotlin, `src-tauri/plugins/android-extra/`, y solo se llama desde Rust por `android.rs`. | La pantalla sigue hablando solo con Rust; en escritorio esas llamadas no hacen nada o dan `Unsupported`. | `android.rs`, [Capa de aplicación Rust](Capa-de-aplicación-Rust) |
-| Un nodo de iroh por instalación, para la partida y para pasar decks. | Dos nodos serían dos identidades, dos juegos de conexiones a relés y dos bucles de `accept` peleándose por las mismas conexiones; el protocolo de decks (`proxy-builder/deck/1`) es un ALPN más en el nodo de la mesa (`proxy-builder/mesa/1`). | `net/node.rs`, `transfer/`, [Pasar decks](Pasar-decks) |
+| Un nodo de iroh por instalación, para la partida y para pasar decks. | Dos nodos serían dos identidades, dos juegos de conexiones a relés y dos bucles de `accept` peleándose por las mismas conexiones; el protocolo de decks (`tapete/deck/1`) es un ALPN más en el nodo de la mesa (`tapete/table/1`). | `net/node.rs`, `transfer/`, [Pasar decks](Pasar-decks) |
 | Todo lo que no es Scryfall se descarga por `sources::ExternalFetcher`: lista permitida cerrada de sitio y ruta, cada redirección se vuelve a comprobar, topes de tamaño, imágenes siempre decodificadas y recodificadas. | Limita el radio de daño de un sitio de terceros comprometido o cambiado. | [Fuentes externas](Fuentes-externas) |
 | Los cambios al árbol del mantenedor llegan como ediciones sin commit; el flujo en la nube nunca hace push. | Regla de proceso, no de código. | Véanse [Convenciones](Convenciones) y [Tests y CI](Tests-y-CI) |
 
@@ -128,7 +128,7 @@ flowchart LR
 Hay un único proceso del sistema operativo (la app de Tauri) con tres contextos de ejecución:
 
 1. **Proceso principal de Rust.** Bucle de eventos de Tauri, manejadores de plugins, `AppState`. Las funciones `#[tauri::command]` síncronas se ejecutan en el lado de Tauri; los comandos `async` se ejecutan en el runtime asíncrono de Tauri (tokio). El trabajo largo se pasa a `tauri::async_runtime::spawn` (trabajos limitados por red: `resolve_decklist`, `identify_batch`) o a `spawn_blocking` (limitados por CPU: `export_pdf`). Dentro de un trabajo, los pools de hilos de rayon hacen el trabajo en paralelo por imagen (la exportación a PDF construye su propio pool de como mucho 8 hilos en `commands/export.rs` → `export_pdf`).
-2. **El WebView** (WebKitGTK en Linux, WebView2 en Windows, WKWebView en macOS). Carga `dist/` (o el servidor de desarrollo de Vite en el puerto 1520). Su CSP prohíbe cualquier red salvo IPC (`connect-src: ipc: http://ipc.localhost`). Las imágenes vienen del esquema propio `pbimg:`.
+2. **El WebView** (WebKitGTK en Linux, WebView2 en Windows, WKWebView en macOS). Carga `dist/` (o el servidor de desarrollo de Vite en el puerto 1520). Su CSP prohíbe cualquier red salvo IPC (`connect-src: ipc: http://ipc.localhost`). Las imágenes vienen del esquema propio `tapimg:`.
 3. **Hilos y pools de trabajo** dentro de Rust (rayon, `spawn_blocking`, el semáforo `renders` que limita los renders de miniaturas simultáneos al número de núcleos, `AppState.renders`).
 
 El WebView y Rust se comunican exactamente por tres canales:
@@ -137,7 +137,7 @@ El WebView y Rust se comunican exactamente por tres canales:
 |---|---|---|---|
 | Comandos | WebView a Rust, petición/respuesta | `invoke` envuelto por `call()` | [IPC y manejo de errores](IPC-y-manejo-de-errores) |
 | Eventos | Rust al WebView, sin esperar respuesta | `app.emit("<job>://progress" \| "<job>://done", payload)` escuchado por `on()` | [IPC y manejo de errores](IPC-y-manejo-de-errores) |
-| Protocolo de imagen | WebView a Rust, GET | `pbimg://` (`http://pbimg.localhost/` en Windows), servido por `protocol.rs` | [Capa de aplicación Rust](Capa-de-aplicación-Rust) |
+| Protocolo de imagen | WebView a Rust, GET | `tapimg://` (`http://tapimg.localhost/` en Windows), servido por `protocol.rs` | [Capa de aplicación Rust](Capa-de-aplicación-Rust) |
 
 ## Flujo de punta a punta: pegar la lista, resolver, planificar, vista previa, exportar
 
@@ -150,9 +150,9 @@ sequenceDiagram
     participant SC as Cliente de Scryfall + BlobStore
     participant DS as deck-store
     participant PS as plan-store
-    participant PC as proxy-core
+    participant PC as tapete-core
     participant PV as Vista previa (slot-view.tsx)
-    participant PR as protocolo pbimg
+    participant PR as protocolo tapimg
 
     U->>P: pega la lista, pulsa Cargar
     P->>IPC: call parse_decklist {text}
@@ -174,7 +174,7 @@ sequenceDiagram
     PC-->>PS: PagePlan (mm)
     PS-->>PV: páginas y casillas
     PV->>PV: useVisible(page) true
-    PV->>PR: GET pbimg://localhost/r/{blob}/{params}/{width}
+    PV->>PR: GET tapimg://localhost/r/{blob}/{params}/{width}
     PR->>PC: imaging::pipeline::render (en caché en app_cache_dir/renders)
     PR-->>PV: JPEG
     DS->>IPC: call deck_save (800 ms tras el último cambio)
@@ -214,8 +214,8 @@ La app pide a Tauri los directorios en el `setup` de `lib.rs` y los guarda en `s
 | `app_cache_dir/renders/` | JPEG de miniaturas con clave `RenderSpec::key()`; `t/` miniaturas de resultados de búsqueda; `b/` ilustración reducida | `render.rs`, `protocol.rs`, `design/preview.rs` | Sí (`cache_clear`) |
 | `app_cache_dir/scryfall-card-names.json`, `scryfall-set-codes.json` | Catálogos de nombres y de códigos de set de Scryfall, renovados cada semana | `scryfall/names.rs` | Sí |
 | `app_cache_dir/cockatrice-tokens.xml`; `app_cache_dir/mtgjson/nombres.sqlite` | Catálogo de fichas y el índice de nombres en varios idiomas | `sources/cockatrice.rs`, `sources/mtgjson.rs` | Sí |
-| `app_log_dir/proxy-builder.log` | Una línea por petición a Scryfall (método, host, ruta, estado) | `logging.rs`, `scryfall/client.rs` | Sí |
-| Almacenamiento del navegador (`localStorage`) | Clave del idioma de la interfaz `proxybuilder.lang`, otras comodidades por espectador | `src/components/language-provider.tsx` | Sí |
+| `app_log_dir/tapete.log` | Una línea por petición a Scryfall (método, host, ruta, estado) | `logging.rs`, `scryfall/client.rs` | Sí |
+| Almacenamiento del navegador (`localStorage`) | Clave del idioma de la interfaz `tapete.lang`, otras comodidades por espectador | `src/components/language-provider.tsx` | Sí |
 
 Las carpetas y ficheros de `app_data_dir` tenían en la 4.1 nombres en español; `data_folders.rs` los mueve a estos nombres al arrancar y sigue usando el nombre antiguo mientras un movimiento no haya salido (véase [Almacenamiento y blobs](Almacenamiento-y-blobs)). Las carpetas de caché conservan sus nombres.
 
@@ -242,7 +242,7 @@ Las versiones son los rangos declarados en los manifiestos; donde importa se ind
 | Imágenes | `image`, `fast_image_resize` (Lanczos3, SIMD) | `0.25.10`, `6.1.0` | |
 | Renderizado de cartas | `parley` (texto), `tiny-skia`, `resvg`, `skrifa` | `0.12`, `0.12`, `0.48`, `0.44` | 0.12.0, 0.12.0, 0.48.1 |
 | OCR | `ocrs` + `rten` | `0.13`, `0.26` | 0.13.1, 0.26.0 |
-| Paquetes | `zip` (solo deflate) para `.pbdeck` | `"9"` | |
+| Paquetes | `zip` (solo deflate) para `.tapdeck` | `"9"` | |
 | Registro | `tracing`, `tracing-subscriber` (fmt) | `0.1`, `0.3` | |
 | Edición de Rust / MSRV | 2021, `rust-version = "1.92"` | | |
 | Frontend | React, React DOM | `^19.1.0` | |
@@ -259,10 +259,10 @@ Las versiones son los rangos declarados en los manifiestos; donde importa se ind
 | Asunto | Página |
 |---|---|
 | Puente, comandos, errores, bindings, trabajos | [IPC y manejo de errores](IPC-y-manejo-de-errores) |
-| `lib.rs`, `AppState`, `pbimg://`, `render.rs`, capabilities, ventana, CSP | [Capa de aplicación Rust](Capa-de-aplicación-Rust) |
+| `lib.rs`, `AppState`, `tapimg://`, `render.rs`, capabilities, ventana, CSP | [Capa de aplicación Rust](Capa-de-aplicación-Rust) |
 | `Deck`, `DeckCard`, `PrintSettings` y compañía | [Modelo del mazo](Modelo-del-mazo) |
 | SQLite, almacén de blobs, GC | [Almacenamiento y blobs](Almacenamiento-y-blobs) |
-| Ficheros `.pbdeck` | [Formato del paquete de mazo](Formato-del-paquete-de-mazo) |
+| Ficheros `.tapdeck` | [Formato del paquete de mazo](Formato-del-paquete-de-mazo) |
 | Parseo de la lista pegada | [Parseo de la lista del mazo](Parseo-de-la-lista-del-mazo) |
 | Cliente de Scryfall, caché, resolución | [Integración con Scryfall](Integración-con-Scryfall) |
 | Cockatrice, MTGJSON, MTG.io, `ExternalFetcher` | [Fuentes externas](Fuentes-externas) |
@@ -270,7 +270,7 @@ Las versiones son los rangos declarados en los manifiestos; donde importa se ind
 | `PagePlan` | [Motor de maquetación](Motor-de-maquetación) |
 | Canalización de imagen y PDF | [Imagen y PDF](Imagen-y-PDF) |
 | Botón de exportar, presets, calibración | [Exportación](Exportación) |
-| Paneles de la vista previa y construcción de URLs `pbimg://` | [Vista previa en vivo](Vista-previa-en-vivo) |
+| Paneles de la vista previa y construcción de URLs `tapimg://` | [Vista previa en vivo](Vista-previa-en-vivo) |
 | Diálogo de estadísticas | [Estadísticas](Estadísticas) |
 | Diseñador de cartas | [Visión general del diseñador](Visión-general-del-diseñador), [Motor del diseñador](Motor-del-diseñador), [Composición del diseñador](Composición-del-diseñador), [Packs de marcos](Packs-de-marcos), [Capa de aplicación del diseñador](Capa-de-aplicación-del-diseñador), [Interfaz del diseñador](Interfaz-del-diseñador) |
 | Estructura del frontend, stores, i18n, temas, ajustes | [Arquitectura del frontend](Arquitectura-del-frontend), [Stores de estado](Stores-de-estado), [Internacionalización](Internacionalización), [Temas y skins](Temas-y-skins), [Ajustes y shell](Ajustes-y-shell) |
@@ -281,7 +281,7 @@ Las versiones son los rangos declarados en los manifiestos; donde importa se ind
 
 ## Por dónde empezar para ampliarlo
 
-- **Una nueva capacidad del backend**: pon la parte pura en `proxy-core` (con su propio enum de error), la parte de E/S en el crate de la app, añade `commands/<área>.rs`, regístralo en el `generate_handler!` de `lib.rs`, añade su firma a `Commands` en `src/lib/ipc.ts` y ejecuta `pnpm bindings`. Lista de comprobación en [IPC y manejo de errores](IPC-y-manejo-de-errores).
+- **Una nueva capacidad del backend**: pon la parte pura en `tapete-core` (con su propio enum de error), la parte de E/S en el crate de la app, añade `commands/<área>.rs`, regístralo en el `generate_handler!` de `lib.rs`, añade su firma a `Commands` en `src/lib/ipc.ts` y ejecuta `pnpm bindings`. Lista de comprobación en [IPC y manejo de errores](IPC-y-manejo-de-errores).
 - **Un nuevo trabajo largo**: reserva con `state.jobs.register()`, mantén `state.start_job()` durante todo el trabajo, emite `<name>://progress` y `<name>://done`, añade ambos a `Events` en `ipc.ts` y lánzalo desde la pantalla con `runJob`.
 - **Una nueva forma de URL de imagen**: amplía `Route` y `parse_route` en `protocol.rs` (con un test de rechazo) y añade un constructor en `src/lib/image-url.ts`.
 

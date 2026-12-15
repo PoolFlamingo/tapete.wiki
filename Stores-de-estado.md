@@ -10,16 +10,16 @@ Todo el estado del frontend vive en stores de [Zustand](https://github.com/pmndr
 |---|---|---|---|
 | `useDeck` | `src/stores/deck-store.ts` | Rust (SQLite) mediante `deck_save`, autoguardado con debounce | El mazo abierto, el historial de deshacer/rehacer, el estado de guardado. |
 | `usePlan` | `src/stores/plan-store.ts` | ninguna (derivado) | El `PagePlan` que calcula Rust para el mazo abierto. |
-| `useUi` | `src/stores/ui-store.ts` | clave de `localStorage` `proxybuilder.preferencias` (solo el subconjunto de preferencias) | Vista, zoom, selección, diálogo abierto, tutorial abierto, última acción, preferencias de la lista. |
+| `useUi` | `src/stores/ui-store.ts` | clave de `localStorage` `tapete.preferencias` (solo el subconjunto de preferencias) | Vista, zoom, selección, diálogo abierto, tutorial abierto, última acción, preferencias de la lista. |
 | `useJob` | `src/stores/job-store.ts` | ninguna | El único trabajo largo en curso (resolver una lista, exportar un PDF, completar un idioma de diseño o preparar la mesa de juego). |
 | `useUpdate` | `src/stores/update-store.ts` | ninguna | Máquina de estados de la actualización dentro de la app. |
 | `useEditing` | `src/stores/editing-store.ts` | ninguna | La carta que se diseña, cuando tiene cambios sin guardar, y cómo guardarla. |
 | `useTable` | `src/stores/table-store.ts` | ninguna (la partida vive en Rust) | La vista de la mesa de juego tal como la manda Rust, parcheada en el sitio, y lo que es solo de pantalla: selección, carta bajo el ratón, inspección y registro. |
 | `useScreen` | `src/features/table/screen.ts` | ninguna | Estado de pantalla de la mesa: el diálogo de la mesa abierto, el modo de elegir objetivo, el arrastre en curso y la zona bajo el ratón. |
-| `useInstalledThemes` | `src/lib/installed-themes.ts` | clave de `localStorage` `proxybuilder.temasInstalados` (espejo) | Temas de tweakcn instalados; véase [Temas y skins](Temas-y-skins). |
+| `useInstalledThemes` | `src/lib/installed-themes.ts` | clave de `localStorage` `tapete.temasInstalados` (espejo) | Temas de tweakcn instalados; véase [Temas y skins](Temas-y-skins). |
 | `useIcons` | `src/stores/icons-store.ts` | ninguna (Rust guarda los elegidos en disco) | Datos de los iconos de Iconify que no van incluidos, pedidos por tandas con `icons_data`; véase [Iconos](Iconos). |
 | `useFriends` | `src/stores/friends-store.ts` | ninguna (Rust lo guarda todo; el estado llega con `friends://state`) | El último `FriendsState` de Rust, si el diálogo «Amigos» está abierto y qué conversación, y dos encargos: `join` (un código de partida de una invitación o un enlace aceptados, que recoge «Unirse con un código») y `add` (un código de amigo de un enlace, que recoge «Añadir»). `startFriends()` carga y se suscribe una vez; `pendingItems()` cuenta los mensajes sin leer y las solicitudes recibidas para los avisos ([Amigos y mensajes](Amigos-y-mensajes)). |
-| `useLibrary`, `useLibraryPrefs`, `useLibraryFilters` | `src/features/library/store.ts`, `preferences.ts` | Rust para los datos; `proxybuilder.biblioteca` para las preferencias de vista; los filtros no se persisten | Datos y vista de la biblioteca; véase [Biblioteca de mazos](Biblioteca-de-mazos). |
+| `useLibrary`, `useLibraryPrefs`, `useLibraryFilters` | `src/features/library/store.ts`, `preferences.ts` | Rust para los datos; `tapete.biblioteca` para las preferencias de vista; los filtros no se persisten | Datos y vista de la biblioteca; véase [Biblioteca de mazos](Biblioteca-de-mazos). |
 | `useOriginalFrames`, `useDownloadablePacks` | `src/features/design/original-frames.ts`, `downloadable-packs.ts` | ninguna | Estado y progreso de descarga de los packs de marcos descargables; véase [Packs de marcos](Packs-de-marcos). |
 
 El estado del tema y del idioma **no** es de Zustand: son contextos de React (`ThemeProvider`, `LanguageProvider`) respaldados por `localStorage`; véanse [Temas y skins](Temas-y-skins) e [Internacionalización](Internacionalización).
@@ -36,7 +36,7 @@ flowchart LR
     R -->|"PagePlan"| PL["usePlan"]
     PL --> PV["PreviewPane / pie"]
     UI -->|"select, open, setZoom"| UIS["useUi"]
-    UIS -->|"localStorage proxybuilder.preferencias"| LS[("localStorage")]
+    UIS -->|"localStorage tapete.preferencias"| LS[("localStorage")]
     UI -->|"start / advance / finish"| TS["useJob"]
     R -->|"eventos resolve:// export://"| LT["runJob (lib/jobs.ts)"]
     LT --> TS
@@ -107,7 +107,7 @@ Algunos trabajos escriben desde Rust en la base el mazo **abierto**: reemplazarl
 2. **Durante** el préstamo: el autoguardado no escribe ese mazo (se vuelve a programar), y `saveNow` (cerrar la ventana, cambiar de mazo) no hace nada en un reemplazo y, en un completado, guarda los cambios de la persona mezclados con lo que Rust ya escribió (`mergeCards` sobre un `deck_open` recién leído).
 3. **Después** (la llamada a `ReturnDeck`, en un `finally`, haya ido bien o mal el trabajo; llamarla dos veces no hace nada): otra vez `deck_open`. Con `keepExisting: false` (reemplazar) la pantalla carga el mazo de Rust **sin historial**: los pasos de deshacer antiguos son de un mazo que ya no existe. Con `keepExisting: true` (completar) carga el de Rust tal cual si la persona no cambió nada entretanto y, si cambió algo, `refreshCards` mezcla: entran las imágenes bajadas y se quedan los cambios de la persona, fuera del historial de deshacer. Si el mazo ya no se puede leer, la pantalla se queda con lo que tiene.
 
-Quién lo usa: `features/transfer/receive.tsx` (oferta contestada con «Reemplazar el de aquí»), `features/transfer/import-dialog.tsx` (importar un `.pbdeck` encima de un mazo existente) y `features/transfer/images.ts` (`keepExisting: true`). Tests en `deck-store-open.test.ts`.
+Quién lo usa: `features/transfer/receive.tsx` (oferta contestada con «Reemplazar el de aquí»), `features/transfer/import-dialog.tsx` (importar un `.tapdeck` encima de un mazo existente) y `features/transfer/images.ts` (`keepExisting: true`). Tests en `deck-store-open.test.ts`.
 
 Los atajos de deshacer (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`) se registran en `useInitialDeck` y se saltan los inputs/textareas/contenteditable con foco para que los campos de texto conserven su propio deshacer.
 
@@ -143,7 +143,7 @@ Dos grupos de campos en un mismo store.
 
 | Campo | Valor por defecto | Significado |
 |---|---|---|
-| `lang` | `"en"` | Idioma con el que se piden las **impresiones de las cartas** (código de idioma de Scryfall: `en es fr de it pt ja ko ru zhs zht`, la lista `SCRYFALL_LANGUAGES` de `src/lib/languages.ts`). *No* es el idioma de la interfaz (ese es `proxybuilder.lang`, véase [Internacionalización](Internacionalización)). Se envía como `ResolveOptions.lang` y lo usa el diálogo de añadir carta. |
+| `lang` | `"en"` | Idioma con el que se piden las **impresiones de las cartas** (código de idioma de Scryfall: `en es fr de it pt ja ko ru zhs zht`, la lista `SCRYFALL_LANGUAGES` de `src/lib/languages.ts`). *No* es el idioma de la interfaz (ese es `tapete.lang`, véase [Internacionalización](Internacionalización)). Se envía como `ResolveOptions.lang` y lo usa el diálogo de añadir carta. |
 | `imagePolicy` | `"withImage"` | `ImagePolicy` = `bestAvailable` / `withImage` / `highresOnly`: qué impresión se elige cuando la lista no indica set. |
 | `addTokens` | `false` | Añade las fichas relacionadas al resolver una lista. |
 | `previewQuality` | `488` | Ancho de la miniatura de la vista previa (`ThumbnailWidth`; el selector ofrece 244 / 488 / 672 / 745). Solo pantalla; el PDF usa siempre la resolución de exportación. |
@@ -217,7 +217,7 @@ Reglas: nunca recalcula lo que decide Rust (quién ve qué, posiciones); los sel
 ## Stores de área que conviene conocer
 
 - `useLibrary` (`src/features/library/store.ts`): `decks`, `details` (detalles calculados por mazo), `tags`; cada acción llama a Rust (`deck_tags_set`, `deck_pin`, `deck_lang_set`, `deck_notes_set`, `deck_cover_set`, CRUD de etiquetas) y después vuelve a leer (`refresh`). `load()` empieza con `saveNow()` para que la biblioteca nunca muestre datos obsoletos del mazo abierto. Detalles en [Biblioteca de mazos](Biblioteca-de-mazos).
-- `useLibraryPrefs`: vista (`grid`/`list`), orden, dirección, agrupación, tamaño de carta, barra lateral, favoritos primero; se persiste bajo `proxybuilder.biblioteca`. `useLibraryFilters`: filtros, a propósito **no** recordados.
+- `useLibraryPrefs`: vista (`grid`/`list`), orden, dirección, agrupación, tamaño de carta, barra lateral, favoritos primero; se persiste bajo `tapete.biblioteca`. `useLibraryFilters`: filtros, a propósito **no** recordados.
 - `useScreen` (`src/features/table/screen.ts`): el diálogo de la mesa abierto (`TableDialog`, uno a la vez), el modo de elegir objetivo (`TargetingMode`: `attach`, `arrow` o `note`: atar una nota a la siguiente carta del campo que se pulse), el arrastre en curso (`Drag`, al que sigue la copia arrastrada sin esperar a Rust; mientras lo hay, la vista grande se oculta), la zona bajo el ratón (para que funcionen los atajos de la biblioteca) y `playmatChanged`, un contador que sube `notifyPlaymat()` cuando el diálogo del tapete guarda, para que el tablero vuelva a leer el tapete, y `resizing`, verdadero mientras el tablero cambia de tamaño (se apaga 200 ms después del último cambio) para que las cartas salten a su sitio nuevo en vez de deslizarse. `askNumber` abre el diálogo de pedir un número.
 - `useChat` (`src/stores/chat-store.ts`): el chat de la mesa solo en esta pantalla: `muted` (jugadores silenciados *para mí*; el evento sigue viajando), `bubbles` (el último mensaje o aviso de cada jugador, durante `BUBBLE_MS`), `unreadCount` (contador de la pestaña) y `clear()` al cerrar la mesa. `useReplay` (`src/stores/replay-store.ts`): la repetición en curso (`isActive`: `ReplayView` o `null`) y cómo se animan sus cartas (`animateMs`, `jumps`; reproducir y la velocidad son locales de la barra de la repetición); mientras está puesta la mesa es de solo lectura. `useScreen` guarda además el `panel` lateral (`log`, `chat`, `notes` o ninguno) y `PANEL_WIDTH`.
 - `useOriginalFrames` / `useDownloadablePacks`: `info`/`list`, `progress` y un contador `version` que se incrementa tras una descarga correcta para que las listas de packs se vuelvan a pedir.
@@ -228,20 +228,20 @@ Reglas: nunca recalcula lo que decide Rust (quién ve qué, posiciones); los sel
 |---|---|---|
 | `app_settings` de Rust | `last_deck_id` | `deck-store.ts` (`openInitialDeck`, `openDeck`) |
 | `app_settings` de Rust | `import_folder`, `export_folder` (`carpeta_importar`, `carpeta_exportar` antes de la migración 0014) | `commands/folders.rs` mediante `lib/dialogs.ts` |
-| `localStorage` | `proxybuilder.preferencias` | `useUi` |
-| `localStorage` | `proxybuilder.lang` | `LanguageProvider` |
+| `localStorage` | `tapete.preferencias` | `useUi` |
+| `localStorage` | `tapete.lang` | `LanguageProvider` |
 | `localStorage` | `proxybuilder.theme`, `.mode`, `.scale`, `.skin`, `.bg`, `.material`, `.blur`, `.noise`, `.shadow`, `.fxSidebar`, `.heraFiligree`, `.smoothScroll` | `ThemeProvider` |
-| `localStorage` | `proxybuilder.temasInstalados` | `lib/installed-themes.ts` |
-| `localStorage` | `proxybuilder.biblioteca` | `useLibraryPrefs` |
-| `localStorage` | `proxybuilder.paneles`, `proxybuilder.panel-lista`, `proxybuilder.paneles.disenar` | disposiciones de `react-resizable-panels` |
-| `localStorage` | `proxybuilder.seccion.<id>` | estado plegado de `FieldSection` |
-| `localStorage` | `proxybuilder.disenar.coleccion` | última colección usada para los borradores de diseño nuevos (`features/design/use-draft.ts`) |
-| `localStorage` | `proxybuilder.mesa.nombre` | el nombre del jugador en la mesa de juego (`features/table/entry.tsx`) |
+| `localStorage` | `tapete.temasInstalados` | `lib/installed-themes.ts` |
+| `localStorage` | `tapete.biblioteca` | `useLibraryPrefs` |
+| `localStorage` | `tapete.paneles`, `tapete.panel-lista`, `tapete.paneles.disenar` | disposiciones de `react-resizable-panels` |
+| `localStorage` | `tapete.seccion.<id>` | estado plegado de `FieldSection` |
+| `localStorage` | `tapete.disenar.coleccion` | última colección usada para los borradores de diseño nuevos (`features/design/use-draft.ts`) |
+| `localStorage` | `tapete.mesa.nombre` | el nombre del jugador en la mesa de juego (`features/table/entry.tsx`) |
 | `app_settings` de Rust | `table.playmat.<id del deck>`, `table.playmat` | los tapetes de la mesa de juego (`src-tauri/src/table/playmat.rs`) |
 
 Regla práctica: lo que dependa de un mazo va en el mazo (Rust); lo que sea una comodidad por máquina va en `localStorage` envuelto en `try/catch`; lo que Rust necesite recordar entre sesiones (último mazo, últimas carpetas) va en `app_settings`.
 
-Las claves de `localStorage` conservan para siempre sus nombres `proxybuilder.*`, pero los nombres de campo y los valores de dentro están en inglés desde la 4.1.2. Cada store pasa lo que ha leído por `src/lib/stored-prefs.ts`, que renombra lo que escribió la 4.1 (`src/lib/__tests__/compat-4.1/preferences.test.ts`).
+Las claves de `localStorage` pasaron de `proxybuilder.*` a `tapete.*` en la 4.3: `src/lib/storage-keys.ts` las mueve una vez, al cargarse el módulo, y un store que lee mientras se carga lo importa primero. Las del tema conservan el prefijo anterior porque son de `theme-provider.tsx`, que es de solo lectura. Los nombres de campo y los valores de dentro están en inglés desde la 4.1.2. Cada store pasa lo que ha leído por `src/lib/stored-prefs.ts`, que renombra lo que escribió la 4.1 (`src/lib/__tests__/compat-4.1/preferences.test.ts`).
 
 ## Tests que protegen los stores
 

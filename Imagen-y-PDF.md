@@ -2,9 +2,9 @@
 
 [English](Imaging-and-PDF) · **Español**
 
-Todo el procesado de imagen y toda la escritura del PDF ocurren en Rust, en `proxy-core`. Una sola tubería, en un orden fijo, sirve tanto a las miniaturas de la pantalla como a las imágenes impresas, de modo que lo que ves es lo que se imprime. El módulo PDF dibuja un `PagePlan` (véase [Motor de maquetación](Motor-de-maquetación)) y nunca calcula posiciones.
+Todo el procesado de imagen y toda la escritura del PDF ocurren en Rust, en `tapete-core`. Una sola tubería, en un orden fijo, sirve tanto a las miniaturas de la pantalla como a las imágenes impresas, de modo que lo que ves es lo que se imprime. El módulo PDF dibuja un `PagePlan` (véase [Motor de maquetación](Motor-de-maquetación)) y nunca calcula posiciones.
 
-Código fuente: `src-tauri/crates/proxy-core/src/imaging/` y `src-tauri/crates/proxy-core/src/pdf/`; el pegamento del lado de la app es `src-tauri/src/render.rs` y `src-tauri/src/commands/export.rs` (véase [Exportación](Exportación)).
+Código fuente: `src-tauri/crates/tapete-core/src/imaging/` y `src-tauri/crates/tapete-core/src/pdf/`; el pegamento del lado de la app es `src-tauri/src/render.rs` y `src-tauri/src/commands/export.rs` (véase [Exportación](Exportación)).
 
 ## La tubería
 
@@ -132,7 +132,7 @@ Decisión: las imágenes de los mazos viven en el almacén de blobs (son datos d
 
 ## El PDF (`pdf/`)
 
-Escrito con `krilla` (versión en `crates/proxy-core/Cargo.toml`, características `raster-images` y `simple-text`). `pdf/mod.rs` documenta cómo dibuja krilla, verificado contra su código: el origen de la `Surface` es arriba a la izquierda en puntos; `draw_image(img, size)` coloca la esquina superior izquierda de la imagen en el origen actual; un giro de 180 grados alrededor de un punto es `Transform::from_rotate_at(180, cx, cy)`; un JPEG se incrusta tal cual con `DCTDecode`; las imágenes con contenido idéntico se escriben una sola vez.
+Escrito con `krilla` (versión en `crates/tapete-core/Cargo.toml`, características `raster-images` y `simple-text`). `pdf/mod.rs` documenta cómo dibuja krilla, verificado contra su código: el origen de la `Surface` es arriba a la izquierda en puntos; `draw_image(img, size)` coloca la esquina superior izquierda de la imagen en el origen actual; un giro de 180 grados alrededor de un punto es `Transform::from_rotate_at(180, cx, cy)`; un JPEG se incrusta tal cual con `DCTDecode`; las imágenes con contenido idéntico se escriben una sola vez.
 
 ### `compose` (`pdf/compose.rs`)
 

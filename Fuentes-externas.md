@@ -30,7 +30,7 @@ Decisión y mecanismo, capa por capa:
 2. **Las redirecciones se vuelven a comprobar.** `ExternalFetcher::new()` instala `Policy::custom`: más de 3 saltos es un error; una redirección a una URL permitida se sigue; a una no permitida la redirección se *detiene*, así que la respuesta 3xx vuelve y se notifica como un fallo (estado no exitoso). `download_with` también vuelve a comprobar la `r.url()` final.
 3. **Tope de tamaño, en flujo.** Primero se comprueba la cabecera `Content-Length` cuando está presente; después el cuerpo se lee en trozos y la descarga se corta en cuanto superaría `cap` (`InvalidInput`, `reason = too_big`). Un servidor que mienta sobre la longitud, o que la omita, no puede hacer que la app almacene más del tope.
 4. **Los bytes nunca se guardan tal como llegan.** Las imágenes pasan por `sanitize_image()` (más abajo): decodificar y luego codificar de nuevo. Los catálogos se parsean y solo se conservan los datos parseados; un fichero descargado solo se guarda en disco si se parsea (`CockatriceCatalog::read(&x)?` antes de `write_atomic`).
-5. **Integridad donde hay un hash.** El zip de MTGJSON se comprueba contra el SHA-256 que MTGJSON publica a su lado; las descargas de packs de marcos y letras con commit fijo comprueban un SHA-256 por fichero a partir de los manifiestos incluidos (`src-tauri/assets/downloadable-packs.json`, `src-tauri/assets/free-fonts.json`, `src-tauri/crates/proxy-core/assets/frames/original/images.json`).
+5. **Integridad donde hay un hash.** El zip de MTGJSON se comprueba contra el SHA-256 que MTGJSON publica a su lado; las descargas de packs de marcos y letras con commit fijo comprueban un SHA-256 por fichero a partir de los manifiestos incluidos (`src-tauri/assets/downloadable-packs.json`, `src-tauri/assets/free-fonts.json`, `src-tauri/crates/tapete-core/assets/frames/original/images.json`).
 6. **Fallo suave.** Toda fuente opcional se degrada a «sin resultado» (lista vacía, `Err` registrado con `tracing::warn!`) en lugar de romper el flujo principal.
 
 ### La lista de permitidos
@@ -42,7 +42,7 @@ Decisión y mecanismo, capa por capa:
 | `cdn.staticneo.com` | `/w/mtg/` | Imágenes de fichas a las que enlaza el catálogo |
 | `i.imgur.com` | `/` | Imágenes de fichas a las que enlaza el catálogo |
 | `api.magicthegathering.io` | `/v1/cards` | `mtgio.rs` |
-| `raw.githubusercontent.com` | `/PoolFlamingo/proxy-builder-packs/` | Packs de marcos descargables (`design/downloadable_packs.rs`) |
+| `raw.githubusercontent.com` | `/PoolFlamingo/tapete-packs/` | Packs de marcos descargables (`design/downloadable_packs.rs`) |
 | `mtgjson.com` | `/api/v5/` | `mtgjson.rs` |
 | `tweakcn.com` | `/r/themes/` | Importación de temas (`themes.rs`) |
 | `fonts.googleapis.com` | `/css` | Letras de los temas, CSS (`download_as_browser`) |
@@ -76,7 +76,7 @@ Constantes: `MAX_IMAGE` = 15 MiB, `MAX_SIDE` = 12 000 px, `LARGE_PNG` = 2 MiB, t
 ### `sanitize_image(bytes)` - recodificación
 
 1. `imagesize::blob_size` lee solo la cabecera; si falla -> `ErrorCode::Image` (`reason = not_an_image`); si cualquiera de los lados supera los 12 000 px -> `Image` (`image_too_big`), de modo que una bomba de descompresión se rechaza antes de decodificar.
-2. `decode::decode` (de `proxy-core::imaging`) la decodifica por completo a RGBA.
+2. `decode::decode` (de `tapete-core::imaging`) la decodifica por completo a RGBA.
 3. Si la entrada era un JPEG (bytes mágicos `FF D8`), o es «grande» (más de 2 MiB o más de 1500 px de alto): se redimensiona a 745 x 1040 con Lanczos3 cuando es mayor que eso y se codifica como **JPEG con calidad 95**.
 4. En otro caso se codifica como **PNG**.
 
@@ -97,7 +97,7 @@ El repositorio `Magic-Token` de Cockatrice (`tokens.xml`) lista aproximadamente 
 
 | Lugar | Cómo |
 |---|---|
-| Búsqueda y variantes de «Añadir carta» | `card_search` / `card_prints` añaden filas `CardSummary` con `source = Cockatrice` (miniatura mediante `pbimg://.../t/`, descargada por el manejador del protocolo a través de `ExternalFetcher`). Solo para el idioma inglés / sin definir y no en el modo de solo alta resolución, ya que las imágenes de Cockatrice no son de alta resolución. |
+| Búsqueda y variantes de «Añadir carta» | `card_search` / `card_prints` añaden filas `CardSummary` con `source = Cockatrice` (miniatura mediante `tapimg://.../t/`, descargada por el manejador del protocolo a través de `ExternalFetcher`). Solo para el idioma inglés / sin definir y no en el modo de solo alta resolución, ya que las imágenes de Cockatrice no son de alta resolución. |
 | Resolver una lista | `ResolveStore::external_by_name` (una línea que Scryfall no encontró pero Cockatrice tiene por nombre exacto) y `externals_created_by` (fichas creadas por las cartas del mazo, cuando «añadir fichas» está activado). Implementado en `InApp` en `commands/cards.rs`. |
 | «Detectar fichas» | `deck_tokens_detect` también propone fichas de Cockatrice creadas por cartas del mazo, saltándose los nombres ya presentes. |
 | Vincular imágenes propias | `identify.rs` añade a la lista de candidatas las coincidencias de nombre exacto de Cockatrice; `card_link_external` devuelve el `CardMeta` para vincular ([Identificación de cartas y OCR](Identificación-de-cartas-y-OCR)). |
@@ -160,7 +160,7 @@ Quienes llaman: `resolve.rs` paso 1b (mediante `ResolveStore::english_name`, usa
 
 - Nuevo recurso descargable: añade su host/prefijo a `ALLOWED` (pruébalo en `only_listed_urls`), usa `ExternalFetcher::download` con un tope explícito y nunca escribas los bytes en bruto: parsea o fija y verifica un SHA-256.
 - Nueva fuente de imágenes: pasa siempre los bytes por `sanitize_image` antes de `blobs.put_bytes`.
-- Nueva fuente de cartas: añade una variante de `CardSourceKind` (`src-tauri/crates/proxy-core/src/model.rs`), imita `cockatrice_card` / `cockatrice_meta` / `cockatrice_summary` y amplía `card_fetch_external` y `card_link_external`.
+- Nueva fuente de cartas: añade una variante de `CardSourceKind` (`src-tauri/crates/tapete-core/src/model.rs`), imita `cockatrice_card` / `cockatrice_meta` / `cockatrice_summary` y amplía `card_fetch_external` y `card_link_external`.
 
 ## Véase también
 

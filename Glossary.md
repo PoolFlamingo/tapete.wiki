@@ -26,8 +26,8 @@ Domain and project terms used across the wiki. The code is in English. The Spani
 | **`DeckCard`** | One slot's worth of card: its source, images, edits, mark, design. |
 | **`CardSource`** | Where a card comes from: a Scryfall card or `Custom` (own image, optionally linked to a Scryfall card via `scryfallId` or to an external reference `external`). |
 | **Linking** (*vincular*) | Associating an own-image card with a real card so it gets card info and statistics while keeping its own image. See [Card-Identification-and-OCR](Card-Identification-and-OCR). |
-| **Mark** (*marca*) | `DeckCard.mark`: a design variant, optional card or sideboard. Marked cards are printed but excluded from size, copies, statistics and the exported list by `proxy_core::model::counted`. `DeckStats.setAside` counts them. |
-| **`.pbdeck`** | Single-file deck package with the deck and its images. See [Deck-Package-Format](Deck-Package-Format). |
+| **Mark** (*marca*) | `DeckCard.mark`: a design variant, optional card or sideboard. Marked cards are printed but excluded from size, copies, statistics and the exported list by `tapete_core::model::counted`. `DeckStats.setAside` counts them. |
+| **`.tapdeck`** | Single-file deck package with the deck and its images. See [Deck-Package-Format](Deck-Package-Format). |
 | **Blob store** | Content-addressed image storage in `app_data_dir/blobs/` by SHA-256. Decks depend on it, so it is never treated as cache. See [Storage-and-Blobs](Storage-and-Blobs). |
 | **Render cache** | Derived images (thumbnails…) in `app_cache_dir/renders/`. Safe to delete. |
 | **`blob_refs`** | Table of which blobs are referenced (for example by designs) so garbage collection does not delete them. |
@@ -37,11 +37,11 @@ Domain and project terms used across the wiki. The code is in English. The Spani
 
 | Term | Meaning |
 |---|---|
-| **`PagePlan`** | The geometry of every sheet in millimetres, computed by `proxy-core::layout` and consumed by both the preview and the PDF. The screen never computes positions itself. See [Layout-Engine](Layout-Engine). |
+| **`PagePlan`** | The geometry of every sheet in millimetres, computed by `tapete-core::layout` and consumed by both the preview and the PDF. The screen never computes positions itself. See [Layout-Engine](Layout-Engine). |
 | **Frame / stretch** (*encuadre*) | The image is stretched to the exact slot (`imaging::frame`) and only cropped when the aspect ratio differs by more than `MAX_STRETCH` (15 %). See [Imaging-and-PDF](Imaging-and-PDF). |
 | **Row offsets** (*alinear filas*) | Per-row printer-alignment corrections in the export panel. |
 | **Slot** (*casilla*) | One card position on a sheet in the preview. |
-| **`pbimg://`** | Custom URI scheme through which the web view loads blobs, thumbnails, designer previews and fonts. See [Rust-App-Layer](Rust-App-Layer). |
+| **`tapimg://`** | Custom URI scheme through which the web view loads blobs, thumbnails, designer previews and fonts. See [Rust-App-Layer](Rust-App-Layer). |
 | **Job** (*trabajo*) | A long-running Rust task with progress events (resolve, export, bulk identify, downloads). See [IPC-and-Error-Handling](IPC-and-Error-Handling). |
 | **`Busy`** | Error raised when a long job is already running and another is requested. |
 
@@ -53,7 +53,7 @@ Domain and project terms used across the wiki. The code is in English. The Spani
 | **`CardDesign`** / **`CardData`** | A card's design settings and its textual data (name, type, rules, stats…). |
 | **Collection** (*colección*) | A named set of design defaults shared by many cards. |
 | **Effective design** (*efectivo*) | Card design over collection over factory defaults, merged by `design::effective`. |
-| **Fingerprint** (*huella*) | Hash of the effective design and its inputs, used as cache key and in `pbimg://…/d/<fingerprint>/<width>` URLs. |
+| **Fingerprint** (*huella*) | Hash of the effective design and its inputs, used as cache key and in `tapimg://…/d/<fingerprint>/<width>` URLs. |
 | **Design language** (*idioma de diseño*, `DesignLang`) | The language a designed card's texts are rendered in: one of the 15 codes of the app (Scryfall's), chosen per deck (`PrintSettings.designLang`). Distinct from the interface language and from the card-printing language. See [Designer-Overview](Designer-Overview). |
 | **`ByLang<T>`** | A value per design language: `es` and `en` always, the others only when present (`others`). See [Designer-Engine](Designer-Engine). |
 | **CJK fonts** (*letras CJK*) | Noto Sans JP, KR, SC and TC, downloaded on first use of Japanese, Korean or Chinese as design language (too large for the installer). |
@@ -63,7 +63,7 @@ Domain and project terms used across the wiki. The code is in English. The Spani
 | **Style** (*estilo*) | A frame template inside a pack, chosen by card type/colours. |
 | **`FineTuning`** | Per-collection or per-card fine adjustments: text heights and sizes, line spacing, rules-box opacity, art-window radius, card radius. |
 | **Squeeze** (*estrechado*) | Narrowing of title and type line (`title_squeeze_min`, `title_squeeze_base`). |
-| **Golden tests** (*dorados*) | Rendering tests that compare output to stored images in `proxy-core/tests/goldens/`. See [Testing-and-CI](Testing-and-CI). |
+| **Golden tests** (*dorados*) | Rendering tests that compare output to stored images in `tapete-core/tests/goldens/`. See [Testing-and-CI](Testing-and-CI). |
 | **Draft** (*borrador*) | The editable working copy of a design in the designer. |
 | **`design_overlay`** | Paints a card once without its illustration and reports where the art window is, so dragging art needs no Rust round trip. See [Designer-App-Layer](Designer-App-Layer). |
 
@@ -87,7 +87,7 @@ Domain and project terms used across the wiki. The code is in English. The Spani
 | **Store** | A zustand store (`deck-store`, `plan-store`, `ui-store`, `job-store`, `update-store`…). See [State-Stores](State-Stores). |
 | **Skin** | Visual style layer (Hera, Zeus) combined with theme and material. See [Themes-and-Skins](Themes-and-Skins). |
 | **`t()`** | Translation function: the argument is the English source string; each translation lives in `src/i18n/<code>/<area>.json`, keyed by that string. See [Internationalization](Internationalization). |
-| **Interface language** (*idioma de la interfaz*) | One of the 15 UI languages of `src/lib/languages.ts` (English by default), stored in `proxybuilder.lang`. See [Internationalization](Internationalization). |
+| **Interface language** (*idioma de la interfaz*) | One of the 15 UI languages of `src/lib/languages.ts` (English by default), stored in `tapete.lang`. See [Internationalization](Internationalization). |
 | **`ScrollArea`** | The shared scroll component; native `overflow-auto` is not used. |
 
 ## See also

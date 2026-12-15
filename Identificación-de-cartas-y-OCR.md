@@ -21,7 +21,7 @@ Límites: el acceso a Scryfall es [Integración con Scryfall](Integración-con-S
 
 ## Qué significa «vinculada»
 
-`CardSource::Custom` (`src-tauri/crates/proxy-core/src/model.rs`) tiene dos campos opcionales:
+`CardSource::Custom` (`src-tauri/crates/tapete-core/src/model.rs`) tiene dos campos opcionales:
 
 | Campo | Significado |
 |---|---|
@@ -173,7 +173,7 @@ Capturas (interfaz en español): ![Vincular una carta](https://raw.githubusercon
 ## Tests
 
 - `src-tauri/src/commands/identify.rs`: `similarity`, puntuación exacta/probable/ninguna, coincidencia de doble cara, preferencia por la carta entera, orden de lo escrito (`typed_text_sorts_by_similarity`), `normalize`; un test en vivo `#[ignore]` sobre una carpeta.
-- `src-tauri/src/ocr.rs`: rechazo de ruido, nombres del pie, detección de fichas solo en la línea de tipo o en el pie, líneas de tipo, `clean`, qué par de modelos se usa (los `.rten` de antes o los `.onnx`, nunca uno de cada), la huella SHA-256; un test en vivo (`live_tests`, `#[ignore]`, necesita los modelos mediante `PB_OCR_DATOS`) que lee una imagen real.
+- `src-tauri/src/ocr.rs`: rechazo de ruido, nombres del pie, detección de fichas solo en la línea de tipo o en el pie, líneas de tipo, `clean`, qué par de modelos se usa (los `.rten` de antes o los `.onnx`, nunca uno de cada), la huella SHA-256; un test en vivo (`live_tests`, `#[ignore]`, necesita los modelos mediante `TAPETE_OCR_DATOS`) que lee una imagen real.
 - `src-tauri/src/originals.rs`: lectura de un caso real de carta propia, nombre original en cada posición (pie, bajo el título, paréntesis de la línea de tipo, versalitas, líneas partidas, una letra equivocada), palabras del texto de reglas que no cuentan, set/número/idioma del pie, una protección de velocidad (muchas líneas contra 30 000 nombres en menos de 500 ms).
 - `src-tauri/src/scryfall/names.rs`, `tokens.rs`: el índice y la tabla de nombres de ficha.
 - `src/features/variants/__tests__/link.test.ts`: vincular todas las copias de la misma imagen, no tomar el estado de imagen de Scryfall, desvincular, un error deja el mazo sin cambios, `customCardsByImage`.

@@ -2,7 +2,7 @@
 
 **English** · [Español](Parseo-de-la-lista-del-mazo)
 
-Tapete turns the text a user pastes (or an Archidekt URL) into a structured list of lines, and later turns the finished deck back into text for Moxfield, Arena, MTGO or plain text. Both directions live in the pure crate `proxy-core` (`src-tauri/crates/proxy-core/src/decklist/`), so they have no network, no Tauri and no database; the Tauri layer only wraps them in commands.
+Tapete turns the text a user pastes (or an Archidekt URL) into a structured list of lines, and later turns the finished deck back into text for Moxfield, Arena, MTGO or plain text. Both directions live in the pure crate `tapete-core` (`src-tauri/crates/tapete-core/src/decklist/`), so they have no network, no Tauri and no database; the Tauri layer only wraps them in commands.
 
 Boundaries: this page covers *reading and writing list text*. Looking the cards up (Scryfall, languages, images) is [Scryfall-Integration](Scryfall-Integration); what happens to the resulting cards in the deck is [Deck-Model](Deck-Model).
 
@@ -10,8 +10,8 @@ Boundaries: this page covers *reading and writing list text*. Looking the cards 
 
 | File | Responsibility |
 |---|---|
-| `src-tauri/crates/proxy-core/src/decklist/mod.rs` | `parse()`, `ParsedDecklist`, `ParsedLine`, `Section`, `LineKind`, `LineError`; the grammar. |
-| `src-tauri/crates/proxy-core/src/decklist/export_list.rs` | `export_list()` and `ListFormat`: deck -> text for Moxfield / Arena / MTGO / plain text. |
+| `src-tauri/crates/tapete-core/src/decklist/mod.rs` | `parse()`, `ParsedDecklist`, `ParsedLine`, `Section`, `LineKind`, `LineError`; the grammar. |
+| `src-tauri/crates/tapete-core/src/decklist/export_list.rs` | `export_list()` and `ListFormat`: deck -> text for Moxfield / Arena / MTGO / plain text. |
 | `src-tauri/src/commands/decklist.rs` | Tauri commands `parse_decklist`, `deck_list_text`, `deck_list_save`. |
 | `src-tauri/src/archidekt.rs` | `id_from_url()`, `from_json()`: import of a public Archidekt deck by URL. |
 | `src-tauri/src/commands/cards.rs` | `import_archidekt` command (does the HTTP call, then calls `archidekt::from_json`). |
@@ -91,7 +91,7 @@ The module header documents the intent: accept whatever the reference site accep
 
 ## Where sections go: sideboard, optional
 
-The `Section` of a line is the only place where "this card belongs to the sideboard" is known at parse time. `resolve.rs` copies it onto the created cards as a mark (`DeckCard.mark`, type `CardMarker` in `src-tauri/crates/proxy-core/src/model.rs`):
+The `Section` of a line is the only place where "this card belongs to the sideboard" is known at parse time. `resolve.rs` copies it onto the created cards as a mark (`DeckCard.mark`, type `CardMarker` in `src-tauri/crates/tapete-core/src/model.rs`):
 
 | Line section | Mark on the resolved copies | Effect |
 |---|---|---|
@@ -99,7 +99,7 @@ The `Section` of a line is the only place where "this card belongs to the sidebo
 | `Maybeboard` | `CardMarker::Optional` | Printed, excluded from counts. |
 | anything else | none | Counts normally. |
 
-`proxy_core::model::counted()` is the single function that decides what counts (it also handles `Variant`; a design variant counts only if no unmarked copy of the same name exists). Details: [Deck-Model](Deck-Model) and [Statistics](Statistics).
+`tapete_core::model::counted()` is the single function that decides what counts (it also handles `Variant`; a design variant counts only if no unmarked copy of the same name exists). Details: [Deck-Model](Deck-Model) and [Statistics](Statistics).
 
 Note: `resolve()` only processes lines with `kind == Card && included`. Through `parse()`, a Maybeboard line has `included = false`, so the `Optional` branch in `resolve.rs` is only reached if a caller sets `included = true` on such a line; the UI currently has no switch for that (no frontend code reads `included`). The Archidekt importer drops anything the site marks outside the deck for the same reason.
 
@@ -173,8 +173,8 @@ sequenceDiagram
 
 ## Tests that guard it
 
-- `src-tauri/crates/proxy-core/src/decklist/mod.rs` (`mod tests`): formats, marks, sections, comments-as-headers, About block, `SB:`, invalid lines, line numbering.
-- `src-tauri/crates/proxy-core/src/decklist/export_list.rs` (`mod tests`): the four formats, merging, marks, different printings.
+- `src-tauri/crates/tapete-core/src/decklist/mod.rs` (`mod tests`): formats, marks, sections, comments-as-headers, About block, `SB:`, invalid lines, line numbering.
+- `src-tauri/crates/tapete-core/src/decklist/export_list.rs` (`mod tests`): the four formats, merging, marks, different printings.
 - `src-tauri/src/archidekt.rs` (`mod tests`): URL forms, real deck fixture, broken JSON.
 - `src/features/decklist/__tests__/actions.test.ts`: `loadList` flow with a mocked Rust side.
 

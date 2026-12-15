@@ -10,7 +10,7 @@ Es un trabajo distinto de [vincular una imagen propia](Identificación-de-cartas
 
 | Fichero | Qué hace |
 |---|---|
-| `src-tauri/crates/proxy-core/src/photo/` | El trabajo de imagen, puro: `detect.rs` (las cuatro esquinas de la carta en la foto), `rectify.rs` (homografía y remuestreo a una carta plana de 630 × 880), `signature.rs` (huella de la ilustración para comparar impresiones), `mod.rs` (`Point`, `Corners`, `sharpness`, utilidades comunes). |
+| `src-tauri/crates/tapete-core/src/photo/` | El trabajo de imagen, puro: `detect.rs` (las cuatro esquinas de la carta en la foto), `rectify.rs` (homografía y remuestreo a una carta plana de 630 × 880), `signature.rs` (huella de la ilustración para comparar impresiones), `mod.rs` (`Point`, `Corners`, `sharpness`, utilidades comunes). |
 | `src-tauri/src/recognize/mod.rs` | De una foto a un `RecognizedCard`: `recognize` (detectar + enderezar) y `recognize_rectified` (OCR, nombre, impresión). |
 | `src-tauri/src/recognize/printing.rs` | Qué impresión: el pie, o la ilustración más parecida entre las impresiones del nombre (`sort_by_image`). |
 | `src-tauri/src/recognize/live.rs` | El escáner en vivo: hueco de un fotograma, hilo de trabajo, `Tracking` (cuándo leer, cuándo una carta es nueva), entradas JNI. |
@@ -47,7 +47,7 @@ flowchart TD
     B -- sin imágenes / sin red --> N["solo el nombre (matchedBy = name)"]
 ```
 
-### Encontrar la carta (`proxy_core::photo::detect`)
+### Encontrar la carta (`tapete_core::photo::detect`)
 
 Como un escáner de documentos, sobre una copia en grises de 480 px (media por bloques, así una foto de 12 MP cuesta unos milisegundos):
 
@@ -150,12 +150,12 @@ El diálogo y el escáner comparten `useRecognize` y la misma bandeja, así que 
 
 ## Medidas
 
-En la CPU de un ordenador (compilación de release), con una carta en español girada 12° sobre un fondo con ruido en una foto de 3000 × 2600: detectar y enderezar, 25 ms; OCR de la carta enderezada entera, mediana de 185 ms (solo la franja del título, 82 ms; solo la del pie, 108 ms). El título y el nombre inglés impreso se leen bien. La cadena entera contra Scryfall (la primera vez, con las descargas) tarda de 2 a 4 s: un Lightning Bolt fotografiado de M10 da exactamente M10 146 por su ilustración y su marco; una proxy cuyo arte no tiene Scryfall se queda en «solo por el nombre». Un móvil es varias veces más lento; `recognize::tests::benchmark_ocr` (`#[ignore]`, `PB_DATOS` y `PB_FOTO`) lo mide en el dispositivo.
+En la CPU de un ordenador (compilación de release), con una carta en español girada 12° sobre un fondo con ruido en una foto de 3000 × 2600: detectar y enderezar, 25 ms; OCR de la carta enderezada entera, mediana de 185 ms (solo la franja del título, 82 ms; solo la del pie, 108 ms). El título y el nombre inglés impreso se leen bien. La cadena entera contra Scryfall (la primera vez, con las descargas) tarda de 2 a 4 s: un Lightning Bolt fotografiado de M10 da exactamente M10 146 por su ilustración y su marco; una proxy cuyo arte no tiene Scryfall se queda en «solo por el nombre». Un móvil es varias veces más lento; `recognize::tests::benchmark_ocr` (`#[ignore]`, `TAPETE_DATOS` y `TAPETE_FOTO`) lo mide en el dispositivo.
 
 ## Tests
 
-- `proxy-core/src/photo/`: detección de frente, girada (±15°, −25°), tumbada (90°), boca abajo (170°), en perspectiva, en una foto de 3000 px, sin carta, con una caja de 2:1 y con una pantalla de 16:9; la homografía de ida y vuelta y con puntos alineados; enderezar una foto en perspectiva con un error medio de 6/255 como mucho; la huella: la misma ilustración como foto peor está más cerca que otra ilustración, la medida no importa y la carta entera distingue dos marcos del mismo arte; la nitidez. Todo con fotos inventadas por un generador fijo (`photo::extra_tests`).
-- `src-tauri/src/recognize/`: la foto entera cuando no hay carta, esquinas en fracciones, la miniatura como `data:` URL JPEG; el orden de impresiones con un `CardApi` de mentira (gana la ilustración de la foto, una descarga por ilustración, la caché la segunda vez, las que no tienen imagen al final, solo 40 ilustraciones comparadas, el marco y el idioma deciden dentro de un mismo arte, no se baja nada más si ningún arte se parece); nombres de fichero seguros en la caché; secuencias de `Tracking` (lee al quedarse quieta, no relee ni repite mientras sigue a la vista, cuenta otra vez tras salir, otra carta en su sitio, espera para reintentar); el giro del fotograma; sin escáner abierto no se quieren fotogramas. Dos tests `#[ignore]`: `benchmark_ocr` y `recognizes_a_real_photo` (la cadena entera contra Scryfall en una carpeta temporal: `PB_MODELOS`, `PB_FOTO`).
+- `tapete-core/src/photo/`: detección de frente, girada (±15°, −25°), tumbada (90°), boca abajo (170°), en perspectiva, en una foto de 3000 px, sin carta, con una caja de 2:1 y con una pantalla de 16:9; la homografía de ida y vuelta y con puntos alineados; enderezar una foto en perspectiva con un error medio de 6/255 como mucho; la huella: la misma ilustración como foto peor está más cerca que otra ilustración, la medida no importa y la carta entera distingue dos marcos del mismo arte; la nitidez. Todo con fotos inventadas por un generador fijo (`photo::extra_tests`).
+- `src-tauri/src/recognize/`: la foto entera cuando no hay carta, esquinas en fracciones, la miniatura como `data:` URL JPEG; el orden de impresiones con un `CardApi` de mentira (gana la ilustración de la foto, una descarga por ilustración, la caché la segunda vez, las que no tienen imagen al final, solo 40 ilustraciones comparadas, el marco y el idioma deciden dentro de un mismo arte, no se baja nada más si ningún arte se parece); nombres de fichero seguros en la caché; secuencias de `Tracking` (lee al quedarse quieta, no relee ni repite mientras sigue a la vista, cuenta otra vez tras salir, otra carta en su sitio, espera para reintentar); el giro del fotograma; sin escáner abierto no se quieren fotogramas. Dos tests `#[ignore]`: `benchmark_ocr` y `recognizes_a_real_photo` (la cadena entera contra Scryfall en una carpeta temporal: `TAPETE_MODELOS`, `TAPETE_FOTO`).
 - `src/features/recognize/__tests__/`: la bandeja (`logic.test.ts`) y la geometría de encima de la cámara (`viewfinder.test.ts`); `features/preview/__tests__/file-drop.test.ts` comprueba que el arrastre global no hace nada con el diálogo abierto.
 
 ## Por dónde empezar para ampliarlo

@@ -12,7 +12,7 @@ Para saber qué hacen las comprobaciones en CI véase [Tests y CI](Tests-y-CI); 
 |---|---|---|
 | Node.js | 22 o posterior | `engines.node` de `package.json`; CI usa Node 22 |
 | pnpm | 12 o posterior; la versión exacta está fijada en `packageManager` (`pnpm@12.14.0`) | `package.json`; npm **no** está soportado |
-| Rust (stable) | 1.92 o posterior (`rust-version` en `src-tauri/Cargo.toml`, `crates/proxy-core/Cargo.toml` y `crates/table_engine/Cargo.toml`) | CI usa la última stable con `clippy` y `rustfmt` |
+| Rust (stable) | 1.92 o posterior (`rust-version` en `src-tauri/Cargo.toml`, `crates/tapete-core/Cargo.toml` y `crates/table_engine/Cargo.toml`) | CI usa la última stable con `clippy` y `rustfmt` |
 | Bibliotecas del sistema de Tauri (Linux) | WebKitGTK 4.1 y compañía | véase abajo |
 | JDK 21, SDK de Android (plataforma 37, build-tools 36), NDK 28.2 (opcional) | Solo para compilar para Android; véase [Android](#android) | `scripts/android-env.sh`, `.github/workflows/release.yml` |
 | Requisitos de Tauri (Windows, macOS) | los estándar de Tauri 2 (WebView2, herramientas de compilación MSVC / herramientas de línea de comandos de Xcode) | Deducido de los valores por defecto de Tauri 2; el repositorio no los fija |
@@ -24,7 +24,7 @@ sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev
   libssl-dev libayatana-appindicator3-dev librsvg2-dev
 ```
 
-CI (`.github/workflows/ci.yml`) instala `libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf` en `ubuntu-22.04` (con caché, véase [Tests y CI](Tests-y-CI)). El crate de la app enlaza GTK/WebKit, así que `cargo test`/`clippy` de todo el workspace necesitan esas bibliotecas aunque nunca abras una ventana; los crates puros por sí solos (`cargo test -p proxy-core`, `cargo test -p table_engine`) no.
+CI (`.github/workflows/ci.yml`) instala `libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf` en `ubuntu-22.04` (con caché, véase [Tests y CI](Tests-y-CI)). El crate de la app enlaza GTK/WebKit, así que `cargo test`/`clippy` de todo el workspace necesitan esas bibliotecas aunque nunca abras una ventana; los crates puros por sí solos (`cargo test -p tapete-core`, `cargo test -p table_engine`) no.
 
 Nota: aunque `libssl-dev` está en la lista del README (el conjunto habitual de Tauri), el árbol de dependencias no debe contener **nada de OpenSSL**: `reqwest` se compila con `default-features = false` y `rustls`, y CI falla si `cargo tree -i openssl` encuentra algo (véase [Tests y CI](Tests-y-CI)).
 
@@ -35,7 +35,7 @@ pnpm install
 pnpm tauri dev
 ```
 
-`pnpm tauri dev` ejecuta `beforeDevCommand` (`pnpm dev`, es decir, Vite en el **puerto 1520**, `strictPort: true`: falla en vez de elegir otro puerto; `build.devUrl` de `tauri.conf.json` apunta al mismo puerto) y compila la app de Rust. La primera compilación de Rust tarda varios minutos. A Vite se le dice que no vigile `src-tauri/` (de eso se encarga Cargo); con `TAURI_DEV_HOST` definido escucha en ese host con HMR en el puerto siguiente, 1521 (para desarrollo móvil/remoto; véase `vite.config.ts`). El puerto es el 1520 y no el 1420 de fábrica de Tauri porque el 1420 choca con otro proyecto en el mismo equipo. `PB_PUERTO=<puerto>` lo cambia (HMR va a `<puerto>+1`); Tauri sigue cargando el `devUrl` de `tauri.conf.json`, así que hay que pasárselo también: `PB_PUERTO=1530 pnpm tauri dev --config '{"build":{"devUrl":"http://localhost:1530"}}'`. Para ver el diseño de móvil o de tableta en escritorio sin emulador, arranca el servidor de desarrollo con `VITE_PB_FORMATO=phone` o `VITE_PB_FORMATO=tablet` (solo se respeta en desarrollo, `import.meta.env.DEV`; `src/lib/form-factor.ts`): el diseño se elige por el ancho de la ventana y por el tacto, y la ventana de escritorio tiene un ancho mínimo de 960 px, así que sin la variable el diseño de móvil nunca se vería ahí.
+`pnpm tauri dev` ejecuta `beforeDevCommand` (`pnpm dev`, es decir, Vite en el **puerto 1520**, `strictPort: true`: falla en vez de elegir otro puerto; `build.devUrl` de `tauri.conf.json` apunta al mismo puerto) y compila la app de Rust. La primera compilación de Rust tarda varios minutos. A Vite se le dice que no vigile `src-tauri/` (de eso se encarga Cargo); con `TAURI_DEV_HOST` definido escucha en ese host con HMR en el puerto siguiente, 1521 (para desarrollo móvil/remoto; véase `vite.config.ts`). El puerto es el 1520 y no el 1420 de fábrica de Tauri porque el 1420 choca con otro proyecto en el mismo equipo. `TAPETE_PUERTO=<puerto>` lo cambia (HMR va a `<puerto>+1`); Tauri sigue cargando el `devUrl` de `tauri.conf.json`, así que hay que pasárselo también: `TAPETE_PUERTO=1530 pnpm tauri dev --config '{"build":{"devUrl":"http://localhost:1530"}}'`. Para ver el diseño de móvil o de tableta en escritorio sin emulador, arranca el servidor de desarrollo con `VITE_TAPETE_FORMATO=phone` o `VITE_TAPETE_FORMATO=tablet` (solo se respeta en desarrollo, `import.meta.env.DEV`; `src/lib/form-factor.ts`): el diseño se elige por el ancho de la ventana y por el tacto, y la ventana de escritorio tiene un ancho mínimo de 960 px, así que sin la variable el diseño de móvil nunca se vería ahí.
 
 `pnpm tauri build` produce instaladores para la plataforma actual (`bundle.targets: "all"` en `src-tauri/tauri.conf.json`); firmar para el actualizador necesita la clave privada en el entorno, véase [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas).
 
@@ -77,7 +77,7 @@ Todos de `package.json`:
 | `pnpm check:clippy` | `cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings` | Lints de Rust; los avisos son errores |
 | `pnpm check:clippy-android` | `bash -c '. scripts/android-env.sh && cargo clippy --manifest-path src-tauri/Cargo.toml --lib --target aarch64-linux-android -- -D warnings'` | Los mismos lints en las ramas solo de Android (necesita el entorno de Android de abajo) |
 | `pnpm check:rust-fmt` | `cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check` | Comprobación del formato de Rust |
-| `pnpm test:rust` | `cargo test --manifest-path src-tauri/Cargo.toml --workspace` | Todos los tests de Rust (app, `proxy-core`, `table_engine`) |
+| `pnpm test:rust` | `cargo test --manifest-path src-tauri/Cargo.toml --workspace` | Todos los tests de Rust (app, `tapete-core`, `table_engine`) |
 | `pnpm format` | `biome format --write .` | Reformatea los ficheros del frontend |
 | `pnpm release` | `node scripts/release.mjs` | Saca una versión (véase [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)) |
 | `pnpm prepare` | `husky` | Instala los git hooks con `pnpm install` |
@@ -91,8 +91,8 @@ flowchart LR
     root --> sc["scripts/ (herramientas de Node)"]
     root --> gh[".github/workflows"]
     root --> dc["docs/"]
-    st --> app["src/ (crate de la app: proxy_builder_lib)"]
-    st --> core["crates/proxy-core (crate puro)"]
+    st --> app["src/ (crate de la app: tapete_lib)"]
+    st --> core["crates/tapete-core (crate puro)"]
     st --> table["crates/table_engine (motor puro de la mesa)"]
     st --> as["assets/ (pack de marcos de la casa, letras, manifiestos JSON)"]
 ```
@@ -108,17 +108,17 @@ flowchart LR
 | `src/lib/icons/bundled.ts` | **Generado** por `pnpm icons`: los iconos de Iconify que el código escribe tal cual (no se edita; excluido de Biome) |
 | `src/themes.css`, `src/index.css`, `src/styles/`, `src/fonts.css` | Tokens de temas y CSS global (excluidos de Biome) |
 | `src-tauri/src/` | Crate de la app: `lib.rs` (solo arranque y registro de comandos), `commands/<área>.rs`, `store/`, `scryfall/`, `sources/`, `design/`, `recognize/`, `table/` (la capa de la app de la mesa de juego), `net/` (juego en línea: nodo de iroh, protocolo, identidad, perfiles, traspaso del anfitrión), `friends/` (amigos y mensajes con el servidor de Tapete), `deep_link.rs` (enlaces `tapete://` y `proxybuilder://`, y los enlaces de la web que se comparten), `transfer/` (pasar decks entre equipos), `tls.rs`, `lifecycle.rs`, `android.rs`, `file_access.rs`, `open_file.rs` (la capa móvil), `ocr.rs`, `updater.rs`, `themes.rs`, `error.rs`, `state.rs`, `jobs.rs`, `protocol.rs`, `logging.rs`, `data_folders.rs` (las carpetas de datos que la 4.1 nombraba en español), `compat_4_1.rs` (tests de que los datos escritos por la 4.1.1 se siguen leyendo) (véase [Capa de aplicación Rust](Capa-de-aplicación-Rust)) |
-| `src-tauri/crates/proxy-core/` | Núcleo puro: `decklist`, `layout`, `imaging`, `pdf`, `stats`, `design`, `photo`, `seal.rs`, `share.rs`, `icon.rs`, `model.rs`, `paper.rs`, `units.rs`. Sin Tauri, sin red, sin base de datos. Tiene los tests dorados en `tests/` |
+| `src-tauri/crates/tapete-core/` | Núcleo puro: `decklist`, `layout`, `imaging`, `pdf`, `stats`, `design`, `photo`, `seal.rs`, `share.rs`, `icon.rs`, `model.rs`, `paper.rs`, `units.rs`. Sin Tauri, sin red, sin base de datos. Tiene los tests dorados en `tests/` |
 | `src-tauri/crates/table_engine/` | Motor puro de la mesa de juego: la partida, sus acciones, el azar y lo que ve cada jugador. Sin Tauri, sin red. Tests en `tests/` (véase [Tests y CI](Tests-y-CI)) |
 | `src-tauri/assets/` | Recursos incluidos y manifiestos, p. ej. `free-fonts.json`, `downloadable-packs.json`, `cjk-fonts.json` |
 | `src-tauri/capabilities/` | Permisos de Tauri de la ventana principal: `default.json` (incluido `core:window:allow-destroy`, que necesita la guarda de cierre; sin permiso `fs`, todo el acceso a disco pasa por comandos de Rust), `desktop.json` (solo escritorio: estado de la ventana) y `mobile.json` (móviles: la cámara del QR) |
 | `src-tauri/plugins/android-extra/` | El plugin de Tauri propio del proyecto para lo que solo hace Android, con su Kotlin; miembro del workspace |
 | `src-tauri/gen/android/` | El proyecto de Android (Gradle), versionado; el `keystore.properties` de dentro lo ignora git |
-| `scripts/` | `check-translations.mjs`, `no-native-title.mjs`, `release.mjs`, `release-notes.mjs`, `printed-types.mjs` (regenera `crates/proxy-core/assets/printed-types.json` desde Scryfall, las líneas de tipo impresas por idioma; se ejecuta a mano cuando un set añade tipos, necesita red y tarda unos diez minutos por idioma por el límite de ritmo de Scryfall), `bundle-icons.mjs` (`pnpm icons`: los iconos de Iconify incluidos, véase [Iconos](Iconos)), `emoji-noto.mjs` (copia a `src/assets/emoji/` las imágenes de Noto Color Emoji que usa la interfaz; se ejecuta a mano, con red o con `--from <clon>`, y pide `inkscape` en el `PATH` solo cuando un SVG pasa de 64 KB y hay que pasarlo a PNG), `android-env.sh` (el entorno de Android), `i18n-add.py` (añade cadenas a los 15 diccionarios sin pisarse), `no-hover-only.mjs` (`pnpm check:touch`), `__tests__/`, `app-icon.py` (termina el icono de la app después de `pnpm tauri icon`, véase «El icono de la app») y `generic-back.py` (genera el reverso genérico de carta con Pillow; se ejecuta a mano) |
+| `scripts/` | `check-translations.mjs`, `no-native-title.mjs`, `release.mjs`, `release-notes.mjs`, `printed-types.mjs` (regenera `crates/tapete-core/assets/printed-types.json` desde Scryfall, las líneas de tipo impresas por idioma; se ejecuta a mano cuando un set añade tipos, necesita red y tarda unos diez minutos por idioma por el límite de ritmo de Scryfall), `bundle-icons.mjs` (`pnpm icons`: los iconos de Iconify incluidos, véase [Iconos](Iconos)), `emoji-noto.mjs` (copia a `src/assets/emoji/` las imágenes de Noto Color Emoji que usa la interfaz; se ejecuta a mano, con red o con `--from <clon>`, y pide `inkscape` en el `PATH` solo cuando un SVG pasa de 64 KB y hay que pasarlo a PNG), `android-env.sh` (el entorno de Android), `i18n-add.py` (añade cadenas a los 15 diccionarios sin pisarse), `no-hover-only.mjs` (`pnpm check:touch`), `__tests__/`, `app-icon.py` (termina el icono de la app después de `pnpm tauri icon`, véase «El icono de la app») y `generic-back.py` (genera el reverso genérico de carta con Pillow; se ejecuta a mano) |
 | `docs/` | `frame-packs.md` (formato de los packs de marcos) y `screenshots/` (capturas del README; `en/` para las inglesas) |
 | `.github/workflows/` | `ci.yml`, `release.yml`, `audit.yml` |
 
-`src-tauri/Cargo.toml` define el workspace (`members = [".", "crates/proxy-core", "crates/table_engine", "plugins/android-extra"]`) y los perfiles. La biblioteca de la app se llama `proxy_builder_lib` (el sufijo `_lib` evita un choque de nombres con el binario en Windows).
+`src-tauri/Cargo.toml` define el workspace (`members = [".", "crates/tapete-core", "crates/table_engine", "plugins/android-extra"]`) y los perfiles. La biblioteca de la app se llama `tapete_lib` (el sufijo `_lib` evita un choque de nombres con el binario en Windows).
 
 ## El icono de la app
 
@@ -127,12 +127,12 @@ El icono es el logo de la app, el mismo que el de la web: una mano que juega una
 Cuando cambie el diseño, se rehace a mano en tres pasos:
 
 ```bash
-(cd src-tauri && cargo run -p proxy-core --example icon)   # logo-1024.png e logo-foreground-1024.png
+(cd src-tauri && cargo run -p tapete-core --example icon)   # logo-1024.png e logo-foreground-1024.png
 pnpm tauri icon src-tauri/icons/logo-1024.png               # todos los tamaños de desktop y Android
 python3 scripts/app-icon.py                                     # icono adaptable de Android, quita icons/ios/
 ```
 
-- El ejemplo `icon` (`src-tauri/crates/proxy-core/examples/icon.rs`) pinta los SVG con `resvg`, que ya es dependencia de `proxy-core`, así que el icono no depende de un programa del sistema que pinte SVG y quizá trate los degradados de otra forma. Quita el premultiplicado del alfa antes de guardar el PNG.
+- El ejemplo `icon` (`src-tauri/crates/tapete-core/examples/icon.rs`) pinta los SVG con `resvg`, que ya es dependencia de `tapete-core`, así que el icono no depende de un programa del sistema que pinte SVG y quizá trate los degradados de otra forma. Quita el premultiplicado del alfa antes de guardar el PNG.
 - `tauri icon` pone como primer plano adaptable de Android el icono entero (con su cuadrado redondeado) sobre fondo blanco; la máscara del lanzador recortaría entonces un cuadrado dentro de una forma blanca. `scripts/app-icon.py` cambia el PNG de primer plano de cada densidad por solo el dibujo y pone `ic_launcher_background` al verde del paño `#14532D`, así que la máscara recorta el verde. También borra `src-tauri/icons/ios/`, que la app no usa.
 
 ## El flujo de bindings (ts-rs)
@@ -209,7 +209,7 @@ adb emu kill                              # apagar el emulador
 
 ### Actualizar en el emulador
 
-Para probar el flujo de actualización de la app sin una release, compila el APK del emulador con la feature de Cargo `local-update` y apunta `PB_ACTUALIZAR_URL` a un `latest.json` servido en la máquina; nunca actives esa feature en otro sitio (véase [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)).
+Para probar el flujo de actualización de la app sin una release, compila el APK del emulador con la feature de Cargo `local-update` y apunta `TAPETE_ACTUALIZAR_URL` a un `latest.json` servido en la máquina; nunca actives esa feature en otro sitio (véase [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)).
 
 ## Varias instancias y juego en línea
 
@@ -217,21 +217,21 @@ Las compilaciones de debug leen tres variables; una compilación release no las 
 
 | Variable | Dónde se lee | Qué hace |
 |---|---|---|
-| `PB_PERFIL=<nombre>` | `src-tauri/src/net/profile.rs`, `lib.rs` | Otra instancia en el mismo equipo. El nombre tiene que ser letras, números, `-` o `_`, hasta 32 caracteres, y se pasa a minúsculas; cualquier otra cosa se ignora. El perfil tiene sus propias carpetas de datos, caché y registro (`perfiles/<nombre>` dentro de cada carpeta de la app), así que su propia biblioteca e identidad de iroh (`identity/key` vive en la carpeta de datos); su propia carpeta de datos de la vista web (`webview` en su caché, así que su propio `localStorage`: idioma, preferencias, tutoriales vistos); el perfil en el título de la ventana; y sin el plugin de window-state (las instancias se pisarían la posición). Con perfil también se quita el plugin de instancia única, para poder tener varias ventanas abiertas a la vez; entonces un enlace `proxybuilder://` no se pasa a una copia ya abierta. Copia `library.db*` y `blobs/` a la carpeta de datos del perfil para tener decks ahí. |
-| `PB_RELAY` | `src-tauri/src/net/node.rs` (`relay_from_env`) | `none` (sin distinguir mayúsculas): sin relés, solo direcciones directas (red local y pruebas). La URL de un relé: solo ese relé (para probar uno propio). Cualquier otro valor deja un aviso en el registro y se usa lo de siempre. Sin ella: lo de producción, que por ahora son los relés públicos de n0 (`OWN_RELAY` es `None` mientras no haya dominio; cuando se ponga, el propio y detrás los de n0). |
-| `PB_TAPETE` | `src-tauri/src/friends/client.rs` (`base`) | La URL base del servidor de amigos de Tapete, p. ej. `http://127.0.0.1:1530` para uno en local (se quita la `/` final). Sin ella: `https://tapete.zodhub.app` ([Amigos y mensajes](Amigos-y-mensajes)). |
+| `TAPETE_PERFIL=<nombre>` | `src-tauri/src/net/profile.rs`, `lib.rs` | Otra instancia en el mismo equipo. El nombre tiene que ser letras, números, `-` o `_`, hasta 32 caracteres, y se pasa a minúsculas; cualquier otra cosa se ignora. El perfil tiene sus propias carpetas de datos, caché y registro (`perfiles/<nombre>` dentro de cada carpeta de la app), así que su propia biblioteca e identidad de iroh (`identity/key` vive en la carpeta de datos); su propia carpeta de datos de la vista web (`webview` en su caché, así que su propio `localStorage`: idioma, preferencias, tutoriales vistos); el perfil en el título de la ventana; y sin el plugin de window-state (las instancias se pisarían la posición). Con perfil también se quita el plugin de instancia única, para poder tener varias ventanas abiertas a la vez; entonces un enlace `proxybuilder://` no se pasa a una copia ya abierta. Copia `library.db*` y `blobs/` a la carpeta de datos del perfil para tener decks ahí. |
+| `TAPETE_RELAY` | `src-tauri/src/net/node.rs` (`relay_from_env`) | `none` (sin distinguir mayúsculas): sin relés, solo direcciones directas (red local y pruebas). La URL de un relé: solo ese relé (para probar uno propio). Cualquier otro valor deja un aviso en el registro y se usa lo de siempre. Sin ella: lo de producción, que por ahora son los relés públicos de n0 (`OWN_RELAY` es `None` mientras no haya dominio; cuando se ponga, el propio y detrás los de n0). |
+| `TAPETE_SERVER` | `src-tauri/src/friends/client.rs` (`base`) | La URL base del servidor de amigos de Tapete, p. ej. `http://127.0.0.1:1530` para uno en local (se quita la `/` final). Sin ella: `https://tapete.zodhub.app` ([Amigos y mensajes](Amigos-y-mensajes)). |
 
-Las demás variables `PB_*` son solo de tests y están en [Tests y CI](Tests-y-CI), salvo `PB_PACKS_LOCAL` (en debug carga los packs de marcos descargables desde una carpeta local, véase [Packs de marcos](Packs-de-marcos)).
+Las demás variables `TAPETE_*` son solo de tests y están en [Tests y CI](Tests-y-CI), salvo `TAPETE_PACKS_LOCAL` (en debug carga los packs de marcos descargables desde una carpeta local, véase [Packs de marcos](Packs-de-marcos)).
 
 ### Amigos contra un servidor en local
 
-Jugar en red no necesita ningún servidor. Solo «Amigos» habla con uno: el servidor de amigos de Tapete, un proyecto aparte de Next.js con sus propias instrucciones. Para probar amigos entre dos instancias en local, se arranca ese servidor en local (en desarrollo escucha en el puerto 1530) y las dos instancias con `PB_TAPETE=http://127.0.0.1:1530`. El test ignorado `friends::server_tests` usa la misma variable (véase [Tests y CI](Tests-y-CI)).
+Jugar en red no necesita ningún servidor. Solo «Amigos» habla con uno: el servidor de amigos de Tapete, un proyecto aparte de Next.js con sus propias instrucciones. Para probar amigos entre dos instancias en local, se arranca ese servidor en local (en desarrollo escucha en el puerto 1530) y las dos instancias con `TAPETE_SERVER=http://127.0.0.1:1530`. El test ignorado `friends::server_tests` usa la misma variable (véase [Tests y CI](Tests-y-CI)).
 
 ### Varias instancias
 
 Dos perfiles son también la forma de probar el paso de decks entre dos instalaciones de escritorio en una sola máquina («Recibir» en una, «Enviar» al equipo cercano o con el código en la otra; [Pasar decks](Pasar-decks)).
 
-Una prueba en línea típica en un solo equipo: la instancia principal con `pnpm tauri dev` (añade `PB_RELAY=none` para quedarte en direcciones locales, y `PB_TAPETE=…` para probar amigos con un servidor en local), una crea una partida con «En red…» y las demás se unen con su código; más instancias se lanzan desde el binario de debug con las mismas variables más un perfil, p. ej. `PB_PERFIL=b src-tauri/target/debug/proxy-builder` y `PB_PERFIL=c …`. En una máquina sin pantalla, todas en la misma pantalla de `Xvfb` con las variables de WebKit de arriba. **Deducido:** las instancias de más cargan el frontend del servidor de desarrollo de Vite (`devUrl`, puerto 1520), así que `pnpm tauri dev` (o `pnpm dev`) tiene que estar en marcha para que enseñen algo. Ver [Juego en línea](Juego-en-línea).
+Una prueba en línea típica en un solo equipo: la instancia principal con `pnpm tauri dev` (añade `TAPETE_RELAY=none` para quedarte en direcciones locales, y `TAPETE_SERVER=…` para probar amigos con un servidor en local), una crea una partida con «En red…» y las demás se unen con su código; más instancias se lanzan desde el binario de debug con las mismas variables más un perfil, p. ej. `TAPETE_PERFIL=b src-tauri/target/debug/proxy-builder` y `TAPETE_PERFIL=c …`. En una máquina sin pantalla, todas en la misma pantalla de `Xvfb` con las variables de WebKit de arriba. **Deducido:** las instancias de más cargan el frontend del servidor de desarrollo de Vite (`devUrl`, puerto 1520), así que `pnpm tauri dev` (o `pnpm dev`) tiene que estar en marcha para que enseñen algo. Ver [Juego en línea](Juego-en-línea).
 
 ## Git hooks y arreglos automáticos
 
@@ -258,8 +258,8 @@ Trampas conocidas:
 | Rust | **Cuatro espacios** (por defecto de rustfmt) | `.editorconfig` `[*.rs]` |
 | Markdown/YAML | Dos espacios | `.editorconfig` |
 | Reglas de Biome | `recommended` más una lista de relajaciones explícitas (p. ej. `noNonNullAssertion`, `useExhaustiveDependencies`, muchas reglas de `a11y` desactivadas) | `biome.json` |
-| Ignorados por Biome | `node_modules`, `dist`, `dist-ssr`, `tmp`, `src-tauri/target`, `src-tauri/gen`, `pnpm-lock.yaml`, `public`, `src/bindings`, `src/lib/icons/bundled.ts` (generado), datos guardados de tests (`src-tauri/crates/proxy-core/tests/compatibility`, `src-tauri/crates/table_engine/tests/catalogo`, las carpetas `compat-4.1/` de la app, `proxy-core` y `table_engine`, `src/stores/__tests__/fixtures`), `src/index.css`, `src/themes.css`, `src/fonts.css`, `src/styles` y un par de carpetas de herramientas locales; además, todo lo de `.gitignore` (`vcs.useIgnoreFile`) | `files.includes` y `vcs` de `biome.json` |
-| Lints de Rust | Clippy con `-D warnings`; `#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]` en `src-tauri/src/lib.rs`, `crates/proxy-core/src/lib.rs` y `crates/table_engine/src/lib.rs` | Los tests pueden usar `unwrap`; los ficheros de test añaden `#![allow(clippy::unwrap_used, clippy::expect_used)]` |
+| Ignorados por Biome | `node_modules`, `dist`, `dist-ssr`, `tmp`, `src-tauri/target`, `src-tauri/gen`, `pnpm-lock.yaml`, `public`, `src/bindings`, `src/lib/icons/bundled.ts` (generado), datos guardados de tests (`src-tauri/crates/tapete-core/tests/compatibility`, `src-tauri/crates/table_engine/tests/catalogo`, las carpetas `compat-4.1/` de la app, `tapete-core` y `table_engine`, `src/stores/__tests__/fixtures`), `src/index.css`, `src/themes.css`, `src/fonts.css`, `src/styles` y un par de carpetas de herramientas locales; además, todo lo de `.gitignore` (`vcs.useIgnoreFile`) | `files.includes` y `vcs` de `biome.json` |
+| Lints de Rust | Clippy con `-D warnings`; `#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]` en `src-tauri/src/lib.rs`, `crates/tapete-core/src/lib.rs` y `crates/table_engine/src/lib.rs` | Los tests pueden usar `unwrap`; los ficheros de test añaden `#![allow(clippy::unwrap_used, clippy::expect_used)]` |
 | TypeScript | `strict`, `noUnusedLocals`, `noUnusedParameters`, alias `@/*` a `src/*` | `tsconfig.json` |
 
 Particularidades del perfil de desarrollo de Rust (`src-tauri/Cargo.toml`): `debug = "line-tables-only"` con `split-debuginfo = "packed"` para mantener pequeño `target/` (la información de depuración sin empaquetar llegó a hacer crecer el `target` de un proyecto hermano por encima de 100 GB; ejecuta `cargo clean` tras tocarlo), y las dependencias se compilan con `opt-level = 2` incluso en desarrollo porque procesar imágenes a 600 PPP sin optimizar tarda segundos y haría inservible la vista previa en vivo bajo `tauri dev`. El crate `table_engine` también va con `opt-level = 2` en desarrollo: cada acción copia y compara la partida entera, y sus tests de propiedad juegan miles.
@@ -269,11 +269,11 @@ Particularidades del perfil de desarrollo de Rust (`src-tauri/Cargo.toml`): `deb
 | Síntoma | Qué comprobar |
 |---|---|
 | `pnpm install` rechaza el lockfile | Regenéralo con la versión de pnpm de `packageManager`; véase la política arriba |
-| Puerto 1520 ocupado | `strictPort` hace que Vite falle; libera el puerto, o usa otro con `PB_PUERTO` y el `devUrl` correspondiente en `--config` (véase «Inicio rápido») |
+| Puerto 1520 ocupado | `strictPort` hace que Vite falle; libera el puerto, o usa otro con `TAPETE_PUERTO` y el `devUrl` correspondiente en `--config` (véase «Inicio rápido») |
 | Tipos de `src/bindings` desactualizados o ausentes | `pnpm bindings`; confirma que `.cargo/config.toml` está en la raíz del repo |
 | `cargo` no encuentra GTK/WebKit | Instala los paquetes de Linux de arriba |
 | Diálogos invisibles en una pantalla sin GPU | Las variables de entorno de WebKit de arriba |
-| Registro de lo que hizo la app | `proxy-builder.log` en la carpeta de registros de la app (`src-tauri/src/logging.rs`) |
+| Registro de lo que hizo la app | `tapete.log` en la carpeta de registros de la app (`src-tauri/src/logging.rs`) |
 
 ## Colaboradores automáticos
 

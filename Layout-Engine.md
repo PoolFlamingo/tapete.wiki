@@ -4,11 +4,11 @@
 
 The layout engine decides where every card goes on every side of every sheet, in millimetres. Its output, `PagePlan`, is the only geometry in the product: the live preview paints it and the PDF writer draws it.
 
-Source: `src-tauri/crates/proxy-core/src/layout/` (`grid.rs`, `plan.rs`, `arrange.rs`), `src-tauri/crates/proxy-core/src/paper.rs`, `src-tauri/crates/proxy-core/src/units.rs`, the IPC wrapper `src-tauri/src/commands/layout.rs`, and the screen-side cache `src/stores/plan-store.ts`.
+Source: `src-tauri/crates/tapete-core/src/layout/` (`grid.rs`, `plan.rs`, `arrange.rs`), `src-tauri/crates/tapete-core/src/paper.rs`, `src-tauri/crates/tapete-core/src/units.rs`, the IPC wrapper `src-tauri/src/commands/layout.rs`, and the screen-side cache `src/stores/plan-store.ts`.
 
 ## One geometry for screen and paper
 
-Decision: `proxy_core::layout::plan` is the single place that computes positions. The preview (`src/features/preview/`) and the PDF (`src-tauri/crates/proxy-core/src/pdf/compose.rs`) never compute a coordinate on their own.
+Decision: `tapete_core::layout::plan` is the single place that computes positions. The preview (`src/features/preview/`) and the PDF (`src-tauri/crates/tapete-core/src/pdf/compose.rs`) never compute a coordinate on their own.
 
 Why: if the screen and the PDF each derived positions, they would drift (rounding, mirroring for duplex, bleed clipping, row offsets). Everything that has to agree between "what I see" and "what prints" is therefore decided once, in Rust, as data.
 
@@ -89,7 +89,7 @@ Back resolution: `BackSpec::Custom` wins, otherwise the deck's `defaultBack`. In
 
 ### Duplex mirroring
 
-After each front sheet comes its back sheet. The back cell is always the front cell mirrored horizontally (`x' = W - x - w`, same row), in portrait and in landscape, and the back image is **never rotated**: every back comes out upright in the PDF, as if the front were seen through the paper. There is no short-edge mode (an earlier one rotated the back page 180 degrees, which left every back upside down in the PDF); `Duplex` is `Off` or `LongEdge`, and the saved value `shortEdge` of old decks and `.pbdeck` files is read as `LongEdge`. In the printer dialog, flip on the edge that mirrors left to right (long edge for portrait sheets).
+After each front sheet comes its back sheet. The back cell is always the front cell mirrored horizontally (`x' = W - x - w`, same row), in portrait and in landscape, and the back image is **never rotated**: every back comes out upright in the PDF, as if the front were seen through the paper. There is no short-edge mode (an earlier one rotated the back page 180 degrees, which left every back upside down in the PDF); `Duplex` is `Off` or `LongEdge`, and the saved value `shortEdge` of old decks and `.tapdeck` files is read as `LongEdge`. In the printer dialog, flip on the edge that mirrors left to right (long edge for portrait sheets).
 
 The tests `back_is_never_rotated`, `old_short_edge_reads_as_long_edge` and `mirroring_twice_returns_to_place` cover it.
 

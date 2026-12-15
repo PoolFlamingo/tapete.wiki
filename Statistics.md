@@ -4,7 +4,7 @@
 
 Deck statistics (mana curve, colours, types, functions, draw probabilities, prices, format legality, construction problems, Commander bracket estimate) are computed entirely in Rust. The dialog only paints a `DeckStats` value. The core is pure counting over a list of `StatInput`; the app layer gathers Scryfall data (cache first, network for what is missing or stale) and feeds it in.
 
-Source: `src-tauri/crates/proxy-core/src/stats/` (`mod.rs`, `roles.rs`, `mana.rs`, `probability.rs`), `src-tauri/src/commands/stats.rs`, `src/features/stats/`, and the `counted` rule in `src-tauri/crates/proxy-core/src/model.rs`.
+Source: `src-tauri/crates/tapete-core/src/stats/` (`mod.rs`, `roles.rs`, `mana.rs`, `probability.rs`), `src-tauri/src/commands/stats.rs`, `src/features/stats/`, and the `counted` rule in `src-tauri/crates/tapete-core/src/model.rs`.
 
 ![Statistics summary](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/en/stats-summary.jpg)
 
@@ -18,13 +18,13 @@ flowchart LR
     CACHE -->|"missing / no oracle text / «Update prices»"| NET["/cards/collection, 75 per batch"]
     CMD -->|"cheapest / most expensive printing"| PB["scryfall_price_basis; /cards/search prefer:eur-low…, 18 per search"]
     CMD --> IN["Vec<StatInput>"]
-    IN --> CORE["proxy_core::stats::stats()"]
+    IN --> CORE["tapete_core::stats::stats()"]
     CORE --> DS["DeckStats"]
     DS --> UI
     LIB["library.rs details_of"] -->|"compute_offline (cache only)"| CMD
 ```
 
-Boundary rule (Decision): the core (`proxy-core`) has no Tauri, no network, no database. `stats()` is a pure function `(&[StatInput], Option<DeckKind>) -> DeckStats`, which makes it trivially testable. Everything impure (cache reads, HTTP, price fallback) is in `commands/stats.rs`.
+Boundary rule (Decision): the core (`tapete-core`) has no Tauri, no network, no database. `stats()` is a pure function `(&[StatInput], Option<DeckKind>) -> DeckStats`, which makes it trivially testable. Everything impure (cache reads, HTTP, price fallback) is in `commands/stats.rs`.
 
 ## The `counted` rule and `setAside`
 
@@ -37,7 +37,7 @@ Boundary rule (Decision): the core (`proxy-core`) has no Tauri, no network, no d
 | `Sideboard` (sideboard) | no (`sideboard`) |
 | `Variant` (design variant) | If a copy of the same card (case-insensitive trimmed name) exists without a mark: none of the variants count. If all copies of that name are variants: exactly one counts (the first). The rest go to `variants`. |
 
-`SetAside { variants, optional_ones, sideboard }` (+ `total()`) is returned and copied into `DeckStats.setAside` by `compute` (`s.set_aside = set_aside`), because `stats()` itself only sees the already-filtered input and leaves `set_aside` at its default. The summary tab shows a notice when `setAside` is non-zero. The same `counted` is used by `proxy_core::decklist::export_list` so the exported list matches the statistics ([Export](Export)). Test: `marked_cards_do_not_count` in `model.rs`, and `marked_cards_do_not_count_for_deck` in `commands/stats.rs`.
+`SetAside { variants, optional_ones, sideboard }` (+ `total()`) is returned and copied into `DeckStats.setAside` by `compute` (`s.set_aside = set_aside`), because `stats()` itself only sees the already-filtered input and leaves `set_aside` at its default. The summary tab shows a notice when `setAside` is non-zero. The same `counted` is used by `tapete_core::decklist::export_list` so the exported list matches the statistics ([Export](Export)). Test: `marked_cards_do_not_count` in `model.rs`, and `marked_cards_do_not_count_for_deck` in `commands/stats.rs`.
 
 ## Collecting data (`src-tauri/src/commands/stats.rs`)
 
@@ -87,7 +87,7 @@ No screen asks Scryfall for these prices itself: `deck_stats`, `deck_list_prices
 - **No network.** The queue is emptied; it fills again the next time prices are shown.
 - The tests use `Fetch::Now` (searches in place with a fake Scryfall) and the library `Fetch::Saved` (only what is saved); the app, `Fetch::Queue`.
 
-On screen the choice is `usePriceBasis` (`features/stats/currency.ts`, remembered in `localStorage` as `proxybuilder.priceBasis`), one for the statistics, the game list prices and the library, chosen with `PriceBasisSelect` above the figures of `PriceList`. Each row shows its origin with `PriceOrigin` (`price-origin.tsx`): the set code and marks with their explanation (`TapHelp`) for English printing, «Your printing has no price», foil only, collector printing and «Your image: SET price». Above the table, notices for the copies still coming, the copies priced on another printing because theirs has none, and what «Your image» means.
+On screen the choice is `usePriceBasis` (`features/stats/currency.ts`, remembered in `localStorage` as `tapete.priceBasis`), one for the statistics, the game list prices and the library, chosen with `PriceBasisSelect` above the figures of `PriceList`. Each row shows its origin with `PriceOrigin` (`price-origin.tsx`): the set code and marks with their explanation (`TapHelp`) for English printing, «Your printing has no price», foil only, collector printing and «Your image: SET price». Above the table, notices for the copies still coming, the copies priced on another printing because theirs has none, and what «Your image» means.
 
 ## One game list
 
@@ -97,7 +97,7 @@ The statistics can be of one of the deck's game lists ([Game Table](Game-Table))
 - **Kind**: a list with a commander is Commander (`detectedKind` too), even if it is half made and far from 100; a format chosen by hand still rules. Without a commander it is deduced from the list's cards (`deduce`).
 - **Prices** (`list_prices`): `card_data` runs once over the union of all the lists, so Scryfall is asked once however many there are, then each list is counted on its own. `ListPrices { prices, cards, unknownCards }` is what the list rows, the list editor (over the current, unsaved selection) and the price breakdown need; `unknownCards` are the copies without Scryfall data, which are not in the total.
 
-## The core: `stats()` (`proxy-core/src/stats/mod.rs`)
+## The core: `stats()` (`tapete-core/src/stats/mod.rs`)
 
 ### Input and output
 
@@ -153,7 +153,7 @@ Hypergeometric distribution with log-binomials (`ln_comb`). `exact_one(total, su
 
 ## Screen: `src/features/stats/`
 
-`StatsDialog` (`stats-dialog.tsx`) opens when `useUi.dialog?.kind === "stats"` (button in the preview toolbar, disabled for an empty deck). On open (and whenever the deck's cards or the chosen kind change) it calls `deck_stats` with the card list from the deck store; a `isCurrent` flag discards late answers. It shows a spinner (and keeps showing the previous result while refreshing), a deck-kind selector ("Automatic: <detected>", Commander 100, Constructed 60, Limited 40), and a EUR/USD toggle that only affects display (`CurrencyToggle`; the choice is `useCurrency` in `currency.ts`, remembered in `localStorage` as `proxybuilder.currency` and shared with the game list prices). When the deck has game lists there is one more selector, before the format one: «Whole deck» (the default every time the dialog opens) or one of the lists, which is passed to `deck_stats` as `list`; every tab is then about that list. If `deck_stats` fails, the error is shown with «Retry», which repeats the call (an `attempt` counter in the effect's dependencies) instead of forcing the dialog to be closed and opened again.
+`StatsDialog` (`stats-dialog.tsx`) opens when `useUi.dialog?.kind === "stats"` (button in the preview toolbar, disabled for an empty deck). On open (and whenever the deck's cards or the chosen kind change) it calls `deck_stats` with the card list from the deck store; a `isCurrent` flag discards late answers. It shows a spinner (and keeps showing the previous result while refreshing), a deck-kind selector ("Automatic: <detected>", Commander 100, Constructed 60, Limited 40), and a EUR/USD toggle that only affects display (`CurrencyToggle`; the choice is `useCurrency` in `currency.ts`, remembered in `localStorage` as `tapete.currency` and shared with the game list prices). When the deck has game lists there is one more selector, before the format one: «Whole deck» (the default every time the dialog opens) or one of the lists, which is passed to `deck_stats` as `list`; every tab is then about that list. If `deck_stats` fails, the error is shown with «Retry», which repeats the call (an `attempt` counter in the effect's dependencies) instead of forcing the dialog to be closed and opened again.
 
 | Tab | File | Shows |
 |---|---|---|

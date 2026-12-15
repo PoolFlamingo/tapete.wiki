@@ -2,9 +2,9 @@
 
 [English](Export) · **Español**
 
-Exportar convierte el mazo en pantalla en uno o varios PDF listos para imprimir, y también exporta el mazo como lista de texto (Moxfield, Arena, MTGO, texto plano) o como paquete `.pbdeck`. La exportación a PDF es un trabajo en segundo plano largo, paralelo y cancelable, con eventos de progreso, que nunca deja un fichero a medio escribir con el nombre definitivo.
+Exportar convierte el mazo en pantalla en uno o varios PDF listos para imprimir, y también exporta el mazo como lista de texto (Moxfield, Arena, MTGO, texto plano) o como paquete `.tapdeck`. La exportación a PDF es un trabajo en segundo plano largo, paralelo y cancelable, con eventos de progreso, que nunca deja un fichero a medio escribir con el nombre definitivo.
 
-Código fuente: `src-tauri/src/commands/export.rs` (trabajo), `src-tauri/src/jobs.rs` (ids y banderas de cancelación), `src/features/export/` (panel derecho, alineación de filas, presets, menú de «más formas de exportar»), `src/lib/jobs.ts` y `src/stores/job-store.ts` (la fontanería del trabajo en la pantalla), `src-tauri/crates/proxy-core/src/decklist/export_list.rs` (texto de la lista), `src-tauri/src/file_access.rs` y `src-tauri/src/commands/file_access.rs` (donde la ruta elegida puede ser un `content://` de Android, y compartir; véase «Exportar en el móvil» más abajo). Los ajustes viven en `PrintSettings` (`src-tauri/crates/proxy-core/src/model.rs`).
+Código fuente: `src-tauri/src/commands/export.rs` (trabajo), `src-tauri/src/jobs.rs` (ids y banderas de cancelación), `src/features/export/` (panel derecho, alineación de filas, presets, menú de «más formas de exportar»), `src/lib/jobs.ts` y `src/stores/job-store.ts` (la fontanería del trabajo en la pantalla), `src-tauri/crates/tapete-core/src/decklist/export_list.rs` (texto de la lista), `src-tauri/src/file_access.rs` y `src-tauri/src/commands/file_access.rs` (donde la ruta elegida puede ser un `content://` de Android, y compartir; véase «Exportar en el móvil» más abajo). Los ajustes viven en `PrintSettings` (`src-tauri/crates/tapete-core/src/model.rs`).
 
 ![Exportando](https://raw.githubusercontent.com/PoolFlamingo/tapete/main/docs/screenshots/exporting.jpg)
 
@@ -19,11 +19,11 @@ Comandos de Tauri (registrados en `src-tauri/src/lib.rs`):
 | `export_estimate(deck) -> ExportEstimate { bytes, images, pages, files, memory, lowMemory }` | igual | Tamaño aproximado del PDF, cuántos PDF saldrán y la memoria que hará falta, antes de exportar (véase más abajo). |
 | `card_export_image(card, back, settings, deck_back, path) -> String` | `commands/card_image.rs` | Guarda una cara de una carta como imagen (clic derecho → «Exportar imagen»): la misma imagen que llevaría el PDF (retoques, oscurecido, cartas diseñadas pintadas por el motor) a los PPP de la calidad del PDF y sin sangrado, siempre con el sello de Tapete pintado en el idioma de la carta ([El sello de las cartas](El-sello-de-las-cartas)). El formato sale de la extensión (`png`, `jpg`, `webp`, `tif`, `bmp`; ninguna → PNG; otra → `InvalidInput`); en Android sale del nombre del `content://` elegido, que da Android. El reverso es el propio de la carta, la otra cara de una DFC o el del deck. |
 | `export_calibration(settings, path, texts) -> String` | igual | Escribe la hoja de calibración duplex ([Imagen y PDF](Imagen-y-PDF)); `path` puede ser un `content://`. |
-| `export_open(path)`, `export_reveal(path)` | igual | Abren un fichero exportado con el visor del sistema / lo muestran en su carpeta. Solo se aceptan ficheros `.pdf` y `.pbdeck` que existan (`exported_file()`); si no, `InvalidInput`. En Android `export_open` abre el fichero compartiéndolo (el sistema deja elegir el visor; `ACTION_VIEW` con una ruta no funciona allí) y `export_reveal` contesta `Unsupported` (no hay carpeta que enseñar). |
+| `export_open(path)`, `export_reveal(path)` | igual | Abren un fichero exportado con el visor del sistema / lo muestran en su carpeta. Solo se aceptan ficheros `.pdf` y `.tapdeck` que existan (`exported_file()`); si no, `InvalidInput`. En Android `export_open` abre el fichero compartiéndolo (el sistema deja elegir el visor; `ACTION_VIEW` con una ruta no funciona allí) y `export_reveal` contesta `Unsupported` (no hay carpeta que enseñar). |
 | `deck_list_text(deck, format) -> String` | `commands/decklist.rs` | El mazo como texto de lista para copiar. |
 | `deck_list_save(deck, format, path)` | igual | Escribe la lista en un `.txt` (la ruta debe ser absoluta y acabar en `.txt`; un `content://` se escribe tal cual, porque su nombre se puso en el diálogo). |
 | `file_temp(name) -> String`, `file_share(path)` | `commands/file_access.rs` | El camino de «Compartir» en el móvil: una ruta nueva dentro de la caché donde se escribe lo exportado, y la hoja de compartir del sistema para un fichero (una ruta o un `content://`). Véase «Exportar en el móvil». |
-| `deck_export_package(id, path) -> u64` | `commands/library.rs` | Guarda el `.pbdeck` a partir del mazo almacenado ([Formato del paquete de mazo](Formato-del-paquete-de-mazo)); `path` puede ser un `content://`. |
+| `deck_export_package(id, path) -> u64` | `commands/library.rs` | Guarda el `.tapdeck` a partir del mazo almacenado ([Formato del paquete de mazo](Formato-del-paquete-de-mazo)); `path` puede ser un `content://`. |
 | `preset_list / preset_save / preset_delete` | `commands/library.rs`, `store/presets.rs` | Presets de impresión con nombre (véase «Presets» más abajo). |
 
 Eventos (tipos en `src/bindings/`, declarados en `src/lib/ipc.ts`):
@@ -106,7 +106,7 @@ En Android el diálogo de guardar no devuelve una ruta sino una URI `content://`
 
 - **Escribir un PDF.** `export_into` (`commands/export.rs`): cuando `path` es una URI (o `zip` está activo) el PDF se compone en una carpeta temporal de la caché con `file::temporary` y solo después se copia al destino con `file::copy_to`. Motivo: un `content://` no se puede renombrar, así que la escritura atómica de `write_atomic` (`.part` y renombrar) no existe allí. El resultado da la URI como única ruta.
 - **PDF partido y PNG van en un ZIP.** Con `splitEvery` la exportación escribiría varios ficheros, y junto a un `content://` no se pueden crear ficheros. Por eso la pantalla pide un `.zip` (`askDestination` en `actions.ts` llama a `willBeSplit`, que lee `files` de `export_estimate`) y `zip_chunks` empaqueta los trozos con `file::zip_list`. La exportación de PNG del diseñador hace lo mismo: Android no tiene selector de carpetas, así que `chooseImagesDestination` (`src/lib/dialogs.ts`) pide un ZIP y `png_to_zip` (`commands/design.rs`) comprime las carpetas `es/`, `en/`... con `file::zip_folder`. Los PDF y las imágenes ya van comprimidos, así que se guardan tal cual (`Stored`), sin deflate.
-- **Compartir.** Junto a «Guardar» el móvil ofrece «Compartir» (en el menú de «más formas» de `export-menu.tsx`: compartir el PDF, la lista como texto, el `.pbdeck`; y como acción del aviso de «guardado», en lugar de «Abrir» y «Mostrar en carpeta»). La pantalla pide a `file_temp` una ruta en la caché, exporta allí (`exportTo(..., { share: true, zip })`, que se salta el aviso de «guardado») y llama a `file_share`. Rust copia a la caché un fichero que no esté en ella (`for_sharing`: el `FileProvider` del proyecto de Android solo ve la caché), saca el tipo MIME de la extensión (`mime_of`) y pide al plugin de Android un `ACTION_SEND` ([Capa de aplicación Rust](Capa-de-aplicación-Rust)). La copia se queda en la caché hasta el siguiente barrido: la otra app la lee cuando quiere.
+- **Compartir.** Junto a «Guardar» el móvil ofrece «Compartir» (en el menú de «más formas» de `export-menu.tsx`: compartir el PDF, la lista como texto, el `.tapdeck`; y como acción del aviso de «guardado», en lugar de «Abrir» y «Mostrar en carpeta»). La pantalla pide a `file_temp` una ruta en la caché, exporta allí (`exportTo(..., { share: true, zip })`, que se salta el aviso de «guardado») y llama a `file_share`. Rust copia a la caché un fichero que no esté en ella (`for_sharing`: el `FileProvider` del proyecto de Android solo ve la caché), saca el tipo MIME de la extensión (`mime_of`) y pide al plugin de Android un `ACTION_SEND` ([Capa de aplicación Rust](Capa-de-aplicación-Rust)). La copia se queda en la caché hasta el siguiente barrido: la otra app la lee cuando quiere.
 - **Lo que no hay en el móvil.** «Mostrar en carpeta» (`export_reveal`) y «Abrir» con el visor del sistema no existen; «Exportar imagen» escribe en el `content://` elegido como cualquier otro fichero.
 
 La calidad de impresión de fábrica sigue siendo 600 PPP también en el móvil (el aviso de memoria es la única protección). **Deducido:** si se quiere un valor menor de fábrica para móviles sigue siendo una decisión de producto.
@@ -150,7 +150,7 @@ El test `default_settings_match_fabricard` de `model.rs` fija varios de ellos.
 
 ### Tamaños de carta
 
-El selector ofrece tres constantes `CardSize` de `src-tauri/crates/proxy-core/src/model.rs` (el mapa `SIZES` del panel, que se reconoce de vuelta por `widthMm`):
+El selector ofrece tres constantes `CardSize` de `src-tauri/crates/tapete-core/src/model.rs` (el mapa `SIZES` del panel, que se reconoce de vuelta por `widthMm`):
 
 | Opción | Constante | Uso |
 |---|---|---|
@@ -183,9 +183,9 @@ Sin ninguna carta de verdad en el deck (los huecos no cuentan) el botón «Expor
 |---|---|
 | Copiar la lista: Para Moxfield / Para Arena / Para MTGO / En texto plano | `deck_list_text(deck, format)` y luego portapapeles; si el resultado está vacío, muestra un aviso informativo en su lugar. |
 | Descargar para MTGO (.txt) | Diálogo de guardar y luego `deck_list_save(deck, "mtgo", path)`. |
-| Deck con sus imágenes (.pbdeck) | `saveNow()` (vacía el autoguardado), diálogo de guardar y luego `deck_export_package(id, path)`. |
+| Deck con sus imágenes (.tapdeck) | `saveNow()` (vacía el autoguardado), diálogo de guardar y luego `deck_export_package(id, path)`. |
 
-El texto de la lista lo escribe `proxy_core::decklist::export_list` (`ListFormat::{Moxfield, Arena, Mtgo, Text}`):
+El texto de la lista lo escribe `tapete_core::decklist::export_list` (`ListFormat::{Moxfield, Arena, Mtgo, Text}`):
 
 - El origen son las cartas del mazo (lo que se imprime), fusionando las copias de la misma impresión (nombre + set + número de coleccionista) por orden de aparición, no el texto pegado.
 - Las secciones (comandante, compañero, banquillo) no se guardan por carta, así que se recuperan volviendo a analizar `deck.decklistText` y emparejando por nombre (también por el nombre de la cara frontal en las cartas de doble cara).
@@ -210,7 +210,7 @@ El texto de la lista lo escribe `proxy_core::decklist::export_list` (`ListFormat
 
 ## Tests
 
-- Rust: tests de `src-tauri/src/commands/export.rs` (`export_twenty_cards_in_duplex`, `export_designed_cards`, `a_designed_dfc_puts_each_face_in_place`, `a_designed_plane_prints_large_on_its_sheet`, `cancelling_leaves_destination_untouched`, `split_every_two_sheets`, `estimate_counts_distinct_images`, `calibration_sheet_is_written` y un test de principio a fin), tests de `src-tauri/crates/proxy-core/src/decklist/export_list.rs`, `src-tauri/src/jobs.rs`; para el móvil, `split_pdf_parts_go_into_a_zip` y los tests de memoria de `commands/export.rs`, y los `FileAccess` simulados de `file_access.rs`.
+- Rust: tests de `src-tauri/src/commands/export.rs` (`export_twenty_cards_in_duplex`, `export_designed_cards`, `a_designed_dfc_puts_each_face_in_place`, `a_designed_plane_prints_large_on_its_sheet`, `cancelling_leaves_destination_untouched`, `split_every_two_sheets`, `estimate_counts_distinct_images`, `calibration_sheet_is_written` y un test de principio a fin), tests de `src-tauri/crates/tapete-core/src/decklist/export_list.rs`, `src-tauri/src/jobs.rs`; para el móvil, `split_pdf_parts_go_into_a_zip` y los tests de memoria de `commands/export.rs`, y los `FileAccess` simulados de `file_access.rs`.
 - Frontend: `src/features/export/__tests__/actions.test.ts` (bus de eventos simulado).
 
 ## Por dónde empezar para ampliarlo

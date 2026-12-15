@@ -2,7 +2,7 @@
 
 **English** · [Español](Capa-de-aplicación-del-diseñador)
 
-The Tauri-side half of the card designer ("Card editor", the "Design" view): everything that needs the network, the disk or the database around the pure engine in `proxy_core::design`. It builds drafts from Scryfall, owns the installed fonts/packs/symbols, registers designs for live preview, paints thumbnails for the deck, exports PNGs, and feeds designed cards into the PDF export.
+The Tauri-side half of the card designer ("Card editor", the "Design" view): everything that needs the network, the disk or the database around the pure engine in `tapete_core::design`. It builds drafts from Scryfall, owns the installed fonts/packs/symbols, registers designs for live preview, paints thumbnails for the deck, exports PNGs, and feeds designed cards into the PDF export.
 
 The pure rendering engine (models, effective design, layout, text, painting) is documented in [Designer Engine](Designer-Engine) and [Designer Composition](Designer-Composition); frame pack format in [Frame Packs](Frame-Packs). The React side is in [Designer UI](Designer-UI). A general tour is in [Designer Overview](Designer-Overview).
 
@@ -10,8 +10,8 @@ The pure rendering engine (models, effective design, layout, text, painting) is 
 
 | Layer | Lives in | Knows about |
 |---|---|---|
-| Engine (pure) | `src-tauri/crates/proxy-core/src/design/` | `CardDesign`, `Collection`, `EffectiveDesign`, `render`, `render_overlay`; no Tauri, no network, no DB |
-| App layer (this page) | `src-tauri/src/design/*.rs`, `src-tauri/src/commands/design.rs` | Scryfall, blob store, SQLite (`presets`, `blob_refs`), disk resources, `pbimg://` |
+| Engine (pure) | `src-tauri/crates/tapete-core/src/design/` | `CardDesign`, `Collection`, `EffectiveDesign`, `render`, `render_overlay`; no Tauri, no network, no DB |
+| App layer (this page) | `src-tauri/src/design/*.rs`, `src-tauri/src/commands/design.rs` | Scryfall, blob store, SQLite (`presets`, `blob_refs`), disk resources, `tapimg://` |
 | Protocol | `src-tauri/src/protocol.rs` | `/d/`, `/c/`, `/b/`, `/x/` routes that call into `design::preview` |
 | Screen | `src/features/design/` | Only talks to Rust through `call()` in `src/lib/ipc.ts` |
 
@@ -54,10 +54,10 @@ All are registered in `src-tauri/src/lib.rs` and typed in `src/lib/ipc.ts`. Erro
 
 | Command | Purpose |
 |---|---|
-| `design_register(design, face, lang)` | Register the design being edited; returns the render hash used in `pbimg://…/d/<hash>/<width>`. |
+| `design_register(design, face, lang)` | Register the design being edited; returns the render hash used in `tapimg://…/d/<hash>/<width>`. |
 | `design_overlay(design, face, lang, width)` | The card **without** its artwork plus the artwork hole (`LayerInfo`), or `None`. Rejects widths outside `protocol::WIDTHS` with `InvalidInput`. |
 | `design_fit_report(design, lang)` | List of `DesignWarning` (text does not fit, missing symbols or fonts, collection lost, ...). |
-| `design_structure(design, face, lang)` | `proxy_core::design::layout_engine::summary`: layout kind and how the text is split (abilities, chapters, levels). Synchronous and pure. |
+| `design_structure(design, face, lang)` | `tapete_core::design::layout_engine::summary`: layout kind and how the text is split (abilities, chapters, levels). Synchronous and pure. |
 | `design_suggest_translation(design, face, lang)` | `translation::suggest` for one face into `lang`. Rejected with `InvalidInput { reason: "language" }` for English and for the languages without printed cards (`DesignLang::has_printed_cards()` false: Romanian, Polish, Dutch, Ukrainian), where there is nothing to match against. |
 
 ### Resources
@@ -103,7 +103,7 @@ flowchart LR
 ```
 
 - `full_card(db, api, id)` reads the Scryfall cache and uses it only if `ScryCard::complete_for_design()`; otherwise it fetches the card again and re-caches it (old cache entries lacked fields such as `full_art`).
-- `printing(db, api, card, lang)` returns the printing in `lang` used as the source of that language's official text; `spanish_printing` is the same call for Spanish (kept because the Spanish data are always fetched, as before there were more languages). It returns `None` without searching for English (the Oracle is the English text) and for the four languages without printed cards. Order in the code (`find_printing`): the card itself if its `lang` is already that code; otherwise **the most recent** printing found with `oracleid:<id> lang:<code>` that has printed text (the current wording, which fixes old templates); otherwise the same set + collector number (cache, then `card_lang`). With none, the draft falls back to the Oracle text. Some Spanish printings carry the printed text but no `printed_type_line` (Scryfall leaves it empty, e.g. the Final Fantasy Commander printings); `complete_type_line` then fills each missing line from another card in the same language whose English `type_line` is identical (`translation::translate_type_line`), so a land is not shown as "Land". Offline, or with no such card, the line comes from `proxy_core::design::draft::translated_type_line(en, lang)`: Spanish uses `spanish_type_line` (a single card type with Basic/Legendary and known subtypes), the other languages the whole-phrase tables of `proxy_core::design::language_types` (see [Designer Engine](Designer-Engine)); both return `None` when something is unknown (creatures, tokens, mixed types), in which case the English line stays. Designs saved with the English line in a translated slot are repaired by `fix_spanish_types` and `fix_types(card, lang)` when `preview::rerender` runs on opening a deck. Tests: `printing_without_type_line_borrows_it_from_same_type`, `french_searches_french_printing_and_romanian_nothing`.
+- `printing(db, api, card, lang)` returns the printing in `lang` used as the source of that language's official text; `spanish_printing` is the same call for Spanish (kept because the Spanish data are always fetched, as before there were more languages). It returns `None` without searching for English (the Oracle is the English text) and for the four languages without printed cards. Order in the code (`find_printing`): the card itself if its `lang` is already that code; otherwise **the most recent** printing found with `oracleid:<id> lang:<code>` that has printed text (the current wording, which fixes old templates); otherwise the same set + collector number (cache, then `card_lang`). With none, the draft falls back to the Oracle text. Some Spanish printings carry the printed text but no `printed_type_line` (Scryfall leaves it empty, e.g. the Final Fantasy Commander printings); `complete_type_line` then fills each missing line from another card in the same language whose English `type_line` is identical (`translation::translate_type_line`), so a land is not shown as "Land". Offline, or with no such card, the line comes from `tapete_core::design::draft::translated_type_line(en, lang)`: Spanish uses `spanish_type_line` (a single card type with Basic/Legendary and known subtypes), the other languages the whole-phrase tables of `tapete_core::design::language_types` (see [Designer Engine](Designer-Engine)); both return `None` when something is unknown (creatures, tokens, mixed types), in which case the English line stays. Designs saved with the English line in a translated slot are repaired by `fix_spanish_types` and `fix_types(card, lang)` when `preview::rerender` runs on opening a deck. Tests: `printing_without_type_line_borrows_it_from_same_type`, `french_searches_french_printing_and_romanian_nothing`.
 - `data_of(en, es, now)` builds `CardData`: a face per entry of `card_faces` for the layouts in `has_separate_faces` (`split`, `flip`, `transform`, `modal_dfc`, `adventure`, `meld`, `battle`, `double_faced_token`, `reversible_card`) when there are at least two faces; otherwise a single face. Spanish type line, rules and name come from the Spanish printing's `printed_*` fields; missing Spanish falls back to the English text. `textless_es` is true when there is no Spanish printing or it has no printed text while the Oracle has text.
 - `add_language(card_data, en, lang, printing)` adds one more language (never Spanish or English, which `data_of` does) to an existing `CardData`: per face the printed type line (or `translated_type_line`, or English), the printed rules (without a printing the language gets no rules of its own and `ByLang::get` falls back to the Oracle), and the printed name (`FaceData::set_printed_name`); then `CardData::set_textless(lang, …)` with the same rule as `textless_es`. The fused face of a meld stays in English. Only the deck's design language is added, not all 15: each language is one more Scryfall search per card.
 - `full_data(db, api, en, lang)` is the whole snapshot used by `design_draft` and bulk drafts: English, Spanish, the fused meld card and, when `lang` is another language, that language.
@@ -114,7 +114,7 @@ flowchart LR
   - `style`: `FullArt` for "Basic Land" cards, else the collection's `default_style`, else `Borderless`. `pack_style` comes from the collection's `default_pack_style` except for basic lands.
   - One `FaceDesign` per face with the name pre-filled in Spanish and English (Spanish uses `printed_name_es`); `design_draft` then calls `fill_texts` for any other design language.
   - `before` snapshots `source/front/back/edits` of the deck card so "Remove design" can restore it.
-  - `footer.number` = `proxy_core::design::draft::next_number(used, is_token)` (`0001…`, tokens `T001…`).
+  - `footer.number` = `tapete_core::design::draft::next_number(used, is_token)` (`0001…`, tokens `T001…`).
   - `options.show_flavor = true`, `status = Draft`, `thumb_key = None`.
   - `DesignWarning::NoOfficialText` is added when `data.textless_es`.
 
@@ -122,7 +122,7 @@ flowchart LR
 
 `#[cfg(test)] mod live_tests` holds `#[ignore]` tests that need the network:
 
-- `data_for_layouts` downloads a fixed list of ~28 real cards (Liliana of the Veil, Urza's Saga, Fire // Ice, Bonecrusher Giant, Valakut Awakening, Invasion of Zendikar, Bruna the Fading Light, planes, a vanguard, a dungeon, an emblem, ...) and writes their `CardData` JSON to `src-tauri/crates/proxy-core/tests/goldens/layouts/data/`. Those fixtures feed the golden layout tests of the engine. Run with `cargo test --lib draft::live_tests::data_for_layouts -- --ignored` from `src-tauri/`.
+- `data_for_layouts` downloads a fixed list of ~28 real cards (Liliana of the Veil, Urza's Saga, Fire // Ice, Bonecrusher Giant, Valakut Awakening, Invasion of Zendikar, Bruna the Fading Light, planes, a vanguard, a dungeon, an emblem, ...) and writes their `CardData` JSON to `src-tauri/crates/tapete-core/tests/goldens/layouts/data/`. Those fixtures feed the golden layout tests of the engine. Run with `cargo test --lib draft::live_tests::data_for_layouts -- --ignored` from `src-tauri/`.
 - `progenitus_and_arcades_in_spanish` checks the Spanish-printing search live; `llanowar_elves_in_german` checks the German name and type line.
 
 ## Resources (`resources.rs`)
@@ -147,20 +147,20 @@ Internals:
 - `import_pack(path)` accepts a folder or `.zip` (`read_zip` strips a single wrapping folder by locating `pack.json`; reads only `.json`/`.svg` up to 8 MiB and `.png` up to 32 MiB per file, skipping paths with `..`; oversize gives `InvalidInput { reason: "pack_too_big" }`). The pack is validated by `Pack::load_with_images` first; any `PackError` becomes `InvalidInput { reason: "invalid_pack", ... }` with the detail in params (`pack_error`). The id is sanitised to `[A-Za-z0-9_-]`.
 - `read_packs` re-applies the current definition of the "Original" frames on every load (`original::refresh_definition`) so positions/layers match this app version even if the images were downloaded by an older one. That pack is loaded with `original::load` (here and in `reload_pack`): when images the new definition asks for are not on disk yet, it keeps the styles that are complete instead of failing, and `original::complete` (spawned from `setup`) downloads the rest. Right after it, `downloadable_packs::complete` brings an already installed downloadable pack (Balatro) to the files of this app's manifest. See [Frame Packs](Frame-Packs).
 - `remove_font` / `remove_pack` delete files then bump state; cards that used them fall back to house resources (and show a warning).
-- `StoreImages { db, blobs, cache }` implements the engine's `ImageSource` trait: `blob hash -> Arc<RgbaImage>` via `BlobStore::locate`, decoding with `proxy_core::imaging::decode::decode`. `ImageCache` keeps the last 12 decoded images (`MAX_CACHE`), FIFO eviction, because artwork is large.
+- `StoreImages { db, blobs, cache }` implements the engine's `ImageSource` trait: `blob hash -> Arc<RgbaImage>` via `BlobStore::locate`, decoding with `tapete_core::imaging::decode::decode`. `ImageCache` keeps the last 12 decoded images (`MAX_CACHE`), FIFO eviction, because artwork is large.
 
-`PackInfo` (exposed to the screen) lists `styles` and `pack_styles: Vec<PackStyle>` — the pack's own styles (those not in `proxy_core::design::pack::STOCK_STYLES`) with `id`, `names`, a `base` built-in style and `variants` (`PackVariant { id, names }`). `names` is the pack's map language code -> name, passed through as is; the screen picks the interface language, then English, then the id (`nameInLanguage` in `src/features/design/styles.ts`). `substitutes` maps each built-in style the pack lacks to the own style it is painted with (`Pack::substitute_for`). See [Frame Packs](Frame-Packs).
+`PackInfo` (exposed to the screen) lists `styles` and `pack_styles: Vec<PackStyle>` — the pack's own styles (those not in `tapete_core::design::pack::STOCK_STYLES`) with `id`, `names`, a `base` built-in style and `variants` (`PackVariant { id, names }`). `names` is the pack's map language code -> name, passed through as is; the screen picks the interface language, then English, then the id (`nameInLanguage` in `src/features/design/styles.ts`). `substitutes` maps each built-in style the pack lacks to the own style it is painted with (`Pack::substitute_for`). See [Frame Packs](Frame-Packs).
 
 ## Painting and the render hash (`paint.rs`)
 
-- `collections_by_id(state)` loads all collections once per job; `effective_of(design, cols)` resolves a design against its collection (`proxy_core::design::effective::effective`). A deleted collection yields factory values and `collection_lost = true`.
+- `collections_by_id(state)` loads all collections once per job; `effective_of(design, cols)` resolves a design against its collection (`tapete_core::design::effective::effective`). A deleted collection yields factory values and `collection_lost = true`.
 - `fingerprint_of(state, e, face, lang)` = `effective::fingerprint(e, lang, face, inst.fingerprint_for(lang))`: SHA-256 over the serialised effective design, language, face, resource hash and the engine version `ENGINE_VERSION`. It is the identity of "what this render looks like".
 - `paint(...)` takes the `ResourceSnapshot`, builds `Resources { pack, symbols, images }` and calls the engine's `render` inside `with_engine`; any engine error is mapped to `ErrorCode::Image { detail }`. `paint_layer` is the same for `render_overlay`.
 - `RenderTarget::Screen` yields transparent rounded corners (preview); `RenderTarget::Print` yields opaque square corners (thumbnails, PDF, PNG). A custom card corner radius (`FineTuning.card_radius`) applies to both outputs (`compose.rs`).
 
-## Live preview and `pbimg://` URLs (`preview.rs` + `protocol.rs`)
+## Live preview and `tapimg://` URLs (`preview.rs` + `protocol.rs`)
 
-Design: no image bytes cross IPC. The screen registers the design being edited, gets a hash, and sets an `<img src="pbimg://…/d/<hash>/<width>">`. WebKit caches by URL, and the protocol response carries `Cache-Control: max-age=31536000, immutable`, which is safe because the URL contains everything that changes the image.
+Design: no image bytes cross IPC. The screen registers the design being edited, gets a hash, and sets an `<img src="tapimg://…/d/<hash>/<width>">`. WebKit caches by URL, and the protocol response carries `Cache-Control: max-age=31536000, immutable`, which is safe because the URL contains everything that changes the image.
 
 | Route | Handler | Content |
 |---|---|---|
@@ -172,7 +172,7 @@ Design: no image bytes cross IPC. The screen registers the design being edited, 
 
 - Allowed widths are `protocol::WIDTHS = [146, 244, 488, 672, 745, 1000]` (mirrored by `WIDTHS` in `src/lib/image-url.ts`); anything else is a 400. Hashes are validated with `is_fingerprint` (64 hex chars). The frontend builds URLs with `designUrl`, `layerUrl`, `artUrl` in `src/lib/image-url.ts`.
 - Each request takes a permit of `AppState.renders` (a tokio `Semaphore`) so many parallel `<img>` requests do not saturate the CPU, then renders in `spawn_blocking`.
-- `PreviewRegistry` is a FIFO map `hash -> (EffectiveDesign, face, lang)` capped at `MAX = 64` entries. `register` stores it; `/d/` looks the hash up. An unknown hash returns `NotFound` (HTTP 404). Hence the registry is the reason a `pbimg://…/d/` URL only works while the design is registered in this process.
+- `PreviewRegistry` is a FIFO map `hash -> (EffectiveDesign, face, lang)` capped at `MAX = 64` entries. `register` stores it; `/d/` looks the hash up. An unknown hash returns `NotFound` (HTTP 404). Hence the registry is the reason a `tapimg://…/d/` URL only works while the design is registered in this process.
 - Disk cache: `app_cache_dir/renders/d/<hash>-<width>.png`, `renders/c/…`, `renders/b/…`. It is a derived cache and may be deleted at any time (architecture rule: the cache holds only derivatives). It is not invalidated explicitly: new inputs mean a new hash.
 
 ```mermaid
@@ -180,7 +180,7 @@ sequenceDiagram
   participant UI as use-draft
   participant C as design_register
   participant V as PreviewRegistry (64 entries)
-  participant P as pbimg:// /d/
+  participant P as tapimg:// /d/
   participant R as paint + Engine
   UI->>C: design, face, lang (as fast as the last call finishes)
   C->>V: insert(fingerprint, (effective, face, lang))
@@ -198,7 +198,7 @@ Dragging the artwork would otherwise cost a full render per mouse move. Instead:
 
 1. `preview::layer(state, design, face, lang, width)` resets the `ArtFraming` of **the face being moved** (`face`) to default on the effective design before computing the hash, so the layer stays valid while only that framing changes. The other faces keep theirs: on a composed card the layer of one part has the other part's artwork painted in it, and resetting it made part 1 jump back to its initial framing while part 2 was selected.
 2. It registers that design in `PreviewRegistry` (so `/c/<hash>/<w>` can paint it), and if `renders/c/<hash>-<w>.png` and `renders/c/<hash>.json` exist it returns the cached `LayerInfo`.
-3. Otherwise `paint_layer` calls the engine's `render_overlay` ("the card painted once without that part's artwork, plus where the artwork goes"; `render_overlay` in `src-tauri/crates/proxy-core/src/design/compose.rs`). Composed and big cards get a layer too (the whole card with that part's art window transparent, see [Designer-Composition](Designer-Composition)); it returns `None` only when the part has no artwork of its own (part 2 of a flip or adventure), for the meld back, or when the face has no artwork. Otherwise the app writes the PNG and the JSON. The hash includes the requested part, so the two parts of a split card never share a cached layer.
+3. Otherwise `paint_layer` calls the engine's `render_overlay` ("the card painted once without that part's artwork, plus where the artwork goes"; `render_overlay` in `src-tauri/crates/tapete-core/src/design/compose.rs`). Composed and big cards get a layer too (the whole card with that part's art window transparent, see [Designer-Composition](Designer-Composition)); it returns `None` only when the part has no artwork of its own (part 2 of a flip or adventure), for the meld back, or when the face has no artwork. Otherwise the app writes the PNG and the JSON. The hash includes the requested part, so the two parts of a split card never share a cached layer.
 4. `LayerInfo { fingerprint, art: [x, y, w, h], extension, background, radius: [rx, ry], face, rotation }` is in fractions of the card: the artwork hole as seen on the card, the corner radii and `rotation`, the rotation of the artwork inside the hole in degrees (`90` aftermath bottom half, `-90` split halves; `#[serde(default)]`, so layers cached before it read as `0`).
 
 The frontend composition (see [Designer UI](Designer-UI#live-artwork-dragging)): a black box with rounded corners, the artwork `<img src=/b/<blob>/<1000|2000>>` placed in the hole with CSS using the same maths as the engine's `paint_art` (`artGeometry` in `src/features/design/framing.ts`), and the overlay `<img src=/c/<hash>/<w>>` on top. When dragging stops, the exact Rust render replaces it.
@@ -283,7 +283,7 @@ flowchart TD
 - `reference` produces a `DesignRef { fingerprint, face, lang }` for the slot's `RenderSpec.design`, so identical designs/faces dedupe through `RenderSpec::key()` and render once.
 - `render_design_for_pdf` paints at the **trim** width in pixels for the export dpi (`trim_px(spec.card, spec.target)`), then `render_from_image` adds bleed and encodes. The deck thumbnail is not used for printing; the 1000 px JPEG only serves screens.
 - Designed cards bypass user retouches and edge darkening (`spec.edits = default`, `spec.edge = None`). The deck preview, however, requests the thumbnail through `/r/…` with `card.edits` (`src/features/preview/slot-view.tsx`, `thumbnail_spec`), so a retouch made with "Edit card" ([Card Editor Dialog](Card-Editor-Dialog)) on a designed card shows on screen but never reaches the PDF.
-- The language used is the deck's `settings.design_lang` (English for new decks, Spanish for decks saved without it; it travels in `.pbdeck`). It is written by the "Language of designed cards" selector of the export panel and by the language selector of the Design preview, both through `setDesignLanguage` (`src/features/design/renumber.ts`), which completes the language and re-thumbnails the deck.
+- The language used is the deck's `settings.design_lang` (English for new decks, Spanish for decks saved without it; it travels in `.tapdeck`). It is written by the "Language of designed cards" selector of the export panel and by the language selector of the Design preview, both through `setDesignLanguage` (`src/features/design/renumber.ts`), which completes the language and re-thumbnails the deck.
 
 More on the PDF pipeline in [Imaging and PDF](Imaging-and-PDF) and [Export](Export).
 
@@ -292,7 +292,7 @@ More on the PDF pipeline in [Imaging and PDF](Imaging-and-PDF) and [Export](Expo
 Experimental, never applied automatically. For a face with no printing in the requested language (any language with printed cards; the code is passed as `code`):
 
 1. `sentences(text)` splits the Oracle text per line into sentences at a period followed by a space, outside parentheses and quotes; a whole reminder text in parentheses is one sentence. Japanese and Chinese end sentences with 「。」 (and use full-width parentheses), so that character also ends a sentence, and when the result is reassembled the sentences are joined without a space in `ja`, `zhs` and `zht`.
-2. The card name (and its legendary short name from `proxy_core::design::draft::short_name`) is replaced by `~` so searches match other cards.
+2. The card name (and its legendary short name from `tapete_core::design::draft::short_name`) is replaced by `~` so searches match other cards.
 3. For each sentence, `translate_sentence` searches Scryfall `o:"<sentence without final period>" lang:<code> order:released` (30 results), keeps prints in that language with printed text, newest first, and `align` takes the sentence at the same index in that card's printed text. Alignment only counts when the Oracle and printed texts split into the same number of sentences.
 4. A bare keyword list ("Vigilance, reach") that finds nothing is translated word by word.
 5. The type line is searched as `t:"<type>" lang:<code>`; the result must have an identical English type line.
@@ -316,7 +316,7 @@ Details and invariants:
 - Deck save rejects the whole save with `InvalidInput { reason: "blob_missing", blob }` if any referenced blob does not exist; collection save does the same for its emblem.
 - Refs are rewritten from scratch inside the save transaction (`DELETE` then `INSERT OR IGNORE`), and removed on deck/collection delete.
 - `backfill_refs` backfills the table once from already stored decks, tracked by an `app_settings` key `blob_refs_v1` (an "is the table empty" check would be wrong, since a deck without designs leaves it empty).
-- The `.pbdeck` package includes the same set of blobs (`src-tauri/src/package.rs` uses `d.blobs()`), see [Deck Package Format](Deck-Package-Format).
+- The `.tapdeck` package includes the same set of blobs (`src-tauri/src/package.rs` uses `d.blobs()`), see [Deck Package Format](Deck-Package-Format).
 - New artwork has a 24 h grace period (imported before the card is saved), so drafts survive being edited for a while without a deck referencing them.
 - The designer's thumbnails are stored as normal `front` blobs of the card, so the regular deck references protect them.
 
@@ -353,7 +353,7 @@ Run with `pnpm test:rust` (see [Testing and CI](Testing-and-CI)).
 
 ## Where to start when extending
 
-- New artwork source: add a function in `design/art.rs` returning `ArtRef` with a new `ArtSource` variant (in `proxy-core`), a command in `commands/design.rs`, register it in `src-tauri/src/lib.rs`, add it to `src/lib/ipc.ts`, then a button in `ArtTab` (`src/features/design/form.tsx`). Remember `CardDesign::blobs()` must list any new blob so it is protected.
+- New artwork source: add a function in `design/art.rs` returning `ArtRef` with a new `ArtSource` variant (in `tapete-core`), a command in `commands/design.rs`, register it in `src-tauri/src/lib.rs`, add it to `src/lib/ipc.ts`, then a button in `ArtTab` (`src/features/design/form.tsx`). Remember `CardDesign::blobs()` must list any new blob so it is protected.
 - Anything that changes how a card looks: it must be part of the effective design or of `ResourceSnapshot.fingerprint`, otherwise caches and `thumb_key` will not invalidate.
 - New preview route: add to `protocol::Route`, `parse_route` (validate hashes and sizes), and `handle`.
 

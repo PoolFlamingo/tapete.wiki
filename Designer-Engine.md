@@ -2,13 +2,13 @@
 
 **English** · [Español](Motor-del-diseñador)
 
-The designer engine is the part of `proxy-core::design` that turns one effective design into pixels: the data model, the effective-design resolver and render hash, text shaping with `parley`, glyph painting with `tiny-skia`, symbols, and the per-face painter in `render.rs`. Multi-piece cards (split, flip, meld…) are assembled on top of it and covered in [Designer-Composition](Designer-Composition).
+The designer engine is the part of `tapete-core::design` that turns one effective design into pixels: the data model, the effective-design resolver and render hash, text shaping with `parley`, glyph painting with `tiny-skia`, symbols, and the per-face painter in `render.rs`. Multi-piece cards (split, flip, meld…) are assembled on top of it and covered in [Designer-Composition](Designer-Composition).
 
 For concepts (`CardDesign`, `Collection`, card > collection > factory) read [Designer-Overview](Designer-Overview) first.
 
 ## Public surface
 
-Crate path: `src-tauri/crates/proxy-core/src/design/`.
+Crate path: `src-tauri/crates/tapete-core/src/design/`.
 
 | Item | Where | Meaning |
 |---|---|---|
@@ -25,7 +25,7 @@ Crate path: `src-tauri/crates/proxy-core/src/design/`.
 | `engine_texts`, `language_types` | `engine_texts.rs`, `language_types.rs` | Fixed words the engine paints and offline type lines, per design language (see [Design languages](#design-languages)). |
 | `Symbols`, `CustomSymbols` | `symbols.rs` | Scryfall symbol SVGs and pack-own symbols. |
 
-Dependencies (`src-tauri/crates/proxy-core/Cargo.toml`): `parley` (layout/shaping), `skrifa` (glyph outlines), `tiny-skia` (rasteriser), `resvg` (SVG: frames and symbols), `fast_image_resize` (Lanczos3 and pixel resizing), `image`, `regex`, `sha2`.
+Dependencies (`src-tauri/crates/tapete-core/Cargo.toml`): `parley` (layout/shaping), `skrifa` (glyph outlines), `tiny-skia` (rasteriser), `resvg` (SVG: frames and symbols), `fast_image_resize` (Lanczos3 and pixel resizing), `image`, `regex`, `sha2`.
 
 ## Pipeline at a glance
 
@@ -236,18 +236,18 @@ Engine text that is not card data:
 
 ## Golden tests
 
-Directory: `src-tauri/crates/proxy-core/tests/` (`goldens.rs`, `layouts.rs`, `common/mod.rs`) and reference images under `tests/goldens/`.
+Directory: `src-tauri/crates/tapete-core/tests/` (`goldens.rs`, `layouts.rs`, `common/mod.rs`) and reference images under `tests/goldens/`.
 
 - `goldens.rs` → `goldens_of_base_cases`: 13 base cases (legendary creature, ribbon variant, extended legendary, two-colour wall, long title, sorcery, creature in classic, artifact in borderless and classic, extended land, full-art basic, extended and classic tokens) rendered at `WIDTH` = 420 px with the **builtin pack**, built-in fonts, synthetic art and synthetic symbols (`common`: hand-drawn so there are no rights issues), print output. Each image is compared to `tests/goldens/<name>.png`; a case fails at **0.5 %** of pixels differing by more than 8/255 in any channel (`common::difference`). The test also asserts no `MissingSymbols` warning.
 - `same_renders_give_same_bytes`: identical inputs give identical bytes; print output is opaque; screen output has a transparent corner pixel; poker size renders at the right aspect.
 - `changing_a_pack_color_changes_the_golden`: editing a palette changes `Pack.fingerprint` and the image.
-- `goldens_in_other_languages`: the same card in French, Russian and Romanian against `tests/goldens/language-fr.png`, `language-ru.png`, `language-ro.png`, asserting no `MissingFonts` and `NoOfficialText` only for Romanian (no printing). `golden_in_japanese` (ignored) compares `language-ja.png`; it needs the downloaded Japanese font: `PB_CJK=<NotoSansJP[wght].ttf> cargo test -p proxy-core --test goldens -- --ignored golden_in_japanese`.
+- `goldens_in_other_languages`: the same card in French, Russian and Romanian against `tests/goldens/language-fr.png`, `language-ru.png`, `language-ro.png`, asserting no `MissingFonts` and `NoOfficialText` only for Romanian (no printing). `golden_in_japanese` (ignored) compares `language-ja.png`; it needs the downloaded Japanese font: `TAPETE_CJK=<NotoSansJP[wght].ttf> cargo test -p tapete-core --test goldens -- --ignored golden_in_japanese`.
 - `tests/layouts.rs` → `goldens_of_layouts`, `large_cards_come_out_at_their_size` (see [Designer-Composition](Designer-Composition)).
-- Ignored, run on demand with environment variables: `timings` (timings), `original_with_its_images` (`PB_ORIGINAL`, folder of Card Conjurer frames; renders classic, extended and borderless), `original_colors` (same three styles with every frame colour and rules box), `balatro_with_its_images` and `balatro_against_the_author` (`PB_BALATRO`, `PB_AUTOR`, `PB_SALIDA`), `free_fonts_by_eye` (`PB_GF`), `balatro_matrix` in `layouts.rs`. These need external assets and are for eyeballing, not CI.
-- Updating goldens: `PB_ACTUALIZAR_DORADOS=1 cargo test -p proxy-core --test goldens` (and `--test layouts`) rewrites the images. Do it only for intended visual changes and review the diff; also bump `ENGINE_VERSION` when pixels change on purpose so caches refresh.
+- Ignored, run on demand with environment variables: `timings` (timings), `original_with_its_images` (`TAPETE_ORIGINAL`, folder of Card Conjurer frames; renders classic, extended and borderless), `original_colors` (same three styles with every frame colour and rules box), `balatro_with_its_images` and `balatro_against_the_author` (`TAPETE_BALATRO`, `TAPETE_AUTOR`, `TAPETE_SALIDA`), `free_fonts_by_eye` (`TAPETE_GF`), `balatro_matrix` in `layouts.rs`. These need external assets and are for eyeballing, not CI.
+- Updating goldens: `TAPETE_ACTUALIZAR_DORADOS=1 cargo test -p tapete-core --test goldens` (and `--test layouts`) rewrites the images. Do it only for intended visual changes and review the diff; also bump `ENGINE_VERSION` when pixels change on purpose so caches refresh.
 - Unit tests live next to the code: `render.rs` (palettes, gradients, styles, layouts, footers, tinting, sizes), `compose.rs`, `bodies.rs`, `text.rs`, `paint.rs`, `pack.rs`, `effective.rs`, `engine_texts.rs`, `language_types.rs`, `structure.rs`.
 
-Also `src-tauri/crates/proxy-core/examples/design.rs` renders sample cards to disk for eyeballing, and `examples/prototype.rs` is the early prototype kept as a reference (not app code).
+Also `src-tauri/crates/tapete-core/examples/design.rs` renders sample cards to disk for eyeballing, and `examples/prototype.rs` is the early prototype kept as a reference (not app code).
 
 ## Failure modes
 

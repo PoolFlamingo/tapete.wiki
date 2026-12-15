@@ -2,19 +2,19 @@
 
 **English** · [Español](Arquitectura)
 
-Tapete is a Tauri 2 app, for desktop and Android: a React/TypeScript front end that only draws screens and holds screen state, an app crate (`proxy-builder`) that owns I/O (SQLite, disk, network, Tauri), and a pure crate (`proxy-core`) that owns every deterministic computation (parsing, page geometry, image processing, PDF, statistics, card-design engine). This page is the whole-system view; each box links to the page that goes deep.
+Tapete is a Tauri 2 app, for desktop and Android: a React/TypeScript front end that only draws screens and holds screen state, an app crate (`tapete`) that owns I/O (SQLite, disk, network, Tauri), and a pure crate (`tapete-core`) that owns every deterministic computation (parsing, page geometry, image processing, PDF, statistics, card-design engine). This page is the whole-system view; each box links to the page that goes deep.
 
 ## The three layers
 
 | Layer | Where | Owns | Must not |
 |---|---|---|---|
 | React front end | `src/` | Rendering, screen state (Zustand stores), i18n, themes | Compute geometry, talk to the network, call `invoke` directly |
-| App crate `proxy-builder` (lib `proxy_builder_lib`) | `src-tauri/src/` | Tauri wiring, commands, SQLite library, blob store, Scryfall and other sources, caches, jobs, `pbimg://` protocol, updater | Hold pure logic that could be tested without Tauri |
-| Core crate `proxy-core` | `src-tauri/crates/proxy-core/src/` | `model`, `decklist`, `layout`, `imaging`, `pdf`, `stats`, `design` (card designer engine), `paper`, `units` | Know about Tauri, the network, the database, or `AppError` |
-| Game engine crate `table_engine` | `src-tauri/crates/table_engine/src/` | The game table: model, action catalogue, deterministic randomness, visibility, undo and replay (see [Game Engine](Game-Engine)) | Same as `proxy-core`, plus any clock or outside randomness |
+| App crate `tapete` (lib `tapete_lib`) | `src-tauri/src/` | Tauri wiring, commands, SQLite library, blob store, Scryfall and other sources, caches, jobs, `tapimg://` protocol, updater | Hold pure logic that could be tested without Tauri |
+| Core crate `tapete-core` | `src-tauri/crates/tapete-core/src/` | `model`, `decklist`, `layout`, `imaging`, `pdf`, `stats`, `design` (card designer engine), `paper`, `units` | Know about Tauri, the network, the database, or `AppError` |
+| Game engine crate `table_engine` | `src-tauri/crates/table_engine/src/` | The game table: model, action catalogue, deterministic randomness, visibility, undo and replay (see [Game Engine](Game-Engine)) | Same as `tapete-core`, plus any clock or outside randomness |
 | Tapete friends server (separate project) | Not in this repository; reached over HTTPS by `src-tauri/src/friends/` | Public keys, friendships, end-to-end encrypted messages and game invitations it cannot read (see [Friends and Messages](Friends-and-Messages)) | Carry or arrange the game: games are P2P between the apps with the direct code (see [Online Play](Online-Play)) |
 
-The Rust crates are members of one Cargo workspace declared in `src-tauri/Cargo.toml` (`members = [".", "crates/proxy-core", "crates/table_engine", "plugins/android-extra"]`). `proxy-core` has its own error enums (`LayoutError`, `ImagingError`, `PdfError`, `ProbeError`, `DesignError`, `PackError`, `LineError`) and the app converts them to `AppError` with `From` impls (see [IPC and Error Handling](IPC-and-Error-Handling)).
+The Rust crates are members of one Cargo workspace declared in `src-tauri/Cargo.toml` (`members = [".", "crates/tapete-core", "crates/table_engine", "plugins/android-extra"]`). `tapete-core` has its own error enums (`LayoutError`, `ImagingError`, `PdfError`, `ProbeError`, `DesignError`, `PackError`, `LineError`) and the app converts them to `AppError` with `From` impls (see [IPC and Error Handling](IPC-and-Error-Handling)).
 
 ```mermaid
 flowchart TB
@@ -22,16 +22,16 @@ flowchart TB
         UI["features/* (decklist, preview, export, variants, library, disenar, ...)"]
         ST["stores/* (deck-store, plan-store, ui-store, job-store, update-store, editing-store)"]
         IPC["lib/ipc.ts: call() and on()"]
-        IMG["lib/image-url.ts: pbimg:// URLs"]
+        IMG["lib/image-url.ts: tapimg:// URLs"]
         UI --> ST
         UI --> IPC
         UI --> IMG
     end
 
-    subgraph APP["App crate proxy-builder (src-tauri/src)"]
+    subgraph APP["App crate tapete (src-tauri/src)"]
         LIB["lib.rs: run(), plugins, setup, generate_handler!"]
         CMD["commands/*.rs (237 commands)"]
-        PROTO["protocol.rs + render.rs (pbimg://)"]
+        PROTO["protocol.rs + render.rs (tapimg://)"]
         STATE["state.rs: AppState"]
         STORE["store/*: Db (SQLite), BlobStore, settings, presets"]
         SCRY["scryfall/*: client, cache, resolve, names"]
@@ -48,7 +48,7 @@ flowchart TB
         STATE --> DIS
     end
 
-    subgraph CORE["Core crate proxy-core (pure)"]
+    subgraph CORE["Core crate tapete-core (pure)"]
         MODEL["model, units, paper"]
         DL["decklist"]
         LAY["layout: PagePlan"]
@@ -59,7 +59,7 @@ flowchart TB
     end
 
     IPC -- "invoke / events" --> CMD
-    IMG -- "GET pbimg://localhost/..." --> PROTO
+    IMG -- "GET tapimg://localhost/..." --> PROTO
     CMD --> CORE
     PROTO --> CORE
     SCRY -- HTTPS --> NET1["api.scryfall.com, cards.scryfall.io"]
@@ -74,12 +74,12 @@ These come from `CLAUDE.md`; each is an invariant that code review and CI enforc
 
 | Decision | Why | Where it shows |
 |---|---|---|
-| All heavy work lives in Rust: list parsing, Scryfall, downloads, caches, page geometry, image processing, PDF, statistics. React only draws and holds screen state. | One implementation, testable with `cargo test`, and the WebView never blocks on CPU work or touches the network. | `proxy-core` modules; `src/lib/ipc.ts` as the only bridge |
-| One geometry for screen and paper. `PagePlan` (millimetres) is computed once by `proxy_core::layout::plan` and consumed by both the preview and the PDF composer. The screen never recomputes positions. | What you see is what prints. A second layout implementation would drift. | `commands/layout.rs` → `compute_page_plan`; `stores/plan-store.ts` → `usePlan`; `commands/export.rs` → `export_pdf` calls `plan(deck)`; `proxy-core/src/pdf/mod.rs` doc: "does not compute positions, it draws the `PagePlan`" |
-| One image pipeline for screen and paper. Thumbnails and PDF images go through the same `render()` with a `RenderSpec`. | Same reason; preview fidelity. | `src-tauri/src/render.rs` → `thumbnail_spec`, `slot_spec`; `proxy-core/src/imaging/pipeline.rs` |
+| All heavy work lives in Rust: list parsing, Scryfall, downloads, caches, page geometry, image processing, PDF, statistics. React only draws and holds screen state. | One implementation, testable with `cargo test`, and the WebView never blocks on CPU work or touches the network. | `tapete-core` modules; `src/lib/ipc.ts` as the only bridge |
+| One geometry for screen and paper. `PagePlan` (millimetres) is computed once by `tapete_core::layout::plan` and consumed by both the preview and the PDF composer. The screen never recomputes positions. | What you see is what prints. A second layout implementation would drift. | `commands/layout.rs` → `compute_page_plan`; `stores/plan-store.ts` → `usePlan`; `commands/export.rs` → `export_pdf` calls `plan(deck)`; `tapete-core/src/pdf/mod.rs` doc: "does not compute positions, it draws the `PagePlan`" |
+| One image pipeline for screen and paper. Thumbnails and PDF images go through the same `render()` with a `RenderSpec`. | Same reason; preview fidelity. | `src-tauri/src/render.rs` → `thumbnail_spec`, `slot_spec`; `tapete-core/src/imaging/pipeline.rs` |
 | Deck images live in the blob store (`app_data_dir/blobs/`, addressed by SHA-256), never in the cache. The cache (`app_cache_dir/renders/`) holds only derivatives and can be deleted at will. | Decks depend on their images; the OS may clear caches. `cache_clear` must never lose user data. | `store/blobs.rs` → `BlobStore`; `render.rs` → `AppState::renders_dir`; `commands/library.rs` → `cache_clear` (test asserts `renders` is under `paths.cache` and not under `paths.data`) |
 | The preview unmounts images of pages that are not visible (IntersectionObserver whose `root` is the `ScrollArea` viewport). | Only visible cards are rendered by Rust and held by WebKit. The document itself never scrolls, so a document-rooted observer would consider everything visible. | `src/features/preview/visibility.tsx` → `useVisible`, `ScrollRootContext` |
-| `proxy-core` is pure: no Tauri, no network, no database. | Fast tests (`cargo test -p proxy-core`), clear boundary. | `proxy-core/src/lib.rs` doc comment; `Cargo.toml` of the crate (no `tauri`, `reqwest`, `rusqlite`) |
+| `tapete-core` is pure: no Tauri, no network, no database. | Fast tests (`cargo test -p tapete-core`), clear boundary. | `tapete-core/src/lib.rs` doc comment; `Cargo.toml` of the crate (no `tauri`, `reqwest`, `rusqlite`) |
 | `lib.rs` only boots and registers; each area has `commands/<area>.rs`. | An earlier project's `lib.rs` grew to ~12k lines; the file is kept small on purpose. | `src-tauri/src/lib.rs` (about 200 lines, doc comment says so) |
 | Commands return `Result<T, AppError>` (`{ code, params }`); the screen translates with `useLang().message(e)`. Rust never writes prose for the user. | Language can change without Rust changes; one place for texts. | `src-tauri/src/error.rs`; `src/lib/errors.ts` |
 | Shared types come from Rust: `#[derive(TS)] #[ts(export)]` and `pnpm bindings` write `src/bindings/`. Never edited by hand. | Front/back type drift is impossible to ship silently. | `.cargo/config.toml` sets `TS_RS_EXPORT_DIR` |
@@ -88,7 +88,7 @@ These come from `CLAUDE.md`; each is an invariant that code review and CI enforc
 | TLS is configured in one file, `src-tauri/src/tls.rs`: no other file builds an HTTP client, a `rustls` verifier or an iroh certificate setup (a test checks it). | Desktop uses the system verifier; Android embeds Mozilla's roots, because the system one panics there without its Kotlin side. | `tls.rs`, [Rust App Layer](Rust-App-Layer) |
 | Every command that reads or writes a file the person chose goes through `src-tauri/src/file_access.rs`, never `std::fs` on a dialog path. | On Android a dialog gives a `content://`, not a path; one door keeps desktop behaviour intact and mobile working. | `file_access.rs`, [IPC and Error Handling](IPC-and-Error-Handling) |
 | What only Android does (share, install an APK, screen flags, multicast lock, names of `content://`) lives in an own Kotlin plugin, `src-tauri/plugins/android-extra/`, and is called only from Rust through `android.rs`. | The screen keeps talking to Rust only; on desktop those calls are no-ops or `Unsupported`. | `android.rs`, [Rust App Layer](Rust-App-Layer) |
-| One iroh node per installation, for the game and for moving decks. | Two nodes would mean two identities, two sets of relay connections and two accept loops fighting for the same connections; the deck protocol (`proxy-builder/deck/1`) is one more ALPN on the node of the table (`proxy-builder/mesa/1`). | `net/node.rs`, `transfer/`, [Deck Sharing](Deck-Sharing) |
+| One iroh node per installation, for the game and for moving decks. | Two nodes would mean two identities, two sets of relay connections and two accept loops fighting for the same connections; the deck protocol (`tapete/deck/1`) is one more ALPN on the node of the table (`tapete/table/1`). | `net/node.rs`, `transfer/`, [Deck Sharing](Deck-Sharing) |
 | Everything outside Scryfall is downloaded through `sources::ExternalFetcher`: closed allow-list of site and path, every redirect re-checked, size caps, images always decoded and re-encoded. | Limits the blast radius of a compromised or changed third-party site. | [External Sources](External-Sources) |
 | Changes to the maintainer's tree arrive as uncommitted edits; the cloud workflow never pushes. | Process rule, not code. | See [Conventions](Conventions) and [Testing and CI](Testing-and-CI) |
 
@@ -128,7 +128,7 @@ flowchart LR
 There is one OS process (the Tauri app) with three execution contexts:
 
 1. **Rust main process.** Tauri event loop, plugin handlers, `AppState`. Sync `#[tauri::command]` functions run on the Tauri side; `async` commands run on Tauri's async runtime (tokio). Long work is moved to `tauri::async_runtime::spawn` (network-bound jobs: `resolve_decklist`, `identify_batch`) or `spawn_blocking` (CPU-bound: `export_pdf`). Within a job, rayon thread pools do per-image parallel work (the PDF export builds its own pool of at most 8 threads in `commands/export.rs` → `export_pdf`).
-2. **The WebView** (WebKitGTK on Linux, WebView2 on Windows, WKWebView on macOS). Loads `dist/` (or the Vite dev server on port 1520). Its CSP forbids any network except IPC (`connect-src: ipc: http://ipc.localhost`). Images come from the custom `pbimg:` scheme.
+2. **The WebView** (WebKitGTK on Linux, WebView2 on Windows, WKWebView on macOS). Loads `dist/` (or the Vite dev server on port 1520). Its CSP forbids any network except IPC (`connect-src: ipc: http://ipc.localhost`). Images come from the custom `tapimg:` scheme.
 3. **Worker threads/pools** inside Rust (rayon, `spawn_blocking`, the `renders` semaphore that bounds concurrent thumbnail renders to the number of cores, `AppState.renders`).
 
 The WebView and Rust communicate through exactly three channels:
@@ -137,7 +137,7 @@ The WebView and Rust communicate through exactly three channels:
 |---|---|---|---|
 | Commands | WebView to Rust, request/response | `invoke` wrapped by `call()` | [IPC and Error Handling](IPC-and-Error-Handling) |
 | Events | Rust to WebView, fire-and-forget | `app.emit("<job>://progress" \| "<job>://done", payload)` listened by `on()` | [IPC and Error Handling](IPC-and-Error-Handling) |
-| Image protocol | WebView to Rust, GET | `pbimg://` (`http://pbimg.localhost/` on Windows), served by `protocol.rs` | [Rust App Layer](Rust-App-Layer) |
+| Image protocol | WebView to Rust, GET | `tapimg://` (`http://tapimg.localhost/` on Windows), served by `protocol.rs` | [Rust App Layer](Rust-App-Layer) |
 
 ## End-to-end flow: paste list, resolve, plan, preview, export
 
@@ -150,9 +150,9 @@ sequenceDiagram
     participant SC as Scryfall client + BlobStore
     participant DS as deck-store
     participant PS as plan-store
-    participant PC as proxy-core
+    participant PC as tapete-core
     participant PV as Preview (slot-view.tsx)
-    participant PR as pbimg protocol
+    participant PR as tapimg protocol
 
     U->>P: pastes list, presses Load
     P->>IPC: call parse_decklist {text}
@@ -174,7 +174,7 @@ sequenceDiagram
     PC-->>PS: PagePlan (mm)
     PS-->>PV: pages and slots
     PV->>PV: useVisible(page) true
-    PV->>PR: GET pbimg://localhost/r/{blob}/{params}/{width}
+    PV->>PR: GET tapimg://localhost/r/{blob}/{params}/{width}
     PR->>PC: imaging::pipeline::render (cached in app_cache_dir/renders)
     PR-->>PV: JPEG
     DS->>IPC: call deck_save (800 ms after last change)
@@ -214,8 +214,8 @@ The app asks Tauri for directories in `lib.rs` setup and stores them in `state::
 | `app_cache_dir/renders/` | Thumbnail JPEGs keyed by `RenderSpec::key()`; `t/` search-result thumbnails; `b/` reduced artwork | `render.rs`, `protocol.rs`, `design/preview.rs` | Yes (`cache_clear`) |
 | `app_cache_dir/scryfall-card-names.json`, `scryfall-set-codes.json` | Scryfall name and set catalogues, renewed weekly | `scryfall/names.rs` | Yes |
 | `app_cache_dir/cockatrice-tokens.xml`; `app_cache_dir/mtgjson/nombres.sqlite` | Token catalogue and the multi-language name index | `sources/cockatrice.rs`, `sources/mtgjson.rs` | Yes |
-| `app_log_dir/proxy-builder.log` | One line per Scryfall request (method, host, path, status) | `logging.rs`, `scryfall/client.rs` | Yes |
-| Browser storage (`localStorage`) | UI language key `proxybuilder.lang`, other per-viewer conveniences | `src/components/language-provider.tsx` | Yes |
+| `app_log_dir/tapete.log` | One line per Scryfall request (method, host, path, status) | `logging.rs`, `scryfall/client.rs` | Yes |
+| Browser storage (`localStorage`) | UI language key `tapete.lang`, other per-viewer conveniences | `src/components/language-provider.tsx` | Yes |
 
 The folders and files under `app_data_dir` were named in Spanish by 4.1; `data_folders.rs` moves them to these names at startup and keeps using the old name while a move has not worked (see [Storage and Blobs](Storage-and-Blobs)). The cache folders kept their names.
 
@@ -242,7 +242,7 @@ Versions are the declared ranges in the manifests; the resolved versions in `src
 | Images | `image`, `fast_image_resize` (Lanczos3, SIMD) | `0.25.10`, `6.1.0` | |
 | Card rendering | `parley` (text), `tiny-skia`, `resvg`, `skrifa` | `0.12`, `0.12`, `0.48`, `0.44` | 0.12.0, 0.12.0, 0.48.1 |
 | OCR | `ocrs` + `rten` | `0.13`, `0.26` | 0.13.1, 0.26.0 |
-| Packages | `zip` (deflate only) for `.pbdeck` | `"9"` | |
+| Packages | `zip` (deflate only) for `.tapdeck` | `"9"` | |
 | Logging | `tracing`, `tracing-subscriber` (fmt) | `0.1`, `0.3` | |
 | Rust edition / MSRV | 2021, `rust-version = "1.92"` | | |
 | Front end | React, React DOM | `^19.1.0` | |
@@ -259,10 +259,10 @@ Versions are the declared ranges in the manifests; the resolved versions in `src
 | Concern | Page |
 |---|---|
 | Bridge, commands, errors, bindings, jobs | [IPC and Error Handling](IPC-and-Error-Handling) |
-| `lib.rs`, `AppState`, `pbimg://`, `render.rs`, capabilities, window, CSP | [Rust App Layer](Rust-App-Layer) |
+| `lib.rs`, `AppState`, `tapimg://`, `render.rs`, capabilities, window, CSP | [Rust App Layer](Rust-App-Layer) |
 | `Deck`, `DeckCard`, `PrintSettings` and friends | [Deck Model](Deck-Model) |
 | SQLite, blob store, GC | [Storage and Blobs](Storage-and-Blobs) |
-| `.pbdeck` files | [Deck Package Format](Deck-Package-Format) |
+| `.tapdeck` files | [Deck Package Format](Deck-Package-Format) |
 | Parsing the pasted list | [Decklist Parsing](Decklist-Parsing) |
 | Scryfall client, cache, resolve | [Scryfall Integration](Scryfall-Integration) |
 | Cockatrice, MTGJSON, MTG.io, `ExternalFetcher` | [External Sources](External-Sources) |
@@ -270,7 +270,7 @@ Versions are the declared ranges in the manifests; the resolved versions in `src
 | `PagePlan` | [Layout Engine](Layout-Engine) |
 | Image pipeline and PDF | [Imaging and PDF](Imaging-and-PDF) |
 | Export button, presets, calibration | [Export](Export) |
-| Preview panes and `pbimg://` URL building | [Live Preview](Live-Preview) |
+| Preview panes and `tapimg://` URL building | [Live Preview](Live-Preview) |
 | Statistics dialog | [Statistics](Statistics) |
 | Card designer | [Designer Overview](Designer-Overview), [Designer Engine](Designer-Engine), [Designer Composition](Designer-Composition), [Frame Packs](Frame-Packs), [Designer App Layer](Designer-App-Layer), [Designer UI](Designer-UI) |
 | Front end structure, stores, i18n, themes, settings | [Frontend Architecture](Frontend-Architecture), [State Stores](State-Stores), [Internationalization](Internationalization), [Themes and Skins](Themes-and-Skins), [Settings and Shell](Settings-and-Shell) |
@@ -281,7 +281,7 @@ Versions are the declared ranges in the manifests; the resolved versions in `src
 
 ## Where to start when extending
 
-- **A new backend capability**: put the pure part in `proxy-core` (with its own error enum), the I/O part in the app crate, add `commands/<area>.rs`, register it in `lib.rs`'s `generate_handler!`, add its signature to `Commands` in `src/lib/ipc.ts`, run `pnpm bindings`. Checklist in [IPC and Error Handling](IPC-and-Error-Handling#adding-a-command).
+- **A new backend capability**: put the pure part in `tapete-core` (with its own error enum), the I/O part in the app crate, add `commands/<area>.rs`, register it in `lib.rs`'s `generate_handler!`, add its signature to `Commands` in `src/lib/ipc.ts`, run `pnpm bindings`. Checklist in [IPC and Error Handling](IPC-and-Error-Handling#adding-a-command).
 - **A new long job**: allocate with `state.jobs.register()`, hold `state.start_job()` for its duration, emit `<name>://progress` and `<name>://done`, add both to `Events` in `ipc.ts`, launch from the screen with `runJob`.
 - **A new image URL shape**: extend `Route` and `parse_route` in `protocol.rs` (with a rejection test) and add a builder in `src/lib/image-url.ts`.
 

@@ -36,6 +36,7 @@
 - [The-Card-Stamp](The-Card-Stamp) · [El sello de las cartas](El-sello-de-las-cartas)
 - [Live-Preview](Live-Preview) · [Vista previa en vivo](Vista-previa-en-vivo)
 - [Statistics](Statistics) · [Estadísticas](Estadísticas)
+- [Commander-Bracket-and-Combos](Commander-Bracket-and-Combos) · [Bracket y combos de Commander](Bracket-y-combos-de-Commander)
 
 **Card designer** · *Diseñador de cartas*
 - [Designer-Overview](Designer-Overview) · [Visión general del diseñador](Visión-general-del-diseñador)

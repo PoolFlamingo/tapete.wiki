@@ -54,6 +54,7 @@ Every page describes the code as it is now, with real file paths and symbols, an
 - [The-Card-Stamp](The-Card-Stamp): the «Tapete · Not for sale» stamp on every printed or exported card, why it cannot be turned off, placement, languages and fonts.
 - [Live-Preview](Live-Preview): the sheet preview, slots, drag and drop, image unmounting.
 - [Statistics](Statistics): deck statistics, prices, probabilities.
+- [Commander-Bracket-and-Combos](Commander-Bracket-and-Combos): the bracket of a deck, its combos, what to cut, the power score and how fast it wins.
 
 ### Card designer
 - [Designer-Overview](Designer-Overview): concepts and how the designer fits in.

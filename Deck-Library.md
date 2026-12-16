@@ -127,7 +127,7 @@ Returned by `deck_details`. Fields and meaning:
 | `dfc` | Double-faced copies |
 | `langs` | Languages by use, most used first (ties alphabetical) |
 | `legalFormats` | Formats in which all cards are legal |
-| `bracket` | Minimum Commander bracket the cards allow (2-5), if any |
+| `bracket` | Minimum Commander bracket the cards and their saved combos allow (2-5), if any: the same as in the statistics ([Commander Bracket and Combos](Commander-Bracket-and-Combos)) |
 | `cardNames` | Unique card names, for "decks containing…" search |
 
 How it is computed (`details_of(db, deck, basis)`):

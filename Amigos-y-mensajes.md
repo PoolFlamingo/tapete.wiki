@@ -2,7 +2,7 @@
 
 [English](Friends-and-Messages) · **Español**
 
-«Amigos» permite que dos instalaciones de Tapete se hagan amigas, se escriban con cifrado de extremo a extremo y se manden invitaciones a una partida en red. Es la única función que habla con el servidor de Tapete. La partida nunca pasa por ese servidor: sigue siendo de equipo a equipo con iroh y el código directo (ver [Juego en línea](Juego-en-línea)). El servidor guarda claves públicas, quién es amigo de quién y bytes de mensajes que no puede leer.
+«Amigos» permite que dos instalaciones de Tapete se hagan amigas, se escriban con cifrado de extremo a extremo y se manden invitaciones a una partida en red. Es la única función que identifica al jugador ante el servidor de Tapete (los combos de un mazo se preguntan sin decir quién: [Bracket y combos de Commander](Bracket-y-combos-de-Commander)). La partida nunca pasa por ese servidor: sigue siendo de equipo a equipo con iroh y el código directo (ver [Juego en línea](Juego-en-línea)). El servidor guarda claves públicas, quién es amigo de quién y bytes de mensajes que no puede leer.
 
 Dónde está:
 

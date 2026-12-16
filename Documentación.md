@@ -54,6 +54,7 @@ Cada página describe el código tal como está ahora, con rutas y símbolos rea
 - [El sello de las cartas](El-sello-de-las-cartas): el sello «Tapete · No a la venta» en toda carta impresa o exportada, por qué no se puede apagar, dónde va, idiomas y letras.
 - [Vista previa en vivo](Vista-previa-en-vivo): las hojas, las casillas, arrastrar y soltar, desmontaje de imágenes.
 - [Estadísticas](Estadísticas): estadísticas del deck, precios, probabilidades.
+- [Bracket y combos de Commander](Bracket-y-combos-de-Commander): el bracket de un mazo, sus combos, qué quitar, la nota de potencia y en qué turno gana.
 
 ### Diseñador de cartas
 - [Visión general del diseñador](Visión-general-del-diseñador): conceptos y encaje en la app.

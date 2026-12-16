@@ -2,7 +2,7 @@
 
 **English** · [Español](Amigos-y-mensajes)
 
-«Friends» lets two Tapete installations become friends, write to each other with end-to-end encryption and send each other invitations to an online game. It is the only feature that talks to the Tapete server. The game itself never goes through that server: it stays peer to peer over iroh with the direct code (see [Online Play](Online-Play)). The server stores public keys, who is friends with whom, and message bytes it cannot read.
+«Friends» lets two Tapete installations become friends, write to each other with end-to-end encryption and send each other invitations to an online game. It is the only feature that identifies the player to the Tapete server (the combos of a deck are asked for without saying who asks: [Commander Bracket and Combos](Commander-Bracket-and-Combos)). The game itself never goes through that server: it stays peer to peer over iroh with the direct code (see [Online Play](Online-Play)). The server stores public keys, who is friends with whom, and message bytes it cannot read.
 
 Where it lives:
 

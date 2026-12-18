@@ -294,6 +294,8 @@ Todo comando que habla con el servidor falla con `InvalidInput` `friends_off` ha
 | `friends_conversation`, `friends_mark_read`, `friends_verify` | Pasar páginas de una conversación, marcarla leída, marcar el número de seguridad como comprobado (también quita el aviso de clave cambiada). |
 | `friends_personal(key, alias, note)` | Pone (vacío quita) el nombre con el que veo a un amigo y mi nota sobre él, solo en este equipo; devuelve el estado nuevo. |
 | `friends_typing(key)` | «Estoy escribiendo» a un amigo: el servidor lo pasa al momento si está conectado. La pantalla lo manda como mucho cada 3 s mientras se escribe; un fallo no importa. |
+| `friends_status_set(status)` | Lo que mis amigos ven de mí (`MyStatus`: estado, mensaje, si se enseña la partida); devuelve el estado nuevo. Si el servidor lo rechaza, se queda como estaba; sin red se guarda y se dice después. |
+| `friends_activity` | Se está usando la app (como mucho cada 30 s); tras 10 minutos sin ello, «Ausente». Por sí solo no llama al servidor. |
 | `friends_pace(chatOpen)` | Sincronizar cada 10 s con una conversación abierta, cada 60 s si no. |
 | `friends_texts(texts)` | Las plantillas traducidas de los avisos (Rust no escribe prosa). |
 | `friends_privacy` | Abre la política de privacidad del servidor en el navegador del sistema. |

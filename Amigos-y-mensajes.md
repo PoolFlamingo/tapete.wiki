@@ -8,16 +8,16 @@ Dónde está:
 
 | Parte | Ficheros |
 |---|---|
-| Lógica en Rust | `src-tauri/src/friends/` (`mod.rs`, `signature.rs`, `encryption.rs`, `client.rs`, `sync_now.rs`, `live.rs`, `notifications.rs`, `background.rs`, `server_tests.rs`, `vectors/*.json`) |
+| Lógica en Rust | `src-tauri/src/friends/` (`mod.rs`, `signature.rs`, `encryption.rs`, `client.rs`, `sync_now.rs`, `live.rs`, `presence.rs`, `notifications.rs`, `background.rs`, `server_tests.rs`, `vectors/*.json`) |
 | Android, con la app cerrada | `FriendNotificationsWorker.kt` (el `Worker` de WorkManager) y `NativeBridge.kt` en `src-tauri/plugins/android-extra/android/src/main/java/com/estigio/tapete/extra/`, `android::friend_notifications`, `android::request_notification_permission` |
 | Almacén local | `src-tauri/src/store/friends.rs`, migraciones `src-tauri/src/store/migrations/0010_amigos.sql` y `0011_amigos_alias.sql` (pasadas a inglés por `0013_english_names.sql`) |
 | Comandos | `src-tauri/src/commands/friends.rs` (`friends_*`), y `deep_link_invitation`, `deep_link_friend` en `src-tauri/src/deep_link.rs` |
-| Pantalla | `src/features/friends/` (`friends-dialog.tsx`, `consent.tsx`, `friend-list.tsx`, `conversation.tsx`, `names.tsx`, `security.tsx`, `friends-button.tsx`, `links.ts`, `last-seen.ts`), `src/stores/friends-store.ts` |
+| Pantalla | `src/features/friends/` (`friends-dialog.tsx`, `consent.tsx`, `friend-list.tsx`, `conversation.tsx`, `names.tsx`, `my-status.tsx`, `presence.tsx`, `activity.ts`, `security.tsx`, `friends-button.tsx`, `links.ts`, `last-seen.ts`), `src/stores/friends-store.ts` |
 | Servidor | Un proyecto aparte, Next.js + SurrealDB. Su contrato es su `docs/api.md` (API v1, rutas bajo `/api/v1/`). |
 
 ## Primero, el consentimiento
 
-No se manda nada al servidor hasta que la persona abre «Amigos» y acepta. `consent.tsx` dice qué se manda (apodo, la clave pública del equipo, plataforma y versión de la app, con quién se es amigo y cuándo se le vio, los mensajes cifrados) y qué no (el texto de los mensajes ni las invitaciones, decks, cartas, partidas, nombre real, correo, contactos), con un enlace a la política de privacidad del servidor (`friends_privacy` abre `<servidor>/privacy` en el navegador del sistema, porque la vista web nunca sale a internet).
+No se manda nada al servidor hasta que la persona abre «Amigos» y acepta. `consent.tsx` dice qué se manda (apodo, la clave pública del equipo, plataforma y versión de la app, con quién se es amigo y cuándo se le vio, el estado y el tipo de partida, los mensajes cifrados) y qué no (el texto de los mensajes ni las invitaciones, decks, cartas, lo que pasa en las partidas, nombre real, correo, contactos), con un enlace a la política de privacidad del servidor (`friends_privacy` abre `<servidor>/privacy` en el navegador del sistema, porque la vista web nunca sale a internet).
 
 Aceptar llama a `friends_enable`, que escribe el ajuste `friends.active = "1"` (`app_settings`), arranca el bucle de sincronización y hace una primera vuelta. Cualquier otro comando que toque el servidor pasa por `require_enabled` y falla con `InvalidInput`, `reason: friends_off` mientras esté apagado. **Por qué:** el resto de la app (decks, PDF, la mesa, incluso jugar en red) funciona sin cuenta ni servidor central; tener amigos es algo que se elige, no un requisito.
 
@@ -80,7 +80,7 @@ y viajan en base64 estándar en `ciphertext`. Dentro de la caja va un JSON peque
 Dicho tal cual, como lo dice el comentario del código:
 
 - **No hay secreto hacia delante.** La clave de la caja es fija para cada pareja. Quien robe la identidad de un equipo puede descifrar los mensajes viejos que haya guardado.
-- **El servidor ve los metadatos:** quién es amigo de quién, quién escribe a quién y cuándo, el tamaño de los mensajes y la última conexión. Nunca lo que se dice.
+- **El servidor ve los metadatos:** quién es amigo de quién, quién escribe a quién y cuándo, el tamaño de los mensajes, la última conexión (la real, también siendo invisible), el estado, su mensaje y el tipo de partida. Nunca lo que se dice.
 - **El país, no la IP.** En cada `hello` y `sync` el servidor busca la IP de la conexión en una base GeoIP local y guarda solo el código del país del jugador, para un globo de jugadores por país en su panel de administración (solo recuentos). La IP no se guarda nunca, la app no envía nada nuevo para ello y los amigos no ven el país. Los detalles, en el `docs/decisions.md` del servidor; la atribución y la explicación están en su página de privacidad, que enlaza la pantalla de consentimiento.
 
 Los mensajes se borran del servidor en cuanto el destinatario los confirma, y allí caducan a los 30 días. Un destinatario puede tener como mucho 500 mensajes sin recoger (`recipient_inbox_full`).
@@ -98,9 +98,10 @@ La app recuerda la clave de cifrado de cada amigo tal como la vio la última vez
 En cada vuelta:
 
 1. `POST /hello` solo si cambió el apodo, la versión de la app, la clave de cifrado o la dirección del servidor desde la última (una huella guardada en `friends.hello`) o si aún no hay código de amigo. La respuesta da el código de amigo (`TAP-XXXX-XXXX`, en `friends.code`). El apodo es el nombre del equipo de jugar en red (`transfer::device_name`, hasta 32 caracteres, `Tapete` si está vacío).
-2. Reintentar los míos que siguen `pending` (escritos sin red), con el mismo `clientId` para que el servidor no los duplique.
-3. `GET /sync?since=<cursor>`: amigos (con sus claves, `online` = visto hace menos de 150 s, `lastSeen`), solicitudes recibidas y enviadas, bloqueados, avisos del servidor, mensajes nuevos y acuses de entrega. Cada mensaje se verifica, se descifra y se guarda, y luego se confirman todos con `POST /messages/ack` (el servidor los borra). Si el servidor dice `moreMessages`, la vuelta vuelve a pedir, hasta 10 páginas.
-4. Mandar el estado entero a la pantalla (`friends://state`) y, si alguien escribió, `friends://messages` con sus claves y un aviso del sistema.
+2. Decirle al servidor mi estado si ha cambiado (`presence::announce_first`, [más abajo](#estado-lo-que-ven-mis-amigos)).
+3. Reintentar los míos que siguen `pending` (escritos sin red), con el mismo `clientId` para que el servidor no los duplique.
+4. `GET /sync?since=<cursor>`: amigos (con sus claves, `online` = visto hace menos de 150 s, su estado, `lastSeen`), solicitudes recibidas y enviadas, bloqueados, avisos del servidor, mensajes nuevos y acuses de entrega. Cada mensaje se verifica, se descifra y se guarda, y luego se confirman todos con `POST /messages/ack` (el servidor los borra). Si el servidor dice `moreMessages`, la vuelta vuelve a pedir, hasta 10 páginas.
+5. Mandar el estado entero a la pantalla (`friends://state`) y, si alguien escribió, `friends://messages` con sus claves y un aviso del sistema.
 
 Ritmo:
 
@@ -150,7 +151,7 @@ Mientras la app está delante, mantiene una conexión abierta con el servidor: `
 | `escribiendo` `{from}` | Emite `friends://typing` con la clave de ese amigo |
 | Comentario `: latido` cada 20 s | Nada; mantiene vivos los proxies (Cloudflare corta tras 100 s sin bytes) y el tope de lectura de 60 s de la app |
 
-El servidor manda `cambio` con un mensaje nuevo, un acuse de entrega, una solicitud de amistad (nueva, aceptada, rechazada o retirada), un amigo que me quita, me bloquea o borra su cuenta, el `hello` de un amigo (apodo o clave de cifrado nuevos) y un amigo que se conecta (para que salga «en línea» al momento: `online` también vale mientras tiene `/events` abierto). **Por qué el evento no lleva datos:** todo sigue pasando por `sync`, con sus firmas, permisos y cifrado; el stream solo dice *cuándo* mirar. Así el camino de los avisos en el servidor es trivial y la lógica de la app sigue en un solo sitio.
+El servidor manda `cambio` con un mensaje nuevo, un acuse de entrega, una solicitud de amistad (nueva, aceptada, rechazada o retirada), un amigo que me quita, me bloquea o borra su cuenta, el `hello` de un amigo (apodo o clave de cifrado nuevos), un amigo que cambia de estado y un amigo que se conecta (no si es invisible; para que salga «en línea» al momento: `online` también vale mientras tiene `/events` abierto). **Por qué el evento no lleva datos:** todo sigue pasando por `sync`, con sus firmas, permisos y cifrado; el stream solo dice *cuándo* mirar. Así el camino de los avisos en el servidor es trivial y la lógica de la app sigue en un solo sitio.
 
 Detalles:
 
@@ -164,6 +165,30 @@ Detalles:
 
 Mientras escribo en una conversación, `friends_typing(key)` manda `POST /typing {to}` como mucho cada 3 s (solo con texto en el campo; mandar un mensaje reinicia la cuenta). El servidor lo reenvía como `escribiendo` solo si somos amigos sin bloqueo, y no guarda nada; su respuesta es la misma en los dos casos. La pantalla enseña «Escribiendo…» durante 6 s desde el último aviso (`TYPING_MS`, `useTyping` en `friends-store.ts`) y lo quita en cuanto llega un mensaje de ese amigo. Sale bajo el nombre en la conversación y en la fila del amigo en la lista.
 
+## Estado: lo que ven mis amigos
+
+«Tu estado» (`my-status.tsx`, la segunda sección de la lista) fija tres cosas, guardadas como JSON en el ajuste `friends.status` (`MyStatus`) hasta que se cambien:
+
+| | Qué ven los amigos |
+|---|---|
+| Estado | «Conectado», «Ausente», «No molestar» o «Invisible» |
+| Mensaje de estado | Una línea de hasta 80 caracteres bajo mi nombre, cuando no estoy en una partida |
+| «Mostrar cuando estoy en una partida» (encendido de fábrica) | El tipo de partida en lugar del mensaje: «Solitario», «Multijugador local» o «Multijugador en línea», y cómo se reparten los jugadores («1v1», «2v2», «3v3», «Equipos», «Todos contra todos») |
+
+Todo está en `friends/presence.rs`:
+
+- **Ausente por sí solo.** Con «Conectado» elegido, 10 minutos sin usar la app me ponen ausente (`IDLE_MS`, lo habitual en este tipo de apps); al volver a usarla, vuelvo. La pantalla avisa del uso como mucho cada 30 s (`watchActivity` en `activity.ts` → `friends_activity`) y el tiempo lo cuenta Rust. **Por qué:** una vista web oculta o minimizada frena sus propios temporizadores. WebKit repite movimientos del puntero con el ratón quieto cuando cambia lo que tiene debajo (las jugadas de otro en la mesa): esos no cuentan.
+- **La partida.** `Playing::of` la lee de la `Session` abierta. Ver la repetición de una partida del historial no es jugar, y mirar como espectador tampoco. Solo se dicen los repartos habituales, nunca cuántos juegan, con quién ni qué partida.
+- **Decírselo al servidor.** `announce` lo manda todo entero (`POST /presence`) solo cuando es distinto de lo último que se dijo. `presence::start` mira cada 5 s, sin red, si ha cambiado, así que la mesa no sabe nada de los amigos.
+- 🛑 **Antes de aparecer conectado.** `sync` y `/events` son lo que hace que alguien aparezca conectado, así que `announce_first` va antes de los dos. Siendo invisible, si falla, no sale ninguno: abrir la app en invisible no puede verse ni un instante. Con cualquier otro estado, un fallo no frena los mensajes.
+- **Servidor sin estados** (404 sin `code`): todos aparecen conectados, como antes, y «Invisible» se rechaza en vez de fingirlo.
+
+**Invisible no se distingue de desconectado.** Quien oculta es el servidor: los amigos reciben `offline`, sin mensaje, sin partida, sin aviso al conectarme, sin «Escribiendo…», y con una última vez que se queda en el último momento en que fui visible. Lo que sí me delata es lo que hago: escribir, o recibir un mensaje (quien lo mandó ve «Entregado»). Lo dice la ayuda bajo el selector.
+
+**No molestar** calla los avisos del sistema, también con la app cerrada en Android: el worker lee `me.presence` en el mismo `sync` y da los mensajes por avisados, para que no salgan todos al quitarlo. Los mensajes llegan y cuentan como no leídos, como siempre.
+
+El estado de un amigo llega en `FriendView.presence`, `statusText` y `game` (`FriendStatus` y `PresenceDot` en `presence.tsx`; cada estado tiene su forma, no solo su color). La partida solo se enseña mientras la app de ese amigo está conectada a `/events`: una app que se cierra no se despide. Mi propia señal está en el botón «Amigos» de la barra superior. **El mensaje de estado no va cifrado**, como el apodo.
+
 ## Mi nombre, y el nombre y la nota de un amigo
 
 - **Mi nombre** («Tu nombre», arriba de la lista, `YourName` en `names.tsx`) es el mismo nombre del equipo que se usa al pasar decks (`transfer_name`/`transfer_name_set`, ajuste `net.nickname`; vacío = el del dispositivo). Al guardarlo se despierta el bucle; la huella del `hello` cambió, así que la siguiente vuelta se vuelve a presentar y el servidor se lo cuenta a mis amigos al momento.
@@ -171,7 +196,7 @@ Mientras escribo en una conversación, `friends_typing(key)` manda `POST /typing
 
 ## Avisos
 
-`notifications::new_messages` saca un aviso del sistema solo si la ventana principal **no tiene el foco** (en Android basta con bajar la cortina de notificaciones), y su texto es solo «Mensaje de <apodo>» o «<apodo> te invita a una partida», **nunca el texto del mensaje**. Rust no escribe prosa: la pantalla le pasa las plantillas traducidas con `friends_texts` al arrancar y al cambiar de idioma (`FriendNoticeTexts` en `friends-dialog.tsx`), y Rust solo cambia `{nickname}` (y `{apodo}` en un fichero de textos escrito por la 4.1). Sin esos textos no se enseña nada.
+`notifications::new_messages` saca un aviso del sistema solo si la ventana principal **no tiene el foco** (en Android basta con bajar la cortina de notificaciones) y no estoy en «No molestar», y su texto es solo «Mensaje de <apodo>» o «<apodo> te invita a una partida», **nunca el texto del mensaje**. Rust no escribe prosa: la pantalla le pasa las plantillas traducidas con `friends_texts` al arrancar y al cambiar de idioma (`FriendNoticeTexts` en `friends-dialog.tsx`), y Rust solo cambia `{nickname}` (y `{apodo}` en un fichero de textos escrito por la 4.1). Sin esos textos no se enseña nada.
 
 En Android el bucle de `sync` se para con la app en segundo plano, así que ese camino solo salta en el escritorio (ventana abierta pero sin el foco).
 
@@ -212,7 +237,7 @@ Deducido: Android puede retrasar más el trabajo con el ahorro de batería o en 
 
 Invitar funciona como en Steam: sin código que copiar.
 
-- **Desde la sala de espera** (solo el anfitrión), «Invitar amigos» (`features/table/net/invite-friends.tsx`) enseña cada amigo con su clave válida, primero los conectados, cada uno con «Invitar» (y luego «Invitado»).
+- **Desde la sala de espera** (solo el anfitrión), «Invitar amigos» (`features/table/net/invite-friends.tsx`) enseña cada amigo con su clave válida, primero los disponibles (luego ausentes, no molestar y desconectados), cada uno con «Invitar» (y luego «Invitado»).
 - **Desde una conversación**, «Invitar a una partida» está siempre, salvo si esta app ya está en una partida empezada o es invitada en la de otro. Con una sala de espera mía abierta, manda la invitación al momento («Invitar a tu partida»). Sin ella, pone `useFriends.inviteTo`, cierra «Amigos» y va a «Jugar»: la entrada abre «Jugar en red», que **crea la partida sola** con el deck elegido allí en cuanto está listo, e `InviteFriends` manda la invitación en cuanto hay código (lee y vacía `inviteTo` del store a la vez, así un efecto que corre dos veces no la manda dos veces). Sin deck elegido, un aviso pide uno.
 
 En los dos casos el mensaje es de tipo `invitation` con el código directo de la partida. `friends_invite` pasa el código por `net::code::relay_only`, que deja solo la dirección del relé y quita las IP del anfitrión (y falla con `reason: no_relay` si no hay relé). **Por qué:** ni el servidor ni el equipo del amigo deben saber las direcciones de red del anfitrión; con el relé basta para conectar, e iroh pasa solo a un camino directo. «Unirse», en quien la recibe (`useFriends.requestJoin`), abre «Jugar en red» y **se une al momento como jugador** con el deck y la lista elegidos en «Jugar»: pulsar «Unirse» en la invitación ya es la decisión de la persona, así que no se pide otro toque. Sin deck elegido, el código se queda en «Unirse con un código» con un aviso para elegir uno.
@@ -255,7 +280,7 @@ La migración `0010_amigos.sql` crea las tablas; `0013_english_names.sql` pone e
 
 Migración `0011_amigos_alias.sql`: `friend_aliases` (`friend`, `alias`, `note`), lo que apunto de un amigo, solo para mí. Tabla aparte porque la fila de `friend_keys` nace con la clave de cifrado del amigo, y esto se puede poner antes; una fila sin ninguno de los dos se borra.
 
-Ajustes en `app_settings`: `friends.active`, `friends.cursor`, `friends.hello`, `friends.code` (los `amigos.activo`, `amigos.cursor`, `amigos.hola` y `amigos.codigo` de la 4.1, renombrados por la migración `0014_english_settings.sql`).
+Ajustes en `app_settings`: `friends.active`, `friends.cursor`, `friends.hello`, `friends.code`, `friends.status` (los `amigos.activo`, `amigos.cursor`, `amigos.hola` y `amigos.codigo` de la 4.1, renombrados por la migración `0014_english_settings.sql`).
 
 ## Errores
 

@@ -294,6 +294,8 @@ Every command that talks to the server fails with `InvalidInput` `friends_off` u
 | `friends_conversation`, `friends_mark_read`, `friends_verify` | Page through a conversation, mark it read, mark the safety number as checked (also clears the key-change flag). |
 | `friends_personal(key, alias, note)` | Sets (empty removes) the name I see a friend with and my note about them, only on this device; returns the new state. |
 | `friends_typing(key)` | "I am typing" to a friend: the server passes it on at once if they are connected. The screen sends it at most every 3 s while typing; a failure does not matter. |
+| `friends_status_set(status)` | What my friends see of me (`MyStatus`: status, message, whether the game is shown); returns the new state. If the server refuses it, it stays as it was; without network it is kept and told later. |
+| `friends_activity` | The app is being used (at most every 30 s); after 10 minutes without it, «Away». No server call by itself. |
 | `friends_pace(chatOpen)` | 10 s sync while a conversation is open, 60 s otherwise. |
 | `friends_texts(texts)` | The translated notification templates (Rust writes no prose). |
 | `friends_privacy` | Opens the server's privacy policy in the system browser. |

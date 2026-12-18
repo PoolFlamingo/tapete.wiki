@@ -8,16 +8,16 @@ Where it lives:
 
 | Part | Files |
 |---|---|
-| Rust logic | `src-tauri/src/friends/` (`mod.rs`, `signature.rs`, `encryption.rs`, `client.rs`, `sync_now.rs`, `live.rs`, `notifications.rs`, `background.rs`, `server_tests.rs`, `vectors/*.json`) |
+| Rust logic | `src-tauri/src/friends/` (`mod.rs`, `signature.rs`, `encryption.rs`, `client.rs`, `sync_now.rs`, `live.rs`, `presence.rs`, `notifications.rs`, `background.rs`, `server_tests.rs`, `vectors/*.json`) |
 | Android, app closed | `FriendNotificationsWorker.kt` (the WorkManager `Worker`) and `NativeBridge.kt` in `src-tauri/plugins/android-extra/android/src/main/java/com/estigio/tapete/extra/`, `android::friend_notifications`, `android::request_notification_permission` |
 | Local storage | `src-tauri/src/store/friends.rs`, migrations `src-tauri/src/store/migrations/0010_amigos.sql` and `0011_amigos_alias.sql` (renamed to English by `0013_english_names.sql`) |
 | Commands | `src-tauri/src/commands/friends.rs` (`friends_*`), plus `deep_link_invitation`, `deep_link_friend` in `src-tauri/src/deep_link.rs` |
-| Screen | `src/features/friends/` (`friends-dialog.tsx`, `consent.tsx`, `friend-list.tsx`, `conversation.tsx`, `names.tsx`, `security.tsx`, `friends-button.tsx`, `links.ts`, `last-seen.ts`), `src/stores/friends-store.ts` |
+| Screen | `src/features/friends/` (`friends-dialog.tsx`, `consent.tsx`, `friend-list.tsx`, `conversation.tsx`, `names.tsx`, `my-status.tsx`, `presence.tsx`, `activity.ts`, `security.tsx`, `friends-button.tsx`, `links.ts`, `last-seen.ts`), `src/stores/friends-store.ts` |
 | Server | A separate Next.js + SurrealDB project. Its contract is its `docs/api.md` (API v1, routes under `/api/v1/`). |
 
 ## Consent first
 
-Nothing is sent to the server until the person opens «Friends» and accepts. `consent.tsx` lists what is sent (nickname, the device's public key, platform and app version, the friendship graph and «last seen», the encrypted messages) and what is not (message text, invitations in clear, decks, cards, games, real name, e-mail, contacts), with a link to the server's privacy policy (`friends_privacy` opens `<server>/privacy` in the system browser, because the webview never goes online).
+Nothing is sent to the server until the person opens «Friends» and accepts. `consent.tsx` lists what is sent (nickname, the device's public key, platform and app version, the friendship graph and «last seen», the status and the type of game, the encrypted messages) and what is not (message text, invitations in clear, decks, cards, what happens in the games, real name, e-mail, contacts), with a link to the server's privacy policy (`friends_privacy` opens `<server>/privacy` in the system browser, because the webview never goes online).
 
 Accepting calls `friends_enable`, which writes the setting `friends.active = "1"` (`app_settings`), starts the sync loop and runs a first sync. Every other command that touches the server checks `require_enabled` and fails with `InvalidInput`, `reason: friends_off` while it is off. **Why:** the rest of the app (decks, PDF, the game table, even online play) works with no account and no central server; a friends list is opt-in, not a precondition.
 
@@ -80,7 +80,7 @@ sent as standard base64 in `ciphertext`. Inside the box is a small JSON `Letter`
 Stated plainly, as the code comment does:
 
 - **No forward secrecy.** The box key is static per pair. Whoever steals a device's identity can decrypt any old message they recorded.
-- **Metadata is visible to the server:** who is friends with whom, who writes to whom and when, message sizes, and «last seen». Never what is said.
+- **Metadata is visible to the server:** who is friends with whom, who writes to whom and when, message sizes, «last seen» (the real one, also when invisible), the status, its message and the type of game. Never what is said.
 - **The country, not the IP.** On each `hello` and `sync` the server looks the connection's IP up in a local GeoIP database and keeps only the country code of the player, for a globe of players per country in its admin panel (counts only). The IP is never stored, the app sends nothing new for it, and friends never see the country. Details in the server's `docs/decisions.md`; the attribution and the explanation are on its privacy page, which the consent screen links to.
 
 Messages are deleted from the server as soon as the recipient acknowledges them, and expire there after 30 days. A recipient can have at most 500 uncollected messages (`recipient_inbox_full`).
@@ -98,9 +98,10 @@ The app remembers each friend's encryption key as last seen (`friend_keys.encryp
 Each round:
 
 1. `POST /hello` only if the nickname, the app version, the encryption key or the server base URL changed since the last one (a fingerprint stored as `friends.hello`) or there is no friend code yet. The answer gives the friend code (`TAP-XXXX-XXXX`, stored as `friends.code`). The nickname is the device name used for online play (`transfer::device_name`, up to 32 characters, `Tapete` if empty).
-2. Retry my messages still `pending` (sent while offline), with the same `clientId` so the server does not duplicate them.
-3. `GET /sync?since=<cursor>`: friends (with their keys, `online` = seen under 150 s, `lastSeen`), requests in and out, blocked keys, server notices, new messages and delivery receipts. Each message is verified, decrypted and stored, then all ids are acknowledged with `POST /messages/ack` (the server deletes them). If the server says `moreMessages`, the round asks again, up to 10 pages.
-4. Publish the whole state to the screen (`friends://state`) and, if anyone wrote, `friends://messages` with their keys and a system notification.
+2. Tell the server my status if it changed (`presence::announce_first`, [below](#status-what-my-friends-see)).
+3. Retry my messages still `pending` (sent while offline), with the same `clientId` so the server does not duplicate them.
+4. `GET /sync?since=<cursor>`: friends (with their keys, `online` = seen under 150 s, their status, `lastSeen`), requests in and out, blocked keys, server notices, new messages and delivery receipts. Each message is verified, decrypted and stored, then all ids are acknowledged with `POST /messages/ack` (the server deletes them). If the server says `moreMessages`, the round asks again, up to 10 pages.
+5. Publish the whole state to the screen (`friends://state`) and, if anyone wrote, `friends://messages` with their keys and a system notification.
 
 Timing:
 
@@ -150,7 +151,7 @@ While the app is in front it keeps one connection open to the server: `GET /even
 | `escribiendo` `{from}` | Emits `friends://typing` with that friend's key |
 | `: latido` comment every 20 s | Nothing; it keeps proxies (Cloudflare cuts after 100 s of silence) and the app's 60 s read timeout happy |
 
-The server sends `cambio` on a new message, a delivery receipt, a friend request (new, accepted, declined or withdrawn), a friend removing or blocking me or deleting their account, a friend's `hello` (new nickname or encryption key), and a friend connecting (so they show «online» at once: `online` is also true while their `/events` is open). **Why no data in the event:** everything still goes through `sync`, with its signatures, permissions and encryption; the stream only says *when* to look. That keeps the server's push path trivial and the app's logic in one place.
+The server sends `cambio` on a new message, a delivery receipt, a friend request (new, accepted, declined or withdrawn), a friend removing or blocking me or deleting their account, a friend's `hello` (new nickname or encryption key), a friend's status change, and a friend connecting (not an invisible one; so they show «online» at once: `online` is also true while their `/events` is open). **Why no data in the event:** everything still goes through `sync`, with its signatures, permissions and encryption; the stream only says *when* to look. That keeps the server's push path trivial and the app's logic in one place.
 
 Details:
 
@@ -164,6 +165,30 @@ Details:
 
 While I write in a conversation, `friends_typing(key)` sends `POST /typing {to}` at most every 3 s (only with text in the field; sending a message resets the timer). The server forwards it as `escribiendo` only if we are friends with no block, and stores nothing; its answer is the same either way. The screen keeps «Typing…» for 6 s after the last notice (`TYPING_MS`, `useTyping` in `friends-store.ts`), and clears it as soon as a message from that friend arrives. It shows under the name in the conversation and in the friend's row of the list.
 
+## Status: what my friends see
+
+«Your status» (`my-status.tsx`, second section of the list) sets three things, stored as JSON in the setting `friends.status` (`MyStatus`) and kept until changed:
+
+| | What friends see |
+|---|---|
+| Status | «Online», «Away», «Do not disturb» or «Invisible» |
+| Status message | One line of up to 80 characters under my name, when I am not in a game |
+| «Show when I'm in a game» (on by default) | The type of game instead of the message: «Solo», «Local multiplayer» or «Online multiplayer», and how the players are split («1v1», «2v2», «3v3», «Teams», «Free-for-all») |
+
+All of it is in `friends/presence.rs`:
+
+- **Away by itself.** With «Online» chosen, 10 minutes without using the app show me as away (`IDLE_MS`, the usual value in this kind of app); the first use brings me back. The screen reports use at most every 30 s (`watchActivity` in `activity.ts` → `friends_activity`) and Rust counts the time. **Why:** a hidden or minimised web view slows its own timers down. WebKit repeats pointer moves with the mouse still when what is under it changes (another player's moves at the table): those do not count.
+- **The game.** `Playing::of` reads it from the open `Session`. The replay of a game from the history is not playing, and neither is watching as a spectator. Only the usual splits are told, never how many play, with whom or which game.
+- **Telling the server.** `announce` sends everything whole (`POST /presence`) only when it differs from what was last told. `presence::start` looks every 5 s, without network, at whether it changed, so the table knows nothing about friends.
+- 🛑 **Before showing me as connected.** `sync` and `/events` are what make someone appear online, so `announce_first` goes before both. When invisible, if it fails, neither goes out: opening the app invisible must not show for an instant. With any other status a failure does not stop the messages.
+- **Server without statuses** (404 without a `code`): everyone shows as online, as before, and «Invisible» is refused instead of pretending.
+
+**Invisible cannot be told apart from offline.** The server does the hiding: friends get `offline`, no message, no game, no notice when I connect, no «typing…», and a «last seen» that stays at the last moment I was visible. What does give me away is what I do: writing, or receiving a message (its sender sees «Delivered»). The hint under the selector says so.
+
+**Do not disturb** silences the system notifications, also with the app closed on Android: the worker reads `me.presence` in the same `sync` and marks the messages as notified, so they do not all come out on leaving it. Messages arrive and count as unread as always.
+
+A friend's status comes as `FriendView.presence`, `statusText` and `game` (`FriendStatus` and `PresenceDot` in `presence.tsx`; each status has its own shape, not only its colour). The game is only shown while that friend's app is connected to `/events`: an app that closes does not say goodbye. My own sign is on the «Friends» button of the top bar. **The status message is not encrypted**, like the nickname.
+
 ## My name, and a friend's name and note
 
 - **My name** («Your name», top of the list, `YourName` in `names.tsx`) is the same device name used to pass decks (`transfer_name`/`transfer_name_set`, setting `net.nickname`; empty = the device's own name). Saving it wakes the loop; the `hello` fingerprint changed, so the next round re-introduces itself and the server tells my friends at once.
@@ -171,7 +196,7 @@ While I write in a conversation, `friends_typing(key)` sends `POST /typing {to}`
 
 ## Notifications
 
-`notifications::new_messages` shows a system notification only when the main window **does not have focus** (on Android pulling down the notification shade is enough), and its body is only «Message from <nickname>» or «<nickname> invites you to a game», **never the message text**. Rust writes no prose: the screen sends the translated templates with `friends_texts` at startup and when the language changes (`FriendNoticeTexts` in `friends-dialog.tsx`), and Rust only replaces `{nickname}` (and `{apodo}` in a texts file written by 4.1). Without those texts nothing is shown.
+`notifications::new_messages` shows a system notification only when the main window **does not have focus** (on Android pulling down the notification shade is enough) and I am not in «Do not disturb», and its body is only «Message from <nickname>» or «<nickname> invites you to a game», **never the message text**. Rust writes no prose: the screen sends the translated templates with `friends_texts` at startup and when the language changes (`FriendNoticeTexts` in `friends-dialog.tsx`), and Rust only replaces `{nickname}` (and `{apodo}` in a texts file written by 4.1). Without those texts nothing is shown.
 
 On Android the sync loop stops while the app is in the background, so that path only fires on desktop (window open but not focused).
 
@@ -212,7 +237,7 @@ Inferred: Android may delay the work further in battery saver or Doze, and on so
 
 Inviting works like on Steam: no code to copy.
 
-- **From the waiting room** (host only), «Invite friends» (`features/table/net/invite-friends.tsx`) lists every friend whose key is valid, online ones first, each with «Invite» (then «Invited»).
+- **From the waiting room** (host only), «Invite friends» (`features/table/net/invite-friends.tsx`) lists every friend whose key is valid, the available ones first (then away, do not disturb and offline), each with «Invite» (then «Invited»).
 - **From a conversation**, «Invite to a game» is always there unless this app is already in a started game or is a guest in someone else's. With a waiting room of mine open it sends the invitation right away («Invite to your game»). Without one it sets `useFriends.inviteTo`, closes «Friends» and goes to «Play»: the entry opens «Play online», which **creates the game by itself** with the deck chosen there as soon as it is ready, and `InviteFriends` sends the invitation once the code exists (it reads and clears `inviteTo` from the store in one step, so an effect that runs twice does not send it twice). With no deck chosen, a notice asks for one.
 
 Either way the message is of type `invitation` with the game's direct code. `friends_invite` passes the code through `net::code::relay_only`, which keeps only the relay address and drops the host's IP addresses (and fails with `reason: no_relay` if there is no relay). **Why:** the server and the friend's device should not learn the host's network addresses; the relay is enough to connect and iroh upgrades to a direct path on its own. The recipient's «Join» (`useFriends.requestJoin`) opens «Play online» and **joins at once as a player** with the deck and list chosen in «Play»: pressing «Join» on the invitation is already the person's own decision, so no second tap is asked for. Without a chosen deck the code stays in «Join with a code» with a notice to pick one.
@@ -255,7 +280,7 @@ Migration `0010_amigos.sql` creates the tables; `0013_english_names.sql` gives t
 
 Migration `0011_amigos_alias.sql`: `friend_aliases` (`friend`, `alias`, `note`), what I note about a friend, only for me. A separate table because a `friend_keys` row is born with the friend's encryption key, and these can be set before; a row with neither is deleted.
 
-Settings in `app_settings`: `friends.active`, `friends.cursor`, `friends.hello`, `friends.code` (4.1's `amigos.activo`, `amigos.cursor`, `amigos.hola` and `amigos.codigo`, renamed by migration `0014_english_settings.sql`).
+Settings in `app_settings`: `friends.active`, `friends.cursor`, `friends.hello`, `friends.code`, `friends.status` (4.1's `amigos.activo`, `amigos.cursor`, `amigos.hola` and `amigos.codigo`, renamed by migration `0014_english_settings.sql`).
 
 ## Errors
 

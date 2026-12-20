@@ -13,6 +13,7 @@ Código: `src/features/shell/` y `src/features/settings/`.
 | `app-shell.tsx` | `AppShell`: cabecera + área principal; `DeckName` (input en línea del nombre del mazo); monta `<Tutorial />` y llama a `useInitialTutorial()` ([Tutoriales](Tutoriales)); monta `<ConfirmClose />`; `changeView` pregunta antes de salir de Diseñar con la carta sin guardar (más abajo); `useIncomingLinks` (`src/features/friends/links.ts`) pasa a Jugar cuando llega y se acepta un enlace de partida `tapete://unirse/<código>` (o `proxybuilder://unirse/<código>`) (con una partida en marcha se rechaza con un toast; [Juego en línea](Juego-en-línea)), y abre «Amigos» con el código puesto si es un enlace `tapete://amigo/<código>` ([Amigos y mensajes](Amigos-y-mensajes)). |
 | `scroll-per-view.ts` | `useScrollPerView(view, root)`: recuerda el scroll de cada vista y lo devuelve al volver a ella (más abajo). |
 | `confirm-close.tsx` | `ConfirmClose`: la guarda que pregunta antes de cerrar la ventana cuando se perdería algo (más abajo). |
+| `tray-menu.tsx` | `TrayMenu`: da a Rust los textos del menú de la bandeja del sistema y va a la pestaña elegida en él (más abajo). |
 | `use-initial-deck.ts` | `useInitialDeck()`: arranque del mazo, el autoguardado, el plan y las teclas de deshacer/rehacer. |
 | `save-indicator.tsx` | `SaveIndicator`: «Guardado / Guardando… / Sin guardar / Error al guardar» (la última es un botón que reintenta). `compact` (móvil): solo el icono; el texto queda para el lector de pantalla. |
 | `auto-update.tsx` | Bucle de actualización automática, toasts de actualización, `UpdateButton`, `UpdateDot`, `useSettingsNotice`. |
@@ -107,8 +108,12 @@ flowchart TD
     A["Petición de cierre"] --> S["app_close_seen: la pantalla está viva"]
     S --> B{"¿Diálogo ya abierto?"}
     B -->|"sí"| C["preventDefault, nada más"]
-    B -->|"no"| D["saveNow(): vuelca el mazo"]
-    D --> E["pendingItems(unsavedDeck) en lib/close-guard.ts"]
+    B -->|"no"| D["saveNow(): vuelca el mazo, y luego la partida"]
+    D --> T{"tray_hide"}
+    T -->|"true"| U["preventDefault: la ventana se esconde, la app sigue en la bandeja"]
+    T -->|"false: ajuste apagado, o sin bandeja"| E["pendingItems(unsavedDeck) en lib/close-guard.ts"]
+    X["Salir de Tapete en el menú de la bandeja: tray://exit"] --> S2["app_close_seen, vuelca el mazo y la partida"]
+    S2 --> E
     E --> F{"¿hasPendingWork?"}
     F -->|"no"| G["return sin preventDefault: el envoltorio de Tauri llama a destroy(), la ventana se cierra"]
     F -->|"sí"| H["preventDefault + ConfirmDialog: ¿Cerrar Tapete?"]
@@ -123,13 +128,29 @@ Decisiones e invariantes:
 - **Primero se vuelca el mazo.** El autoguardado espera 800 ms tras el último cambio ([Stores de estado](Stores-de-estado)), así que un cambio hecho justo antes de cerrar se perdía. `saveNow()` corre en cada petición de cierre; si lanza, «No se ha podido guardar el deck: se perderán sus últimos cambios.» pasa a ser una razón más para preguntar (`pendingItems(true)`).
 - **Razones** (`src/lib/close-guard.ts`, `pendingItems()` / `hasPendingWork()`; cada una es un campo de `PendingWork` y el diálogo lista solo las que se cumplen): un trabajo largo (`useJob.current`, con el texto de su fase: resolver, exportar, idioma), una actualización bajando o instalando (`useUpdate.step` es `downloading` o `installing`; una actualización solo disponible o ya lista no cuenta), un diálogo abierto con un proceso en marcha o texto sin guardar (`lib/open-dialogs.ts`, más abajo), la carta que se diseña con cambios sin guardar (`useEditing.pending`), el mazo que no se pudo guardar y una partida abierta en la mesa (`useTable.isActive`, motivo «Hay una partida en la mesa: se guarda y podrás seguirla al volver.»).
 - **La partida se guarda en cada petición de cierre.** Justo después de guardar el mazo, el manejador llama a `save()` de `src/features/table/connection.ts` (`table_save`), y «Cerrar igualmente» lo vuelve a llamar antes de `destroy()`. Una partida abierta sigue contando como razón para que quien juega sepa que la tendrá esperando en «Jugar» ([Mesa de juego](Mesa-de-juego)).
-- **Sin ninguna razón no sale diálogo.** El manejador vuelve sin `preventDefault()` y la ventana se cierra como siempre.
+- **Sin ninguna razón no sale diálogo.** Sin bandeja, el manejador vuelve sin `preventDefault()` y la ventana se cierra como siempre.
 - **«Cerrar igualmente»** es destructiva: cancela el trabajo en marcha con `cancelJob()` (`export_cancel` o `job_cancel`), intenta guardar el mazo una vez más y llama a `destroy()`. Las exportaciones escriben de forma atómica, así que cerrar a mitad de una exportación nunca deja un PDF a medias con su nombre final. Si `destroy()` falla, un toast dice «No se ha podido cerrar la ventana.».
 - **Un segundo intento de cierre con el diálogo abierto se ignora** (ref `isOpen`): se le hace `preventDefault` y no se apila otro diálogo.
 - **Fuera de Tauri** (la vista abierta en un navegador durante el desarrollo) `getCurrentWindow()` lanza y se captura: no hay ventana que guardar.
 - 🛑 **`destroy()` necesita un permiso.** Con un escuchante de JavaScript en `onCloseRequested`, Tauri ya no cierra la ventana por su cuenta; lo hace `destroy()` (el envoltorio o el manejador). Ese comando es `core:window:allow-destroy`, que **no** forma parte de `core:default` ni de `core:window:default`, así que `src-tauri/capabilities/default.json` lo lista expresamente (véase [Capa de aplicación Rust](Capa-de-aplicación-Rust)). Sin él la ventana no se podría cerrar; la compilación valida el identificador.
 - **Esta guarda no bloquea al actualizador.** «Reiniciar y actualizar» guarda el mazo por su cuenta (`saveNow()`) y reinicia desde Rust (`request_restart`), que no pasa por la petición de cierre de la ventana. Deducido: del comportamiento de Tauri; no se ha probado de extremo a extremo.
 - **No cubierto.** Deducido: en macOS, Cmd+Q o «Salir» desde el Dock puede que no emitan una petición de cierre de ventana, y entonces la guarda no correría.
+
+### Bandeja del sistema (`src-tauri/src/tray.rs`, `tray-menu.tsx`)
+
+Solo en escritorio. Al cerrar la ventana, la app se queda en la bandeja del sistema (Ajustes > «Bandeja del sistema», `closeToTray`, **activado de fábrica**). Con el ajuste apagado no hay icono y cerrar es cerrar.
+
+El menú del icono: «Abrir Tapete» (la ventana como se dejó, en la misma pantalla), una entrada por pestaña (Jugar, Biblioteca, Deck, Diseñar, Buscar) y «Salir de Tapete». En Windows y macOS el clic izquierdo abre la ventana y el derecho el menú; en Linux el indicador no le pasa los clics a la app, así que los dos botones abren el menú.
+
+- **La pantalla decide, Rust lo hace.** `TrayMenu` manda los textos traducidos con `tray_set` al arrancar y cada vez que cambia el idioma o el ajuste (`null` quita el icono): Rust no escribe prosa. La pestaña elegida en el menú muestra la ventana y llega como `tray://view`; pasa por `changeView`, así que salir de Diseñar con la carta sin guardar sigue preguntando.
+- **Esconder nunca pregunta.** No se interrumpe nada: los trabajos, las descargas, la partida (también en línea) y los mensajes de los amigos siguen. El mazo y la partida se guardan igualmente.
+- **«Salir de Tapete» es un cierre de verdad**: `tray://exit` llega a `ConfirmClose`, que guarda y, si se perdería algo, saca la ventana y pregunta. Pone en marcha el mismo vigilante que un cierre, así que una pantalla colgada no impide salir.
+- 🛑 **En Linux la ventana solo se esconde si alguien muestra el icono.** `tray::available` pregunta al bus de sesión si hay un anfitrión de StatusNotifier (el panel, o la extensión de GNOME), otra vez en cada cierre; si no lo hay, la app se cierra como antes en vez de quedarse abierta sin forma de llegar a ella, y Ajustes lo dice. La biblioteca del indicador se carga en ejecución y entra en pánico si falta, así que antes se busca; el `.deb` y el `.rpm` dependen de ella.
+- **Abrir la app otra vez** saca la ventana escondida (el plugin single-instance), y en macOS también el icono del Dock (`RunEvent::Reopen`).
+- **La ventana vuelve a donde estaba.** En X11, esconder una ventana da un movimiento falso (pierde su marco) que el plugin window-state toma por bueno. Por eso `tray::hide` guarda antes el estado, `tray::show` repone la posición y `tray::on_exit` restaura ese fichero si la app termina escondida. Por lo mismo, «Salir de Tapete» con la ventana visible guarda el estado antes de cerrar: el plugin solo mira si está maximizada en una petición de cierre.
+- **En macOS** una ventana a pantalla completa sale de ella antes de esconderse; si no, su espacio se quedaría ahí, en negro.
+- **El color** es el del tema, como el resto de iconos de la app (véase «Icono de la app en el color del tema»).
+- **Una vez creado, el icono solo se esconde y se muestra**, nunca se crea dos veces: en Linux un segundo indicador con el mismo nombre no se registra.
 
 ### Diálogos que declaran su estado (`src/lib/open-dialogs.ts`)
 
@@ -166,7 +187,7 @@ Decisión: la ventana se crea **oculta** con un color de fondo oscuro y se muest
 
 ### Icono de la app en el color del tema (`lib/live-icon.ts`, `src-tauri/src/app_icon.rs`)
 
-Solo en escritorio. El icono de la app (ventana, menús, accesos directos, Dock) sigue al tema como el `<Logo>` de la barra de arriba (que mezcla el primario del tema en el paño).
+Solo en escritorio. El icono de la app (ventana, bandeja del sistema, menús, accesos directos, Dock) sigue al tema como el `<Logo>` de la barra de arriba (que mezcla el primario del tema en el paño).
 
 - **Pantalla** (`startLiveIcon`, que arranca `main.tsx` en escritorio): un `MutationObserver` sobre `<html>` (`class`, `data-theme`, `data-skin`, `style`) y la consulta del modo oscuro del sistema, con 250 ms de espera, leen los cuatro colores del logo (`themeColors`: `color-mix(in oklab, var(--primary) 80 % / 55 % / 35 %, black)` para el degradado del paño y un 8 % sobre blanco para la carta), los pasan a `#rrggbb` con un lienzo de 1×1 (valga lo que devuelva `getComputedStyle`; un color que el lienzo no entiende no manda nada, en vez de un icono negro) y los mandan con `app_icon` solo si cambian.
 - **Rust** (`app_icon::apply`): `tapete_core::icon::paint` cambia esos colores en `icons/logo.svg` (pasando por marcas, para que un color nuevo igual a uno viejo no se cambie dos veces) y lo pinta con resvg; el de 256 px va a cada ventana (`set_icon`: la barra de tareas en Windows y en los escritorios Linux que usan el icono de la ventana). Los colores se guardan en `app_settings` (`app.icono`) e `app_icon::apply_at_startup` los pone en `setup`, antes de enseñar la ventana oculta, así que al volver a abrir ya sale con su color.
@@ -186,6 +207,7 @@ Cuerpo, de arriba abajo:
 |---|---|---|---|
 | Idioma | `LanguagePicker` (`src/components/language-picker.tsx`): un `Select` con la bandera y el nombre propio de cada idioma, sobre los 15 idiomas de `LANGUAGES` (`src/lib/languages.ts`) | Idioma de la interfaz, sin recarga. Primero se carga el diccionario nuevo y el cambio llega cuando está, así que la pantalla nunca enseña textos a medio traducir. | `localStorage["tapete.lang"]`; véase [Internacionalización](Internacionalización). |
 | Actualizaciones | `Updates` (`updates.tsx`) | Buscar ahora, descargar, reiniciar; el interruptor de actualización automática. | Interruptor: `useUi().autoUpdate` en `tapete.preferencias`. La máquina de estados, en memoria. |
+| Bandeja del sistema (escritorio) | `TraySettings` (`tray.tsx`) | Si al cerrar la ventana la app se queda en la bandeja; un aviso si este escritorio no muestra iconos de bandeja (`tray_available`). | `useUi().closeToTray` en `tapete.preferencias`. |
 | Nombres en otros idiomas | `LanguageNames` (`language-names.tsx`) | Descarga opcional del índice de nombres de MTGJSON. | En disco, por Rust (véase abajo). |
 | Apariencia | `Appearance` (`appearance.tsx`) | Modo, escala, scroll suave, skin, filigrana, fondo, material, efectos, tema de color, «Más temas…». | Claves de `localStorage` listadas en [Temas y skins](Temas-y-skins). |
 | Mesa de juego (cerrada al principio) | `TableSettings` (`table.tsx`) | Seis grupos, más abajo. | `useUi().table` en `tapete.preferencias`, salvo el aspecto de los dados (Rust) y la identidad en red (Rust); véase [Mesa de juego](Mesa-de-juego). |
@@ -254,6 +276,7 @@ Los textos de los toasts leen el idioma actual a través de una ref (`texts.curr
 | Tema, modo, skin, fondo, material, desenfoque, grano, sombra, escala, flags, scroll suave | Ajustes > Apariencia | `localStorage` `tapete.theme` / `.mode` / `.skin` / `.bg` / `.material` / `.blur` / `.noise` / `.shadow` / `.scale` / `.fxSidebar` / `.heraFiligree` / `.smoothScroll` |
 | Temas de tweakcn instalados | Ajustes > Más temas | Ficheros de Rust en la carpeta de datos de la app `themes/`, con espejo en `tapete.temasInstalados` |
 | Actualización automática | Ajustes > Actualizaciones | `useUi().autoUpdate` (`tapete.preferencias`) |
+| Cerrar a la bandeja del sistema | Ajustes > Bandeja del sistema (escritorio) | `useUi().closeToTray` (`tapete.preferencias`) |
 | Ajustes de la mesa de juego | Ajustes > Mesa de juego | `useUi().table` (`tapete.preferencias`) |
 | Aspecto de los dados y la moneda | Ajustes > Mesa de juego > «Dados y monedas» | `app_settings` de Rust, clave `table.dice` (la imagen propia, en el almacén de blobs) |
 | Nombre del jugador en la mesa | Entrada de la pestaña Jugar | `localStorage` `tapete.mesa.nombre` |
@@ -303,8 +326,10 @@ Motivo: las imágenes de los mazos viven en el almacén de blobs (son datos), la
 | Falla la comprobación de actualización (sin conexión, sin release, sin paquete para este instalador) | Silencioso en segundo plano; el «Buscar ahora» manual muestra el error traducido (`Network`, `NotFound`...). |
 | Falla la instalación (p. ej. se cancela la petición de contraseña) | El estado vuelve a `ready`, toast de error; se puede reintentar sin volver a descargar. |
 | Actualizar mientras se exporta un PDF o hay una partida abierta en la mesa | `update_install` devuelve `Busy` (con una partida, `reason: game_open`); la pantalla no lo pide mientras la mesa está abierta: la instalación queda en cola y se hace al salir de la mesa. |
-| Cerrar la ventana con un trabajo, una descarga, una carta sin guardar, un diálogo ocupado, el mazo sin poder guardarse o una partida abierta | `ConfirmClose` pregunta; «Cerrar igualmente» cancela el trabajo, guarda la partida y cierra. |
-| Cerrar la ventana sin nada pendiente | Se vuelca el mazo y la ventana se cierra sin diálogo. |
+| Cerrar la ventana con la bandeja activada | Se esconde sin preguntar; todo sigue. |
+| Cerrar la ventana en un escritorio Linux que no muestra iconos de bandeja | Se cierra como sin bandeja; Ajustes > «Bandeja del sistema» dice por qué. |
+| Salir (o cerrar sin bandeja) con un trabajo, una descarga, una carta sin guardar, un diálogo ocupado, el mazo sin poder guardarse o una partida abierta | `ConfirmClose` pregunta; «Cerrar igualmente» cancela el trabajo, guarda la partida y cierra. |
+| Salir (o cerrar sin bandeja) sin nada pendiente | Se vuelca el mazo y la ventana se cierra sin diálogo. |
 | `destroy()` falla | Toast «No se ha podido cerrar la ventana.». |
 | El tema instalado seleccionado ya no existe | `SyncThemes` restablece Nature. |
 

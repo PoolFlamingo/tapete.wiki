@@ -50,6 +50,10 @@ Los ficheros están bajo `src-tauri/src/commands/`. «Trabajo» significa que el
 | `app_close_seen` | La pantalla recibió la petición de cierre de la ventana y está viva (`confirm-close.tsx` lo llama lo primero). Sin él, `lifecycle.rs` cierra la app por su cuenta a los 4 s ([Ajustes y shell](Ajustes-y-shell)). |
 | `app_fullscreen(enabled)` | Esconde o enseña las barras del sistema de Android. La pantalla ya no la llama: la actividad tiene la app a pantalla completa todo el rato ([Móvil](Móvil)). En escritorio no hace nada (`without_bars_is_ok` toma el `Unsupported` de `android.rs` como «nada que hacer»; cualquier otro error se devuelve). |
 | `app_icon(colors)` | El icono de la app con los colores del tema (`app_icon.rs`): la pantalla los manda cada vez que cambia el tema (`src/lib/live-icon.ts`). |
+| `tray_set(texts)` | El icono de la bandeja del sistema con estos textos del menú, ya traducidos (`TrayTexts`), o sin icono con `null` (`tray.rs`; `features/shell/tray-menu.tsx`). En móvil no hace nada. |
+| `tray_hide` | Esconde la ventana en la bandeja; `false` si no puede (sin icono, o un escritorio que no los muestra) y entonces la pantalla sigue cerrando. |
+| `tray_show` | Trae de vuelta la ventana al frente (para preguntar antes de salir). |
+| `tray_available` | Si este sistema muestra iconos de bandeja; en móvil, nunca. |
 | `app_share_text(text)` | Comparte un texto (un código de partida o un enlace de invitación) con otra app del móvil. El plugin solo comparte ficheros, así que el texto va en `invitation.txt` de la caché y se comparte como `text/plain`. `Unsupported` fuera de Android: la pantalla solo lo ofrece allí. |
 
 **Carpetas para los diálogos** (`folders.rs`)
@@ -457,6 +461,8 @@ La cancelación es cooperativa: no se mata nada; el trabajador comprueba el flag
 | `transfer://receiver`, `transfer://sender`, `transfer://nearby` | `ReceiverState`, `SenderState`, `NearbyDevice[]` | `transfer/` | `features/transfer/state.ts` |
 | `transfer://images-progress` / `transfer://images-done` | `ImagesProgress` / `ImagesDone` | `transfer_complete` | `features/transfer/images.ts` |
 | `link://incoming` | `IncomingLink` (`join` + código, o `friend` + código) | `deep_link.rs`, cuando un enlace `tapete://` o `proxybuilder://` llega a la app ya abierta | `features/friends/links.ts` (`useIncomingLinks`) |
+| `tray://view` | `TrayView` (`table`, `library`, `deck`, `design`, `search`) | `tray.rs`, una pestaña elegida en el menú de la bandeja | `features/shell/tray-menu.tsx` (va a ella) |
+| `tray://exit` | ninguno | `tray.rs`, «Salir de Tapete» en el menú de la bandeja | `features/shell/confirm-close.tsx` (guarda, pregunta si hace falta y cierra) |
 | `friends://state` | `FriendsState` (todo lo de amigos) | `friends/sync_now.rs::publish` tras cada sincronización, y tras `friends_disable` o importar una identidad | `stores/friends-store.ts` |
 | `friends://messages` | `string[]` (las claves de los amigos que escribieron) | `friends/sync_now.rs` cuando una sincronización trae mensajes nuevos | `features/friends/conversation.tsx` (recarga la conversación abierta) |
 

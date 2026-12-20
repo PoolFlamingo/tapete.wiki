@@ -50,6 +50,10 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 | `app_close_seen` | The screen received the window's close request and is alive (`confirm-close.tsx` calls it first thing). Without it, `lifecycle.rs` closes the app by itself after 4 s ([Settings and Shell](Settings-and-Shell)). |
 | `app_fullscreen(enabled)` | Hides or shows Android's system bars. The screen no longer calls it: the activity keeps the app full screen all the time ([Mobile](Mobile)). On desktop it does nothing (`Unsupported` from `android.rs` is taken as "nothing to do" by `without_bars_is_ok`; any other error is returned). |
 | `app_icon(colors)` | The app icon with the theme's colours (`app_icon.rs`): the screen sends them every time the theme changes (`src/lib/live-icon.ts`). |
+| `tray_set(texts)` | The system tray icon with these menu texts, already translated (`TrayTexts`), or no icon with `null` (`tray.rs`; `features/shell/tray-menu.tsx`). On mobile it does nothing. |
+| `tray_hide` | Hides the window in the tray; `false` if it cannot (no icon, or a desktop that shows none) and then the screen goes on closing. |
+| `tray_show` | Brings the window back and to the front (to ask before exiting). |
+| `tray_available` | Whether this system shows tray icons; on mobile, never. |
 | `app_share_text(text)` | Shares a text (a game code or invitation link) with another phone app. The plugin only shares files, so the text goes into `invitation.txt` in the cache and is shared as `text/plain`. `Unsupported` outside Android: the screen only offers it there. |
 
 **Folders for dialogs** (`folders.rs`)
@@ -457,6 +461,8 @@ Cancellation is cooperative: nothing is killed; the worker checks the flag. Both
 | `transfer://receiver`, `transfer://sender`, `transfer://nearby` | `ReceiverState`, `SenderState`, `NearbyDevice[]` | `transfer/` | `features/transfer/state.ts` |
 | `transfer://images-progress` / `transfer://images-done` | `ImagesProgress` / `ImagesDone` | `transfer_complete` | `features/transfer/images.ts` |
 | `link://incoming` | `IncomingLink` (`join` + code, or `friend` + code) | `deep_link.rs`, when a `tapete://` or `proxybuilder://` link reaches the running app | `features/friends/links.ts` (`useIncomingLinks`) |
+| `tray://view` | `TrayView` (`table`, `library`, `deck`, `design`, `search`) | `tray.rs`, a tab chosen in the tray menu | `features/shell/tray-menu.tsx` (goes to it) |
+| `tray://exit` | none | `tray.rs`, "Exit Tapete" in the tray menu | `features/shell/confirm-close.tsx` (saves, asks if needed and closes) |
 | `friends://state` | `FriendsState` (the whole friends state) | `friends/sync_now.rs::publish` after each sync, and after `friends_disable` or an identity import | `stores/friends-store.ts` |
 | `friends://messages` | `string[]` (keys of the friends who wrote) | `friends/sync_now.rs` when a sync brought new messages | `features/friends/conversation.tsx` (reloads the open conversation) |
 

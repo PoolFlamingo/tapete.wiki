@@ -198,7 +198,7 @@ Tres ficheros, todos para la ventana `main`. `default.json` (todas las plataform
 | `tauri-plugin-opener` | Rust (`OpenerExt` en `commands/export.rs`, `commands/themes.rs`) | Abrir ficheros exportados, mostrarlos en su carpeta, abrir la página de la comunidad de tweakcn |
 | `tauri-plugin-updater` | Solo Rust (`updater.rs`) | Comprobar, descargar, verificar la firma, instalar |
 | `tauri-plugin-deep-link` | Solo Rust (`deep_link.rs`, montado en `lib.rs`) | Enlaces de invitación `proxybuilder://` y `tapete://`, también en Android (sección `mobile` de la configuración); sin entrada en las capacidades porque la pantalla nunca lo llama |
-| `tauri-plugin-single-instance` (escritorio, feature `deep-link`) | Solo Rust (`lib.rs`), no con `TAPETE_PERFIL` | Un segundo arranque pasa sus argumentos (el enlace) a la app abierta |
+| `tauri-plugin-single-instance` (escritorio, feature `deep-link`) | Solo Rust (`lib.rs`), no con `TAPETE_PERFIL` | Un segundo arranque pasa sus argumentos (el enlace) a la app abierta y trae su ventana al frente (puede estar escondida en la bandeja) |
 | `tauri-plugin-window-state` (escritorio) | Plugin + `save_window_state` de Rust | Recordar tamaño, posición, maximizada; nunca la visibilidad |
 
 Otras dependencias de plataforma: `gtk` en Linux y `arboard` en el resto, ambas para leer la imagen del portapapeles desde Rust (`design/clipboard.rs`; WebKitGTK rechaza `navigator.clipboard.read()` en el webview).
@@ -208,7 +208,7 @@ Otras dependencias de plataforma: `gtk` en Linux y `arboard` en el resto, ambas 
 - `[profile.dev] debug = "line-tables-only"`, `split-debuginfo = "packed"`, dependencias con `debug = false`: mantiene `target/` pequeño.
 - `[profile.dev.package."*"] opt-level = 2`: las dependencias (image, resize, PDF) se compilan optimizadas incluso en desarrollo, porque el procesado de imagen sin optimizar vuelve inutilizable la vista previa bajo `pnpm tauri dev`.
 - `reqwest` usa `rustls` con `default-features = false`; el CI falla si aparece OpenSSL en `cargo tree`.
-- Dependencias según el destino: single-instance y window-state solo fuera de Android e iOS; `gtk` en Linux y `arboard` en Windows y macOS (imagen del portapapeles: un móvil no la tiene); `webpki-root-certs`, `webpki-roots` y `barcode-scanner` solo en móvil.
+- Dependencias según el destino: single-instance, window-state y la feature `tray-icon` de Tauri solo fuera de Android e iOS; `libloading` en Linux (para buscar la biblioteca de la bandeja antes de usarla); `gtk` en Linux y `arboard` en Windows y macOS (imagen del portapapeles: un móvil no la tiene); `webpki-root-certs`, `webpki-roots` y `barcode-scanner` solo en móvil.
 - `local-update` es la única feature de Cargo, no hay ninguna por defecto y nunca se activa en el CI ni en una release (un test de `updater.rs` lee `Cargo.toml`, los dos workflows y `package.json` para asegurarlo): véase [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas).
 - Dependencias de la mesa de juego: `getrandom` (la semilla de cada partida, de la entropía del sistema), `regex` (el «+N/+N» fijo de auras y equipos) y `flate2` con el motor `zlib-rs` (la partida guardada; el mismo zlib-rs que ya trae `zip`).
 
@@ -235,6 +235,7 @@ Otras dependencias de plataforma: `gtk` en Linux y `arboard` en el resto, ambas 
 | `updater.rs` | Envoltorio del actualizador (instaladores de escritorio y el APK de Android) | [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas) |
 | `tls.rs` | El TLS de cada plataforma, el único sitio que crea un cliente HTTP o un verificador | esta página, «Android y la capa móvil» |
 | `lifecycle.rs` | Ciclo de vida de Android (guardar al irse, reconectar al volver) y, en escritorio, el vigilante del cierre | esta página |
+| `tray.rs` | La bandeja del sistema: icono con el color del tema, menú, esconder y mostrar la ventana (escritorio) | [Ajustes y shell](Ajustes-y-shell) |
 | `webkit_env.rs` | El entorno de WebKitGTK antes de arrancar: con el driver de NVIDIA, Skia pinta en la CPU | esta página |
 | `android.rs` y `plugins/android-extra/` | El contrato con el plugin de Kotlin: compartir, instalar un APK, pantalla, multicast, nombres, ficheros abiertos desde fuera | esta página |
 | `file_access.rs`, `open_file.rs`, `commands/file_access.rs` | Ficheros elegidos como ruta o `content://`; abrir un `.tapdeck` desde otra app; compartir | [IPC y manejo de errores](IPC-y-manejo-de-errores), [Exportación](Exportación) |

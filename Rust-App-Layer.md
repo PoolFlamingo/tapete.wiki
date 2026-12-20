@@ -198,7 +198,7 @@ Three files, all for window `main`. `default.json` (every platform) grants only:
 | `tauri-plugin-opener` | Rust (`OpenerExt` in `commands/export.rs`, `commands/themes.rs`) | Open exported files, reveal in folder, open the tweakcn community page |
 | `tauri-plugin-updater` | Rust only (`updater.rs`) | Check, download, verify signature, install |
 | `tauri-plugin-deep-link` | Rust only (`deep_link.rs`, set up in `lib.rs`) | `proxybuilder://` and `tapete://` invitation links, also on Android (`mobile` section of the configuration); no capability entry because the screen never calls it |
-| `tauri-plugin-single-instance` (desktop, feature `deep-link`) | Rust only (`lib.rs`), not with `TAPETE_PERFIL` | A second launch hands its arguments (the link) to the open app |
+| `tauri-plugin-single-instance` (desktop, feature `deep-link`) | Rust only (`lib.rs`), not with `TAPETE_PERFIL` | A second launch hands its arguments (the link) to the open app and brings its window to the front (it may be hidden in the tray) |
 | `tauri-plugin-window-state` (desktop) | Plugin + Rust `save_window_state` | Remember size, position, maximised; never visibility |
 
 Other platform dependencies: `gtk` on Linux and `arboard` elsewhere, both for reading the clipboard image from Rust (`design/clipboard.rs`; WebKitGTK refuses `navigator.clipboard.read()` for the web view).
@@ -208,7 +208,7 @@ Other platform dependencies: `gtk` on Linux and `arboard` elsewhere, both for re
 - `[profile.dev] debug = "line-tables-only"`, `split-debuginfo = "packed"`, dependencies with `debug = false`: keeps `target/` small.
 - `[profile.dev.package."*"] opt-level = 2`: dependencies (image, resize, PDF) compile optimised even in dev because unoptimised image processing makes the preview unusable under `pnpm tauri dev`.
 - `reqwest` uses `rustls` with `default-features = false`; CI fails if OpenSSL appears in `cargo tree`.
-- Target-specific dependencies: single-instance and window-state only outside Android and iOS; `gtk` on Linux and `arboard` on Windows and macOS (clipboard image: a phone has none); `webpki-root-certs`, `webpki-roots` and `barcode-scanner` only on mobile.
+- Target-specific dependencies: single-instance, window-state and Tauri's `tray-icon` feature only outside Android and iOS; `libloading` on Linux (to look for the tray library before using it); `gtk` on Linux and `arboard` on Windows and macOS (clipboard image: a phone has none); `webpki-root-certs`, `webpki-roots` and `barcode-scanner` only on mobile.
 - `local-update` is the only Cargo feature, there is no default feature and it is never turned on in CI or in a release (a test in `updater.rs` reads `Cargo.toml`, both workflows and `package.json` to be sure): see [Releases and Auto Updates](Releases-and-Auto-Updates).
 - Game table dependencies: `getrandom` (the seed of each game, from system entropy), `regex` (the fixed «+N/+N» of auras and equipment) and `flate2` with the `zlib-rs` backend (the saved game; the same zlib-rs that `zip` already brings).
 
@@ -235,6 +235,7 @@ Other platform dependencies: `gtk` on Linux and `arboard` elsewhere, both for re
 | `updater.rs` | Updater wrapper (desktop installers and the Android APK) | [Releases and Auto Updates](Releases-and-Auto-Updates) |
 | `tls.rs` | The TLS of each platform, the only place that creates an HTTP client or a verifier | this page, "Android and the mobile layer" |
 | `lifecycle.rs` | Android lifecycle (save when leaving, reconnect when back) and, on desktop, the close watchdog | this page |
+| `tray.rs` | The system tray: icon in the theme colour, menu, hiding and showing the window (desktop) | [Settings and Shell](Settings-and-Shell) |
 | `webkit_env.rs` | WebKitGTK's environment before it starts: with the NVIDIA driver, Skia paints on the CPU | this page |
 | `android.rs` and `plugins/android-extra/` | The contract with the Kotlin plugin: share, install an APK, screen, multicast, names, files opened from outside | this page |
 | `file_access.rs`, `open_file.rs`, `commands/file_access.rs` | Chosen files as paths or `content://`; opening a `.tapdeck` from another app; sharing | [IPC and Error Handling](IPC-and-Error-Handling#paths-and-content-uris), [Export](Export) |

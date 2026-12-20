@@ -13,6 +13,7 @@ Code: `src/features/shell/` and `src/features/settings/`.
 | `app-shell.tsx` | `AppShell`: header + main area; `DeckName` (inline deck-name input); mounts `<Tutorial />` and calls `useInitialTutorial()` ([Tutorials](Tutorials)); mounts `<ConfirmClose />`; `changeView` asks before leaving Design with an unsaved card (below); `useIncomingLinks` (`src/features/friends/links.ts`) switches to Play when a game link `tapete://unirse/<code>` (or `proxybuilder://unirse/<code>`) arrives and is accepted (it is refused with a toast while a game is running; [Online Play](Online-Play)), and opens "Friends" with the code filled in for a `tapete://amigo/<code>` link ([Friends and Messages](Friends-and-Messages)). |
 | `scroll-per-view.ts` | `useScrollPerView(view, root)`: remembers the scroll of each view and puts it back when returning (below). |
 | `confirm-close.tsx` | `ConfirmClose`: the guard that asks before the window closes when something would be lost (below). |
+| `tray-menu.tsx` | `TrayMenu`: gives Rust the texts of the system tray menu and goes to the tab chosen in it (below). |
 | `use-initial-deck.ts` | `useInitialDeck()`: boot of deck, autosave, plan, undo/redo keys. |
 | `save-indicator.tsx` | `SaveIndicator`: "Saved / Saving... / Unsaved / Couldn't save" (the last one is a button that retries). `compact` (phone): only the icon; the text stays for the screen reader. |
 | `auto-update.tsx` | Auto-update loop, update toasts, `UpdateButton`, `UpdateDot`, `useSettingsNotice`. |
@@ -107,8 +108,12 @@ flowchart TD
     A["Close requested"] --> S["app_close_seen: the screen is alive"]
     S --> B{"Dialog already open?"}
     B -->|"yes"| C["preventDefault, nothing else"]
-    B -->|"no"| D["saveNow(): flush the deck"]
-    D --> E["pendingItems(unsavedDeck) in lib/close-guard.ts"]
+    B -->|"no"| D["saveNow(): flush the deck, then the game"]
+    D --> T{"tray_hide"}
+    T -->|"true"| U["preventDefault: the window is hidden, the app stays in the tray"]
+    T -->|"false: setting off, or no tray"| E["pendingItems(unsavedDeck) in lib/close-guard.ts"]
+    X["Exit Tapete in the tray menu: tray://exit"] --> S2["app_close_seen, flush the deck and the game"]
+    S2 --> E
     E --> F{"hasPendingWork?"}
     F -->|"no"| G["return without preventDefault: Tauri's wrapper calls destroy(), window closes"]
     F -->|"yes"| H["preventDefault + ConfirmDialog: Close Tapete?"]
@@ -123,13 +128,29 @@ Decisions and invariants:
 - **The deck is flushed first.** Autosave waits 800 ms after the last change ([State Stores](State-Stores)), so a change made right before closing used to be lost. `saveNow()` runs on every close request; if it throws, "the deck could not be saved" becomes one more reason to ask (`pendingItems(true)`).
 - **Reasons** (`src/lib/close-guard.ts`, `pendingItems()` / `hasPendingWork()`; each is a field of `PendingWork`, and the dialog lists only those that apply): a long job (`useJob.current`, with its phase text: resolve, export, design language), an update downloading or installing (`useUpdate.step` is `downloading` or `installing`; an update that is merely available or ready does not count), an open dialog with a running process or unsaved typing (`lib/open-dialogs.ts`, below), the card being designed with unsaved changes (`useEditing.pending`), the deck failing to save, and a game open on the table (`useTable.isActive`, reason "There's a game on the table: it will be saved and you can resume it when you come back.").
 - **The game is saved on every close request.** Right after flushing the deck, the handler calls `save()` of `src/features/table/connection.ts` (`table_save`), and "Close anyway" calls it again before `destroy()`. An open game still counts as a reason so the user knows it will be waiting in "Play" ([Game Table](Game-Table)).
-- **With no reason the dialog never appears.** The handler returns without `preventDefault()` and the window closes as usual.
+- **With no reason the dialog never appears.** Without a tray, the handler returns without `preventDefault()` and the window closes as usual.
 - **"Close anyway"** is destructive: it cancels the running job through `cancelJob()` (`export_cancel` or `job_cancel`), tries to save the deck once more and calls `destroy()`. Exports write atomically, so closing in the middle of an export never leaves a half-written PDF under its final name. If `destroy()` fails, a toast says the window could not be closed.
 - **A second close attempt while the dialog is open is ignored** (`isOpen` ref): it is `preventDefault`ed and no second dialog stacks up.
 - **Outside Tauri** (the view opened in a plain browser during development) `getCurrentWindow()` throws and is caught: there is no window to guard.
 - 🛑 **`destroy()` needs a permission.** With a JavaScript `onCloseRequested` listener Tauri no longer closes the window by itself; the wrapper (or the handler) calls `destroy()`. That command is `core:window:allow-destroy`, which is **not** part of `core:default` / `core:window:default`, so `src-tauri/capabilities/default.json` lists it explicitly (see [Rust App Layer](Rust-App-Layer)). Without it the window could not be closed at all; the build validates the identifier.
 - **The updater is not blocked by this guard.** "Restart and update" saves the deck itself (`saveNow()`) and restarts from Rust (`request_restart`), which does not go through the window close request. Inferred: from Tauri's behaviour; not exercised end to end.
 - **Not covered.** Inferred: on macOS, Cmd+Q or "Quit" from the Dock may not emit a window close request, so the guard may not run there.
+
+### System tray (`src-tauri/src/tray.rs`, `tray-menu.tsx`)
+
+Desktop only. Closing the window leaves the app in the system tray (Settings > "System tray", `closeToTray`, **on by default**). With the setting off there is no icon and closing closes.
+
+The icon's menu: "Open Tapete" (the window as it was left, on the same screen), one entry per tab (Play, Library, Deck, Design, Search) and "Exit Tapete". On Windows and macOS a left click opens the window and a right click the menu; on Linux the indicator gives no clicks to the app, so both buttons open the menu.
+
+- **The screen decides, Rust does.** `TrayMenu` sends the translated texts with `tray_set` at startup and whenever the language or the setting changes (`null` removes the icon): Rust writes no prose. A tab chosen in the menu shows the window and arrives as `tray://view`; it goes through `changeView`, so leaving Design with an unsaved card still asks.
+- **Hiding never asks.** Nothing is interrupted: jobs, downloads, the game (also an online one) and the friends' messages go on. The deck and the game are saved all the same.
+- **"Exit Tapete" is a real close**: `tray://exit` reaches `ConfirmClose`, which saves and, if something would be lost, brings the window back and asks. It starts the same watchdog as a close, so a hung screen cannot prevent leaving.
+- 🛑 **On Linux the window is only hidden if somebody shows the icon.** `tray::available` asks the session bus whether a StatusNotifier host is registered (the panel, or the GNOME extension), again on every close; without one the app closes as before instead of being left running with no way to reach it, and Settings says so. The indicator library is loaded at run time and panics if it is missing, so it is looked for first; the `.deb` and `.rpm` depend on it.
+- **Opening the app again** brings back the hidden window (the single-instance plugin), and on macOS so does the Dock icon (`RunEvent::Reopen`).
+- **The window comes back where it was.** On X11, hiding a window gives a false move (it loses its frame) that the window-state plugin takes for real. So `tray::hide` saves the state first, `tray::show` puts the position back, and `tray::on_exit` restores that file if the app ends while hidden. For the same reason, "Exit Tapete" with the window visible saves the state before closing: the plugin only looks at whether it is maximised on a close request.
+- **On macOS** a full-screen window leaves full screen before hiding; otherwise its space would stay there, black.
+- **The colour** is that of the theme, like the rest of the app icons (see "App icon in the theme colour").
+- **Once created, the icon is only hidden and shown**, never created twice: on Linux a second indicator with the same name does not register.
 
 ### Dialogs that declare their state (`src/lib/open-dialogs.ts`)
 
@@ -166,7 +187,7 @@ Decision: the window is created **hidden** with a dark background colour and sho
 
 ### App icon in the theme colour (`lib/live-icon.ts`, `src-tauri/src/app_icon.rs`)
 
-Desktop only. The app icon (window, menus, shortcuts, Dock) follows the theme like the `<Logo>` of the top bar (which mixes the theme's primary into the felt).
+Desktop only. The app icon (window, system tray, menus, shortcuts, Dock) follows the theme like the `<Logo>` of the top bar (which mixes the theme's primary into the felt).
 
 - **Screen** (`startLiveIcon`, started from `main.tsx` on desktop): a `MutationObserver` on `<html>` (`class`, `data-theme`, `data-skin`, `style`) and the system dark-mode query, debounced 250 ms, read the four colours of the logo (`themeColors`: `color-mix(in oklab, var(--primary) 80 % / 55 % / 35 %, black)` for the felt gradient and 8 % on white for the card), normalised to `#rrggbb` through a 1×1 canvas (whatever `getComputedStyle` returns; a colour the canvas cannot parse sends nothing rather than a black icon), and send them with `app_icon` only when they change.
 - **Rust** (`app_icon::apply`): `tapete_core::icon::paint` swaps those colours into `icons/logo.svg` (through placeholders, so a new colour equal to an old one is not swapped twice) and renders it with resvg; the 256 px result goes to every window (`set_icon`: the taskbar on Windows and on Linux desktops that use the window icon). The colours are stored in `app_settings` (`app.icon`; `app.icono` before migration 0014) and `app_icon::apply_at_startup` sets them in `setup`, before the hidden window is shown, so a restart opens with the right colour.
@@ -186,6 +207,7 @@ Body, top to bottom:
 |---|---|---|---|
 | Language | `LanguagePicker` (`src/components/language-picker.tsx`): a `Select` with each language's flag and its own name, over the 15 languages of `LANGUAGES` (`src/lib/languages.ts`) | Interface language, no reload. The new dictionary is loaded first and the switch happens when it arrives, so the screen never shows half-translated text. | `localStorage["tapete.lang"]`; see [Internationalization](Internationalization). |
 | Updates | `Updates` (`updates.tsx`) | Check now, download, restart; the auto-update switch. | Switch: `useUi().autoUpdate` in `tapete.preferencias`. State machine in memory. |
+| System tray (desktop) | `TraySettings` (`tray.tsx`) | Whether closing the window leaves the app in the tray; a notice if this desktop shows no tray icons (`tray_available`). | `useUi().closeToTray` in `tapete.preferencias`. |
 | Names in other languages | `LanguageNames` (`language-names.tsx`) | Optional download of the MTGJSON name index. | On disk by Rust (see below). |
 | Appearance | `Appearance` (`appearance.tsx`) | Mode, scale, smooth scroll, skin, filigree, background, material, effects, colour theme, "More themes...". | `localStorage` keys listed in [Themes and Skins](Themes-and-Skins). |
 | Game table ("Game table", closed at first) | `TableSettings` (`table.tsx`) | Six groups, below. | `useUi().table` in `tapete.preferencias`, except the dice look (Rust) and the online identity (Rust); see [Game Table](Game-Table). |
@@ -254,6 +276,7 @@ The toast strings read the current language through a ref (`texts.current = lang
 | Theme, mode, skin, background, material, blur, noise, shadow, scale, flags, smooth scroll | Settings > Appearance | `localStorage` `tapete.theme` / `.mode` / `.skin` / `.bg` / `.material` / `.blur` / `.noise` / `.shadow` / `.scale` / `.fxSidebar` / `.heraFiligree` / `.smoothScroll` |
 | Installed tweakcn themes | Settings > More themes | Rust files under the app data folder `themes/`, mirrored in `tapete.temasInstalados` |
 | Auto-update | Settings > Updates | `useUi().autoUpdate` (`tapete.preferencias`) |
+| Close to the system tray | Settings > System tray (desktop) | `useUi().closeToTray` (`tapete.preferencias`) |
 | Game table settings | Settings > Mesa de juego | `useUi().table` (`tapete.preferencias`) |
 | Dice and coin look | Settings > Mesa de juego > "Dice and coins" | Rust `app_settings` key `table.dice` (own image in the blob store) |
 | Game table player name | Play tab entrance | `localStorage` `tapete.mesa.nombre` |
@@ -303,8 +326,10 @@ Rationale: deck images live in the blob store (they are data), the cache only ho
 | Update check fails (offline, no release, no package for this installer) | Silent in the background; manual "Check now" shows the mapped error (`Network`, `NotFound`...). |
 | Install fails (e.g. password prompt cancelled) | State returns to `ready`, error toast; can retry without re-downloading. |
 | Update while a PDF export runs or a game is open on the table | `update_install` returns `Busy` (with a game, `reason: game_open`); the screen does not ask while the table is open: the install is queued and runs on leaving the table. |
-| Closing the window with a job, a download, an unsaved card, a busy dialog, a failed deck save or a game open | `ConfirmClose` asks; "Close anyway" cancels the job, saves the game and closes. |
-| Closing the window with nothing pending | The deck is flushed and the window closes without a dialog. |
+| Closing the window with the tray on | It is hidden without asking; everything goes on. |
+| Closing the window on a Linux desktop that shows no tray icons | It closes as without a tray; Settings > "System tray" says why. |
+| Exiting (or closing without a tray) with a job, a download, an unsaved card, a busy dialog, a failed deck save or a game open | `ConfirmClose` asks; "Close anyway" cancels the job, saves the game and closes. |
+| Exiting (or closing without a tray) with nothing pending | The deck is flushed and the window closes without a dialog. |
 | `destroy()` fails | Toast "The window could not be closed." |
 | Selected installed theme no longer exists | `SyncThemes` resets to Nature. |
 

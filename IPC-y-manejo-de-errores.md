@@ -254,8 +254,9 @@ Los ficheros están bajo `src-tauri/src/commands/`. «Trabajo» significa que el
 | `table_scryfall_origin` | Un `CardOrigin` para una carta o ficha de Scryfall que no está en el deck (baja sus imágenes). |
 | `table_sparring_card` | El `CardOrigin` de una de las cartas del rival fantasma del sparring, por su nombre (solo nombres de su lista; si no, `InvalidInput`). |
 | `table_originals` | Pone en marcha «Originales en mi idioma»: para las cartas con vínculo a Scryfall que se le dan (≤ 1.000) busca la impresión en el idioma de la interfaz y contesta cada una por `table://originals`. Solo pantalla. |
-| `table_lists` | `DeckGameLists { lists, counted }` de un deck: sus listas para jugar y cuántas cartas cuentan sin lista. |
+| `table_lists` | `DeckGameLists { lists, counted, missing }` de un deck: sus listas para jugar, cuántas cartas cuentan sin lista y los nombres de la lista que no se encontraron. |
 | `table_list_cards` | Las copias elegibles del deck con sus datos (`ListCard`, de Scryfall o del diseño) para el editor. |
+| `deck_missing_note` | Apunta las líneas que una carga no encontró, en vez de las de antes (`replace`) o detrás de ellas; sin líneas y con `replace`, las olvida. |
 | `table_list_check` | Los `ListWarning[]` de una lista para un formato (avisos o que impiden, véase [Mesa de juego](Mesa-de-juego)). |
 | `table_list_save` / `table_list_delete` | Guarda (crea o sustituye; la devuelve con su id) o borra una lista para jugar. `table_start` rechaza un deck que necesita lista y no la tiene (`InvalidInput`, `reason: missing_list`) o una lista que no vale (`reason: list`). |
 | `table_playmat_get` / `table_playmat_set` / `table_playmat_settings` | El tapete de un deck (`deck: null` = el general): leerlo, ponerlo o quitarlo, cambiar solo el velo y el desenfoque. Los dos comandos que lo cambian reciben `look: PlaymatLook` (`veil`, `blur`, `veilRadius`, `blurRadius`), que Rust mete en su rango. |

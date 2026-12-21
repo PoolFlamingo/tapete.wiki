@@ -254,8 +254,9 @@ Files are under `src-tauri/src/commands/`. "Job" means the command returns a job
 | `table_scryfall_origin` | An `CardOrigin` for a Scryfall card or token not in the deck (downloads its images). |
 | `table_sparring_card` | The `CardOrigin` of one of the sparring phantom's cards, by name (only names in its pool; `InvalidInput` otherwise). |
 | `table_originals` | Starts "Originals in my language": for the given Scryfall-linked cards (≤ 1,000) looks up the printing in the interface language and answers each through `table://originals`. Screen only. |
-| `table_lists` | `DeckGameLists { lists, counted }` of a deck: its game lists and how many cards count without one. |
+| `table_lists` | `DeckGameLists { lists, counted, missing }` of a deck: its game lists, how many cards count without one and the names of the list that were not found. |
 | `table_list_cards` | The deck's eligible copies with their data (`ListCard`, from Scryfall or the design) for the editor. |
+| `deck_missing_note` | Notes the lines a load did not find, instead of the earlier ones (`replace`) or after them; with no lines and `replace`, forgets them. |
 | `table_list_check` | `ListWarning[]` of a list for a format (only warnings or blocking ones, see [Game Table](Game-Table)). |
 | `table_list_save` / `table_list_delete` | Save (create or replace; returns it with its id) or delete a game list. `table_start` refuses a deck that needs a list and has none (`InvalidInput`, `reason: missing_list`) or a list that is not valid (`reason: list`). |
 | `table_playmat_get` / `table_playmat_set` / `table_playmat_settings` | The mat of a deck (`deck: null` = the general one): read, set or remove, change only veil and blur. Both setting commands take `look: PlaymatLook` (`veil`, `blur`, `veilRadius`, `blurRadius`), clamped by Rust. |

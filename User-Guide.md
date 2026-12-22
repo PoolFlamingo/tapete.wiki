@@ -329,11 +329,11 @@ Almost everything has a key: T taps, G graveyard, H hand, E exile, C counter; ov
 
 **Your game is kept.** Switching to another tab leaves the game open; leaving the table asks whether to end it or keep it for later; closing the app saves it. Next time, the Play tab offers "Resume the game". While a game is open the app does not install updates (it would restart in the middle of the game).
 
-Settings › "Game table" adjusts card size, the large view, image quality, how dice and coins are drawn (3D with physics, a light 3D, 2D or automatic; the result is always the one the app decided, the animation only shows it), the look of your dice and coin (colour, number colour, finish, an image of your own, the coin's metal, with a sample to try) and their sound, the sounds of the cards, the turn and the chat (each with its own switch), animations, shadows, an optional 3D effect (off by default: a dragged card lifts off the mat with its shadow and tilts just slightly as you move it, and your hand leans back a little, with depth), a frame counter and a performance mode (if the table runs slowly for two minutes, the app offers it). See [Game Table](Game-Table).
+Settings › "Game table" adjusts card size, the large view, image quality, how dice and coins are drawn (3D with physics, a light 3D, 2D or automatic; the result is always the one the app decided, the animation only shows it), the look of your dice and coin (colour, number colour, finish, an image of your own, the coin's metal, with a sample to try) and their sound, the sounds of the cards, the turn and the chat (each with its own switch), animations, shadows, a 3D effect you can turn off (a dragged card lifts off the mat with its shadow and tilts just slightly as you move it, and your hand leans back a little, with depth), a frame counter and a performance mode (if the table runs slowly for two minutes, the app offers it). See [Game Table](Game-Table).
 
 ## Settings
 
-The gear opens a dialog (`src/features/settings/settings-dialog.tsx`, `SettingsDialog`) with seven cards, top to bottom:
+The gear opens a dialog (`src/features/settings/settings-dialog.tsx`, `SettingsDialog`) with nine cards, top to bottom:
 
 | Section | Component | What it does |
 |---|---|---|
@@ -345,6 +345,7 @@ The gear opens a dialog (`src/features/settings/settings-dialog.tsx`, `SettingsD
 | Game table | `settings/table.tsx` (`TableSettings`) | Play: offer what a card gives when it enters, show the phantom's life, hold the button to open the card menu. Board: size of battlefield cards, size of the large view, status panel, 3D effect and how strong it is (four levels). Performance: image quality, dice and coins, reduce animations, shadows, frame counter, "Performance mode (everything at minimum)". See [Game Table](Game-Table). |
 | Frame packs | `settings/frame-packs.tsx` (`FramePackSettings`) | The downloadable frame packs (the "Original" ones and those from the packs repository, such as Balatro), each with its download button, and the extra content of the ones already downloaded. It is the fixed place for them on every form factor. See [Frame Packs](Frame-Packs). |
 | Storage | `settings/storage.tsx` (`StorageSettings`) | How much the thumbnail cache takes, with "Clear thumbnail cache" (they are generated again when seen; deck images are not touched), and "Free up space" (images no deck uses any more). |
+| About | `settings/about.tsx` (`AboutSettings`) | "Support Tapete" opens a page of the Tapete website in the browser with the ways to help. Tapete is free and stays that way: helping unlocks nothing. |
 
 **"More themes…"** in Appearance opens `settings/tweakcn-themes.tsx`, with the tweakcn community gallery inside: open a theme there, press its share button and paste anywhere in the dialog (Ctrl+V), or paste any tweakcn link or theme id in the field, and Rust (`src-tauri/src/themes.rs`) downloads it, converts it to CSS, and downloads its Google Fonts to the app data folder. Installed themes are appended to the theme list at startup. See [Themes and Skins](Themes-and-Skins).
 

@@ -126,6 +126,8 @@ Non-`ui` shared components:
 | `src/components/load-state.tsx` | `LoadState`: what a list shows while it loads (a spinner and "Loading…") or when it failed (`message(error)` and "Retry"); it takes the height through `className` so the content that replaces it does not make the dialog jump. Used by the game history lists. |
 | `src/lib/use-busy.ts` | `useBusy()` → `[busy, wrap]`: for buttons that start something slow (create or enter a room, invite, start). `wrap(f)` sets `busy` while `f` runs and ignores a new call until it ends, so a double click does not do it twice. |
 | `src/components/error-boundary.tsx` | Class error boundary with "Back" / "Reload window". Tells the user decks are safe in the local library. |
+| `src/components/stacking-toggle-group.tsx` | `StackingToggleGroup`: a `ToggleGroup` for options with long texts, in one row if they fit and otherwise in a column (below). |
+| `src/components/sliding-tabs.tsx` | `SlidingTabs`: the highlight of the chosen tab slides from the previous one, in every segmented control and tab bar (below). |
 | `src/components/native-tooltips.tsx` | Runtime net for native `title` (below). |
 | `src/components/smooth-scroll-client.tsx` | Mounts `SmoothScroll` according to the "Smooth scroll" setting. |
 | `src/components/theme-provider.tsx`, `language-provider.tsx` | Inherited providers; see [Themes and Skins](Themes-and-Skins) and [Internationalization](Internationalization). |
@@ -144,6 +146,27 @@ Non-`ui` shared components:
 Closing because a job *finished* (the action calls `onClose`) is parent state, not a user exit, so it never prompts.
 
 The exit protocol only covers closing **one dialog**. Closing the **whole app** is a separate guard (`ConfirmClose`, [Settings and Shell](Settings-and-Shell)) that needs to know which open dialogs have a running process or unsaved typing. `DialogContent` cannot report that itself: `src/components/ui/` files are read-only (inherited, not edited), so each dialog that cares declares it with `useCloseGuardState({ inProgress, unsaved })` from `src/lib/open-dialogs.ts`, passing the same values it gives `DialogContent` as `busy` / `unsavedChanges`. Convention for a new dialog with a long process or its own unsaved state: pass both to `DialogContent` and call the hook in the component that renders it.
+
+### The highlight that slides between tabs
+
+`SlidingTabs` is mounted once in `main.tsx` and draws nothing by itself. A `MutationObserver` on `aria-checked` and `aria-selected` sees one tab turn off and another turn on in the same change, before it is painted, so every `ToggleGroup` and `TabsList` gets the effect without any code of its own and `components/ui/` stays untouched. A tab bar written by hand asks for it with `data-sliding-tabs` on its group (the deck's tabs on the phone).
+
+- **A lit copy, clipped.** While it slides (220 ms), a copy of the group with all its tabs lit lies on top, and what is animated is its `clip-path`. Moving a background behind the labels was tried first: a label is then for a moment in the colour of the wrong background and cannot be read. With the clip, each letter changes colour where the edge passes.
+- **Shape.** In a joined group only the ends are rounded, so on its way the highlight is rounded on all four corners (`cornersOnTheWay`) and takes the shape of the new tab on arriving. It fills only the inside of the tab's frame (`filledBox`), and so the last frame matches the state at rest.
+- **At rest there is nothing.** The copy is removed and each tab paints itself with its theme and skin. If the group moves, changes width or goes away meanwhile, the slide ends at once. A new choice half way starts from where the highlight is.
+- **Where it does not slide.** If the two tabs are not in the same row or column (`inLine`), the highlight would cross over others, so text and background fade together instead. Nor in the tabs that are separate buttons, each with its own frame (the life screen and the full hand of the phone). The phone's bottom bar has no background to move: its colour fades.
+- **Less motion.** Nothing moves if the system asks for reduced motion or, at the table, with "Reduce animations".
+
+The geometry (`src/lib/tab-slide.ts`) is pure and has its own tests.
+
+### One row or a column, never two rows
+
+A group of tabs is never split in two rows: a joined control broken in the middle has loose corners and frames and no longer reads as a single choice. Neither a `ToggleGroup` nor a `TabsList` carries `flex-wrap`. Options with long texts use `StackingToggleGroup`: how to send a deck, whether to receive it and what to do with the one already here ([Deck Sharing](Deck-Sharing)).
+
+- **It measures itself.** Whether the options fit depends on the language, on the size each one shows and on the width of the dialog. So on every render, when its width changes and when a font arrives, it is laid out as a row and measured before painting; if something is left out, it gets `data-stacked`. It always measures the row, never what it is showing, so it goes back to a row when there is room.
+- **A column and not a horizontal scroll.** These are decisions: with a scroll, one of the options would be out of sight.
+- **Its width does not depend on its content** (`w-0 min-w-full`). Inside a `ScrollArea`, whose inner `div` is a table, the row would widen its container and would always seem to fit.
+- **The look** is in `index.css`, with `:where` so that a skin keeps ruling over its corners and frame. Hera also lowers the radius of the group in a column.
 
 ## `src/lib` reference
 

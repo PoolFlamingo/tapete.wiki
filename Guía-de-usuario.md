@@ -329,11 +329,11 @@ Casi todo tiene su tecla: T gira, G al cementerio, H a la mano, E al exilio, C c
 
 **Tu partida se guarda.** Cambiar a otra pestaña deja la partida abierta; salir de la mesa pregunta si terminarla o dejarla para luego; cerrar la app la guarda. La próxima vez, la pestaña Jugar ofrece «Seguir la partida». Con una partida abierta la app no instala actualizaciones (se reiniciaría a media partida).
 
-Ajustes › «Mesa de juego» ajusta el tamaño de las cartas, la vista grande, la calidad de las imágenes, cómo se pintan los dados y las monedas (3D con física, 3D ligero, 2D o automático; el resultado siempre es el que decidió la app y la animación solo lo enseña), el aspecto de tus dados y tu moneda (color, color de los números, acabado, una imagen propia, el metal de la moneda, con una muestra para probar) y su sonido, los sonidos de las cartas, del turno y del chat (cada uno con su interruptor), las animaciones, las sombras, un efecto 3D opcional (apagado de fábrica: la carta arrastrada se levanta del tapete con su sombra y se inclina solo un poco al moverla, y tu mano se echa algo hacia atrás, con profundidad), un contador de fotogramas y un modo rendimiento (si la mesa va lenta durante dos minutos, la app lo ofrece). Véase [Mesa de juego](Mesa-de-juego).
+Ajustes › «Mesa de juego» ajusta el tamaño de las cartas, la vista grande, la calidad de las imágenes, cómo se pintan los dados y las monedas (3D con física, 3D ligero, 2D o automático; el resultado siempre es el que decidió la app y la animación solo lo enseña), el aspecto de tus dados y tu moneda (color, color de los números, acabado, una imagen propia, el metal de la moneda, con una muestra para probar) y su sonido, los sonidos de las cartas, del turno y del chat (cada uno con su interruptor), las animaciones, las sombras, un efecto 3D que se puede apagar (la carta arrastrada se levanta del tapete con su sombra y se inclina solo un poco al moverla, y tu mano se echa algo hacia atrás, con profundidad), un contador de fotogramas y un modo rendimiento (si la mesa va lenta durante dos minutos, la app lo ofrece). Véase [Mesa de juego](Mesa-de-juego).
 
 ## Ajustes
 
-El engranaje abre un diálogo (`src/features/settings/settings-dialog.tsx`, `SettingsDialog`) con siete tarjetas, de arriba abajo:
+El engranaje abre un diálogo (`src/features/settings/settings-dialog.tsx`, `SettingsDialog`) con nueve tarjetas, de arriba abajo:
 
 | Sección | Componente | Qué hace |
 |---|---|---|
@@ -345,6 +345,7 @@ El engranaje abre un diálogo (`src/features/settings/settings-dialog.tsx`, `Set
 | Mesa de juego | `settings/table.tsx` (`TableSettings`) | Jugar: ofrecer lo que da una carta al entrar, ver la vida del fantasma, mantener pulsado para abrir el menú de la carta. Tablero: tamaño de las cartas del campo, tamaño de la vista grande, panel de estado, efecto 3D y cuánto se nota (cuatro niveles). Rendimiento: calidad de las imágenes, dados y monedas, reducir animaciones, sombras, contador de fotogramas, «Modo rendimiento». Véase [Mesa de juego](Mesa-de-juego). |
 | Packs de marcos | `settings/frame-packs.tsx` (`FramePackSettings`) | Los packs de marcos descargables (los «Original» y los del repositorio de packs, como Balatro), cada uno con su botón de descarga, y el contenido extra de los ya bajados. Es su sitio fijo en cualquier formato. Véase [Packs de marcos](Packs-de-marcos). |
 | Almacenamiento | `settings/storage.tsx` (`StorageSettings`) | Lo que ocupa la caché de miniaturas, con «Limpiar caché de miniaturas» (se vuelven a generar al verlas; las imágenes de los mazos no se tocan), y «Liberar espacio» (imágenes que ya no usa ningún mazo). |
+| Acerca de | `settings/about.tsx` (`AboutSettings`) | «Apoyar Tapete» abre en el navegador una página de la web de Tapete con las formas de ayudar. Tapete es gratis y va a seguir así: ayudar no desbloquea nada. |
 
 **«Más temas…»** en Apariencia abre `settings/tweakcn-themes.tsx`, con la galería de la comunidad de tweakcn dentro: abre ahí un tema, pulsa su botón de compartir y pega en cualquier parte del diálogo (Ctrl+V), o pega en el campo cualquier enlace o id de un tema de tweakcn, y Rust (`src-tauri/src/themes.rs`) lo descarga, lo convierte a CSS y descarga sus Google Fonts a la carpeta de datos de la app. Los temas instalados se añaden a la lista de temas al arrancar. Véase [Temas y skins](Temas-y-skins).
 

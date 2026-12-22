@@ -126,6 +126,8 @@ Componentes compartidos que no son de `ui`:
 | `src/components/load-state.tsx` | `LoadState`: lo que enseña una lista mientras carga (un giro y «Cargando…») o si falló (`message(error)` y «Reintentar»); recibe el alto por `className` para que lo que viene después no haga saltar el diálogo. Lo usan las listas del historial de partidas. |
 | `src/lib/use-busy.ts` | `useBusy()` → `[busy, wrap]`: para los botones que lanzan algo lento (crear una sala o entrar, invitar, empezar). `wrap(f)` pone `busy` mientras `f` corre y no hace caso de otra llamada hasta que acaba, así un doble clic no lo hace dos veces. |
 | `src/components/error-boundary.tsx` | Límite de errores como clase, con «Volver» / «Recargar la ventana». Avisa al usuario de que los mazos están a salvo en la biblioteca local. |
+| `src/components/stacking-toggle-group.tsx` | `StackingToggleGroup`: un `ToggleGroup` para opciones con textos largos, en una fila si caben y si no en columna (abajo). |
+| `src/components/sliding-tabs.tsx` | `SlidingTabs`: el resaltado de la pestaña elegida se desliza desde la anterior, en todos los controles segmentados y barras de pestañas (abajo). |
 | `src/components/native-tooltips.tsx` | Red de seguridad en ejecución para el `title` nativo (abajo). |
 | `src/components/smooth-scroll-client.tsx` | Monta `SmoothScroll` según el ajuste «Scroll suave». |
 | `src/components/theme-provider.tsx`, `language-provider.tsx` | Proveedores heredados; véanse [Temas y skins](Temas-y-skins) e [Internacionalización](Internacionalización). |
@@ -144,6 +146,27 @@ Componentes compartidos que no son de `ui`:
 Cerrar porque un trabajo *ha terminado* (la acción llama a `onClose`) es estado del padre, no una salida del usuario, así que nunca pregunta.
 
 El protocolo de salida solo cubre cerrar **un diálogo**. Cerrar **toda la app** es otra guarda (`ConfirmClose`, [Ajustes y shell](Ajustes-y-shell)) que necesita saber qué diálogos abiertos tienen un proceso en marcha o texto sin guardar. `DialogContent` no puede informarlo él mismo: los ficheros de `src/components/ui/` son de solo lectura (heredados, no se editan), así que cada diálogo que lo necesita lo declara con `useCloseGuardState({ inProgress, unsaved })` de `src/lib/open-dialogs.ts`, pasando los mismos valores que da a `DialogContent` como `busy` / `unsavedChanges`. Convención para un diálogo nuevo con un proceso largo o estado propio sin guardar: pasar ambos a `DialogContent` y llamar al hook en el componente que lo pinta.
+
+### El resaltado que se desliza entre pestañas
+
+`SlidingTabs` se monta una sola vez en `main.tsx` y no pinta nada por sí mismo. Un `MutationObserver` sobre `aria-checked` y `aria-selected` ve apagarse una pestaña y encenderse otra en el mismo cambio, antes de que se pinte. Así todos los `ToggleGroup` y `TabsList` tienen el efecto sin código propio y `components/ui/` no se toca. Una barra de pestañas hecha a mano lo pide con `data-sliding-tabs` en su grupo (las pestañas del mazo en el móvil).
+
+- **Una copia encendida y recortada.** Mientras se desliza (220 ms), encima del grupo hay una copia con todas las pestañas encendidas, y lo que se anima es su `clip-path`. Antes se probó a mover un fondo por detrás de los textos: durante un momento el texto queda con el color del fondo equivocado y no se lee. Con el recorte, cada letra cambia de color justo donde pasa el borde.
+- **La forma.** En un grupo unido solo están redondeados los extremos, así que por el camino el resaltado va redondeado por las cuatro esquinas (`cornersOnTheWay`) y al llegar toma la forma de la pestaña nueva. Solo rellena el interior del marco de la pestaña (`filledBox`), y por eso el último fotograma coincide con el estado en reposo.
+- **En reposo no queda nada.** La copia se quita y cada pestaña se pinta sola con su tema y su skin. Si entretanto el grupo se mueve, cambia de ancho o desaparece, el deslizamiento termina en el acto. Si se elige otra pestaña a medio camino, sale desde donde está el resaltado.
+- **Dónde no se desliza.** Si las dos pestañas no están en la misma fila o columna (`inLine`), el resaltado cruzaría por encima de otras, así que el texto y el fondo se funden a la vez. Tampoco en las pestañas que son botones sueltos, cada uno con su marco (la pantalla de vida y la mano completa del móvil). La barra de abajo del móvil no tiene fondo que mover: se funde su color.
+- **Menos movimiento.** No se mueve nada si el sistema pide reducir el movimiento o, en la mesa, con «Reducir animaciones».
+
+La geometría (`src/lib/tab-slide.ts`) es pura y tiene sus propias pruebas.
+
+### Una fila o una columna, nunca dos filas
+
+Un grupo de pestañas no se parte nunca en dos filas: un control unido que se rompe por la mitad deja esquinas y marcos sueltos y ya no se lee como una sola elección. Ni un `ToggleGroup` ni un `TabsList` llevan `flex-wrap`. Las opciones con textos largos usan `StackingToggleGroup`: cómo enviar un mazo, si se recibe y qué hacer con el que ya está aquí ([Pasar decks](Pasar-decks)).
+
+- **Se mide solo.** Que las opciones quepan depende del idioma, del tamaño que enseña cada una y del ancho del diálogo. Por eso, en cada pintado, cuando cambia su ancho y cuando llega una fuente, se coloca como fila y se mide antes de que se vea; si algo se queda fuera, recibe `data-stacked`. Mide siempre la fila, nunca lo que está enseñando, y así vuelve a ser una fila cuando hay sitio.
+- **Una columna y no un scroll horizontal.** Son decisiones: con un scroll, alguna de las opciones quedaría fuera de la vista.
+- **Su ancho no depende de su contenido** (`w-0 min-w-full`). Dentro de un `ScrollArea`, cuyo `div` interior es una tabla, la fila ensancharía a su contenedor y siempre parecería que cabe.
+- **El aspecto** está en `index.css`, con `:where` para que una skin siga mandando sobre sus esquinas y su marco. Hera, además, baja el radio del grupo cuando va en columna.
 
 ## Referencia de `src/lib`
 

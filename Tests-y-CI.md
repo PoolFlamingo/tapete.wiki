@@ -288,7 +288,7 @@ Solo manual (`workflow_dispatch`), a propósito sin disparar por etiquetas: publ
 |---|---|
 | `ubuntu-22.04` | ninguno |
 | `windows-latest` | ninguno |
-| `macos-latest` | `--target aarch64-apple-darwin` |
+| `macos-26-intel` | `--target aarch64-apple-darwin` |
 | `macos-26-intel` | `--target x86_64-apple-darwin` |
 
 Cada entrada de la matriz: checkout, bibliotecas de Linux (solo en Linux), pnpm, Node 22, Rust stable (con los dos targets de Apple en macOS), caché, `pnpm install --frozen-lockfile`, y después `tauri-apps/tauri-action@v0` con `tagName: v__VERSION__`, `releaseDraft: true` y los secretos de firma. **No** ejecuta las puertas de tests: `scripts/release.mjs` espera a la ejecución de CI del commit de la versión antes de lanzarlo. Todo el detalle en [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas).

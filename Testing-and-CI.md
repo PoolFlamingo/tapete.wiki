@@ -288,7 +288,7 @@ Manual only (`workflow_dispatch`), deliberately not triggered by tags: publishin
 |---|---|
 | `ubuntu-22.04` | none |
 | `windows-latest` | none |
-| `macos-latest` | `--target aarch64-apple-darwin` |
+| `macos-26-intel` | `--target aarch64-apple-darwin` |
 | `macos-26-intel` | `--target x86_64-apple-darwin` |
 
 Each leg: checkout, Linux libs (Linux only), pnpm, Node 22, Rust stable (with both Apple targets on macOS), cache, `pnpm install --frozen-lockfile`, then `tauri-apps/tauri-action@v0` with `tagName: v__VERSION__`, `releaseDraft: true`, and the signing secrets. It does **not** run the test gates: `scripts/release.mjs` waits for the CI run of the release commit before launching it. Full detail in [Releases and Auto-Updates](Releases-and-Auto-Updates).

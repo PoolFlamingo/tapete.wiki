@@ -74,14 +74,14 @@ Release notes are written in English ("What's changed since X").
 |---|---|
 | `ubuntu-22.04` | `.deb`, `.rpm`, AppImage (Tauri bundle targets `all`) |
 | `windows-latest` | NSIS and MSI installers |
-| `macos-latest` with `--target aarch64-apple-darwin` | Apple Silicon `.app` bundle (and DMG) |
+| `macos-26-intel` with `--target aarch64-apple-darwin` | Apple Silicon `.app` bundle (and DMG) |
 | `macos-26-intel` with `--target x86_64-apple-darwin` | Intel `.app` bundle (and DMG) |
 
 ### When GitHub has no Mac
 
 GitHub is short of arm64 Macs (`macos-latest`), above all on weekday afternoons in Europe, when the working day starts in America. A job that gets no machine in 15 minutes is **cancelled without running any step**, with the annotation `The job was not acquired by Runner of type hosted even after multiple attempts`. It is not a code problem. Three things keep it from stopping a release:
 
-- **Each build asks for a Mac of its own architecture.** The Intel ones are other machines, so only one arm64 Mac is needed instead of two. `macos-26-intel` has the same macOS version as `macos-latest`, so both bundles are built with the same system.
+- **Both macOS builds run on Intel Macs** (`macos-26-intel`), which are other machines and are not the ones in short supply; the Apple Silicon bundle is cross-compiled there. Do not go back to `macos-latest`: it is arm64. The image has the same macOS version as `macos-latest` had, so nothing changes for the bundles. GitHub retires one macOS version a year (15 in November 2027); 26 has no date yet and is the last macOS that runs on Intel, so when it is retired both builds have to go back to an arm64 image.
 - **`scripts/release.mjs` starts those jobs again by itself.** Asking again loses nothing (**Inferred** from the times of past runs: GitHub tries every five minutes and keeps no place in a queue). It only does so when the annotation says there was no machine: a job cancelled by hand while queued looks identical in the run (`cancelled`, no steps) but its annotation says who cancelled it, and it stays cancelled. A real failure of a desktop job stops the release as always. While it waits, a network cut is not taken for a failure either: the state of the run decides (`watchRun`).
 - **`android` does not wait for the Macs** (see below).
 

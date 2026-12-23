@@ -74,14 +74,14 @@ Las notas de la versión se escriben en inglés («What's changed since X»).
 |---|---|
 | `ubuntu-22.04` | `.deb`, `.rpm`, AppImage (targets de paquete de Tauri `all`) |
 | `windows-latest` | Instaladores NSIS y MSI |
-| `macos-latest` con `--target aarch64-apple-darwin` | Paquete `.app` para Apple Silicon (y DMG) |
+| `macos-26-intel` con `--target aarch64-apple-darwin` | Paquete `.app` para Apple Silicon (y DMG) |
 | `macos-26-intel` con `--target x86_64-apple-darwin` | Paquete `.app` para Intel (y DMG) |
 
 ### Cuando GitHub no tiene un Mac
 
 A GitHub le faltan Macs arm64 (`macos-latest`), sobre todo las tardes de entre semana en Europa, cuando empieza la jornada en América. Un trabajo que no consigue máquina en 15 minutos se **cancela sin ejecutar ningún paso**, con la anotación `The job was not acquired by Runner of type hosted even after multiple attempts`. No es un problema del código. Tres cosas evitan que pare una versión:
 
-- **Cada compilación pide un Mac de su propia arquitectura.** Los Intel son otras máquinas, así que solo hace falta un Mac arm64 en vez de dos. `macos-26-intel` tiene la misma versión de macOS que `macos-latest`, así que los dos paquetes se compilan con el mismo sistema.
+- **Las dos compilaciones de macOS corren en Macs Intel** (`macos-26-intel`), que son otras máquinas y no las que escasean; el paquete de Apple Silicon se compila ahí de forma cruzada. No hay que volver a `macos-latest`: es arm64. La imagen tiene la misma versión de macOS que tenía `macos-latest`, así que para los paquetes no cambia nada. GitHub retira una versión de macOS al año (la 15, en noviembre de 2027); la 26 aún no tiene fecha y es el último macOS que funciona en Intel, así que cuando la retiren las dos compilaciones tendrán que volver a una imagen arm64.
 - **`scripts/release.mjs` relanza esos trabajos por su cuenta.** Volver a pedirlo no hace perder nada (**Deducido:** por los tiempos de ejecuciones anteriores, GitHub lo intenta cada cinco minutos y no guarda sitio en una cola). Solo lo hace si la anotación dice que no había máquina: un trabajo cancelado a mano mientras estaba en cola se ve igual en la ejecución (`cancelled`, sin pasos), pero su anotación dice quién lo canceló, y se queda cancelado. Un fallo real de un trabajo de escritorio para la versión como siempre. Mientras espera, un corte de red tampoco se toma por un fallo: decide el estado de la ejecución (`watchRun`).
 - **`android` no espera a los Macs** (véase más abajo).
 

@@ -289,11 +289,11 @@ Manual only (`workflow_dispatch`), deliberately not triggered by tags: publishin
 | `ubuntu-22.04` | none |
 | `windows-latest` | none |
 | `macos-latest` | `--target aarch64-apple-darwin` |
-| `macos-latest` | `--target x86_64-apple-darwin` |
+| `macos-26-intel` | `--target x86_64-apple-darwin` |
 
 Each leg: checkout, Linux libs (Linux only), pnpm, Node 22, Rust stable (with both Apple targets on macOS), cache, `pnpm install --frozen-lockfile`, then `tauri-apps/tauri-action@v0` with `tagName: v__VERSION__`, `releaseDraft: true`, and the signing secrets. It does **not** run the test gates: `scripts/release.mjs` waits for the CI run of the release commit before launching it. Full detail in [Releases and Auto-Updates](Releases-and-Auto-Updates).
 
-After the matrix there is a fifth job, `android` (`ubuntu-24.04`, `needs: build`): Java 21, Android SDK platform 37, build-tools 36.0.0 and NDK 28.2 through `sdkmanager`, Rust with `aarch64-linux-android`, a signing key written from the secrets `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` and `ANDROID_KEY_BASE64` (the job fails first if any is missing and deletes the key at the end), `pnpm tauri android build --apk --target aarch64 --ci` (with symbols stripped to cut the library from about 100 MB to 72 MB), checks that the APK is signed (`apksigner verify`) and has the expected `versionCode`, signs it for the updater with `--app-version`, and uploads the APK and its `.sig` to the draft. It does not touch `latest.json`. `ci.yml` never builds Android: only this job does, and only in a release, so its first run in GitHub is the first test of its YAML.
+At the same time as the matrix runs a fifth job, `android` (`ubuntu-24.04`; it only waits for the draft before uploading): Java 21, Android SDK platform 37, build-tools 36.0.0 and NDK 28.2 through `sdkmanager`, Rust with `aarch64-linux-android`, a signing key written from the secrets `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` and `ANDROID_KEY_BASE64` (the job fails first if any is missing and deletes the key at the end), `pnpm tauri android build --apk --target aarch64 --ci` (with symbols stripped to cut the library from about 100 MB to 72 MB), checks that the APK is signed (`apksigner verify`) and has the expected `versionCode`, signs it for the updater with `--app-version`, and uploads the APK and its `.sig` to the draft. It does not touch `latest.json`. `ci.yml` never builds Android: only this job does, and only in a release, so its first run in GitHub is the first test of its YAML.
 
 ## Dependency audit
 

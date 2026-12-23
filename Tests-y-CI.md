@@ -289,11 +289,11 @@ Solo manual (`workflow_dispatch`), a propósito sin disparar por etiquetas: publ
 | `ubuntu-22.04` | ninguno |
 | `windows-latest` | ninguno |
 | `macos-latest` | `--target aarch64-apple-darwin` |
-| `macos-latest` | `--target x86_64-apple-darwin` |
+| `macos-26-intel` | `--target x86_64-apple-darwin` |
 
 Cada entrada de la matriz: checkout, bibliotecas de Linux (solo en Linux), pnpm, Node 22, Rust stable (con los dos targets de Apple en macOS), caché, `pnpm install --frozen-lockfile`, y después `tauri-apps/tauri-action@v0` con `tagName: v__VERSION__`, `releaseDraft: true` y los secretos de firma. **No** ejecuta las puertas de tests: `scripts/release.mjs` espera a la ejecución de CI del commit de la versión antes de lanzarlo. Todo el detalle en [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas).
 
-Tras la matriz hay un quinto trabajo, `android` (`ubuntu-24.04`, `needs: build`): Java 21, plataforma 37 del SDK de Android, build-tools 36.0.0 y NDK 28.2 con `sdkmanager`, Rust con `aarch64-linux-android`, una clave de firma escrita desde los secretos `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` y `ANDROID_KEY_BASE64` (el trabajo falla antes si falta alguno y borra la clave al final), `pnpm tauri android build --apk --target aarch64 --ci` (con los símbolos recortados para bajar la librería de unos 100 MB a 72 MB), comprueba que el APK está firmado (`apksigner verify`) y lleva el `versionCode` esperado, lo firma para el actualizador con `--app-version` y sube el APK y su `.sig` al borrador. No toca `latest.json`. `ci.yml` nunca compila Android: solo lo hace este trabajo, y solo en una release, así que su primera ejecución en GitHub es la primera prueba de su YAML.
+A la vez que la matriz corre un quinto trabajo, `android` (`ubuntu-24.04`; solo espera al borrador antes de subir): Java 21, plataforma 37 del SDK de Android, build-tools 36.0.0 y NDK 28.2 con `sdkmanager`, Rust con `aarch64-linux-android`, una clave de firma escrita desde los secretos `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` y `ANDROID_KEY_BASE64` (el trabajo falla antes si falta alguno y borra la clave al final), `pnpm tauri android build --apk --target aarch64 --ci` (con los símbolos recortados para bajar la librería de unos 100 MB a 72 MB), comprueba que el APK está firmado (`apksigner verify`) y lleva el `versionCode` esperado, lo firma para el actualizador con `--app-version` y sube el APK y su `.sig` al borrador. No toca `latest.json`. `ci.yml` nunca compila Android: solo lo hace este trabajo, y solo en una release, así que su primera ejecución en GitHub es la primera prueba de su YAML.
 
 ## Auditoría de dependencias
 

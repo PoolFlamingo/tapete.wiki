@@ -56,7 +56,7 @@ A proxy made from nothing has no image but its design (`designIsItsImage`), so �
 
 - **[Statistics](Statistics)**: it counts with its data (curve, colors, types, roles). It has no price and none is invented, and it is left out of the legality of the formats; `DeckStats.unreleased` has the names, and the summary says so.
 - **[Designer](Designer-UI)**: designed like any other card. Its copies are grouped by name, and the «Card» tab lets its data be edited.
-- **[Game Table](Game-Table)**: only played if the game has «Allow experimental cards», **off by default**.
+- **[Game Table](Game-Table)**: only played if the game has «Allow experimental cards», **off by default**. The game list editor always offers them, and «Allow them», next to the start buttons, turns the option on.
 
 ## When they come out
 

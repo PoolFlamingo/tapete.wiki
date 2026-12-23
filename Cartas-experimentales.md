@@ -56,7 +56,7 @@ Una proxy hecha de cero no tiene más imagen que su diseño (`designIsItsImage`)
 
 - **[Estadísticas](Estadísticas)**: cuenta con sus datos (curva, colores, tipos, funciones). No tiene precio ni se inventa ninguno, y queda fuera de la legalidad de los formatos; `DeckStats.unreleased` tiene los nombres, y el resumen lo dice.
 - **[Diseñador](Interfaz-del-diseñador)**: se diseña como cualquier otra carta. Sus copias se agrupan por el nombre, y la pestaña «Carta» deja editar sus datos.
-- **[Mesa de juego](Mesa-de-juego)**: solo se juega si la partida tiene «Permitir cartas experimentales», **apagado por defecto**.
+- **[Mesa de juego](Mesa-de-juego)**: solo se juega si la partida tiene «Permitir cartas experimentales», **apagado por defecto**. El editor de listas para jugar las ofrece siempre, y «Permitirlas», junto a los botones de empezar, enciende la opción.
 
 ## Cuando salen
 

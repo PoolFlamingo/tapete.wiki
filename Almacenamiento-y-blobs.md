@@ -40,6 +40,7 @@ Las migraciones son ficheros SQL con `include_str!` listados en orden en `MIGRAT
 | 16 | `0016_price_basis_by_currency.sql` | Borra y vuelve a crear `scryfall_price_basis`: una fila por carta (oracle id), impresión y moneda, con de dónde sale cada precio; es una caché como `scryfall_cards`, así que no se pierde nada (véase [Estadísticas](Estadísticas)). |
 | 17 | `0017_deck_combos.sql` | `deck_combos` (una caché de los combos de una lista de cartas) y `deck_dismissed_combos` (los no intencionados de un mazo); ver [Bracket y combos de Commander](Bracket-y-combos-de-Commander). |
 | 18 | `0018_deck_missing_cards.sql` | `deck_missing_cards`: las cartas que la lista de un mazo nombra y no se encontraron al cargarla; ver [Mesa de juego](Mesa-de-juego). |
+| 19 | `0019_experimental_decks.sql` | Columna `decks.experimental` (0 o 1): el mazo es para probar cartas que aún no han salido ([Cartas experimentales](Cartas-experimentales)). Aparte de `updated_at`, como el formato. |
 
 Los ficheros de las migraciones 1 a 12 están como se publicaron, así que sus filas de arriba nombran las tablas como se crearon entonces; las tablas de abajo enseñan los nombres de después de la migración 13. El JSON guardado dentro de columnas (`card_json`, `settings_json`, los registros de partidas…) no se reescribe: el código lee las dos grafías.
 
@@ -80,6 +81,7 @@ erDiagram
         text cover_card_id
         text lang_override
         text kind_override
+        integer experimental
     }
     deck_cards {
         text id

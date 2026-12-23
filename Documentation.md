@@ -39,6 +39,7 @@ Every page describes the code as it is now, with real file paths and symbols, an
 - [Storage-and-Blobs](Storage-and-Blobs): SQLite schema and migrations, blob store, cache, data directories.
 - [Deck-Package-Format](Deck-Package-Format): the `.tapdeck` file.
 - [Deck-Library](Deck-Library): the deck library (tags, favourites, notes, covers, offline details).
+- [Experimental-Cards](Experimental-Cards): cards that are not out yet: written by hand, pasted or read from a photo.
 
 ### Getting cards
 - [Decklist-Parsing](Decklist-Parsing): accepted list formats, the parser, the list exporter, Archidekt import.

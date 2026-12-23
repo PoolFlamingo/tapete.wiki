@@ -21,6 +21,7 @@
 - [Storage-and-Blobs](Storage-and-Blobs) · [Almacenamiento y blobs](Almacenamiento-y-blobs)
 - [Deck-Package-Format](Deck-Package-Format) · [Formato del paquete de mazo](Formato-del-paquete-de-mazo)
 - [Deck-Library](Deck-Library) · [Biblioteca de mazos](Biblioteca-de-mazos)
+- [Experimental-Cards](Experimental-Cards) · [Cartas experimentales](Cartas-experimentales)
 
 **Getting cards** · *Conseguir cartas*
 - [Decklist-Parsing](Decklist-Parsing) · [Parseo de la lista del mazo](Parseo-de-la-lista-del-mazo)

@@ -28,6 +28,7 @@ classDiagram
         locked: bool
         meta: CardMeta
         design: Option~CardDesign~
+        own_data: Option~CardData~
         mark: Option~CardMarker~
     }
     class CardSource {
@@ -142,6 +143,10 @@ Una carta fijada: «Auto ordenar» y «Reaplicar idioma» la saltan.
 ### `design`
 
 `CardDesign` opcional del diseñador de cartas (2.0). `skip_serializing_if = "Option::is_none"` mantiene el JSON de la v1 idéntico byte a byte para las cartas que no lo tienen.
+
+### `own_data`
+
+`CardData` opcional escrito a mano: qué carta es una imagen sin vincular, o una carta hecha desde cero (véase [Cartas experimentales](Cartas-experimentales)). Se lee con `DeckCard::own()`, que lo ignora si la carta está vinculada. Tampoco se escribe en el JSON cuando no hay, y una app anterior lo ignora.
 
 ## Marcas (`mark`) y qué cuenta como «en el mazo»
 

@@ -70,7 +70,7 @@ Decisión: filtrar, ordenar y agrupar ocurre en la vista web (funciones puras en
 
 ### SQLite (`src-tauri/src/store/migrations`)
 
-La migración `0003_biblioteca.sql` añade a `decks`: `pinned INTEGER NOT NULL DEFAULT 0`, `notes TEXT NOT NULL DEFAULT ''`, `opened_at INTEGER`, `cover_card_id TEXT`, y dos tablas. La migración `0004_idioma_deck.sql` añade `decks.lang_override TEXT` (NULL = calculado a partir de las cartas), y `0012_clase_deck.sql` añade `decks.kind_override TEXT` (`commander`, `constructed` o `limited` elegido a mano; NULL = el que deduce `tapete_core::stats::deduce`). Las migraciones se registran en `src-tauri/src/store/db.rs` (`(3, include_str!(...))`, `(4, ...)`); la conexión activa `PRAGMA foreign_keys = ON`, lo que hace que funcionen las cascadas de abajo.
+La migración `0003_biblioteca.sql` añade a `decks`: `pinned INTEGER NOT NULL DEFAULT 0`, `notes TEXT NOT NULL DEFAULT ''`, `opened_at INTEGER`, `cover_card_id TEXT`, y dos tablas. La migración `0004_idioma_deck.sql` añade `decks.lang_override TEXT` (NULL = calculado a partir de las cartas), y `0012_clase_deck.sql` añade `decks.kind_override TEXT` (`commander`, `constructed` o `limited` elegido a mano; NULL = el que deduce `tapete_core::stats::deduce`), y `0019_experimental_decks.sql` añade `decks.experimental` (véase [Cartas experimentales](Cartas-experimentales)). Las migraciones se registran en `src-tauri/src/store/db.rs` (`(3, include_str!(...))`, `(4, ...)`); la conexión activa `PRAGMA foreign_keys = ON`, lo que hace que funcionen las cascadas de abajo.
 
 ```mermaid
 erDiagram
@@ -86,6 +86,7 @@ erDiagram
         text cover_card_id
         text lang_override
         text kind_override
+        integer experimental
     }
     tags {
         text id PK

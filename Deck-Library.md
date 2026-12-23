@@ -70,7 +70,7 @@ Decision: filtering, sorting and grouping happen in the web view (pure functions
 
 ### SQLite (`src-tauri/src/store/migrations`)
 
-Migration `0003_biblioteca.sql` adds to `decks`: `pinned INTEGER NOT NULL DEFAULT 0`, `notes TEXT NOT NULL DEFAULT ''`, `opened_at INTEGER`, `cover_card_id TEXT`, and two tables. Migration `0004_idioma_deck.sql` adds `decks.lang_override TEXT` (NULL = computed from the cards), and `0012_clase_deck.sql` adds `decks.kind_override TEXT` (`commander`, `constructed` or `limited` chosen by hand; NULL = deduced by `tapete_core::stats::deduce`). Migrations are registered in `src-tauri/src/store/db.rs` (`(3, include_str!(...))`, `(4, ...)`); the connection enables `PRAGMA foreign_keys = ON`, which makes the cascades below work.
+Migration `0003_biblioteca.sql` adds to `decks`: `pinned INTEGER NOT NULL DEFAULT 0`, `notes TEXT NOT NULL DEFAULT ''`, `opened_at INTEGER`, `cover_card_id TEXT`, and two tables. Migration `0004_idioma_deck.sql` adds `decks.lang_override TEXT` (NULL = computed from the cards), and `0012_clase_deck.sql` adds `decks.kind_override TEXT` (`commander`, `constructed` or `limited` chosen by hand; NULL = deduced by `tapete_core::stats::deduce`), and `0019_experimental_decks.sql` adds `decks.experimental` (see [Experimental Cards](Experimental-Cards)). Migrations are registered in `src-tauri/src/store/db.rs` (`(3, include_str!(...))`, `(4, ...)`); the connection enables `PRAGMA foreign_keys = ON`, which makes the cascades below work.
 
 ```mermaid
 erDiagram
@@ -86,6 +86,7 @@ erDiagram
         text cover_card_id
         text lang_override
         text kind_override
+        integer experimental
     }
     tags {
         text id PK

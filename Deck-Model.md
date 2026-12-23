@@ -28,6 +28,7 @@ classDiagram
         locked: bool
         meta: CardMeta
         design: Option~CardDesign~
+        own_data: Option~CardData~
         mark: Option~CardMarker~
     }
     class CardSource {
@@ -142,6 +143,10 @@ A pinned card: "Auto sort" and "Reapply language" skip it.
 ### `design`
 
 Optional `CardDesign` from the card designer (2.0). `skip_serializing_if = "Option::is_none"` keeps v1 JSON byte-identical for cards that have none.
+
+### `own_data`
+
+Optional `CardData` written by hand: which card an unlinked image is, or a card made from nothing (see [Experimental Cards](Experimental-Cards)). It is read with `DeckCard::own()`, which ignores it if the card is linked. Also left out of the JSON when there is none, and an earlier app ignores it.
 
 ## Marks (`mark`) and what counts as "in the deck"
 

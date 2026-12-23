@@ -40,6 +40,7 @@ Migrations are `include_str!` SQL files listed in order in `MIGRATIONS` (`store/
 | 16 | `0016_price_basis_by_currency.sql` | Drops and recreates `scryfall_price_basis`: one row per card (oracle id), printing and currency, with where each price is from; a cache like `scryfall_cards`, so nothing is lost (see [Statistics](Statistics)). |
 | 17 | `0017_deck_combos.sql` | `deck_combos` (a cache of the combos of a list of cards) and `deck_dismissed_combos` (the ones that are not intended in a deck); see [Commander Bracket and Combos](Commander-Bracket-and-Combos). |
 | 18 | `0018_deck_missing_cards.sql` | `deck_missing_cards`: the cards a deck's list names and were not found when loading it; see [Game Table](Game-Table). |
+| 19 | `0019_experimental_decks.sql` | Column `decks.experimental` (0 or 1): the deck is for trying cards that are not out yet ([Experimental Cards](Experimental-Cards)). Separate from `updated_at`, like the format. |
 
 The files of migrations 1 to 12 are as they shipped, so their rows above name the tables as they were created then; the tables below show the names after migration 13. JSON stored inside columns (`card_json`, `settings_json`, the game records…) is not rewritten: the code reads both spellings.
 
@@ -80,6 +81,7 @@ erDiagram
         text cover_card_id
         text lang_override
         text kind_override
+        integer experimental
     }
     deck_cards {
         text id

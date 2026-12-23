@@ -39,6 +39,7 @@ Cada página describe el código tal como está ahora, con rutas y símbolos rea
 - [Almacenamiento y blobs](Almacenamiento-y-blobs): esquema SQLite y migraciones, almacén de blobs, caché, carpetas de datos.
 - [Formato del paquete de mazo](Formato-del-paquete-de-mazo): el fichero `.tapdeck`.
 - [Biblioteca de mazos](Biblioteca-de-mazos): etiquetas, favoritos, notas, portadas y detalles sin conexión.
+- [Cartas experimentales](Cartas-experimentales): cartas que aún no han salido, escritas a mano, pegadas o leídas de una foto.
 
 ### Conseguir cartas
 - [Parseo de la lista del mazo](Parseo-de-la-lista-del-mazo): formatos aceptados, el parser, el exportador de listas, importación de Archidekt.

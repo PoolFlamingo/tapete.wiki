@@ -28,7 +28,7 @@ Decision: the button logic lives in `actions.ts`, outside the components. Why: t
 `DecklistPanel` is a vertical `ResizablePanelGroup` (`react-resizable-panels`, layout persisted in `localStorage` under `tapete.panel-lista`) with two panels:
 
 1. `list`: the `ListEditor` text box. Its height is user-adjustable through the handle.
-2. `options`: a fixed strip (line count, "Load list", "Add", "Add tokens automatically" checkbox, "Detect tokens") and, below it, a shared `ScrollArea` with four collapsible `FieldSection`s: "Import from URL", "Custom images", "Game lists" (only with a deck open) and "Options". "Game lists" shows the deck's game lists through `GameListRows` (`features/table/lists/game-lists.tsx`): each one opens the editor of the table (the total price beside it opens the price breakdown), "New game list…" makes one, and it is reread whenever the deck has been saved; see [Game Table](Game-Table).
+2. `options`: a fixed strip (line count, "Load list", "Add", "Add tokens automatically" checkbox, "Detect tokens") and, below it, a shared `ScrollArea` with the collapsible `FieldSection`s: "Import from URL", "Custom images", "Experimental cards" (only where there are, see below), "Game lists" (only with a deck open) and "Options". "Game lists" shows the deck's game lists through `GameListRows` (`features/table/lists/game-lists.tsx`): each one opens the editor of the table (the total price beside it opens the price breakdown), "New game list…" makes one, and it is reread whenever the deck has been saved; see [Game Table](Game-Table).
 
 Header buttons: "Sets" (opens the [Set Browser](Set-Browser) via `useUi.getState().open({ kind: "sets" })`), "Example" (`setWithoutHistory({ decklistText: EXAMPLE })`), "Clear" (empties only the text box; the deck's cards are untouched).
 
@@ -75,7 +75,7 @@ Step by step:
 6. On `resolve://done`: `error.code === "Cancelled"` -> `resolveDecklist` returns `null` and `loadList` announces "Cancelled: nothing was changed"; any other error is thrown (toast via `message(e)`); otherwise the `ResolveResult` (`cards: DeckCard[]`, `unresolved: Unresolved[]`) is applied.
 7. Apply: **replace** -> `deck.apply(() => ({ cards: r.cards }))` and clear the selection (undoable with Ctrl+Z); **append** -> `deck.setCards((c) => insertCards(c, r.cards))` (`src/lib/deck-ops.ts`, inserts at the end).
 8. `warnUnresolved` builds the warning "Not found: A, B, C, D, E (+N)" (first five names, then a count) from `r.unresolved`; the panel's `guarded` wrapper shows any returned string as `toast.warning`.
-   Before that, `loadList` notes those lines apart from the deck (`deck_missing_note`: name, copies and section; «replace» also forgets the earlier ones), so that a game created with «Play with unidentified cards» can play them with only their name (see [Game Table](Game-Table)).
+   Before that, `loadList` notes those lines apart from the deck (`deck_missing_note`: name, copies and section; «replace» also forgets the earlier ones), so that a game created with «Allow experimental cards» can play them with only their name (see [Game Table](Game-Table)). In an **experimental** deck, the ones of the main deck, the commander and the companion are not noted: they go in as proxies with their name, to be filled in (`own_cards_from_list`), and the warning says so (see [Experimental Cards](Experimental-Cards)).
 9. The `finally` in `resolveDecklist` always calls `useJob.finish()`.
 
 Rust side (`resolve_decklist` in `src-tauri/src/commands/cards.rs`): allocates a job (`state.jobs.register()` -> `(job_id, cancelled)`), spawns an async task that holds the busy marker (`state.start_job()`), runs `resolve::resolve` with `InApp` (an implementation of the `ResolveStore` trait that writes images into the blob store and records card data in the Scryfall cache), emits the two events and deregisters the job (`jobs.unregister`). `InApp` also provides the English-name lookup for non-English lines (`sources::english_names`) and the Cockatrice token catalog fallbacks (`external_by_name`, `externals_created_by`; see [External Sources](External-Sources)).
@@ -121,6 +121,10 @@ Opened by `useUi.open({ kind: "tokens" })` ("Detect tokens" button, disabled whe
 The "Import from URL" section calls `import_archidekt { url, includeSideboard }` (`commands/cards.rs`). It extracts the deck id with `archidekt::id_from_url`, GETs `https://archidekt.com/api/decks/{id}/` with the shared `tls::USER_AGENT` user agent (`Tapete/<version> (+https://tapete.zodhub.app)`), maps 404/403 to `NotFound` and other non-success statuses to `Network`, then `archidekt::from_json(text, include_sideboard)` returns `ArchidektImport { text, list }`. The panel puts `r.text` into the text box (`setWithoutHistory`) and announces "List imported from Archidekt (N cards)"; it does **not** load the cards: the user still presses "Load list". A bad URL is `InvalidInput` with `reason = "bad_url"`.
 
 Gotcha: this is the one place where Rust talks to a host directly with `reqwest::Client` instead of going through `sources::ExternalFetcher` (see [External Sources](External-Sources)). The panel text states that Moxfield cannot be imported (copy and paste its list instead).
+
+## Experimental cards
+
+The section `ExperimentalRows` (`features/own-card/experimental-rows.tsx`), only in an experimental deck or one that has such cards: «New card» (from nothing), «Are they out yet?» and, if an earlier load noted names that were not found, «Create N proxies». See [Experimental Cards](Experimental-Cards).
 
 ## Custom images
 

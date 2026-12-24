@@ -268,6 +268,25 @@ El mismo store y las mismas pantallas sirven para Android, con `systemInstalls` 
 
 El flujo, de punta a punta: comprobar (el objetivo `android-aarch64` de `latest.json`) → bajar a `app_cache_dir/actualizacion/` con la firma minisign comprobada → Instalar → firma comprobada otra vez → instalador del sistema (tras el ajuste de «instalar apps desconocidas» la primera vez) → Android verifica que la clave de firma coincide y que el `versionCode` es mayor → la app se sustituye y se relanza. Android exige la misma clave de firma y un `versionCode` mayor; la firma de minisign es una segunda barrera. La biblioteca, las listas, el historial y la identidad de red sobreviven a una actualización (viven en la carpeta de datos de la app).
 
+### El instalador fijo de Windows (`src/lib/first-update.ts`, `src/features/shell/first-update.tsx`)
+
+La web ofrece siempre el `.exe` de **una** versión, no el de la última. Los instaladores no van firmados para Windows, y SmartScreen («Windows protegió su PC») solo se fía de un archivo sin firmar por cuánta gente ha ejecutado ese archivo exacto, así que cada versión empezaba de cero. La app compensa que sea antigua: `FirstUpdateGate` envuelve `<App />` en `main.tsx` y, en Windows, la actualiza **antes** de montarla.
+
+| Caso (`decideFirstUpdate`) | Cuándo | Qué pasa |
+|---|---|---|
+| `fresh` | No hay nada nuestro en `localStorage` (`FRESH_INSTALL`, que se mira en `storage-keys.ts` porque es el primer módulo que se ejecuta) | Busca, descarga e instala sin preguntar. «Abrir sin actualizar», no tener conexión o cualquier fallo abren la app como está, y el bucle de siempre sigue |
+| `older` | `tapete.lastVersion` es más nueva que esta versión: alguien desinstaló, conservó los datos y volvió a instalar el `.exe` fijo | Lo mismo, pero si no puede actualizarse **no** se abre sola: esta versión no conoce lo que escribió una más nueva y guardaría los decks sin ello. «Volver a intentarlo» o «Abrir igualmente» |
+| `none` | Todo lo demás, y los otros sistemas | La app se abre al momento |
+
+- Mientras dura, `App` no está montada: no se abre ningún deck ni corre el autoguardado.
+- `runFirstUpdate` (`first-update-run.ts`) nunca espera para siempre: 10 s para la búsqueda, 30 s sin que se mueva el porcentaje y 60 s para que el instalador cierre la app (`LIMITS`). Si mientras tanto se abre la app, la descarga sigue y acaba en el aviso «Reiniciar» de siempre.
+- `tapete.firstUpdateAttempt` apunta la versión que se va a instalar: si la app arranca otra vez sin tenerla, no lo intenta sola una segunda vez (se reiniciaría sin fin).
+- Una versión más antigua nunca baja `tapete.lastVersion`.
+
+🛑 Lo que esto pide a cada versión: la fija tiene que poder saltar directamente a la última. Por eso no pueden cambiar la clave de firma ni la dirección de `latest.json`, y **una migración no puede impedir que una versión anterior abra la base de datos** (`AppState::open` corre antes que la pantalla: si falla, la app no llega a actualizarse). Antes de una versión grande, prueba el salto desde el instalador fijo.
+
+Qué versión es la fija lo dice `WINDOWS_INSTALLER_VERSION` en el servidor; tiene que ser una que lleve este código.
+
 ### Interacción con el cierre de la ventana
 
 Cerrar la ventana mientras una actualización está `downloading` o `installing` pide confirmación (`ConfirmClose`, razón «Se está descargando o instalando una actualización.»; una actualización solo disponible o ya `ready` no cuenta). En sentido contrario, la guarda de cierre no bloquea actualizar: «Reiniciar y actualizar» guarda el mazo por su cuenta y reinicia desde Rust con `request_restart`, que no pasa por la petición de cierre de la ventana. Deducido: del comportamiento de Tauri; no se ha probado de extremo a extremo. Véase [Ajustes y shell](Ajustes-y-shell).

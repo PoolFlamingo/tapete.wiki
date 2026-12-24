@@ -17,6 +17,7 @@ Código: `src/features/shell/` y `src/features/settings/`.
 | `use-initial-deck.ts` | `useInitialDeck()`: arranque del mazo, el autoguardado, el plan y las teclas de deshacer/rehacer. |
 | `save-indicator.tsx` | `SaveIndicator`: «Guardado / Guardando… / Sin guardar / Error al guardar» (la última es un botón que reintenta). `compact` (móvil): solo el icono; el texto queda para el lector de pantalla. |
 | `auto-update.tsx` | Bucle de actualización automática, toasts de actualización, `UpdateButton`, `UpdateDot`, `useSettingsNotice`. |
+| `first-update.tsx`, `first-update-run.ts` | En Windows, actualiza una instalación recién hecha antes de abrirla (véase [Versiones y actualizaciones automáticas](Versiones-y-actualizaciones-automáticas)). |
 | `mobile-bar.tsx` | `MobileBottomBar` (la barra de pestañas de abajo del móvil) y `MoreSheet` (la hoja «Más», una `MenuSheet` de `MenuRow`; el puntito de la actualización es la marca de la fila de Ajustes): véase «El shell según el formato». |
 | `shell-back.ts` | Las acciones de «atrás» de Android del shell: `backDestination` (desde Diseñar, «atrás» va a Deck), `defaultBackAction` y `createDoubleTapExit` («Pulsa otra vez para salir»). |
 | `table-fullscreen.ts` | `useTableFullscreen()` (una partida abierta en el móvil esconde las barras del shell) y `leaveTable()` (vuelve a la pantalla de la que se vino; la partida sigue abierta). |

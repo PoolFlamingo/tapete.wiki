@@ -17,6 +17,7 @@ Code: `src/features/shell/` and `src/features/settings/`.
 | `use-initial-deck.ts` | `useInitialDeck()`: boot of deck, autosave, plan, undo/redo keys. |
 | `save-indicator.tsx` | `SaveIndicator`: "Saved / Saving... / Unsaved / Couldn't save" (the last one is a button that retries). `compact` (phone): only the icon; the text stays for the screen reader. |
 | `auto-update.tsx` | Auto-update loop, update toasts, `UpdateButton`, `UpdateDot`, `useSettingsNotice`. |
+| `first-update.tsx`, `first-update-run.ts` | On Windows, updates a fresh install before opening it (see [Releases and Auto-Updates](Releases-and-Auto-Updates)). |
 | `mobile-bar.tsx` | `MobileBottomBar` (the phone's bottom tab bar) and `MoreSheet` (the "More" sheet, a `MenuSheet` of `MenuRow`s; the update dot is the Settings row's mark): see "The shell by format". |
 | `shell-back.ts` | The shell's Android back actions: `backDestination` (from Design back goes to Deck), `defaultBackAction` and `createDoubleTapExit` ("Press again to leave"). |
 | `table-fullscreen.ts` | `useTableFullscreen()` (a game open on a phone hides the shell bars) and `leaveTable()` (back to the screen the user came from; the game stays open). |

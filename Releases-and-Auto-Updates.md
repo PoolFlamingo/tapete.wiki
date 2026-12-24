@@ -268,6 +268,25 @@ The same store and screens serve Android, with `systemInstalls` changing the wor
 
 The flow, end to end: check (the target `android-aarch64` of `latest.json`) → download to `app_cache_dir/actualizacion/` with the minisign signature checked → Install → signature checked again → system installer (after the "install unknown apps" setting the first time) → Android verifies that the signing key and a higher `versionCode` match → the app is replaced and relaunched. Android requires the same signing key and a larger `versionCode`; the minisign signature is a second barrier. Library, lists, history and network identity survive an update (they live in the app's data folder).
 
+### The fixed Windows installer (`src/lib/first-update.ts`, `src/features/shell/first-update.tsx`)
+
+The website always offers the `.exe` of **one** version, not of the latest. The installers are not signed for Windows, and SmartScreen ("Windows protected your PC") trusts an unsigned file only by how many people have run that exact file, so every release started from zero. The app makes up for the old version: `FirstUpdateGate` wraps `<App />` in `main.tsx` and, on Windows, updates it **before** mounting it.
+
+| Case (`decideFirstUpdate`) | When | What happens |
+|---|---|---|
+| `fresh` | Nothing of ours in `localStorage` (`FRESH_INSTALL`, looked at in `storage-keys.ts` because it is the first module to run) | It checks, downloads and installs without asking. "Open without updating", no connection or any failure open the app as it is, and the usual loop goes on |
+| `older` | `tapete.lastVersion` is newer than this version: somebody uninstalled, kept the data and installed the fixed `.exe` again | The same, but if it cannot update it does **not** open by itself: this version does not know what a newer one wrote and would save the decks without it. "Try again" or "Open anyway" |
+| `none` | Everything else, and every other system | The app opens at once |
+
+- While it lasts `App` is not mounted: no deck is opened and the autosave does not run.
+- `runFirstUpdate` (`first-update-run.ts`) never waits for ever: 10 s for the check, 30 s without the percentage moving, 60 s for the installer to close the app (`LIMITS`). If the app is opened meanwhile, the download goes on and ends in the usual "Restart" notice.
+- `tapete.firstUpdateAttempt` notes the version about to be installed: if the app starts again without having it, it does not try by itself a second time (it would restart for ever).
+- An older version never lowers `tapete.lastVersion`.
+
+🛑 What this asks of every release: the fixed version must be able to jump straight to the latest one. So the signing key and the address of `latest.json` cannot change, and **a migration must not stop an earlier version from opening the database** (`AppState::open` runs before the screen: if it fails, the app never gets to update itself). Before a big release, try the jump from the fixed installer.
+
+Which version is fixed is said by `WINDOWS_INSTALLER_VERSION` on the server; it has to be one that carries this code.
+
 ### Interaction with closing the window
 
 Closing the window while an update is `downloading` or `installing` asks for confirmation (`ConfirmClose`, reason "An update is being downloaded or installed."; an update that is only available or already `ready` does not count). In the other direction, the close guard does not block updating: "Restart and update" saves the deck itself and restarts from Rust with `request_restart`, which does not go through the window close request. Inferred: from Tauri's behaviour; not exercised end to end. See [Settings and Shell](Settings-and-Shell).

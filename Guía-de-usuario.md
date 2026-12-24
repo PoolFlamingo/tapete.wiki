@@ -43,7 +43,7 @@ Los instaladores de cada versión están adjuntos en la página *Releases* del r
 
 Trampas conocidas que importan a un usuario:
 
-- **Los instaladores no están firmados** para el sistema operativo. Windows SmartScreen muestra «editor desconocido» (Más información, luego Ejecutar de todas formas); en macOS, Gatekeeper te pide abrir la app la primera vez con clic derecho y luego Abrir. (Sí están firmados para el actualizador de la app; es otra firma distinta.)
+- **Los instaladores no están firmados** para el sistema operativo. Windows SmartScreen muestra «editor desconocido» (Más información, luego Ejecutar de todas formas); en macOS, Gatekeeper te pide abrir la app la primera vez con clic derecho y luego Abrir. (Sí están firmados para el actualizador de la app; es otra firma distinta.) La web ofrece siempre el mismo instalador de Windows, para que Windows lo vaya conociendo; la primera vez que abres Tapete se actualiza sola a la última versión (sin conexión, se abre como está).
 - **La autoactualización** existe desde la versión 2.4.0. Las versiones anteriores hay que sustituirlas a mano una vez. Después, la app comprueba al arrancar y cada 6 horas, descarga en silencio y ofrece reiniciar.
 - La ventana arranca oculta y aparece cuando la página ha cargado, así que no ves un destello blanco.
 - El idioma por defecto de la interfaz es el **inglés**. Ajustes ofrece 15: español, inglés, francés, alemán, italiano, portugués (Brasil), rumano, polaco, neerlandés, ruso, ucraniano, japonés, coreano, chino simplificado y chino tradicional (la elección se recuerda). Una cadena que aún no esté traducida a tu idioma sale en inglés.

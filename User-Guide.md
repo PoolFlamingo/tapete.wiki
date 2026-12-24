@@ -43,7 +43,7 @@ Installers for each version are attached to the repository's *Releases* page. Th
 
 Gotchas that matter to a user:
 
-- **The installers are not code-signed** for the OS. Windows SmartScreen shows "unknown publisher" (More info, then Run anyway); on macOS, Gatekeeper asks you to open the app with right click, then Open, the first time. (They *are* signed for the in-app updater; that is a different signature.)
+- **The installers are not code-signed** for the OS. Windows SmartScreen shows "unknown publisher" (More info, then Run anyway); on macOS, Gatekeeper asks you to open the app with right click, then Open, the first time. (They *are* signed for the in-app updater; that is a different signature.) The website always offers the same Windows installer, so that Windows gets to know it; the first time you open Tapete it updates itself to the latest version (without a connection it opens as it is).
 - **Self-update** exists from version 2.4.0. Older versions must be replaced by hand once. After that the app checks on start and every 6 hours, downloads quietly and offers to restart.
 - The window starts hidden and appears when the page has loaded, so you do not see a white flash.
 - The default UI language is **English**. Settings offers 15: Spanish, English, French, German, Italian, Portuguese (Brazil), Romanian, Polish, Dutch, Russian, Ukrainian, Japanese, Korean, Simplified and Traditional Chinese (the choice is remembered). A string not yet translated into your language shows in English.

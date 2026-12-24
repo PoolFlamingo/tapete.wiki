@@ -244,6 +244,10 @@ What a card gives to others **for as long as it is there** («Other Elf creature
 - **Combat and sparring** read it: `linked::pt` and `combat::traits_of` take the `Applied` of that moment.
 - Compatibility: `linked`, `holds`, `CardInfo.offers` and `CardInfo.table_rules` use `skip_serializing_if`; `tests/catalogo/v13.json`; `tests/linked.rs` has a case per rule. `PROTOCOL` goes to 16.
 
+## Power and toughness of several cards (catalogue 14)
+
+`SetPt { cards, row, value }` puts, or clears, one row of the power and toughness on every card, all or nothing. `Pt` does the same on one card and stays for earlier games; the screen only sends `SetPt`. It is a separate action so that it is a single event: with one `Pt` per card, undoing would go card by card. `PlusXPlusY` adds to what is there, so it can neither set the same value on cards that differ nor clear it.
+
 ## Where to start when extending
 
 - New action: add the variant at the end of its group in `Action` (with `TS`), its case in `apply.rs::action_` and in `resolve.rs::permissions` if it touches cards, `needs_random` if it is random, raise `CATALOG_VERSION` and write `tests/catalogo/v<N>.json`, add it to `name` and `ALL` in `tests/actions.rs` with its test, and to the random generator in `tests/common/mod.rs`. Run `pnpm bindings`.

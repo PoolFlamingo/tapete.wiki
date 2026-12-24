@@ -244,6 +244,10 @@ Lo que una carta da a otras **mientras está** («Las otras criaturas Elfo que c
 - **El combate y el sparring** lo leen: `linked::pt` y `combat::traits_of` reciben el `Applied` de ese momento.
 - Compatibilidad: `linked`, `holds`, `CardInfo.offers` y `CardInfo.table_rules` llevan `skip_serializing_if`; `tests/catalogo/v13.json`; `tests/linked.rs` tiene un caso por regla. `PROTOCOL` pasa a 16.
 
+## Fuerza y resistencia de varias cartas (catálogo 14)
+
+`SetPt { cards, row, value }` pone, o borra, una fila de la fuerza y la resistencia en todas las cartas, o en todas o en ninguna. `Pt` hace lo mismo en una sola y se queda para las partidas de antes; la pantalla solo manda `SetPt`. Es una acción aparte para que sea un solo evento: con un `Pt` por carta, deshacer iría carta por carta. `PlusXPlusY` suma a lo que hay, así que no puede ni dejar el mismo valor en cartas distintas ni borrarlo.
+
 ## Por dónde empezar para ampliarlo
 
 - Acción nueva: la variante al final de su grupo en `Action` (con `TS`), su caso en `apply.rs::action_` y en `resolve.rs::permissions` si toca cartas, en `needs_random` si es al azar, subir `CATALOG_VERSION` y escribir `tests/catalogo/v<N>.json`, añadirla a `name` y `ALL` en `tests/actions.rs` con su test, y al generador al azar de `tests/common/mod.rs`. `pnpm bindings`.

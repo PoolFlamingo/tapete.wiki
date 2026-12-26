@@ -283,6 +283,14 @@ The website always offers the `.exe` of **one** version, not of the latest. The 
 - `tapete.firstUpdateAttempt` notes the version about to be installed: if the app starts again without having it, it does not try by itself a second time (it would restart for ever).
 - An older version never lowers `tapete.lastVersion`.
 
+### Smart App Control: what the fixed installer does not solve
+
+Smart App Control (some Windows 11 computers) is another block. It asks Microsoft's cloud about each program and, if it is not known, only lets it run with a valid signature from a trusted certificate authority. There is no button to go on and no exception for one program.
+
+- The fixed installer gathers reputation only for that file. Once Tapete updates itself, its executable is a new file nobody knows, so an installed copy can be blocked too.
+- Only a code-signing certificate ends it. It has to sign the executable and the uninstaller inside the installer, not only the installer.
+- 🛑 Whoever adds the signing: Tauri writes the kind of installer into the executable just before packing it, which breaks a signature made earlier, and `updater::supported()` depends on that mark (`bundle_type()`). So it is signed after the mark, or the app stops updating itself. The updater's `.sig` is made last, over the installer already signed.
+
 🛑 What this asks of every release: the fixed version must be able to jump straight to the latest one. So the signing key and the address of `latest.json` cannot change, and **a migration must not stop an earlier version from opening the database** (`AppState::open` runs before the screen: if it fails, the app never gets to update itself). Before a big release, try the jump from the fixed installer.
 
 Which version is fixed is said by `WINDOWS_INSTALLER_VERSION` on the server; it has to be one that carries this code.

@@ -440,6 +440,7 @@ On macOS the Command key acts as Ctrl (the code checks `metaKey`). Interface tex
 
 ## Troubleshooting
 
+- **Windows 11 blocks Tapete and gives no button to open it**: that is Smart App Control, not the blue SmartScreen screen. It stops unsigned programs that Microsoft does not know yet, also when they are already installed; it does not mean a virus was found. Windows has no exception for one program. The only way to open Tapete there is to turn it off in Windows Security › App & browser control › Smart App Control, and that removes this protection for every program. With Windows up to date it can be turned on again, but then it blocks Tapete again.
 - **A card says "not found"**: check the name; try the card search ("Add card") or a different language setting. The slot keeps a warning until fixed.
 - **Scryfall works in the browser but not in the app**: the error now says why. "Couldn't connect to the server…" means the app never reached it (firewall, antivirus or a proxy; the system proxy of Windows and macOS is used). "The server refused the request (error 403)…" means Scryfall's Cloudflare refused this network: usually a VPN, a proxy or a blocked or flagged connection; try another network. The `network:` lines in `tapete.log` (Windows: `%LOCALAPPDATA%\com.estigio.proxybuilder\logs\`) carry the full detail.
 - **On Android, "Install" opens a settings screen**: Android needs you to allow Tapete to install apps; allow it, go back and tap **Install** again.

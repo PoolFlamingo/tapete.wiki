@@ -283,6 +283,14 @@ La web ofrece siempre el `.exe` de **una** versión, no el de la última. Los in
 - `tapete.firstUpdateAttempt` apunta la versión que se va a instalar: si la app arranca otra vez sin tenerla, no lo intenta sola una segunda vez (se reiniciaría sin fin).
 - Una versión más antigua nunca baja `tapete.lastVersion`.
 
+### Control inteligente de aplicaciones: lo que el instalador fijo no arregla
+
+El Control inteligente de aplicaciones (algunos equipos con Windows 11) es otro bloqueo. Pregunta a la nube de Microsoft por cada programa y, si no lo conoce, solo lo deja abrir con una firma válida de una autoridad de confianza. No hay botón para seguir ni excepción para un solo programa.
+
+- El instalador fijo solo gana reputación para ese archivo. En cuanto Tapete se actualiza, su ejecutable es un archivo nuevo que nadie conoce, así que también se puede bloquear una copia ya instalada.
+- Solo lo acaba un certificado de firma de código. Tiene que firmar el ejecutable y el desinstalador que van dentro del instalador, no solo el instalador.
+- 🛑 Quien añada la firma: Tauri escribe el tipo de instalador en el ejecutable justo antes de empaquetarlo, y eso rompe una firma hecha antes; y `updater::supported()` depende de esa marca (`bundle_type()`). Se firma después de la marca, o la app deja de actualizarse sola. El `.sig` del actualizador se hace al final, sobre el instalador ya firmado.
+
 🛑 Lo que esto pide a cada versión: la fija tiene que poder saltar directamente a la última. Por eso no pueden cambiar la clave de firma ni la dirección de `latest.json`, y **una migración no puede impedir que una versión anterior abra la base de datos** (`AppState::open` corre antes que la pantalla: si falla, la app no llega a actualizarse). Antes de una versión grande, prueba el salto desde el instalador fijo.
 
 Qué versión es la fija lo dice `WINDOWS_INSTALLER_VERSION` en el servidor; tiene que ser una que lleve este código.
